@@ -31,3 +31,21 @@ points to the signed helper inside MyUsage, so in-place app updates also update 
 
 Exit codes are `0` for success, `2` for invalid arguments or an unknown provider, and `4` when a
 refresh or local read fails.
+
+## MCP server for agents
+
+`myusage mcp` runs a read-only [Model Context Protocol](https://modelcontextprotocol.io) server on
+stdio, so agents can check their own quotas and reset times before picking a model or starting a long
+task. Add it to Claude Code with:
+
+```sh
+claude mcp add myusage -- myusage mcp
+```
+
+Other MCP clients use the same command (`myusage`, args `["mcp"]`). It exposes one tool:
+
+- **`get_limits`** — optional `provider` (same matching as above) and `force` (bypass the five-minute
+  cache). Returns the same `/v1/limits` JSON as the plain command. An unknown provider or a failed
+  read comes back as a tool error; partial refresh failures are added as a warnings note.
+
+Like the plain command, it doesn't need the menu-bar app running and never returns credentials.

@@ -21,6 +21,14 @@ struct MyUsageCLI {
             guard let defaults = UserDefaults(suiteName: app.bundleIdentifier) else {
                 throw CLIError.appDefaultsUnavailable
             }
+            if arguments.runMCP {
+                let reader = UsageReader(userDefaults: defaults)
+                try await MCPServer(version: app.version ?? "dev") { providerID, force in
+                    let result = try await reader.read(providerID: providerID, force: force)
+                    return (result.data, result.warnings)
+                }.run()
+                return
+            }
             let result = try await UsageReader(userDefaults: defaults).read(
                 providerID: arguments.providerID,
                 force: arguments.force
@@ -53,8 +61,11 @@ struct MyUsageCLI {
 
     private static let help = """
     Usage: myusage [provider] [--force]
+           myusage mcp
 
     Read limits through MyUsage's shared five-minute cache and exit. Output is always JSON.
+
+    'myusage mcp' runs a read-only MCP server on stdio with one tool, get_limits.
 
     Options:
       --force      Refresh even when the shared cache is still fresh

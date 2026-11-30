@@ -12,4 +12,10 @@ final class CLIArgumentsTests: XCTestCase {
         XCTAssertThrowsError(try CLIArguments.parse(["--json"]))
         XCTAssertThrowsError(try CLIArguments.parse(["claude", "codex"]))
     }
+
+    func testParsesMCPSubcommandAlone() throws {
+        XCTAssertTrue(try CLIArguments.parse(["mcp"]).runMCP)
+        XCTAssertThrowsError(try CLIArguments.parse(["mcp", "codex"]))
+        XCTAssertThrowsError(try CLIArguments.parse(["mcp", "--force"]))
+    }
 }
