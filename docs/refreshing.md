@@ -69,7 +69,7 @@ Values more than two refresh cycles old get a clock next to the account's name, 
 ## Expired sign-ins
 
 OAuth accounts renew their sign-in 5 minutes before it expires. Cursor renews in the last 7 days of
-its 60-day token. If Claude, ChatGPT, Grok, or Antigravity refuses the token anyway (HTTP 401),
+its 60-day token. If Claude, ChatGPT, or Grok refuses the token anyway (HTTP 401),
 OpenUsage renews once and retries.
 
 If the provider still refuses the token or refuses the renewal, the warning says the sign-in
