@@ -13,16 +13,19 @@ CATALOG="$ROOT_DIR/Sources/OpenUsage/Localizable.xcstrings"
 SCRATCH="$ROOT_DIR/.build/strings"
 STRINGSDATA="$SCRATCH/stringsdata"
 
-rm -rf "$STRINGSDATA"
 mkdir -p "$STRINGSDATA"
 swift build --product OpenUsage --scratch-path "$SCRATCH" \
   -Xswiftc -emit-localized-strings -Xswiftc -emit-localized-strings-path -Xswiftc "$STRINGSDATA"
 
-# Dependencies emit their own strings too; keep only the app's.
+# The compiler rewrites a file's strings only when it recompiles that file, so the folder keeps them
+# between runs. Use the app's own files that still exist; dependencies emit strings too.
 sources=()
-while IFS= read -r file; do sources+=("$file"); done < <(
-  grep -lE "\"source\" *: *\"$ROOT_DIR/Sources/OpenUsage(App)?/" "$STRINGSDATA"/*.stringsdata
-)
+for file in "$STRINGSDATA"/*.stringsdata; do
+  source="$(jq -r .source "$file")"
+  case "$source" in
+    "$ROOT_DIR"/Sources/OpenUsage/* | "$ROOT_DIR"/Sources/OpenUsageApp/*) [ -f "$source" ] && sources+=("$file") ;;
+  esac
+done
 
 target="$CATALOG"
 if [ "${1:-}" = "--check" ]; then

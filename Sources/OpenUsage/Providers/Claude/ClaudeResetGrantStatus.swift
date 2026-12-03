@@ -33,20 +33,20 @@ struct ClaudeResetGrantStatus: Hashable, Sendable, Codable {
             var names: [String] = []
             for window in clears {
                 switch window {
-                case "five_hour": names.append("session")
-                case "seven_day": names.append("weekly")
+                case "five_hour": names.append(String(localized: "session"))
+                case "seven_day": names.append(String(localized: "weekly"))
                 case "seven_day_overage_included": names.append("Fable")
                 default: return nil
                 }
             }
             guard let last = names.last else { return nil }
             var detail = names.count == 1
-                ? "Refills your \(last) limit now"
-                : "Refills your \(names.dropLast().joined(separator: ", ")) and \(last) limits now"
+                ? String(localized: "Refills your \(last) limit now")
+                : String(localized: "Refills your \(names.dropLast().joined(separator: String(localized: ", "))) and \(last) limits now")
             if givesBackWeekly, !clears.contains("seven_day") {
-                detail += " and gives back what Fable used of your weekly limit"
+                detail += String(localized: " and gives back what Fable used of your weekly limit")
             }
-            return detail + ". This can't be undone."
+            return detail + String(localized: ". This can't be undone.")
         }
     }
 

@@ -162,7 +162,7 @@ struct SettingsScreen: View {
             HStack {
                 Text("Alerts")
                 Spacer()
-                ForEach(["Priority", "Notify"], id: \.self) {
+                ForEach([String(localized: "Priority"), String(localized: "Notify")], id: \.self) {
                     Text($0)
                         .fontWeight(.regular)
                         .foregroundStyle(.secondary)
@@ -226,11 +226,11 @@ struct SettingsScreen: View {
             Text("Command Line")
         } footer: {
             if commandLineTool.status == .conflict {
-                SettingsNote("\(commandLineTool.destinationPath) already exists and wasn't installed by OpenUsage.")
+                SettingsNote(String(localized: "\(commandLineTool.destinationPath) already exists and wasn't installed by OpenUsage."))
             } else if let errorMessage = commandLineTool.errorMessage {
                 SettingsNote(errorMessage)
             } else if case .linkedToAnotherCopy = commandLineTool.status {
-                SettingsNote("\(commandLineTool.destinationPath) points at another copy of OpenUsage. Install points it at this one.")
+                SettingsNote(String(localized: "\(commandLineTool.destinationPath) points at another copy of OpenUsage. Install points it at this one."))
             }
         }
         Section {
@@ -244,13 +244,13 @@ struct SettingsScreen: View {
         }
     }
 
-    private func picker<Value: Hashable>(_ label: String, selection: Binding<Value>, options: [(Value, String)]) -> some View {
+    private func picker<Value: Hashable>(_ label: LocalizedStringKey, selection: Binding<Value>, options: [(Value, String)]) -> some View {
         Picker(label, selection: selection) {
             ForEach(options, id: \.0) { Text($0.1).tag($0.0) }
         }
     }
 
-    private func levelPicker(_ title: String, severity: WidgetData.MeterSeverity, selection: Binding<Int>, options: [Int]) -> some View {
+    private func levelPicker(_ title: LocalizedStringKey, severity: WidgetData.MeterSeverity, selection: Binding<Int>, options: [Int]) -> some View {
         Picker(selection: selection) {
             ForEach(options, id: \.self) { Text("\($0)% left").tag($0) }
         } label: {
@@ -268,7 +268,7 @@ struct SettingsScreen: View {
     /// One alert condition: its mark and title, a switch that lists it in Priority, and one that notifies about it.
     /// Warning and Critical always show in Priority, so a nil `priority` draws that switch on and dimmed.
     private func alertRow(
-        _ title: String, info: String, priority: Binding<Bool>?, notify: Binding<Bool>, @ViewBuilder mark: () -> some View
+        _ title: LocalizedStringResource, info: LocalizedStringResource, priority: Binding<Bool>?, notify: Binding<Bool>, @ViewBuilder mark: () -> some View
     ) -> some View {
         HStack {
             HStack(spacing: 8) {
@@ -276,10 +276,10 @@ struct SettingsScreen: View {
                 titled(title, info: info)
             }
             Spacer()
-            Toggle("\(title) in Priority", isOn: priority ?? .constant(true))
+            Toggle(String(localized: "\(String(localized: title)) in Priority"), isOn: priority ?? .constant(true))
                 .disabled(priority == nil)
                 .frame(width: Self.alertColumnWidth)
-            Toggle("Notify About \(title)", isOn: notify)
+            Toggle(String(localized: "Notify About \(String(localized: title))"), isOn: notify)
                 .frame(width: Self.alertColumnWidth)
                 .onChange(of: notify.wrappedValue) { _, enabled in
                     if enabled { checkNotificationPermission() }
@@ -290,13 +290,13 @@ struct SettingsScreen: View {
     }
 
     /// A row's title followed by an info icon that shows what the row does on hover.
-    private func titled(_ title: String, info: String) -> some View {
+    private func titled(_ title: LocalizedStringResource, info: LocalizedStringResource) -> some View {
         HStack(spacing: 4) {
             Text(title)
             Image(systemName: "info.circle")
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
-                .hoverTooltip(info)
+                .hoverTooltip(String(localized: info))
         }
     }
 
@@ -314,7 +314,7 @@ struct PriorityIconsPreview: View {
     private static let scale: CGFloat = 0.8
     private static let samples: [(kind: ProviderKind, badge: String?, label: String, value: String)] = [
         (.claude, "P", "Weekly", "38%"), (.claude, "A1", "Session", "26%"), (.codex, nil, "Weekly", "31%"),
-        (.cursor, nil, "Extra", "$310"), (.antigravity, nil, "Gemini", "12%"), (.grok, nil, "Weekly", "9%"),
+        (.cursor, nil, "Extra Usage", "$310"), (.antigravity, nil, "Gemini", "12%"), (.grok, nil, "Weekly", "9%"),
         (.copilot, nil, "Credits", "7%"),
     ]
 
@@ -324,8 +324,8 @@ struct PriorityIconsPreview: View {
             MenuBarContent.Item(
                 id: "sample.\(index)",
                 provider: Provider(id: "sample.\(index)", kind: sample.kind, badge: sample.badge),
-                label: sample.label,
-                shortLabel: sample.label,
+                label: sample.label.localized,
+                shortLabel: MenuBarContentBuilder.shortLabel(sample.label.localized),
                 value: sample.value
             )
         }

@@ -64,11 +64,11 @@ final class CommandLineToolInstaller {
         refreshStatus()
         guard status != .installed else { return }
         guard status != .conflict else {
-            errorMessage = "\(destinationPath) already exists and wasn't installed by OpenUsage."
+            errorMessage = String(localized: "\(destinationPath) already exists and wasn't installed by OpenUsage.")
             return
         }
         guard fileManager.isExecutableFile(atPath: sourcePath) else {
-            errorMessage = "The bundled terminal helper couldn't be found. Reinstall OpenUsage and try again."
+            errorMessage = String(localized: "The bundled terminal helper couldn't be found. Reinstall OpenUsage and try again.")
             return
         }
         var replacing: String?
@@ -148,7 +148,7 @@ final class CommandLineToolInstaller {
         let command = shellCommand(for: operation, source: sourcePath, destination: destinationPath)
         let source = "do shell script \(appleScriptStringLiteral(command)) with administrator privileges"
         guard let script = NSAppleScript(source: source) else {
-            return .failure("macOS couldn't prepare the authorization request.")
+            return .failure(String(localized: "macOS couldn't prepare the authorization request."))
         }
         var errorInfo: NSDictionary?
         script.executeAndReturnError(&errorInfo)
@@ -158,7 +158,7 @@ final class CommandLineToolInstaller {
         }
         return .failure(
             (errorInfo[NSAppleScript.errorMessage] as? String)
-                ?? "macOS rejected the authorization request."
+                ?? String(localized: "macOS rejected the authorization request.")
         )
     }
 

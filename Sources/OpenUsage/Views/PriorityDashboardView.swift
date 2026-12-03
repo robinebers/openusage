@@ -182,7 +182,7 @@ struct PriorityBoardList: View {
         }
     }
 
-    private func sectionLabel(_ title: String) -> some View {
+    private func sectionLabel(_ title: LocalizedStringKey) -> some View {
         Text(title)
             .font(.system(size: 11, weight: .semibold))
             .foregroundStyle(.secondary)
@@ -215,7 +215,7 @@ struct PriorityBoardList: View {
         HStack(spacing: 10) {
             PriorityGauge(fraction: data.fraction, severity: severity, icon: provider.icon, paceMark: data.paceMark(now: now))
             VStack(alignment: .leading, spacing: 1) {
-                Text(data.title)
+                Text(data.title.localized)
                     .font(.system(size: 13, weight: .medium))
                 Text(provider.accountName)
                     .accessibilityLabel(provider.fullName)
@@ -257,7 +257,7 @@ struct PriorityBoardList: View {
             ProviderIcon(id: item.provider.icon, side: 15, inset: 0.04)
                 .frame(width: 16)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(item.data.title)
+                Text(item.data.title.localized)
                     .font(.system(size: 13))
                 Text(item.provider.accountName)
                     .accessibilityLabel(item.provider.fullName)

@@ -24,17 +24,17 @@ enum Formatters {
                 to: calendar.startOfDay(for: date)
             ).day ?? 0
             let time = TimeFormatSetting.current.shortTime(date)
-            if dayDiff <= 0 { return "today at \(time)" }
-            if dayDiff == 1 { return "tomorrow at \(time)" }
+            if dayDiff <= 0 { return String(localized: "today at \(time)") }
+            if dayDiff == 1 { return String(localized: "tomorrow at \(time)") }
             return dateAndTime(date)
         }
     }
 
     static func dateAndTime(_ date: Date) -> String {
-        "\(monthDayLabel(date)) at \(TimeFormatSetting.current.shortTime(date))"
+        String(localized: "\(monthDayLabel(date)) at \(TimeFormatSetting.current.shortTime(date))")
     }
 
-    static let imminent = "soon"
+    static let imminent = String(localized: "soon")
 
     static func compactClock(_ date: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
         let days = calendar.dateComponents(
@@ -54,12 +54,13 @@ enum Formatters {
         let months = calendar.dateComponents([.year, .month], from: start, to: end)
         let monthsEnd = calendar.date(byAdding: months, to: start) ?? start
         let minutes = ProviderParse.int((end.timeIntervalSince(monthsEnd) / 60).rounded()) ?? .max
-        let parts = [
-            (months.year ?? 0, "y"), (months.month ?? 0, "mo"),
-            (minutes / (24 * 60), "d"), (minutes % (24 * 60) / 60, "h"), (minutes % 60, "m")
+        let parts: [(Int, (Int) -> String)] = [
+            (months.year ?? 0, { String(localized: "\($0)y") }), (months.month ?? 0, { String(localized: "\($0)mo") }),
+            (minutes / (24 * 60), { String(localized: "\($0)d") }), (minutes % (24 * 60) / 60, { String(localized: "\($0)h") }),
+            (minutes % 60, { String(localized: "\($0)m") })
         ]
         guard let first = parts.firstIndex(where: { $0.0 > 0 }) else { return nil }
         let shown = parts[first...].prefix(2).filter { $0.0 > 0 }
-        return shown.map { "\($0.0)\($0.1)" }.joined(separator: " ")
+        return shown.map { $0.1($0.0) }.joined(separator: " ")
     }
 }

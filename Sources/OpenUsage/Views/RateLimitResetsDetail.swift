@@ -228,10 +228,10 @@ struct RateLimitResetsDetail: View {
                 Button("Use") { beginConfirm(entry, item) }
                     .controlSize(.small)
                     .disabled(blocked)
-                    .hoverTooltip(blocked ? "Nothing to reset right now" : nil)
+                    .hoverTooltip(blocked ? String(localized: "Nothing to reset right now") : nil)
                     .transition(.opacity)
             } else {
-                Text(entry.countdown ?? "Expiring")
+                Text(entry.countdown ?? String(localized: "Expiring"))
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
@@ -247,7 +247,7 @@ struct RateLimitResetsDetail: View {
             Text("Use this reset?")
                 .font(.callout.weight(.medium))
                 .foregroundStyle(.primary)
-            Text(entry.item?.confirmDetail ?? "Immediately reset your usage limits. This can't be undone.")
+            Text(entry.item?.confirmDetail ?? String(localized: "Immediately reset your usage limits. This can't be undone."))
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

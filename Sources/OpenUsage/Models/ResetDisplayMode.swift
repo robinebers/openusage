@@ -6,8 +6,8 @@ enum ResetDisplayMode: String, Hashable, Sendable, CaseIterable {
 
     var label: String {
         switch self {
-        case .relative: return "Countdown"
-        case .absolute: return "Exact Time"
+        case .relative: return String(localized: "Countdown")
+        case .absolute: return String(localized: "Exact Time")
         }
     }
 

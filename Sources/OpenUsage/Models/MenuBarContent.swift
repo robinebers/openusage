@@ -17,8 +17,8 @@ struct MenuBarContent: Equatable {
 
     var accessibilityText: String {
         let shown = items.map { "\($0.provider.fullName) \($0.label) \($0.value)" }
-        let more = overflow > 0 ? ["\(overflow) more"] : []
-        let update = updateAvailable ? ["Update available"] : []
+        let more = overflow > 0 ? [String(localized: "\(overflow) more")] : []
+        let update = updateAvailable ? [String(localized: "Update available")] : []
         return (shown + more + update).joined(separator: "; ")
     }
 }
@@ -35,7 +35,7 @@ enum MenuBarContentBuilder {
             : board.runningOut.map { ($0.provider, $0.line) }
         let usedUp = alwaysShows ? board.usedUp.map { ($0.provider, $0.line) } : []
         let shown = (counted + usedUp).prefix(limit.count).map { provider, line in
-            let label = line.data.title
+            let label = line.data.title.localized
             return MenuBarContent.Item(
                 id: line.id,
                 provider: provider,

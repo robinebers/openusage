@@ -14,6 +14,12 @@ Alerts, and Advanced. Changes apply at once. Hover the ⓘ beside a setting to s
 - **Theme.** System, Light, or Dark.
 - **Time Format.** Auto (your macOS locale), 12-hour, or 24-hour.
 
+## Language
+
+OpenUsage follows your macOS language. English and Simplified Chinese are supported. To use another
+language for OpenUsage only, pick it in System Settings → General → Language & Region → Applications.
+Provider, model, plan, and organization names show as the provider reports them.
+
 ## Menu bar icons
 
 - **Max Items In Menu Bar.** App Icon Only, or Up to 1 through Up to 5 limits, closest to running out

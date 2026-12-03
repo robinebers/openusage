@@ -19,8 +19,9 @@ enum UsageMeasure: String, CaseIterable, Codable, CodingKeyRepresentable, Sendab
 
     /// The kinds of token a provider may split its total into, with their short names.
     static let tokenParts: [(measure: UsageMeasure, title: String)] = [
-        (.inputTokens, "Input"), (.cacheReadTokens, "Cache Read"), (.cacheWriteTokens, "Cache Write"),
-        (.outputTokens, "Output"), (.reasoningTokens, "Reasoning"),
+        (.inputTokens, String(localized: "Input")), (.cacheReadTokens, String(localized: "Cache Read")),
+        (.cacheWriteTokens, String(localized: "Cache Write")), (.outputTokens, String(localized: "Output")),
+        (.reasoningTokens, String(localized: "Reasoning")),
     ]
 
     func metricValue(_ number: Double) -> MetricValue {
@@ -165,9 +166,9 @@ enum ModelFigure: String, CaseIterable, Codable, CodingKeyRepresentable, Sendabl
 
     var label: String {
         switch self {
-        case .cost: "Cost"
-        case .tokens: "Tokens"
-        case .share: "Share"
+        case .cost: String(localized: "Cost")
+        case .tokens: String(localized: "Tokens")
+        case .share: String(localized: "Share")
         }
     }
 
@@ -259,9 +260,9 @@ struct UsageBreakdown: Codable, Hashable, Sendable {
         let date = end.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, timeZone: reportingTimeZone))
         switch window {
         case .today, .yesterday: return date
-        case .lastDays(let count), .priorDays(let count): return "\(count) Days Ending \(date)"
-        case .thisWeek: return "Week Through \(date)"
-        case .thisMonth: return "Month Through \(date)"
+        case .lastDays(let count), .priorDays(let count): return String(localized: "\(count) Days Ending \(date)")
+        case .thisWeek: return String(localized: "Week Through \(date)")
+        case .thisMonth: return String(localized: "Month Through \(date)")
         }
     }
 
@@ -279,7 +280,7 @@ struct UsageBreakdown: Codable, Hashable, Sendable {
             let values = rest.compactMap(number)
             return values.isEmpty ? nil : values.reduce(0, +)
         }
-        return ranked.prefix(Self.shownModels) + [Model(name: "Other", dollars: sum(\.dollars), tokens: sum(\.tokens), share: sum(\.share))]
+        return ranked.prefix(Self.shownModels) + [Model(name: String(localized: "Other"), dollars: sum(\.dollars), tokens: sum(\.tokens), share: sum(\.share))]
     }
 
     /// Every figure is zero, so there is nothing to show beyond a zero total. Unread days can still have

@@ -58,7 +58,7 @@ extension RateLimitResetsDetail {
         }
 
         var accessibilityLabel: String {
-            ["Reset \(number)", item?.kind.title, expiry, countdown.map { "expires in \($0)" } ?? "expiring"]
+            [String(localized: "Reset \(number)"), item?.kind.title, expiry, countdown.map { String(localized: "expires in \($0)") } ?? String(localized: "expiring")]
                 .compactMap { $0 }.joined(separator: ", ")
         }
     }

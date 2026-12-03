@@ -59,7 +59,7 @@ struct UnifiedLimitDetail: View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: DashboardGrid.columnGap) {
-                    Text(line.data.title)
+                    Text(line.data.title.localized)
                         .font(.system(size: 13, weight: .semibold))
                     Spacer(minLength: 0)
                     Text(line.members.count == 1 ? "1 Account" : "\(line.members.count) Accounts")

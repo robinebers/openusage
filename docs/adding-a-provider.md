@@ -36,6 +36,9 @@ Then wire up the runtime:
 - Add a `refresh<Name>` function and its case in `AccountProviderRuntime.swift`, and add the kind
   to the `nil` case of `resetClaimService`.
 - Put any token refresh in an extension in the provider folder.
+- Metric titles and value words stay English in code and translate when shown. Add each new one to
+  `Localizable.xcstrings` as a manual string with its Simplified Chinese, and run
+  `script/sync_strings.sh` after adding any user-facing text.
 
 ## 4. Defaults
 

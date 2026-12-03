@@ -63,6 +63,7 @@ files, or logs. See [Accounts](docs/accounts.md). Coming from 0.7.x? See
 - **Priority limits.** Choose how much left turns a limit orange or red, see limits you're burning
   through too fast while they still have plenty left, and see limits about to reset mostly unused.
 - **Global shortcut.** Toggle the panel from anywhere.
+- **Languages.** Follows your macOS language; English and Simplified Chinese are supported.
 - **[Command line](docs/cli.md).** Your usage as JSON, for scripts and agents.
 - **[Automatic updates](docs/updates.md).** Signed, notarized updates, with an optional beta channel.
 - **[Proxy support](docs/proxy.md).** Route provider requests through a SOCKS5, HTTP, or HTTPS proxy.
