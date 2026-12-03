@@ -73,13 +73,17 @@ final class CommandLineToolInstaller {
         }
         var replacing: String?
         if case .linkedToAnotherCopy(let target) = status { replacing = target }
-        handle(performPrivileged(.install(replacing: replacing), sourcePath, destinationPath), action: "install")
+        handle(performPrivileged(.install(replacing: replacing), sourcePath, destinationPath), action: "install") {
+            String(localized: "Couldn't install the terminal helper: \($0)")
+        }
     }
 
     func uninstall() {
         refreshStatus()
         guard status == .installed else { return }
-        handle(performPrivileged(.uninstall, sourcePath, destinationPath), action: "remove")
+        handle(performPrivileged(.uninstall, sourcePath, destinationPath), action: "remove") {
+            String(localized: "Couldn't remove the terminal helper: \($0)")
+        }
     }
 
     /// Every OpenUsage installer, main's included, links the command to `<OpenUsage….app>/Contents/Helpers/openusage`.
@@ -90,14 +94,14 @@ final class CommandLineToolInstaller {
         return bundle.hasPrefix("OpenUsage") && bundle.hasSuffix(".app")
     }
 
-    private func handle(_ result: OperationResult, action: String) {
+    private func handle(_ result: OperationResult, action: String, failure: (String) -> String) {
         switch result {
         case .success:
             errorMessage = nil
         case .cancelled:
             break
         case .failure(let message):
-            errorMessage = "Couldn't \(action) the terminal helper: \(message)"
+            errorMessage = failure(message)
             AppLog.error(.config, "Terminal helper \(action) failed: \(message)")
         }
         refreshStatus()

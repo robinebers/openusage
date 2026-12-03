@@ -116,45 +116,6 @@ struct CodexLogin: ProviderLogin {
     }
 }
 
-struct AntigravityLogin: ProviderLogin {
-    /// Google OAuth "installed application" client credentials, the pair the Antigravity app ships with.
-    /// Google does not treat an installed-app client's "secret" as confidential (it is in every copy of
-    /// the client), and the refresh-token grant requires it, so committing it is an accepted trade-off.
-    static let clientID = "1071006060591-tmhssin2h21lcre235vtolojh4g403ep.apps.googleusercontent.com"
-    static let clientSecret = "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"
-    static let tokenURL = URL(string: "https://oauth2.googleapis.com/token")!
-    /// Cloud Code (`loadCodeAssist`, `retrieveUserQuotaSummary`) is a Google Cloud API and takes
-    /// `cloud-platform`; `userinfo.email` names the account. The Antigravity app also asks for
-    /// `userinfo.profile`, `cclog`, and `experimentsandconfigs`, which the quota reads never use.
-    static let scopes = "https://www.googleapis.com/auth/cloud-platform https://www.googleapis.com/auth/userinfo.email"
-    var http: any HTTPClient = URLSessionHTTPClient()
-
-    func login(prompt: @Sendable (LoginPrompt) async -> Void, pastedCode: AsyncStream<String>) async throws -> (label: String, credential: AccountCredential) {
-        let pkce = PKCE.generate()
-        let state = UUID().uuidString
-        let server = try await LoopbackCallbackServer.start(state: state, port: 51121, path: "/oauth-callback")
-        let code = try await authorizeInBrowser(
-            URL(string: "https://accounts.google.com/o/oauth2/v2/auth")!,
-            clientID: Self.clientID, scopes: Self.scopes, state: state, pkce: pkce, server: server,
-            extraQuery: [URLQueryItem(name: "access_type", value: "offline"), URLQueryItem(name: "prompt", value: "consent")],
-            prompt: prompt, pastedCode: pastedCode
-        )
-        let response = try await LoginHTTP.postForm(Self.tokenURL, fields: [
-            "client_id": Self.clientID,
-            "client_secret": Self.clientSecret,
-            "code": code,
-            "grant_type": "authorization_code",
-            "redirect_uri": server.redirectURI,
-            "code_verifier": pkce.verifier
-        ], using: http)
-        let token = try LoginHTTP.decode(OAuthTokenResponse.self, from: response)
-        let userInfoURL = URL(string: "https://www.googleapis.com/oauth2/v1/userinfo?alt=json")!
-        let userInfo = try await LoginHTTP.get(userInfoURL, bearerToken: token.accessToken, using: http)
-        let user = try? LoginHTTP.decode(GoogleUserInfo.self, from: userInfo)
-        return (user?.email ?? "Google Account", .oauth(token.tokens(extras: (user?.id ?? user?.email).map { [OAuthTokens.identityKey: $0] } ?? [:])))
-    }
-}
-
 private struct ClaudeProfileResponse: Decodable {
     struct Account: Decodable { let email: String?; let uuid: String }
     struct Organization: Decodable { let uuid: String? }
@@ -162,8 +123,6 @@ private struct ClaudeProfileResponse: Decodable {
     let organization: Organization?
     let email: String?
 }
-
-private struct GoogleUserInfo: Decodable { let id: String?; let email: String? }
 
 private struct CodexDeviceStart: Decodable {
     let deviceAuthID: String

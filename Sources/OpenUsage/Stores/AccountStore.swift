@@ -167,9 +167,12 @@ final class AccountStore {
         try hubKeys.save(HubKey(key: key, url: hub.url), for: hubID)
     }
 
-    /// Removes a hub together with every account mirrored from it and its management key.
+    /// Removes a hub together with every account mirrored from it, including those this build cannot
+    /// read, and its management key.
     func removeHub(_ hubID: UUID) {
-        let mirrored = Set(accounts(onHub: hubID).map(\.id))
+        let isOnHub = { (entry: Any) in ((entry as? [String: Any])?["hub"] as? [String: Any])?["hubID"] as? String == hubID.uuidString }
+        let hidden = unreadableEntries.filter(isOnHub).compactMap { (($0 as? [String: Any])?["id"] as? String).flatMap(UUID.init) }
+        let mirrored = Set(accounts(onHub: hubID).map(\.id) + hidden)
         do {
             for id in mirrored { try credentialVault.delete(id) }
             try hubKeys.delete(hubID)
@@ -178,6 +181,7 @@ final class AccountStore {
             return AppLog.error(LogTag.auth("cliproxy"), "could not remove a hub's credentials: \(error.localizedDescription)")
         }
         accounts.removeAll { mirrored.contains($0.id) }
+        unreadableEntries.removeAll(where: isOnHub)
         hubs.removeAll { $0.id == hubID }
         persistHubs()
         persist()

@@ -24,8 +24,6 @@ struct WidgetData: Hashable {
     var showsPaceMarks = true
 
     enum SessionStartSignal: Hashable {
-        /// Antigravity supplies reset dates for untouched windows. Only exact zero usage marks them fresh.
-        case zeroUsage
         /// A missing reset date is the fresh signal: by the time a row carries one, a reset instant
         /// means the window started. Claude's five-hour block is created by the first message, so it
         /// simply reports no `resets_at` until then; OpenCode does report a placeholder for an untouched
@@ -215,9 +213,6 @@ extension WidgetData {
     func isFreshSessionWindow(now: Date = Date()) -> Bool {
         guard let signal = sessionStartSignal, hasData, limit != nil, used <= 0 else { return false }
         switch signal {
-        case .zeroUsage:
-            guard let resetsAt else { return false }
-            return now < resetsAt
         case .missingResetDate:
             return resetsAt == nil
         }

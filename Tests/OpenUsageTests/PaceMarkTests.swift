@@ -65,7 +65,8 @@ final class PaceMarkTests: XCTestCase {
         XCTAssertNil(noReset.paceMark(now: now))
 
         var fresh = limit(used: 0)
-        fresh.sessionStartSignal = .zeroUsage
+        fresh.sessionStartSignal = .missingResetDate
+        fresh.resetsAt = nil
         XCTAssertNil(fresh.paceMark(now: now), "a session that hasn't started")
     }
 

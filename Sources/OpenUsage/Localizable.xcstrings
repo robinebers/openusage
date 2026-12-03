@@ -66,7 +66,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenUsage 尚不支持的%@"
+            "value" : "OpenUsage 尚不支持的 %@"
           }
         }
       }
@@ -146,7 +146,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在优先中显示%@"
+            "value" : "在“优先”中显示“%@”"
           }
         }
       }
@@ -266,7 +266,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld天"
+            "value" : "%lld 天"
           }
         }
       }
@@ -276,7 +276,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld小时"
+            "value" : "%lld 小时"
           }
         }
       }
@@ -286,7 +286,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld分"
+            "value" : "%lld 分"
           }
         }
       }
@@ -296,7 +296,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld个月"
+            "value" : "%lld 个月"
           }
         }
       }
@@ -306,7 +306,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld年"
+            "value" : "%lld 年"
           }
         }
       }
@@ -539,26 +539,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Amp 设备登录被拒绝。"
-          }
-        }
-      }
-    },
-    "Antigravity couldn't find a project with quota access for this account. Try again shortly." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Antigravity 找不到此账户可访问配额的项目。请稍后重试。"
-          }
-        }
-      }
-    },
-    "Antigravity usage is temporarily unavailable. Try again shortly." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Antigravity 用量暂时不可用。请稍后重试。"
           }
         }
       }
@@ -811,7 +791,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Claude 要求先使用你的%@。未消耗任何重置。"
+            "value" : "Claude 要求先使用你的 %@。未消耗任何重置。"
           }
         }
       }
@@ -922,7 +902,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "拷贝 %@ 截图"
+            "value" : "复制 %@ 截图"
           }
         }
       }
@@ -932,7 +912,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "拷贝%@用量"
+            "value" : "复制 %@ 用量"
           }
         }
       }
@@ -962,7 +942,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "拷贝优先截图"
+            "value" : "复制优先截图"
           }
         }
       }
@@ -993,6 +973,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法连接。请检查网络连接后重试。"
+          }
+        }
+      }
+    },
+    "Couldn't install the terminal helper: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法安装终端助手：%@"
+          }
+        }
+      }
+    },
+    "Couldn't remove the terminal helper: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法移除终端助手：%@"
           }
         }
       }
@@ -1291,12 +1291,12 @@
         }
       }
     },
-    "Enter your CLIProxyAPI server’s address and management key. Its Claude, ChatGPT, Antigravity, Devin, and Grok logins appear as accounts. The key is stored in your Keychain." : {
+    "Enter your CLIProxyAPI server’s address and management key. Its Claude, ChatGPT, Devin, and Grok logins appear as accounts. The key is stored in your Keychain." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "输入 CLIProxyAPI 服务器的地址和管理密钥。其中的 Claude、ChatGPT、Antigravity、Devin 和 Grok 登录会显示为账户。密钥存储在你的钥匙串中。"
+            "value" : "输入 CLIProxyAPI 服务器的地址和管理密钥。其中的 Claude、ChatGPT、Devin 和 Grok 登录会显示为账户。密钥存储在你的钥匙串中。"
           }
         }
       }
@@ -1483,16 +1483,6 @@
         }
       }
     },
-    "Google reports no Antigravity quota subscription for this project." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Google 报告此项目没有 Antigravity 配额订阅。"
-          }
-        }
-      }
-    },
     "Grok team accounts have no personal quota." : {
       "localizations" : {
         "zh-Hans" : {
@@ -1608,7 +1598,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "它的%@和管理密钥将从这台 Mac 上删除。Hub 上不会有任何更改。"
+            "value" : "它的 %@ 和管理密钥将从这台 Mac 上删除。Hub 上不会有任何更改。"
           }
         }
       }
@@ -1650,7 +1640,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@前更新"
+            "value" : "%@ 前更新"
           }
         }
       }
@@ -1882,7 +1872,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "新%@"
+            "value" : "新 %@"
           }
         }
       }
@@ -2012,7 +2002,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenUsage 的通知已在%@中关闭。"
+            "value" : "OpenUsage 的通知已在“%@”中关闭。"
           }
         }
       }
@@ -2032,7 +2022,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "通知%@"
+            "value" : "通知“%@”"
           }
         }
       }
@@ -2286,7 +2276,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@后用完"
+            "value" : "%@ 后用完"
           }
         }
       }
@@ -2336,7 +2326,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "粘贴%@"
+            "value" : "粘贴 %@"
           }
         }
       }
@@ -2366,7 +2356,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "置顶%@"
+            "value" : "置顶 %@"
           }
         }
       }
@@ -2457,7 +2447,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "立即补满%1$@和%2$@限额"
+            "value" : "立即补满 %1$@ 和 %2$@ 限额"
           }
         }
       }
@@ -2467,7 +2457,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "立即补满%@限额"
+            "value" : "立即补满 %@ 限额"
           }
         }
       }
@@ -2577,7 +2567,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "移除 Hub 和%@"
+            "value" : "移除 Hub 和 %@"
           }
         }
       }
@@ -2627,7 +2617,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "替换%@…"
+            "value" : "替换 %@…"
           }
         }
       }
@@ -2718,7 +2708,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "目前无法使用重置。请在 %@后重试。"
+            "value" : "目前无法使用重置。请在 %@ 后重试。"
           }
         }
       }
@@ -2738,7 +2728,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@后重置"
+            "value" : "%@ 后重置"
           }
         }
       }
@@ -3123,7 +3113,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "位于 %1$@ 的 CLIProxyAPI 中心无法连接%2$@。"
+            "value" : "位于 %1$@ 的 CLIProxyAPI 中心无法连接 %2$@。"
           }
         }
       }
@@ -3587,7 +3577,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "取消置顶%@"
+            "value" : "取消置顶 %@"
           }
         }
       }
@@ -3974,7 +3964,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@后过期"
+            "value" : "%@ 后过期"
           }
         }
       }

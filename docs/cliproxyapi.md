@@ -1,7 +1,7 @@
 # CLIProxyAPI hubs
 
 [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI) is a server that keeps sign-ins for
-several people or machines. Connect a hub, and its Claude, ChatGPT, Antigravity, Devin, and Grok
+several people or machines. Connect a hub, and its Claude, ChatGPT, Devin, and Grok
 logins show in OpenUsage as ordinary accounts.
 
 - The hub owns the list of logins. OpenUsage mirrors it.
@@ -51,7 +51,8 @@ hub is gone right away.
   pins.
 
 Logins for unsupported providers don't show. That includes Cursor, because the hub holds a Cursor
-API key and Cursor's usage reads need OpenUsage's own sign-in.
+API key and Cursor's usage reads need OpenUsage's own sign-in, and Antigravity, which OpenUsage no
+longer supports.
 
 ## The hub in Accounts
 

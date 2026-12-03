@@ -48,7 +48,6 @@ extension LayoutV1Keys {
         .claude: ["session", "weekly", "fable", "sonnet", "extra", "rateLimitResets", "trend", "today", "yesterday", "last30"],
         .codex: ["session", "weekly", "spark", "sparkWeekly", "credits", "rateLimitResets", "trend", "today", "yesterday", "last30"],
         .cursor: ["usage", "auto", "api", "grokBot", "onDemand", "requests", "credits", "trend", "today", "yesterday", "last30"],
-        .antigravity: ["geminiPro", "geminiWeekly", "argonWeekly", "claude", "claudeWeekly", "trend", "today", "yesterday", "last30"],
         .copilot: ["premium", "extra", "orgCredits", "orgSpend", "chat", "completions"],
         .devin: ["daily", "weekly", "extra"],
         .grok: ["weekly", "payAsYouGo", "trend", "today", "yesterday", "last30"],

@@ -11,7 +11,7 @@ struct HubConnectStep: View {
             provider: nil,
             icon: CLIProxyHub.markID,
             title: String(localized: "Connect CLIProxyAPI"),
-            message: String(localized: "Enter your CLIProxyAPI server’s address and management key. Its Claude, ChatGPT, Antigravity, Devin, and Grok logins appear as accounts. The key is stored in your Keychain.")
+            message: String(localized: "Enter your CLIProxyAPI server’s address and management key. Its Claude, ChatGPT, Devin, and Grok logins appear as accounts. The key is stored in your Keychain.")
         )
         Form {
             Section {
