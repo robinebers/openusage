@@ -35,7 +35,7 @@ struct HubConnectStep: View {
         .disabled(flow.isWorking)
         SheetButtons(
             secondary: SheetAction(title: String(localized: "Cancel"), shortcut: .cancelAction, action: cancel),
-            primary: SheetAction(title: flow.isWorking ? "Connecting…" : "Connect", isDisabled: !flow.canConnectHub) { flow.connect() }
+            primary: SheetAction(title: flow.isWorking ? String(localized: "Connecting…") : String(localized: "Connect"), isDisabled: !flow.canConnectHub) { flow.connect() }
         )
         .padding(.bottom, 20)
     }
