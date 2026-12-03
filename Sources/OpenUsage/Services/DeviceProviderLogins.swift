@@ -71,7 +71,7 @@ struct GrokLogin: ProviderLogin {
             tokenURL: Self.tokenURL,
             clientID: Self.clientID,
             scopes: Self.scopes,
-            deniedMessage: "xAI device sign-in failed.",
+            deniedMessage: String(localized: "xAI device sign-in failed."),
             http: http,
             prompt: prompt
         )
@@ -323,9 +323,9 @@ private func deviceAuthorization(
         return switch ProviderParse.jsonObject(response.body)?["error"] as? String {
         case "authorization_pending": .pending
         case "slow_down": .slowDown
-        case "expired_token": .failed("\(provider) device sign-in expired.")
+        case "expired_token": .failed(String(localized: "\(provider) device sign-in expired."))
         case "access_denied": .failed(deniedMessage)
-        default: .failed("\(provider) device sign-in failed.")
+        default: .failed(String(localized: "\(provider) device sign-in failed."))
         }
     }
 }

@@ -22,7 +22,7 @@ struct Provider: Identifiable, Hashable {
 
     var accountName: String {
         guard let accountLabel, !accountLabel.isEmpty else { return displayName }
-        return accountLabel
+        return kind.accountName(accountLabel)
     }
 
     var fullName: String {
@@ -33,7 +33,7 @@ struct Provider: Identifiable, Hashable {
     var labelBesideName: String? {
         guard let accountLabel, !accountLabel.isEmpty,
               accountLabel.caseInsensitiveCompare(displayName) != .orderedSame else { return nil }
-        return accountLabel
+        return kind.accountName(accountLabel)
     }
 }
 

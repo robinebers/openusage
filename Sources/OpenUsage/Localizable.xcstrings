@@ -61,16 +61,6 @@
         }
       }
     },
-    "%@ OpenUsage doesn’t support yet" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OpenUsage 尚不支持的 %@"
-          }
-        }
-      }
-    },
     "%@ Replace it on the account's page." : {
       "localizations" : {
         "zh-Hans" : {
@@ -117,6 +107,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "上限 %@"
+          }
+        }
+      }
+    },
+    "%@ device sign-in expired." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 设备登录已过期。"
+          }
+        }
+      }
+    },
+    "%@ device sign-in failed." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 设备登录失败。"
           }
         }
       }
@@ -670,7 +680,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此版本的 OpenUsage 已关闭 CLIProxyAPI 中心。"
+            "value" : "此版本的 OpenUsage 已关闭 CLIProxyAPI Hub。"
           }
         }
       }
@@ -710,7 +720,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法连接位于 %@ 的 CLIProxyAPI 中心。"
+            "value" : "无法连接位于 %@ 的 CLIProxyAPI Hub。"
           }
         }
       }
@@ -792,6 +802,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Claude 要求先使用你的 %@。未消耗任何重置。"
+          }
+        }
+      }
+    },
+    "Code" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "代码"
           }
         }
       }
@@ -1276,7 +1296,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "输入中心的地址，例如 https://hub.example.com 或 http://192.168.1.20:8317。"
+            "value" : "输入 Hub 的地址，例如 https://hub.example.com 或 http://192.168.1.20:8317。"
           }
         }
       }
@@ -1286,7 +1306,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "输入中心的管理密钥。"
+            "value" : "输入 Hub 的管理密钥。"
           }
         }
       }
@@ -1593,12 +1613,12 @@
         }
       }
     },
-    "Its %@ and its management key are deleted from this Mac. Nothing changes on the hub." : {
+    "Its ^[%lld account](inflect: true) and its management key are deleted from this Mac. Nothing changes on the hub." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "它的 %@ 和管理密钥将从这台 Mac 上删除。Hub 上不会有任何更改。"
+            "value" : "其 %lld 个账户和管理密钥将从这台 Mac 上删除，Hub 上不会有任何变化。"
           }
         }
       }
@@ -2027,6 +2047,16 @@
         }
       }
     },
+    "Only GET is supported." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅支持 GET 请求。"
+          }
+        }
+      }
+    },
     "Only needed for GitHub Enterprise on GHE.com." : {
       "localizations" : {
         "zh-Hans" : {
@@ -2152,7 +2182,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenUsage 无法将此中心的登录保存到钥匙串。打开账户时会重试。"
+            "value" : "OpenUsage 无法将此 Hub 的登录保存到钥匙串。打开账户时会重试。"
           }
         }
       }
@@ -2321,12 +2351,12 @@
         }
       }
     },
-    "Paste %@" : {
+    "Paste code" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "粘贴 %@"
+            "value" : "粘贴代码"
           }
         }
       }
@@ -2562,12 +2592,12 @@
         }
       }
     },
-    "Remove Hub and %@" : {
+    "Remove Hub and ^[%lld Account](inflect: true)" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "移除 Hub 和 %@"
+            "value" : "移除 Hub 和 %lld 个账户"
           }
         }
       }
@@ -2944,12 +2974,62 @@
         }
       }
     },
+    "Sign-in callback not found." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未找到登录回调。"
+          }
+        }
+      }
+    },
     "Sign-in complete. You may close this page." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "登录完成。你可以关闭此页面。"
+          }
+        }
+      }
+    },
+    "Sign-in failed with HTTP %lld." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录失败（HTTP %lld）。"
+          }
+        }
+      }
+    },
+    "Sign-in failed." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录失败。"
+          }
+        }
+      }
+    },
+    "Sign-in state did not match." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录状态不匹配。"
+          }
+        }
+      }
+    },
+    "Sign-in was cancelled." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录已取消。"
           }
         }
       }
@@ -3093,7 +3173,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "位于 %1$@ 的 CLIProxyAPI 中心返回了错误（HTTP %2$lld）。"
+            "value" : "位于 %1$@ 的 CLIProxyAPI Hub 返回了错误（HTTP %2$lld）。"
           }
         }
       }
@@ -3103,7 +3183,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "位于 %@ 的 CLIProxyAPI 中心因密钥错误次数过多已阻止此 Mac。请等待 30 分钟，然后在账户中替换管理密钥。"
+            "value" : "位于 %@ 的 CLIProxyAPI Hub 因密钥错误次数过多已阻止此 Mac。请等待 30 分钟，然后在账户中替换管理密钥。"
           }
         }
       }
@@ -3113,7 +3193,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "位于 %1$@ 的 CLIProxyAPI 中心无法连接 %2$@。"
+            "value" : "位于 %1$@ 的 CLIProxyAPI Hub 无法连接 %2$@。"
           }
         }
       }
@@ -3123,7 +3203,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "位于 %@ 的 CLIProxyAPI 中心已关闭管理 API。请在其配置中设置管理密钥。"
+            "value" : "位于 %@ 的 CLIProxyAPI Hub 已关闭管理 API。请在其配置中设置管理密钥。"
           }
         }
       }
@@ -3133,7 +3213,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "位于 %@ 的 CLIProxyAPI 中心没有此登录的有效凭据。请在中心上重新登录。"
+            "value" : "位于 %@ 的 CLIProxyAPI Hub 没有此登录的有效凭据。请在 Hub 上重新登录。"
           }
         }
       }
@@ -3143,7 +3223,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "位于 %@ 的 CLIProxyAPI 中心与保存管理密钥时的地址不符。请移除该中心后重新连接。"
+            "value" : "位于 %@ 的 CLIProxyAPI Hub 与保存管理密钥时的地址不符。请移除该 Hub 后重新连接。"
           }
         }
       }
@@ -3153,7 +3233,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "位于 %@ 的 CLIProxyAPI 中心仅允许从本机管理。请在其配置中开启 allow-remote。"
+            "value" : "位于 %@ 的 CLIProxyAPI Hub 仅允许从本机管理。请在其配置中开启 allow-remote。"
           }
         }
       }
@@ -3163,7 +3243,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "位于 %@ 的 CLIProxyAPI 中心拒绝了管理密钥。请在账户中替换。"
+            "value" : "位于 %@ 的 CLIProxyAPI Hub 拒绝了管理密钥。请在账户中替换。"
           }
         }
       }
@@ -3173,7 +3253,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "位于 %@ 的 CLIProxyAPI 中心发送的登录列表 OpenUsage 无法读取。"
+            "value" : "位于 %@ 的 CLIProxyAPI Hub 发送的登录列表 OpenUsage 无法读取。"
           }
         }
       }
@@ -3223,7 +3303,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "位于 %@ 的中心已连接。"
+            "value" : "位于 %@ 的 Hub 已连接。"
           }
         }
       }
@@ -3233,7 +3313,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法移除此中心。"
+            "value" : "无法移除此 Hub。"
           }
         }
       }
@@ -3253,7 +3333,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "缺少位于 %@ 的 CLIProxyAPI 中心的管理密钥。请在账户中替换。"
+            "value" : "缺少位于 %@ 的 CLIProxyAPI Hub 的管理密钥。请在账户中替换。"
           }
         }
       }
@@ -3395,7 +3475,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此中心未使用 https。请尝试 %@。"
+            "value" : "此 Hub 未使用 https。请尝试 %@。"
           }
         }
       }
@@ -3405,7 +3485,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此登录已不在位于 %@ 的 CLIProxyAPI 中心上。"
+            "value" : "此登录已不在位于 %@ 的 CLIProxyAPI Hub 上。"
           }
         }
       }
@@ -3668,7 +3748,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请为 %@ 使用 https。OpenUsage 仅对本机、局域网或 Tailscale 上的中心使用 http。"
+            "value" : "请为 %@ 使用 https。OpenUsage 仅对本机、局域网或 Tailscale 上的 Hub 使用 http。"
           }
         }
       }
@@ -3906,6 +3986,26 @@
         }
       }
     },
+    "^[%lld account](inflect: true)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个账户"
+          }
+        }
+      }
+    },
+    "^[%lld login](inflect: true) OpenUsage doesn’t support yet" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个 OpenUsage 尚不支持的登录"
+          }
+        }
+      }
+    },
     "a reset expires within 48 hours" : {
       "localizations" : {
         "zh-Hans" : {
@@ -4047,7 +4147,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "macOS 阻止了 OpenUsage 访问位于 %@ 的 CLIProxyAPI 中心。请在“系统设置”→“隐私与安全性”→“本地网络”中允许 OpenUsage。"
+            "value" : "macOS 阻止了 OpenUsage 访问位于 %@ 的 CLIProxyAPI Hub。请在“系统设置”→“隐私与安全性”→“本地网络”中允许 OpenUsage。"
           }
         }
       }
@@ -4205,6 +4305,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "每周"
+          }
+        }
+      }
+    },
+    "xAI device sign-in failed." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "xAI 设备登录失败。"
           }
         }
       }

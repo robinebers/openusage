@@ -84,7 +84,7 @@ final class LoopbackCallbackServer: @unchecked Sendable {
             } else if error == nil, !isComplete, buffered.count < Self.headerLimit {
                 self.receive(connection, buffered: buffered)
             } else {
-                self.reply(connection, status: 400, body: "Sign-in failed.", result: .failure(LoginError.invalidCallback))
+                self.reply(connection, status: 400, body: String(localized: "Sign-in failed."), result: .failure(LoginError.invalidCallback))
             }
         }
     }
@@ -96,21 +96,21 @@ final class LoopbackCallbackServer: @unchecked Sendable {
         guard let line = request.components(separatedBy: "\r\n").first,
               let target = line.split(separator: " ").dropFirst().first,
               line.hasPrefix("GET ") else {
-            reply(connection, status: 405, body: "Only GET is supported.")
+            reply(connection, status: 405, body: String(localized: "Only GET is supported."))
             return
         }
         guard let url = URL(string: "http://localhost\(target)"), url.path == path else {
-            reply(connection, status: 404, body: "Sign-in callback not found.")
+            reply(connection, status: 404, body: String(localized: "Sign-in callback not found."))
             return
         }
         let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         let value = { (name: String) in query.first { $0.name == name }?.value }
         guard value("state") == state else {
-            reply(connection, status: 400, body: "Sign-in state did not match.")
+            reply(connection, status: 400, body: String(localized: "Sign-in state did not match."))
             return
         }
         if let error = value("error") {
-            reply(connection, status: 400, body: "Sign-in failed.", result: .failure(LoginError.authorizationFailed(error)))
+            reply(connection, status: 400, body: String(localized: "Sign-in failed."), result: .failure(LoginError.authorizationFailed(error)))
             return
         }
         guard let code = value("code"), !code.isEmpty else {

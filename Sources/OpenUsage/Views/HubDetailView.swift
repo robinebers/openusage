@@ -33,7 +33,7 @@ struct HubDetailView: View {
                             .cardSurface()
                         }
                         if unsupported > 0 {
-                            Text("\(CLIProxyHub.count(unsupported, "login")) OpenUsage doesn’t support yet")
+                            Text("^[\(unsupported) login](inflect: true) OpenUsage doesn’t support yet")
                                 .font(.callout)
                                 .foregroundStyle(.secondary)
                                 .padding(.horizontal, 12)
@@ -70,9 +70,9 @@ struct HubDetailView: View {
             isPresented: $isConfirmingRemoval,
             titleVisibility: .visible
         ) {
-            Button("Remove Hub and \(CLIProxyHub.count(accountCount, "Account"))", role: .destructive) { removeHub() }
+            Button("Remove Hub and ^[\(accountCount) Account](inflect: true)", role: .destructive) { removeHub() }
         } message: {
-            Text("Its \(CLIProxyHub.count(accountCount, "account")) and its management key are deleted from this Mac. Nothing changes on the hub.")
+            Text("Its ^[\(accountCount) account](inflect: true) and its management key are deleted from this Mac. Nothing changes on the hub.")
         }
     }
 

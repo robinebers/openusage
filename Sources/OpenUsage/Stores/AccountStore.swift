@@ -55,7 +55,7 @@ final class AccountStore {
     /// own becomes the provider's default account name.
     static func name(_ label: String, for kind: ProviderKind) -> String {
         let name = label.trimmingCharacters(in: .whitespacesAndNewlines)
-        return name.isEmpty || name.caseInsensitiveCompare(kind.displayName) == .orderedSame ? String(localized: "\(kind.displayName) Account") : name
+        return name.isEmpty || name.caseInsensitiveCompare(kind.displayName) == .orderedSame ? kind.defaultAccountName : name
     }
 
     static func load(from defaults: UserDefaults) -> (accounts: [Account], unreadableEntries: [Any]) {

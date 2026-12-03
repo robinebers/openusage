@@ -153,8 +153,8 @@ private struct BrowserSignInStep: View {
                 DeviceCodeBox(code: userCode)
                     .padding(.horizontal, 20)
             }
-            if flow.errorMessage == nil, let pasteField {
-                pastedCodeForm(pasteField)
+            if flow.errorMessage == nil, case .browser(_, acceptsPastedCode: true) = flow.prompt {
+                pastedCodeForm
             }
             SheetButtons(secondary: secondaryAction, primary: primaryAction)
             status
@@ -174,13 +174,6 @@ private struct BrowserSignInStep: View {
                 ?? String(localized: "Open the verification page in your browser and enter this code.")
         case .browser: String(localized: "Continue in your browser. This sheet closes when you’re signed in.")
         case nil: enterpriseDomain.map { String(localized: "Signing in at \($0).") } ?? String(localized: "Continue in your browser. This sheet closes when you’re signed in.")
-        }
-    }
-
-    private var pasteField: (name: String, footer: String?)? {
-        switch flow.prompt {
-        case .browser(_, acceptsPastedCode: true): ("Code", String(localized: "Paste the code here if your browser shows one."))
-        case .browser, .deviceCode, nil: nil
         }
     }
 
@@ -206,18 +199,16 @@ private struct BrowserSignInStep: View {
         return flow.isCodeSubmitted ? String(localized: "Signing in…") : String(localized: "Waiting for your browser…")
     }
 
-    private func pastedCodeForm(_ field: (name: String, footer: String?)) -> some View {
+    private var pastedCodeForm: some View {
         Form {
             Section {
-                TextField(field.name, text: $flow.pastedCode, prompt: Text("Paste \(field.name.lowercased())"))
+                TextField("Code", text: $flow.pastedCode, prompt: Text("Paste code"))
                     .onSubmit { flow.submitCode() }
                     .disabled(flow.isCodeSubmitted)
             } footer: {
-                if let footer = field.footer {
-                    Text(footer)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
+                Text("Paste the code here if your browser shows one.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
         }
         .inlineGroupedForm()

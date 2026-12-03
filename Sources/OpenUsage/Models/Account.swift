@@ -38,6 +38,13 @@ enum ProviderKind: String, Codable, CaseIterable, Sendable {
         }
     }
 
+    /// Stored in English; `accountName(_:)` shows it in the app's language.
+    var defaultAccountName: String { "\(displayName) Account" }
+
+    func accountName(_ label: String) -> String {
+        label == defaultAccountName ? String(localized: "\(displayName) Account") : label
+    }
+
     var links: [ProviderLink] {
         switch self {
         case .claude: [.init(label: "Status Page", url: URL(string: "https://status.claude.com/")!),
