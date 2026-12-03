@@ -82,4 +82,41 @@ final class AccountStoreTests: XCTestCase {
         XCTAssertEqual(try storedList().count, 2, "the renamed account and the kept entry")
         XCTAssertEqual(AccountStore(defaults: defaults, vault: InMemoryCredentialVault()).accounts.map(\.label), ["Renamed"])
     }
+
+    func testARetiredProvidersAccountIsRemovedWithItsSignInOnLoad() throws {
+        let retiredID = UUID(uuidString: "A6A6A6A6-0000-4000-8000-000000000000")!
+        let defaults = isolatedDefaults()
+        defaults.set(Data((#"[{"id":"8AD3B217-0000-4000-8000-000000000000","kind":"claude","label":"Work","addedAt":0},"#
+            + #"{"id":"\#(retiredID.uuidString)","kind":"antigravity","label":"Google","addedAt":1}]"#).utf8),
+            forKey: AccountStore.storageKey)
+        let vault = InMemoryCredentialVault()
+        try vault.save(.oauth(OAuthTokens(accessToken: "google-access", refreshToken: "google-refresh")), for: retiredID)
+        try vault.save(.apiKey("claude"), for: StoredAccountList.claude.id)
+
+        let store = AccountStore(defaults: defaults, vault: vault)
+
+        XCTAssertEqual(store.accounts, [StoredAccountList.claude])
+        XCTAssertNil(try vault.load(retiredID), "the retired account's sign-in leaves the Keychain")
+        XCTAssertNotNil(try vault.load(StoredAccountList.claude.id))
+        let stored = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(defaults.data(forKey: AccountStore.storageKey))) as? [[String: Any]])
+        XCTAssertEqual(stored.map { $0["kind"] as? String }, ["claude"], "the retired entry is gone from the stored list")
+    }
+
+    func testARetiredAccountWhoseSignInCannotBeDeletedStaysForTheNextLaunch() throws {
+        let retiredID = UUID(uuidString: "A6A6A6A6-0000-4000-8000-000000000000")!
+        let defaults = isolatedDefaults()
+        let list = Data(#"[{"id":"\#(retiredID.uuidString)","kind":"antigravity","label":"Google","addedAt":1}]"#.utf8)
+        defaults.set(list, forKey: AccountStore.storageKey)
+        let vault = FailingVault()
+        vault.deleteError.value = URLError(.unknown)
+
+        let store = AccountStore(defaults: defaults, vault: vault)
+
+        XCTAssertTrue(store.accounts.isEmpty)
+        XCTAssertEqual(defaults.data(forKey: AccountStore.storageKey), list, "kept, so the next launch deletes the sign-in")
+        vault.deleteError.value = nil
+        _ = AccountStore(defaults: defaults, vault: vault)
+        let stored = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(defaults.data(forKey: AccountStore.storageKey))) as? [Any])
+        XCTAssertTrue(stored.isEmpty)
+    }
 }

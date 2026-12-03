@@ -197,7 +197,7 @@ final class CopilotEnterpriseTests: XCTestCase {
         let stored: [[String: Any]] = [["id": id.uuidString, "kind": "copilot", "label": "robin", "addedAt": 0]]
         defaults.set(try JSONSerialization.data(withJSONObject: stored), forKey: AccountStore.storageKey)
 
-        let (accounts, unreadable) = AccountStore.load(from: defaults)
+        let (accounts, unreadable, _) = AccountStore.load(from: defaults)
 
         XCTAssertTrue(unreadable.isEmpty)
         XCTAssertEqual(accounts.map(\.id), [id])

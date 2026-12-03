@@ -10,7 +10,6 @@ final class CLIProxyHubTunnelTests: XCTestCase {
     nonisolated private static let hubURL = URL(string: "http://mini.local:8317")!
     nonisolated private static let claudeUsage = #"{"five_hour":{"utilization":42,"resets_at":"2099-01-01T00:00:00.000Z"}}"#
     nonisolated private static let claudeGrants = #"{"cedar_ember":{"eligible":true,"grants":[{"id":"w","type":"weekly","clears":["seven_day"],"resets_left":1,"ends_at":"2099-01-01T00:00:00Z","usable_now":true},{"id":"f","type":"full","gives_back_weekly":true,"clears":["seven_day_overage_included"],"resets_left":1,"ends_at":"2099-02-01T00:00:00Z","usable_now":true}],"next_grant_id":"w"}}"#
-    nonisolated private static let antigravitySummary = #"{"groups":[{"displayName":"Gemini","buckets":[{"bucketId":"gemini-weekly","remainingFraction":0.75,"resetTime":"2099-01-01T00:00:00Z","window":"weekly"}]}]}"#
     nonisolated private static let devinStatus = #"{"userStatus":{"planStatus":{"planInfo":{"planName":"Max"},"weeklyQuotaRemainingPercent":40}}}"#
     nonisolated private static let grokCredits = #"{"config":{"currentPeriod":{"type":"USAGE_PERIOD_TYPE_WEEKLY","start":"2099-01-01T00:00:00Z","end":"2099-01-08T00:00:00Z"},"creditUsagePercent":25}}"#
 
@@ -40,26 +39,20 @@ final class CLIProxyHubTunnelTests: XCTestCase {
         XCTAssertEqual(codexCall.header["ChatGPT-Account-Id"], "acct-b")
     }
 
-    func testAntigravityDevinAndGrokReadUsageThroughTheHubWithTheirClientsUnchanged() async throws {
+    func testDevinAndGrokReadUsageThroughTheHubWithTheirClientsUnchanged() async throws {
         let http = Self.hub { url, _ in
-            if url.hasSuffix(AntigravityUsageClient.loadCodeAssistPath) { return (200, #"{"cloudaicompanionProject":"p-1","currentTier":{"id":"free-tier","name":"Free"}}"#, [:]) }
-            if url.hasSuffix(AntigravityUsageClient.quotaSummaryPath) { return (200, Self.antigravitySummary, [:]) }
             if url.hasSuffix("GetUserStatus") { return (200, Self.devinStatus, [:]) }
             if url == GrokUsageClient.creditsConfigURL.absoluteString { return (200, Self.grokCredits, [:]) }
             return (200, "{}", [:])
         }
-        let (runtimes, _, _) = try makeRuntimes(http: http, logins: [Self.login("g", "antigravity"), Self.login("d", "devin"), Self.login("x", "xai")])
-        XCTAssertEqual(runtimes.map(\.account.kind), [.antigravity, .devin, .grok])
+        let (runtimes, _, _) = try makeRuntimes(http: http, logins: [Self.login("d", "devin"), Self.login("x", "xai")])
+        XCTAssertEqual(runtimes.map(\.account.kind), [.devin, .grok])
 
         for runtime in runtimes {
             let snapshot = try await runtime.refresh().get()
             XCTAssertFalse(snapshot.lines.isEmpty, "\(runtime.account.kind) mapped the tunnelled answer")
         }
         let calls = try http.requests.map(Self.apiCall)
-        let quota = try XCTUnwrap(calls.first { $0.url.hasSuffix(AntigravityUsageClient.quotaSummaryPath) })
-        XCTAssertEqual(quota.authIndex, "index-g")
-        XCTAssertEqual(quota.header["Authorization"], "Bearer $TOKEN$", "the hub puts its own, refreshed token in")
-        XCTAssertTrue(quota.data.contains("p-1"), "the quota read names the project from the first call")
         let devin = try XCTUnwrap(calls.first { $0.url.hasSuffix("GetUserStatus") })
         XCTAssertEqual(devin.authIndex, "index-d")
         XCTAssertTrue(devin.data.contains(#""apiKey":"$TOKEN$""#), "Devin's key goes in the body, where the hub substitutes it too")
