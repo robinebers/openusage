@@ -3,6 +3,36 @@
     <channel>
         <title>OpenUsage</title>
         <item>
+            <title>0.8.1-beta.4</title>
+            <pubDate>Thu, 03 Dec 2026 19:29:14 +0000</pubDate>
+            <sparkle:channel>beta</sparkle:channel>
+            <sparkle:version>904</sparkle:version>
+            <sparkle:shortVersionString>0.8.1-beta.4</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[## v0.8.1-beta.4
+
+Antigravity support is removed: Google's terms don't allow third-party apps to use Antigravity sign-ins. Antigravity accounts no longer show after updating.
+
+### New Features
+- Remove Antigravity support ([#1751](https://github.com/robinebers/openusage/pull/1751)) by @robinebers
+
+### Chores
+- Remove the Pullfrog workflow ([#1752](https://github.com/robinebers/openusage/pull/1752)) by @robinebers
+- Bump posthog-ios from 3.94.3 to 4.0.9 ([#1741](https://github.com/robinebers/openusage/pull/1741)) by @dependabot
+
+---
+
+### Changelog
+**Full Changelog**: [v0.8.1-beta.3...v0.8.1-beta.4](https://github.com/robinebers/openusage/compare/v0.8.1-beta.3...v0.8.1-beta.4)
+
+- [1242e1b](https://github.com/robinebers/openusage/commit/1242e1b32e313ec3797a0606ce17ee5a2ca5e6c2) feat(antigravity): remove Antigravity support (#1751) by @robinebers
+- [ec39a10](https://github.com/robinebers/openusage/commit/ec39a100bd3b9ee0b695d491945541691e740e07) chore: remove the Pullfrog workflow (#1752) by @robinebers
+- [1232104](https://github.com/robinebers/openusage/commit/1232104be11ecc191b68b1362f828f62355e49ae) chore(deps): bump github.com/posthog/posthog-ios from 3.94.3 to 4.0.9 (#1741) by @dependabot
+
+]]></description>
+            <enclosure url="https://github.com/robinebers/openusage/releases/download/v0.8.1-beta.4/OpenUsage-0.8.1-beta.4.dmg" length="20181128" type="application/octet-stream" sparkle:edSignature="YL5V8mpDn0pD4kskQAVxPUKMNNRr799OuF2Vhsk8lj+XZiV3tXbyxzIRjXz2vLyQuNEMNq/ig4OMj0lT1E/dAA=="/>
+        </item>
+        <item>
             <title>0.8.1-beta.3</title>
             <pubDate>Fri, 20 Nov 2026 06:40:45 +0000</pubDate>
             <sparkle:channel>beta</sparkle:channel>
