@@ -49,10 +49,11 @@ if [ -n "$untranslated" ]; then
   echo "$untranslated" >&2
   status=1
 fi
-mismatched="$(jq -r '.strings | to_entries[]
+mismatched="$(jq -r 'def args: [scan("%(?:([0-9]+)\\$)?((?:ll|hh|[lhqztj])?[@a-zA-Z])")] | to_entries
+    | map("\(.value[0] // (.key + 1 | tostring)):\(.value[1])") | sort;
+  .strings | to_entries[]
   | select(.value.localizations["zh-Hans"])
-  | select((.key | [scan("%([0-9]+\\$)?[@a-z]+")] | length)
-      != (.value.localizations["zh-Hans"].stringUnit.value | [scan("%([0-9]+\\$)?[@a-z]+")] | length))
+  | select((.key | args) != (.value.localizations["zh-Hans"].stringUnit.value | args))
   | .key' "$target")"
 if [ -n "$mismatched" ]; then
   echo "Strings whose zh-Hans value has different placeholders:" >&2
