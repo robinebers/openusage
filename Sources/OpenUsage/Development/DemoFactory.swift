@@ -169,7 +169,7 @@ enum DemoFactory {
     private static func period(of descriptor: WidgetDescriptor) -> TimeInterval {
         if let milliseconds = descriptor.sample.periodDurationMs { return Double(milliseconds) / 1_000 }
         let key = descriptor.key.lowercased()
-        let milliseconds = if key == "session" || ["geminipro", "claude", "spark"].contains(key) {
+        let milliseconds = if key == "session" || key == "spark" {
             MetricPeriod.sessionMs
         } else if key == "daily" || key == "freerequests" {
             MetricPeriod.dayMs
