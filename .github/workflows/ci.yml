@@ -10,15 +10,21 @@ on:
 permissions:
   contents: read
 
+# The three checks build the package in three configurations (debug, debug with the development sample
+# data, release) that share no build products, so they run as parallel jobs instead of one after
+# another. Each job caches its own `.build`, keyed on the toolchain and Package.resolved: a hit skips
+# fetching the packages and compiling the dependencies. The package's own sources are always
+# recompiled, because a fresh checkout makes every source file newer than the cached build.
+#
+# Every job builds against the macOS 26 SDK with the package's macOS 15 deployment target (Package.swift
+# .macOS(.v15)), so this compiles the whole codebase — including the `if #available(macOS 26, *)` Liquid
+# Glass branches — for the macOS 15 floor. That is the floor's compile guarantee: a binary built here
+# reports minos 15.0. We do NOT add a macos-15 runner leg — back-deployment compiles against the newest
+# SDK, and a stock macos-15 runner ships Swift 6.1 without the macOS 26 SDK, so it cannot build this
+# package. Runtime verification on Sequoia is a manual smoke pass.
 jobs:
-  check:
-    name: Build and Test
-    # Builds against the macOS 26 SDK with the package's macOS 15 deployment target (Package.swift
-    # .macOS(.v15)), so this compiles the whole codebase — including the `if #available(macOS 26, *)`
-    # Liquid Glass branches — for the macOS 15 floor. That is the floor's compile guarantee: a binary
-    # built here reports minos 15.0. We do NOT add a macos-15 runner leg — back-deployment compiles
-    # against the newest SDK, and a stock macos-15 runner ships Swift 6.1 without the macOS 26 SDK, so
-    # it cannot build this package. Runtime verification on Sequoia is a manual smoke pass.
+  test:
+    name: Build and Run Tests
     runs-on: macos-26
     timeout-minutes: 12
     steps:
@@ -40,19 +46,89 @@ jobs:
           check 35e88e93 v0.8.0-beta.8 888
           check 35e88e93 v0.8.0 888.1
 
+      - name: Read toolchain version
+        id: toolchain
+        run: echo "hash=$( (xcodebuild -version; swift --version) 2>&1 | shasum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v6
+        with:
+          path: .build
+          key: spm-debug-${{ steps.toolchain.outputs.hash }}-${{ hashFiles('Package.resolved') }}
+          restore-keys: spm-debug-${{ steps.toolchain.outputs.hash }}-
+
+      # One build of every target, the apps and the tests together, so the compiler can overlap them.
       - name: Build
-        run: swift build
+        run: swift build --build-tests
 
       - name: Run tests
-        run: swift test
+        run: swift test --skip-build
+
+  development:
+    name: Test Development Sample Data
+    runs-on: macos-26
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Read toolchain version
+        id: toolchain
+        run: echo "hash=$( (xcodebuild -version; swift --version) 2>&1 | shasum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v6
+        with:
+          path: .build
+          key: spm-development-${{ steps.toolchain.outputs.hash }}-${{ hashFiles('Package.resolved') }}
+          restore-keys: spm-development-${{ steps.toolchain.outputs.hash }}-
 
       - name: Test development sample data
         run: swift test -Xswiftc -DOPENUSAGE_DEVELOPMENT --filter 'DevelopmentDemoTests|DevelopmentDataModeTests'
 
+  production:
+    name: Verify Production Excludes Development Sample Data
+    runs-on: macos-26
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Read toolchain version
+        id: toolchain
+        run: echo "hash=$( (xcodebuild -version; swift --version) 2>&1 | shasum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      # Only this job writes this cache, and it never passes OPENUSAGE_DEVELOPMENT, so the release
+      # build below never starts from development build products.
+      - uses: actions/cache@v6
+        with:
+          path: .build
+          key: spm-release-${{ steps.toolchain.outputs.hash }}-${{ hashFiles('Package.resolved') }}
+          restore-keys: spm-release-${{ steps.toolchain.outputs.hash }}-
+
+      # Builds both products (OpenUsage and openusage-cli) in one invocation.
+      - name: Build release
+        run: swift build -c release
+
       - name: Verify production excludes development sample data
         run: |
-          production_scratch="$RUNNER_TEMP/openusage-production"
-          swift build -c release --scratch-path "$production_scratch" --product OpenUsage
-          swift build -c release --scratch-path "$production_scratch" --product openusage-cli
-          production_bin="$(swift build -c release --scratch-path "$production_scratch" --show-bin-path)"
+          production_bin="$(swift build -c release --show-bin-path)"
           ./script/verify_no_demo.sh "$production_bin/OpenUsage" "$production_bin/openusage-cli"
+
+  # Branch protection requires the "Build and Test" check, so this job keeps that name and passes only
+  # when every check above passed.
+  check:
+    name: Build and Test
+    if: always()
+    needs: [test, development, production]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every check to pass
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = success ] || { echo "A required check did not pass ($result)." >&2; exit 1; }
+          done
