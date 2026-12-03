@@ -361,6 +361,16 @@
         }
       }
     },
+    "Advanced" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高级"
+          }
+        }
+      }
+    },
     "Agent Usage" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -760,6 +770,16 @@
         }
       }
     },
+    "Display" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示"
+          }
+        }
+      }
+    },
     "Domain" : {
       "localizations" : {
         "zh-Hans" : {
@@ -878,6 +898,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "完全重置"
+          }
+        }
+      }
+    },
+    "General" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通用"
           }
         }
       }
