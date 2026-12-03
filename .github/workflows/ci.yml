@@ -12,9 +12,8 @@ permissions:
 
 # The three checks build the package in three configurations (debug, debug with the development sample
 # data, release) that share no build products, so they run as parallel jobs instead of one after
-# another. Each job caches its own `.build`, keyed on the toolchain and Package.resolved: a hit skips
-# fetching the packages and compiling the dependencies. The package's own sources are always
-# recompiled, because a fresh checkout makes every source file newer than the cached build.
+# another. A cached `.build` does not help: SwiftPM recompiles every dependency after a restore anyway.
+# So the jobs cache only the fetched packages, keyed on Package.resolved, which skips the clone.
 #
 # Every job builds against the macOS 26 SDK with the package's macOS 15 deployment target (Package.swift
 # .macOS(.v15)), so this compiles the whole codebase — including the `if #available(macOS 26, *)` Liquid
@@ -46,22 +45,22 @@ jobs:
           check 35e88e93 v0.8.0-beta.8 888
           check 35e88e93 v0.8.0 888.1
 
-      - name: Read toolchain version
-        id: toolchain
-        run: echo "hash=$( (xcodebuild -version; swift --version) 2>&1 | shasum | cut -c1-16)" >> "$GITHUB_OUTPUT"
-
+      # Only this job saves the package cache; the other two restore it, so they never race to save it.
       - uses: actions/cache@v6
         with:
-          path: .build
-          key: spm-debug-${{ steps.toolchain.outputs.hash }}-${{ hashFiles('Package.resolved') }}
-          restore-keys: spm-debug-${{ steps.toolchain.outputs.hash }}-
+          path: |
+            .build/repositories
+            .build/checkouts
+            .build/artifacts
+            .build/workspace-state.json
+          key: spm-packages-${{ hashFiles('Package.resolved') }}
+          restore-keys: spm-packages-
 
-      # One build of every target, the apps and the tests together, so the compiler can overlap them.
-      - name: Build
-        run: swift build --build-tests
-
-      - name: Run tests
-        run: swift test --skip-build
+      # `swift test` builds every target, the apps included, before it runs the tests. One invocation
+      # instead of `swift build` then `swift test` saves SwiftPM's ~10s startup and lets the compiler
+      # overlap the apps and the tests.
+      - name: Build and run tests
+        run: swift test
 
   development:
     name: Test Development Sample Data
@@ -72,15 +71,15 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Read toolchain version
-        id: toolchain
-        run: echo "hash=$( (xcodebuild -version; swift --version) 2>&1 | shasum | cut -c1-16)" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/cache@v6
+      - uses: actions/cache/restore@v6
         with:
-          path: .build
-          key: spm-development-${{ steps.toolchain.outputs.hash }}-${{ hashFiles('Package.resolved') }}
-          restore-keys: spm-development-${{ steps.toolchain.outputs.hash }}-
+          path: |
+            .build/repositories
+            .build/checkouts
+            .build/artifacts
+            .build/workspace-state.json
+          key: spm-packages-${{ hashFiles('Package.resolved') }}
+          restore-keys: spm-packages-
 
       - name: Test development sample data
         run: swift test -Xswiftc -DOPENUSAGE_DEVELOPMENT --filter 'DevelopmentDemoTests|DevelopmentDataModeTests'
@@ -94,26 +93,25 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Read toolchain version
-        id: toolchain
-        run: echo "hash=$( (xcodebuild -version; swift --version) 2>&1 | shasum | cut -c1-16)" >> "$GITHUB_OUTPUT"
-
-      # Only this job writes this cache, and it never passes OPENUSAGE_DEVELOPMENT, so the release
-      # build below never starts from development build products.
-      - uses: actions/cache@v6
+      - uses: actions/cache/restore@v6
         with:
-          path: .build
-          key: spm-release-${{ steps.toolchain.outputs.hash }}-${{ hashFiles('Package.resolved') }}
-          restore-keys: spm-release-${{ steps.toolchain.outputs.hash }}-
+          path: |
+            .build/repositories
+            .build/checkouts
+            .build/artifacts
+            .build/workspace-state.json
+          key: spm-packages-${{ hashFiles('Package.resolved') }}
+          restore-keys: spm-packages-
 
-      # Builds both products (OpenUsage and openusage-cli) in one invocation.
+      # This job never passes OPENUSAGE_DEVELOPMENT, so its fresh `.build` is the clean production build
+      # verify_no_demo.sh needs. One invocation builds both products, OpenUsage and openusage-cli.
       - name: Build release
         run: swift build -c release
 
+      # `.build/release` is SwiftPM's release bin directory; reading it directly skips another ~10s
+      # `swift build --show-bin-path` startup. verify_no_demo.sh fails if either executable is missing.
       - name: Verify production excludes development sample data
-        run: |
-          production_bin="$(swift build -c release --show-bin-path)"
-          ./script/verify_no_demo.sh "$production_bin/OpenUsage" "$production_bin/openusage-cli"
+        run: ./script/verify_no_demo.sh .build/release/OpenUsage .build/release/openusage-cli
 
   # Branch protection requires the "Build and Test" check, so this job keeps that name and passes only
   # when every check above passed.
