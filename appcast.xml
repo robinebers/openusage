@@ -3,6 +3,60 @@
     <channel>
         <title>OpenUsage</title>
         <item>
+            <title>0.8.1</title>
+            <pubDate>Thu, 03 Dec 2026 19:44:29 +0000</pubDate>
+            <sparkle:version>904.1</sparkle:version>
+            <sparkle:shortVersionString>0.8.1</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[## v0.8.1
+
+Antigravity support is removed: Google's terms don't allow third-party apps to use Antigravity sign-ins. Antigravity accounts no longer show after updating.
+
+### New Features
+- Remove Antigravity support ([#1751](https://github.com/robinebers/openusage/pull/1751)) by @robinebers
+
+### Bug Fixes
+- Devin: sign in the way the Devin CLI does, with a loopback callback ([#1685](https://github.com/robinebers/openusage/pull/1685)) by @robinebers
+- Devin: send cli_pkce_marker on sign-in ([#1723](https://github.com/robinebers/openusage/pull/1723)) by @robinebers
+- Cursor: read unified accounts the way Cursor's dashboard does ([#1693](https://github.com/robinebers/openusage/pull/1693)) by @robinebers
+- Ollama: accept free-plan accounts with no included allowance ([#1689](https://github.com/robinebers/openusage/pull/1689)) by @robinebers
+- CLIProxyAPI: trust a hub listing, retry it, and re-list when a login is gone ([#1680](https://github.com/robinebers/openusage/pull/1680)) by @robinebers
+- Dashboard: read months as mo, roll into years, and drop zero tails ([#1677](https://github.com/robinebers/openusage/pull/1677)) by @robinebers
+- Panel: resize once with screen slides and account pages ([#1725](https://github.com/robinebers/openusage/pull/1725)) by @robinebers
+- Settings: stop the Launch at Login check on every popover redraw ([#1724](https://github.com/robinebers/openusage/pull/1724)) by @robinebers
+- Release: give a promoted beta its own build and guard the appcast channel ([#1694](https://github.com/robinebers/openusage/pull/1694)) by @robinebers
+- Release: make build_number.sh run on macOS awk ([#1697](https://github.com/robinebers/openusage/pull/1697)) by @robinebers
+
+### Chores
+- Remove the Pullfrog workflow ([#1752](https://github.com/robinebers/openusage/pull/1752)) by @robinebers
+- Bump posthog-ios from 3.93.4 to 4.0.9 ([#1688](https://github.com/robinebers/openusage/pull/1688), [#1741](https://github.com/robinebers/openusage/pull/1741)) by @dependabot
+
+---
+
+### Changelog
+**Full Changelog**: [v0.8.0...v0.8.1](https://github.com/robinebers/openusage/compare/v0.8.0...v0.8.1)
+
+- [1242e1b](https://github.com/robinebers/openusage/commit/1242e1b32e313ec3797a0606ce17ee5a2ca5e6c2) feat(antigravity): remove Antigravity support (#1751) by @robinebers
+- [ec39a10](https://github.com/robinebers/openusage/commit/ec39a100bd3b9ee0b695d491945541691e740e07) chore: remove the Pullfrog workflow (#1752) by @robinebers
+- [1232104](https://github.com/robinebers/openusage/commit/1232104be11ecc191b68b1362f828f62355e49ae) chore(deps): bump github.com/posthog/posthog-ios from 3.94.3 to 4.0.9 (#1741) by @dependabot
+- [53f70b3](https://github.com/robinebers/openusage/commit/53f70b396698656cb5e1e3f59c40d1b86d6b5296) fix(devin): send cli_pkce_marker on sign-in (#1723) by @robinebers
+- [21d935f](https://github.com/robinebers/openusage/commit/21d935f8fabad37fde13ea36e1637e448c9976ca) fix(panel): resize once with screen slides and account pages (#1725) by @robinebers
+- [e288b3d](https://github.com/robinebers/openusage/commit/e288b3dae00429b4bad10ba03e720fda06f8f987) fix(settings): stop the Launch at Login check on every popover redraw (#1724) by @robinebers
+- [4152e02](https://github.com/robinebers/openusage/commit/4152e020252ab35c25bbca5fd9ff830628e995de) fix(release): make build_number.sh run on macOS awk (#1697) by @robinebers
+- [1bfd317](https://github.com/robinebers/openusage/commit/1bfd3175245d85795229826c00ebe136ef536db0) fix(cursor): read unified accounts the way Cursor's dashboard does (#1693) by @robinebers
+- [8d01aaa](https://github.com/robinebers/openusage/commit/8d01aaa3bc077cde246e827ee06f95393bde3925) fix(release): give a promoted beta its own build and guard the appcast channel (#1694) by @robinebers
+- [c0d0a48](https://github.com/robinebers/openusage/commit/c0d0a484b89de78ccaec3846cb5c9318d2f2b83d) chore(deps): bump github.com/posthog/posthog-ios from 3.93.4 to 3.94.3 (#1688) by @dependabot
+- [509c628](https://github.com/robinebers/openusage/commit/509c62824b19fa300895f278eb09926bee1086b2) fix(ollama): accept free-plan accounts with no included allowance (#1689) by @robinebers
+- [e1ffa57](https://github.com/robinebers/openusage/commit/e1ffa5712d8aebcc310c598b8f6b7973ad724919) fix(antigravity): identify as the Antigravity hub client so Google returns the Argon quota (#1676) by @INT31302
+- [c6c14f7](https://github.com/robinebers/openusage/commit/c6c14f78ed4ae42599896c0019daff0f51a61903) fix(devin): sign in the way the Devin CLI does, with a loopback callback (#1685) by @robinebers
+- [e8cf8b5](https://github.com/robinebers/openusage/commit/e8cf8b5bed8d438546e1c4606c150343a3bc3960) fix(cliproxyapi): trust a hub listing, retry it, and re-list when a login is gone (#1680) by @robinebers
+- [d9dd50a](https://github.com/robinebers/openusage/commit/d9dd50a87d5bc365429be3f395e8a7b207189688) Merge pull request #1677 from robinebers/capy/read-months-as-mo by @robinebers
+- [905c31d](https://github.com/robinebers/openusage/commit/905c31da77fff7d7973f7484bd5926c95a5046d1) fix(dashboard): read months as mo, roll into years, and drop zero tails by @robinebers
+
+]]></description>
+            <enclosure url="https://github.com/robinebers/openusage/releases/download/v0.8.1/OpenUsage-0.8.1.dmg" length="20181091" type="application/octet-stream" sparkle:edSignature="lH1XveEJdB4XNfM/Pz0hu0ZnSX5IJr2DxrLmHQ1Pq+2WucaBK4VATLq5GEiKXcMgJdbTXVczOm+5VeuN/aUHDg=="/>
+        </item>
+        <item>
             <title>0.8.1-beta.4</title>
             <pubDate>Thu, 03 Dec 2026 19:29:14 +0000</pubDate>
             <sparkle:channel>beta</sparkle:channel>
