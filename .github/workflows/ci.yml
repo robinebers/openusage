@@ -13,7 +13,8 @@ permissions:
 # The three checks build the package in three configurations (debug, debug with the development sample
 # data, release) that share no build products, so they run as parallel jobs instead of one after
 # another. A cached `.build` does not help: SwiftPM recompiles every dependency after a restore anyway.
-# So the jobs cache only the fetched packages, keyed on Package.resolved, which skips the clone.
+# So the jobs cache only the fetched packages and the compiled package manifests, keyed on the runner
+# image and Package.resolved, which skips cloning the packages and compiling their manifests.
 #
 # Every job builds against the macOS 26 SDK with the package's macOS 15 deployment target (Package.swift
 # .macOS(.v15)), so this compiles the whole codebase — including the `if #available(macOS 26, *)` Liquid
@@ -45,6 +46,11 @@ jobs:
           check 35e88e93 v0.8.0-beta.8 888
           check 35e88e93 v0.8.0 888.1
 
+      # The runner image pins the toolchain, and SwiftPM's manifest cache is only reused by the same one.
+      - name: Read runner image version
+        id: image
+        run: echo "version=${ImageVersion:?runner image version not set}" >> "$GITHUB_OUTPUT"
+
       # Only this job saves the package cache; the other two restore it, so they never race to save it.
       - uses: actions/cache@v6
         with:
@@ -53,8 +59,11 @@ jobs:
             .build/checkouts
             .build/artifacts
             .build/workspace-state.json
-          key: spm-packages-${{ hashFiles('Package.resolved') }}
-          restore-keys: spm-packages-
+            ~/Library/Caches/org.swift.swiftpm/manifests
+          key: spm-${{ steps.image.outputs.version }}-${{ hashFiles('Package.resolved') }}
+          restore-keys: |
+            spm-${{ steps.image.outputs.version }}-
+            spm-
 
       # `swift test` builds every target, the apps included, before it runs the tests. One invocation
       # instead of `swift build` then `swift test` saves SwiftPM's ~10s startup and lets the compiler
@@ -71,6 +80,11 @@ jobs:
         with:
           persist-credentials: false
 
+      # The runner image pins the toolchain, and SwiftPM's manifest cache is only reused by the same one.
+      - name: Read runner image version
+        id: image
+        run: echo "version=${ImageVersion:?runner image version not set}" >> "$GITHUB_OUTPUT"
+
       - uses: actions/cache/restore@v6
         with:
           path: |
@@ -78,8 +92,11 @@ jobs:
             .build/checkouts
             .build/artifacts
             .build/workspace-state.json
-          key: spm-packages-${{ hashFiles('Package.resolved') }}
-          restore-keys: spm-packages-
+            ~/Library/Caches/org.swift.swiftpm/manifests
+          key: spm-${{ steps.image.outputs.version }}-${{ hashFiles('Package.resolved') }}
+          restore-keys: |
+            spm-${{ steps.image.outputs.version }}-
+            spm-
 
       - name: Test development sample data
         run: swift test -Xswiftc -DOPENUSAGE_DEVELOPMENT --filter 'DevelopmentDemoTests|DevelopmentDataModeTests'
@@ -93,6 +110,11 @@ jobs:
         with:
           persist-credentials: false
 
+      # The runner image pins the toolchain, and SwiftPM's manifest cache is only reused by the same one.
+      - name: Read runner image version
+        id: image
+        run: echo "version=${ImageVersion:?runner image version not set}" >> "$GITHUB_OUTPUT"
+
       - uses: actions/cache/restore@v6
         with:
           path: |
@@ -100,8 +122,11 @@ jobs:
             .build/checkouts
             .build/artifacts
             .build/workspace-state.json
-          key: spm-packages-${{ hashFiles('Package.resolved') }}
-          restore-keys: spm-packages-
+            ~/Library/Caches/org.swift.swiftpm/manifests
+          key: spm-${{ steps.image.outputs.version }}-${{ hashFiles('Package.resolved') }}
+          restore-keys: |
+            spm-${{ steps.image.outputs.version }}-
+            spm-
 
       # This job never passes OPENUSAGE_DEVELOPMENT, so its fresh `.build` is the clean production build
       # verify_no_demo.sh needs. One invocation builds both products, OpenUsage and openusage-cli.
