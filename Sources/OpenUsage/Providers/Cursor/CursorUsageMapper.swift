@@ -84,13 +84,13 @@ enum CursorUsageMapper {
         guard facts.isEnabled,
               let planUsage = usage["planUsage"] as? [String: Any]
         else {
-            throw ProviderError.unavailable("No active Cursor subscription.")
+            throw ProviderError.unavailable(String(localized: "No active Cursor subscription."))
         }
 
         let normalizedPlan = planName?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
 
         guard facts.hasLimit || facts.hasTotalUsagePercent || facts.hasModelPools else {
-            throw ProviderError.unavailable("Total usage limit missing from API response.")
+            throw ProviderError.unavailable(String(localized: "Total usage limit missing from API response."))
         }
 
         var lines: [MetricLine] = []
@@ -132,7 +132,7 @@ enum CursorUsageMapper {
             } else if let percent = facts.totalPercentUsed {
                 lines.append(.percent("Total usage", percent, resetsAt: cycle.resetsAt, periodMs: cycle.periodDurationMs))
             } else {
-                throw ProviderError.unavailable("Cursor request-based usage data unavailable. Try again later.")
+                throw ProviderError.unavailable(String(localized: "Cursor request-based usage data unavailable. Try again later."))
             }
         } else {
             lines.append(.percent("Total usage", totalUsagePercent, resetsAt: cycle.resetsAt, periodMs: cycle.periodDurationMs))
@@ -209,17 +209,17 @@ enum CursorUsageMapper {
         let normalizedPlan = planName?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
 
         if facts.planUsageUnusable && !facts.hasTotalUsagePercent && normalizedPlan == "enterprise" {
-            return (true, "Enterprise usage data unavailable. Try again later.")
+            return (true, String(localized: "Enterprise usage data unavailable. Try again later."))
         }
         if facts.planUsageUnusable && !facts.hasTotalUsagePercent && normalizedPlan == "team" {
-            return (true, "Team request-based usage data unavailable. Try again later.")
+            return (true, String(localized: "Team request-based usage data unavailable. Try again later."))
         }
         if facts.planUsageUnusable && !facts.hasTotalUsagePercent && normalizedPlan.isEmpty && planName == nil {
-            return (true, "Cursor request-based usage data unavailable. Try again later.")
+            return (true, String(localized: "Cursor request-based usage data unavailable. Try again later."))
         }
 
         if facts.isTeamByShape && facts.planUsageLimitMissing && !facts.hasModelPools {
-            return (true, "Cursor request-based usage data unavailable. Try again later.")
+            return (true, String(localized: "Cursor request-based usage data unavailable. Try again later."))
         }
 
         return (false, "")

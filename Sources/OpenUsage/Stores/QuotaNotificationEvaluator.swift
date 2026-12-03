@@ -73,7 +73,7 @@ final class QuotaNotificationEvaluator {
         providerID: String,
         providerName: @MainActor (String) -> String
     ) async -> Bool {
-        let subtitle = "\(providerName(providerID)) \(data.title)"
+        let subtitle = "\(providerName(providerID)) \(data.title.localized)"
         return await post("\(providerID).\(milestone.rawValue)", milestone.notificationTitle, subtitle, milestone.body(data.priorityLimits))
     }
 }

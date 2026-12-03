@@ -10,8 +10,8 @@ struct HubConnectStep: View {
         SheetHeader(
             provider: nil,
             icon: CLIProxyHub.markID,
-            title: "Connect CLIProxyAPI",
-            message: "Enter your CLIProxyAPI server’s address and management key. Its Claude, ChatGPT, Antigravity, Devin, and Grok logins appear as accounts. The key is stored in your Keychain."
+            title: String(localized: "Connect CLIProxyAPI"),
+            message: String(localized: "Enter your CLIProxyAPI server’s address and management key. Its Claude, ChatGPT, Antigravity, Devin, and Grok logins appear as accounts. The key is stored in your Keychain.")
         )
         Form {
             Section {
@@ -34,7 +34,7 @@ struct HubConnectStep: View {
         .inlineGroupedForm()
         .disabled(flow.isWorking)
         SheetButtons(
-            secondary: SheetAction(title: "Cancel", shortcut: .cancelAction, action: cancel),
+            secondary: SheetAction(title: String(localized: "Cancel"), shortcut: .cancelAction, action: cancel),
             primary: SheetAction(title: flow.isWorking ? "Connecting…" : "Connect", isDisabled: !flow.canConnectHub) { flow.connect() }
         )
         .padding(.bottom, 20)

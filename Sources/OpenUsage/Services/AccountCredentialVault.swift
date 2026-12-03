@@ -27,7 +27,7 @@ enum CredentialVaultError: LocalizedError {
     case missingCredential
 
     var errorDescription: String? {
-        "This account's sign-in is missing from the Keychain. Sign in again from the account's page."
+        String(localized: "This account's sign-in is missing from the Keychain. Sign in again from the account's page.")
     }
 }
 
@@ -113,7 +113,7 @@ enum KeychainVaultError: LocalizedError {
         switch self {
         case .status(let status):
             let reason = SecCopyErrorMessageString(status, nil) as String? ?? "error \(status)"
-            return "OpenUsage couldn't use its Keychain item for this account (\(reason))."
+            return String(localized: "OpenUsage couldn't use its Keychain item for this account (\(reason)).")
         }
     }
 }

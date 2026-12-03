@@ -36,7 +36,7 @@ struct ClaudeLogin: ProviderLogin {
             info = try LoginHTTP.decode(ClaudeProfileResponse.self, from: profile)
         } catch {
             AppLog.error(LogTag.auth("claude"), "profile read failed after the token exchange: \(error.localizedDescription)")
-            throw LoginError.failed("Claude didn’t return your profile. Click Try Again to sign in again.")
+            throw LoginError.failed(String(localized: "Claude didn’t return your profile. Click Try Again to sign in again."))
         }
         let identity = ClaudeAccountProfile.identity(accountUUID: info.account.uuid, organizationUUID: info.organization?.uuid)
         return (info.account.email ?? info.email ?? "Claude Account", .oauth(token.tokens(extras: [OAuthTokens.identityKey: identity])))
@@ -88,7 +88,7 @@ struct CodexLogin: ProviderLogin {
             let error = ProviderParse.jsonObject(response.body)?["error"] as? String ?? ""
             if error == "deviceauth_authorization_pending" { return .pending }
             if error == "slow_down" { return .slowDown }
-            return .failed(error == "expired_token" ? "Device sign-in expired." : "Device sign-in failed.")
+            return .failed(error == "expired_token" ? String(localized: "Device sign-in expired.") : String(localized: "Device sign-in failed."))
         }
         return try await exchange(
             code: deviceToken.authorizationCode,

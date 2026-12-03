@@ -14,13 +14,13 @@ enum ProviderError: Error, LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .signInExpired(let kind): "\(kind.displayName) sign-in expired. Sign in again to keep reading usage."
-        case .connectionFailed: "Connection failed. Check your internet connection and try again."
-        case .invalidResponse: "The provider returned an invalid response."
-        case .requestFailed(let status): "The provider request failed (HTTP \(status))."
-        case .rateLimited: "The provider asked OpenUsage to wait before asking again."
+        case .signInExpired(let kind): String(localized: "\(kind.displayName) sign-in expired. Sign in again to keep reading usage.")
+        case .connectionFailed: String(localized: "Connection failed. Check your internet connection and try again.")
+        case .invalidResponse: String(localized: "The provider returned an invalid response.")
+        case .requestFailed(let status): String(localized: "The provider request failed (HTTP \(status)).")
+        case .rateLimited: String(localized: "The provider asked OpenUsage to wait before asking again.")
         case .unavailable(let message): message
-        case .keyRejected(let message): "\(message) Replace it on the account's page."
+        case .keyRejected(let message): String(localized: "\(message) Replace it on the account's page.")
         case .unreachable(let message, _): message
         }
     }

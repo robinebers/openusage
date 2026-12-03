@@ -21,7 +21,7 @@ extension AntigravityLogin {
 }
 
 struct AntigravityUsageClient: Sendable {
-    static let unavailableMessage = "Antigravity usage is temporarily unavailable. Try again shortly."
+    static let unavailableMessage = String(localized: "Antigravity usage is temporarily unavailable. Try again shortly.")
     // Plan and project lookups prefer production.
     static let cloudCodeURLs = [
         "https://cloudcode-pa.googleapis.com",
@@ -86,8 +86,8 @@ struct AntigravityUsageClient: Sendable {
         if responses.contains(where: { $0.statusCode == 401 }) { throw TokenRefused() }
         if responses.contains(where: Self.requiresSubscription) {
             let message = project == nil
-                ? "Antigravity couldn't find a project with quota access for this account. Try again shortly."
-                : "Google reports no Antigravity quota subscription for this project."
+                ? String(localized: "Antigravity couldn't find a project with quota access for this account. Try again shortly.")
+                : String(localized: "Google reports no Antigravity quota subscription for this project.")
             throw ProviderError.unavailable(message)
         }
         if responses.contains(where: ProviderError.isAuthFailure) { throw ProviderError.signInExpired(.antigravity) }

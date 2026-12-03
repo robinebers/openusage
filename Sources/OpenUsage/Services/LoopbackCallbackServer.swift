@@ -33,7 +33,7 @@ final class LoopbackCallbackServer: @unchecked Sendable {
                 case .ready:
                     listener.stateUpdateHandler = nil
                     guard let port = listener.port?.rawValue else {
-                        continuation.resume(throwing: LoginError.listenerFailed("No local port was assigned."))
+                        continuation.resume(throwing: LoginError.listenerFailed(String(localized: "No local port was assigned.")))
                         return
                     }
                     server.redirectURI = "http://\(redirectHost):\(port)\(path)"
@@ -114,10 +114,10 @@ final class LoopbackCallbackServer: @unchecked Sendable {
             return
         }
         guard let code = value("code"), !code.isEmpty else {
-            reply(connection, status: 400, body: "Authorization code was missing.", result: .failure(LoginError.invalidCallback))
+            reply(connection, status: 400, body: String(localized: "Authorization code was missing."), result: .failure(LoginError.invalidCallback))
             return
         }
-        reply(connection, status: 200, body: "Sign-in complete. You may close this page.", result: .success(code))
+        reply(connection, status: 200, body: String(localized: "Sign-in complete. You may close this page."), result: .success(code))
     }
 
     private func reply(_ connection: NWConnection, status: Int, body: String, result: Result<String, Error>? = nil) {

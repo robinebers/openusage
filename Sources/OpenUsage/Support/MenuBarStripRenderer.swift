@@ -38,7 +38,7 @@ enum MenuBarStripRenderer {
             return true
         }
         image.isTemplate = true
-        image.accessibilityDescription = "Update available"
+        image.accessibilityDescription = String(localized: "Update available")
         return image
     }
 

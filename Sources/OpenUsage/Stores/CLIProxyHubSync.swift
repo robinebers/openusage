@@ -31,12 +31,12 @@ final class CLIProxyHubSync {
     /// Connects a hub once its login list answers to the key, so a wrong URL or key saves nothing.
     func connect(url input: String, key: String) async throws {
         guard let url = CLIProxyHub.baseURL(from: input) else {
-            throw ProviderError.unavailable("Enter the hub’s address, like https://hub.example.com or http://192.168.1.20:8317.")
+            throw ProviderError.unavailable(String(localized: "Enter the hub’s address, like https://hub.example.com or http://192.168.1.20:8317."))
         }
         let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !key.isEmpty else { throw ProviderError.unavailable("Enter the hub’s management key.") }
+        guard !key.isEmpty else { throw ProviderError.unavailable(String(localized: "Enter the hub’s management key.")) }
         if accounts.hubs.contains(where: { $0.url == url }) {
-            throw ProviderError.unavailable("The hub at \(CLIProxyHub.host(of: url)) is already connected.")
+            throw ProviderError.unavailable(String(localized: "The hub at \(CLIProxyHub.host(of: url)) is already connected."))
         }
         let hub = CLIProxyHub(url: url)
         let logins: [HubLogin]
@@ -44,7 +44,7 @@ final class CLIProxyHubSync {
             logins = try await client.logins(hubID: hub.id, url: url, key: key)
         } catch ProviderError.unreachable(let message, _) {
             guard let plain = await client.plainHTTPAddress(of: url) else { throw ProviderError.unreachable(message) }
-            throw ProviderError.unavailable("This hub doesn’t use https. Try \(plain.absoluteString).")
+            throw ProviderError.unavailable(String(localized: "This hub doesn’t use https. Try \(plain.absoluteString)."))
         }
         try Task.checkCancellation()
         guard !accounts.hubs.contains(where: { $0.url == url }) else { return }

@@ -43,6 +43,6 @@ enum DeviceCodePoller {
             }
             try await sleep(min(delay, max(0, deadline.timeIntervalSince(now()))))
         }
-        throw networkError ?? LoginError.failed("Device sign-in expired.")
+        throw networkError ?? LoginError.failed(String(localized: "Device sign-in expired."))
     }
 }

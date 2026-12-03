@@ -14,7 +14,7 @@ struct CopilotLogin: ProviderLogin {
         } catch let error as URLError {
             guard case .enterprise(let host) = domain else { throw error }
             AppLog.warn(LogTag.auth("copilot"), "could not reach \(host): URLError \(error.code.rawValue)")
-            throw ProviderError.unavailable("Couldn’t reach \(host). Check the address and your connection.")
+            throw ProviderError.unavailable(String(localized: "Couldn’t reach \(host). Check the address and your connection."))
         }
     }
 
@@ -26,7 +26,7 @@ struct CopilotLogin: ProviderLogin {
             clientID: Self.clientID,
             scopes: Self.scopes,
             headers: ["User-Agent": "OpenUsage"],
-            deniedMessage: "GitHub device sign-in was denied.",
+            deniedMessage: String(localized: "GitHub device sign-in was denied."),
             http: http,
             prompt: prompt
         )
@@ -52,7 +52,7 @@ struct CopilotLogin: ProviderLogin {
         guard !(200..<300).contains(usage.statusCode) else { return }
         AppLog.warn(LogTag.auth("copilot"), "seat check on \(domain.host) failed with HTTP \(usage.statusCode)")
         if ProviderError.isAuthFailure(usage) || usage.statusCode == 404 {
-            throw ProviderError.unavailable("\(login) has no Copilot seat on \(domain.host). Ask your GitHub admin for one, then try again.")
+            throw ProviderError.unavailable(String(localized: "\(login) has no Copilot seat on \(domain.host). Ask your GitHub admin for one, then try again."))
         }
         throw ProviderError.failed(usage)
     }
@@ -94,7 +94,7 @@ struct MuseLogin: ProviderLogin {
             tokenURL: URL(string: "https://auth.meta.com/oidc/device/token/")!,
             clientID: Self.clientID,
             scopes: nil,
-            deniedMessage: "Meta device sign-in was denied.",
+            deniedMessage: String(localized: "Meta device sign-in was denied."),
             http: http,
             prompt: prompt
         )
@@ -122,7 +122,7 @@ struct AmpLogin: ProviderLogin {
             clientID: Self.clientID,
             scopes: nil,
             verificationPage: URL(string: "https://ampcode.com/auth/cli/device")!,
-            deniedMessage: "Amp device sign-in was denied.",
+            deniedMessage: String(localized: "Amp device sign-in was denied."),
             http: http,
             prompt: prompt
         )
@@ -156,7 +156,7 @@ struct OpenCodeLogin: ProviderLogin {
             clientID: Self.clientID,
             scopes: nil,
             startFields: ["supports_org_scope": "true"],
-            deniedMessage: "OpenCode device sign-in was denied.",
+            deniedMessage: String(localized: "OpenCode device sign-in was denied."),
             http: http,
             prompt: prompt
         )
@@ -191,7 +191,7 @@ struct CursorLogin: ProviderLogin {
                 URLQueryItem(name: "uuid", value: uuid),
                 URLQueryItem(name: "verifier", value: pkce.verifier)
             ]
-            guard let url = poll.url else { return .failed("Cursor sign-in URL was invalid.") }
+            guard let url = poll.url else { return .failed(String(localized: "Cursor sign-in URL was invalid.")) }
             let response = try await LoginHTTP.get(url, using: http)
             if (200..<300).contains(response.statusCode),
                let token = try? LoginHTTP.decode(CursorTokenResponse.self, from: response),
@@ -199,7 +199,7 @@ struct CursorLogin: ProviderLogin {
                 return .complete(token)
             }
             if response.statusCode == 404 || response.statusCode == 202 { return .pending }
-            return .failed("Cursor sign-in failed.")
+            return .failed(String(localized: "Cursor sign-in failed."))
         }
         let userID = CursorUsageClient.session(from: token.accessToken)?.userID
         return (await profileName(accessToken: token.accessToken) ?? "Cursor Account", .oauth(OAuthTokens(

@@ -122,13 +122,13 @@ enum LoginError: LocalizedError, Sendable {
     var errorDescription: String? {
         switch self {
         case .cancelled: "Sign-in was cancelled."
-        case .invalidResponse: "The sign-in service returned an invalid response."
+        case .invalidResponse: String(localized: "The sign-in service returned an invalid response.")
         case .requestFailed(let status): "Sign-in failed with HTTP \(status)."
-        case .invalidState: "The sign-in response did not match this request."
-        case .invalidCode: "The authorization code was invalid."
-        case .listenerFailed(let detail): "Could not start the sign-in callback: \(detail)"
-        case .invalidCallback: "The sign-in callback request was invalid."
-        case .authorizationFailed(let error): "Authorization failed: \(error)"
+        case .invalidState: String(localized: "The sign-in response did not match this request.")
+        case .invalidCode: String(localized: "The authorization code was invalid.")
+        case .listenerFailed(let detail): String(localized: "Could not start the sign-in callback: \(detail)")
+        case .invalidCallback: String(localized: "The sign-in callback request was invalid.")
+        case .authorizationFailed(let error): String(localized: "Authorization failed: \(error)")
         case .failed(let message): message
         }
     }

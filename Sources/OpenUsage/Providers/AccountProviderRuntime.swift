@@ -142,8 +142,8 @@ final class AccountProviderRuntime: ProviderRuntime {
         }
         return switch account.authMethod {
         case .oauth: .signInExpired(account.kind)
-        case .apiKey: .keyRejected("\(account.kind.displayName) rejected the API key.")
-        case .organizationToken: .keyRejected("GitHub rejected the token.")
+        case .apiKey: .keyRejected(String(localized: "\(account.kind.displayName) rejected the API key."))
+        case .organizationToken: .keyRejected(String(localized: "GitHub rejected the token."))
         }
     }
 
@@ -367,7 +367,7 @@ final class AccountProviderRuntime: ProviderRuntime {
             response = read.response
         }
         if response.statusCode == 403, OpenCodeUsageMapper.errorType(in: response) == "EntitlementError" {
-            throw ProviderError.unavailable("No OpenCode Go subscription on this account.")
+            throw ProviderError.unavailable(String(localized: "No OpenCode Go subscription on this account."))
         }
         try ProviderError.requireSuccess(response, kind: .opencodeGo)
         let lines = try OpenCodeUsageMapper.meterLines(response)
