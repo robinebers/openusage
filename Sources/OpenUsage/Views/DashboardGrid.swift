@@ -14,7 +14,17 @@ enum DashboardGrid {
     static let levelHeight: CGFloat = 9
     static let labelWidth: CGFloat = 90
     static let valueWidth: CGFloat = 52
-    static let resetWidth: CGFloat = 56
+    /// Fits the widest countdown in the app's language: 56pt in English, wider for longer translations.
+    static let resetWidth: CGFloat = {
+        let font = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular)
+        let countdowns: [String] = [
+            String(localized: "\(11)mo") + " " + String(localized: "\(29)d"),
+            String(localized: "\(29)d") + " " + String(localized: "\(23)h"),
+            String(localized: "\(23)h") + " " + String(localized: "\(59)m")
+        ]
+        let widths: [CGFloat] = countdowns.map { ($0 as NSString).size(withAttributes: [.font: font]).width }
+        return max(56, (widths.max() ?? 0).rounded(.up))
+    }()
     static let clockResetWidth: CGFloat = 80
 
     static let headerFont: Font = .system(size: 15, weight: .semibold)
