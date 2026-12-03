@@ -27,8 +27,7 @@ struct DashboardMetricRow: View {
                     valueText(value, severity: severity)
                         .frame(width: DashboardGrid.valueWidth, alignment: .trailing)
                     resetText(reset, isUsedUp: isUsedUp)
-                        .frame(minWidth: model.showsClockTimes ? DashboardGrid.clockResetWidth : DashboardGrid.resetWidth, alignment: .trailing)
-                        .fixedSize()
+                        .frame(width: model.showsClockTimes ? DashboardGrid.clockResetWidth : DashboardGrid.resetWidth, alignment: .trailing)
                 }
                 .opacity(model.isFaded ? 0.5 : 1)
             case .value(let text, let detail, let severity):
