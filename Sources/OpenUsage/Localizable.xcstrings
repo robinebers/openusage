@@ -1660,7 +1660,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 前更新"
+            "value" : "%@前更新"
           }
         }
       }
@@ -2306,7 +2306,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 后用完"
+            "value" : "%@后用完"
           }
         }
       }
@@ -2758,7 +2758,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 后重置"
+            "value" : "%@后重置"
           }
         }
       }
@@ -4064,7 +4064,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 后过期"
+            "value" : "%@后过期"
           }
         }
       }
