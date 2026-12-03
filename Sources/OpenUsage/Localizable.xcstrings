@@ -36,7 +36,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenUsage 尚不支持的%@"
+            "value" : "OpenUsage 尚不支持的 %@"
           }
         }
       }
@@ -86,7 +86,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在优先中显示%@"
+            "value" : "在“优先”中显示“%@”"
           }
         }
       }
@@ -176,7 +176,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld天"
+            "value" : "%lld 天"
           }
         }
       }
@@ -186,7 +186,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld小时"
+            "value" : "%lld 小时"
           }
         }
       }
@@ -196,7 +196,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld分"
+            "value" : "%lld 分"
           }
         }
       }
@@ -206,7 +206,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld个月"
+            "value" : "%lld 个月"
           }
         }
       }
@@ -216,7 +216,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld年"
+            "value" : "%lld 年"
           }
         }
       }
@@ -611,7 +611,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "拷贝 %@ 截图"
+            "value" : "复制 %@ 截图"
           }
         }
       }
@@ -621,7 +621,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "拷贝%@用量"
+            "value" : "复制 %@ 用量"
           }
         }
       }
@@ -631,7 +631,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "拷贝优先截图"
+            "value" : "复制优先截图"
           }
         }
       }
@@ -642,6 +642,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "费用"
+          }
+        }
+      }
+    },
+    "Couldn't install the terminal helper: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法安装终端助手：%@"
+          }
+        }
+      }
+    },
+    "Couldn't remove the terminal helper: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法移除终端助手：%@"
           }
         }
       }
@@ -1027,7 +1047,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "它的%@和管理密钥将从这台 Mac 上删除。Hub 上不会有任何更改。"
+            "value" : "它的 %@ 和管理密钥将从这台 Mac 上删除。Hub 上不会有任何更改。"
           }
         }
       }
@@ -1069,7 +1089,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@前更新"
+            "value" : "%@ 前更新"
           }
         }
       }
@@ -1261,7 +1281,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "新%@"
+            "value" : "新 %@"
           }
         }
       }
@@ -1321,7 +1341,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenUsage 的通知已在%@中关闭。"
+            "value" : "OpenUsage 的通知已在“%@”中关闭。"
           }
         }
       }
@@ -1341,7 +1361,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "通知%@"
+            "value" : "通知“%@”"
           }
         }
       }
@@ -1515,7 +1535,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@后用完"
+            "value" : "%@ 后用完"
           }
         }
       }
@@ -1555,7 +1575,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "粘贴%@"
+            "value" : "粘贴 %@"
           }
         }
       }
@@ -1575,7 +1595,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "置顶%@"
+            "value" : "置顶 %@"
           }
         }
       }
@@ -1656,7 +1676,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "立即补满%1$@和%2$@限额"
+            "value" : "立即补满 %1$@ 和 %2$@ 限额"
           }
         }
       }
@@ -1666,7 +1686,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "立即补满%@限额"
+            "value" : "立即补满 %@ 限额"
           }
         }
       }
@@ -1766,7 +1786,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "移除 Hub 和%@"
+            "value" : "移除 Hub 和 %@"
           }
         }
       }
@@ -1806,7 +1826,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "替换%@…"
+            "value" : "替换 %@…"
           }
         }
       }
@@ -1877,7 +1897,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@后重置"
+            "value" : "%@ 后重置"
           }
         }
       }
@@ -2335,7 +2355,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "取消置顶%@"
+            "value" : "取消置顶 %@"
           }
         }
       }
@@ -2661,7 +2681,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@后过期"
+            "value" : "%@ 后过期"
           }
         }
       }
