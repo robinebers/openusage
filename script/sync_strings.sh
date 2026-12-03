@@ -6,7 +6,7 @@ set -euo pipefail
 #
 # Usage: script/sync_strings.sh [--check]
 #   --check  change nothing; fail when a sync would change the catalog, or a key lacks Chinese,
-#            or a key is stale.
+#            or a key is stale, or a translation's placeholders differ from its key's.
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CATALOG="$ROOT_DIR/Sources/OpenUsage/Localizable.xcstrings"
@@ -47,6 +47,16 @@ untranslated="$(jq -r '.strings | to_entries[]
 if [ -n "$untranslated" ]; then
   echo "Strings that are stale or lack a translated zh-Hans value:" >&2
   echo "$untranslated" >&2
+  status=1
+fi
+mismatched="$(jq -r '.strings | to_entries[]
+  | select(.value.localizations["zh-Hans"])
+  | select((.key | [scan("%([0-9]+\\$)?[@a-z]+")] | length)
+      != (.value.localizations["zh-Hans"].stringUnit.value | [scan("%([0-9]+\\$)?[@a-z]+")] | length))
+  | .key' "$target")"
+if [ -n "$mismatched" ]; then
+  echo "Strings whose zh-Hans value has different placeholders:" >&2
+  echo "$mismatched" >&2
   status=1
 fi
 exit "$status"
