@@ -101,4 +101,31 @@ final class AccountStoreTests: XCTestCase {
         let stored = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(defaults.data(forKey: AccountStore.storageKey))) as? [[String: Any]])
         XCTAssertEqual(stored.map { $0["kind"] as? String }, ["claude", "antigravity"])
     }
+
+    func testRemovingAHubRemovesItsHiddenAntigravityAccountsOnly() throws {
+        let hub = CLIProxyHub(url: URL(string: "http://mini.local:8317")!)
+        let onHubID = UUID(uuidString: "A6A6A6A6-0000-4000-8000-000000000001")!
+        let directID = UUID(uuidString: "A6A6A6A6-0000-4000-8000-000000000002")!
+        let link = #"{"hubID":"\#(hub.id.uuidString)","hubURL":"http://mini.local:8317","loginID":"g","authIndex":"i"}"#
+        let defaults = isolatedDefaults()
+        defaults.set(Data(("""
+        [{"id":"8AD3B217-0000-4000-8000-000000000000","kind":"claude","label":"Work","addedAt":0},
+        {"id":"\(onHubID.uuidString)","kind":"antigravity","label":"Hub","addedAt":1,"hub":\(link)},
+        {"id":"\(directID.uuidString)","kind":"antigravity","label":"Google","addedAt":2}]
+        """).utf8), forKey: AccountStore.storageKey)
+        let vault = InMemoryCredentialVault()
+        let placeholder = AccountCredential.oauth(OAuthTokens(accessToken: "$TOKEN$"))
+        let signIn = AccountCredential.oauth(OAuthTokens(accessToken: "google-access", refreshToken: "google-refresh"))
+        try vault.save(placeholder, for: onHubID)
+        try vault.save(signIn, for: directID)
+        let store = AccountStore(defaults: defaults, vault: vault, hubKeys: InMemoryHubKeyVault())
+        try store.addHub(hub, key: "mgmt-key")
+
+        store.removeHub(hub.id)
+
+        XCTAssertNil(try vault.load(onHubID))
+        XCTAssertEqual(try vault.load(directID), signIn)
+        let stored = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(defaults.data(forKey: AccountStore.storageKey))) as? [[String: Any]])
+        XCTAssertEqual(stored.map { $0["id"] as? String }, [StoredAccountList.claude.id.uuidString, directID.uuidString])
+    }
 }
