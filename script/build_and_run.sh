@@ -103,6 +103,9 @@ for bundle in "$BUILD_DIR"/*.bundle; do
 done
 shopt -u nullglob
 
+# SwiftPM copies a string catalog raw, so compile it into the app's own Resources, where Bundle.main finds it.
+xcrun xcstringstool compile "$ROOT_DIR/Sources/OpenUsage/Localizable.xcstrings" --output-directory "$APP_RESOURCES"
+
 # Install the prebuilt app icon, like the release build: actool crashes on the Icon Composer source
 # (assets/AppIcon.icon) on current toolchains, so script/compile_icon.sh regenerates
 # assets/AppIcon.prebuilt whenever the source changes. CFBundleIconName below must match the .icon
@@ -118,6 +121,13 @@ cat >"$INFO_PLIST" <<PLIST
 <dict>
   <key>CFBundleExecutable</key>
   <string>$TARGET_NAME</string>
+  <key>CFBundleDevelopmentRegion</key>
+  <string>en</string>
+  <key>CFBundleLocalizations</key>
+  <array>
+    <string>en</string>
+    <string>zh-Hans</string>
+  </array>
   <key>CFBundleIdentifier</key>
   <string>$BUNDLE_ID</string>
   <key>CFBundleName</key>

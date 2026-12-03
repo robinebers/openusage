@@ -1,0 +1,330 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    " %@" : {
+
+    },
+    " · %@" : {
+
+    },
+    "%@ OpenUsage doesn’t support yet" : {
+
+    },
+    "%@ didn't report any data for this range." : {
+
+    },
+    "%@ in Priority" : {
+
+    },
+    "%@, Rename Account" : {
+
+    },
+    "%lld" : {
+
+    },
+    "%lld Accounts" : {
+
+    },
+    "%lld available" : {
+
+    },
+    "%lld%% left" : {
+
+    },
+    "+%lld" : {
+
+    },
+    "1 Account" : {
+
+    },
+    "API Key" : {
+
+    },
+    "About OpenUsage" : {
+
+    },
+    "Account Name" : {
+
+    },
+    "Accounts" : {
+
+    },
+    "Add Account" : {
+
+    },
+    "Add New Account" : {
+
+    },
+    "Alerts" : {
+
+    },
+    "All Clear" : {
+
+    },
+    "Appearance" : {
+
+    },
+    "Back" : {
+
+    },
+    "Beta Updates" : {
+
+    },
+    "Breakdown Unavailable" : {
+
+    },
+    "CLIProxyAPI" : {
+
+    },
+    "Cancel" : {
+
+    },
+    "Check Automatically" : {
+
+    },
+    "Check for Updates…" : {
+
+    },
+    "Command Line" : {
+
+    },
+    "Copy Priority Screenshot" : {
+
+    },
+    "Create a Token" : {
+
+    },
+    "Debug" : {
+
+    },
+    "Dismiss" : {
+
+    },
+    "Domain" : {
+
+    },
+    "Every metric is hidden. Turn them back on in Accounts." : {
+
+    },
+    "Expiry times unavailable" : {
+
+    },
+    "Fix" : {
+
+    },
+    "Get Your API Key" : {
+
+    },
+    "Global Shortcut" : {
+
+    },
+    "Install Update" : {
+
+    },
+    "Install…" : {
+
+    },
+    "Its %@ and its management key are deleted from this Mac. Nothing changes on the hub." : {
+
+    },
+    "Its sign-in is deleted from this Mac. You can add the account again at any time." : {
+
+    },
+    "Launch at Login" : {
+
+    },
+    "Loading Breakdown…" : {
+
+    },
+    "Managed by CLIProxyAPI" : {
+
+    },
+    "Management Key" : {
+
+    },
+    "Menu Bar Icons" : {
+
+    },
+    "Menu Bar Preview" : {
+
+    },
+    "Name" : {
+
+    },
+    "New %@" : {
+
+    },
+    "No Accounts" : {
+
+    },
+    "No Reported Limits" : {
+
+    },
+    "Nothing is running out." : {
+
+    },
+    "Notifications are off for OpenUsage in %@." : {
+
+    },
+    "Notify About %@" : {
+
+    },
+    "Only needed for GitHub Enterprise on GHE.com." : {
+
+    },
+    "Open %@" : {
+
+    },
+    "Open the CLIProxyAPI Hub at %@" : {
+
+    },
+    "OpenUsage" : {
+
+    },
+    "OpenUsage %@" : {
+
+    },
+    "OpenUsage %@ is ready to download." : {
+
+    },
+    "Options" : {
+
+    },
+    "Organization" : {
+
+    },
+    "Organization Billing" : {
+
+    },
+    "Paste %@" : {
+
+    },
+    "Pin %@" : {
+
+    },
+    "Privacy" : {
+
+    },
+    "Quit OpenUsage" : {
+
+    },
+    "Refreshing" : {
+
+    },
+    "Remove %@?" : {
+
+    },
+    "Remove Account" : {
+
+    },
+    "Remove Account…" : {
+
+    },
+    "Remove Hub and %@" : {
+
+    },
+    "Remove Hub…" : {
+
+    },
+    "Remove the Hub at %@?" : {
+
+    },
+    "Replace %@…" : {
+
+    },
+    "Report an Issue…" : {
+
+    },
+    "Required" : {
+
+    },
+    "Reset" : {
+
+    },
+    "Resetting your usage…" : {
+
+    },
+    "Save" : {
+
+    },
+    "Settings" : {
+
+    },
+    "Show details" : {
+
+    },
+    "Show each account" : {
+
+    },
+    "Shows your organization’s Copilot credits and spend. Use a personal access token from an organization owner or billing manager: fine-grained, with Organization permissions → Administration → Read-only." : {
+
+    },
+    "Sign In Again…" : {
+
+    },
+    "Sign In with GitHub" : {
+
+    },
+    "System Settings" : {
+
+    },
+    "The hub needs remote management turned on. OpenUsage uses https unless you type http://, which works only for this Mac, your local network, or Tailscale." : {
+
+    },
+    "Thresholds" : {
+
+    },
+    "Token" : {
+
+    },
+    "Top Models" : {
+
+    },
+    "URL" : {
+
+    },
+    "Unavailable" : {
+
+    },
+    "Uninstall" : {
+
+    },
+    "Unpin %@" : {
+
+    },
+    "Update Available" : {
+
+    },
+    "Updates" : {
+
+    },
+    "Usage" : {
+
+    },
+    "Use" : {
+
+    },
+    "Use this reset?" : {
+
+    },
+    "View All Usage" : {
+
+    },
+    "Waiting for Usage" : {
+
+    },
+    "You have no rate limit resets" : {
+
+    },
+    "Your AI Limits at a Glance" : {
+
+    },
+    "github.com" : {
+
+    },
+    "https://hub.example.com" : {
+
+    }
+  },
+  "version" : "1.0"
+}

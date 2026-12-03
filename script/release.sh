@@ -144,6 +144,9 @@ for bundle in "$BUILD_DIR"/*.bundle; do
 done
 shopt -u nullglob
 
+# SwiftPM copies a string catalog raw, so compile it into the app's own Resources, where Bundle.main finds it.
+xcrun xcstringstool compile "$ROOT_DIR/Sources/OpenUsage/Localizable.xcstrings" --output-directory "$APP_RESOURCES"
+
 # Install the app icon. Prefer the prebuilt compiled catalog: actool on GitHub's runners (Xcode 26.4.1
 # and 26.5) crashes on the Icon Composer `.icon` refractivity feature (Apple regression FB20183399), so
 # CI can't compile it. The committed Assets.car is produced by a working actool via script/compile_icon.sh;
@@ -167,6 +170,8 @@ cat >"$APP_CONTENTS/Info.plist" <<PLIST
 <plist version="1.0">
 <dict>
   <key>CFBundleExecutable</key><string>$APP_NAME</string>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleLocalizations</key><array><string>en</string><string>zh-Hans</string></array>
   <key>CFBundleIdentifier</key><string>$BUNDLE_ID</string>
   <key>CFBundleName</key><string>$APP_NAME</string>
   <key>CFBundleDisplayName</key><string>$APP_NAME</string>
