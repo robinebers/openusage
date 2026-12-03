@@ -2738,7 +2738,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "目前无法使用重置。请在 %@ 后重试。"
+            "value" : "目前无法使用重置。请在 %@后重试。"
           }
         }
       }
