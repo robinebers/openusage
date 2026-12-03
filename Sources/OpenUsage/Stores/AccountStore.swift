@@ -6,8 +6,6 @@ import Observation
 final class AccountStore {
     static let storageKey = "accounts.v1"
     static let hubsStorageKey = "cliproxyHubs.v1"
-    /// Providers OpenUsage no longer supports. Their stored accounts are removed with their sign-ins.
-    static let retiredKinds: Set<String> = ["antigravity"]
 
     private(set) var accounts: [Account]
     private(set) var hubs: [CLIProxyHub]
@@ -37,8 +35,7 @@ final class AccountStore {
             named.label = Self.name(account.label, for: account.kind)
             return named
         }
-        let keptRetired = Self.removeRetired(stored.retiredEntries, from: vault)
-        unreadableEntries = stored.unreadableEntries + keptRetired
+        unreadableEntries = stored.unreadableEntries
         hubs = defaults.data(forKey: Self.hubsStorageKey).flatMap { data in
             do {
                 return try JSONDecoder().decode([CLIProxyHub].self, from: data)
@@ -50,8 +47,8 @@ final class AccountStore {
         let renamed = zip(stored.accounts, accounts).filter { $0.label != $1.label }
         if !renamed.isEmpty {
             AppLog.info(LogTag.auth("accounts"), "named \(renamed.map(\.1.cardID).joined(separator: ", ")), which had no name the dashboard shows")
+            persist()
         }
-        if !renamed.isEmpty || keptRetired.count < stored.retiredEntries.count { persist() }
     }
 
     /// The dashboard leaves out a name that only repeats the provider's, so a blank name or the provider's
@@ -61,20 +58,15 @@ final class AccountStore {
         return name.isEmpty || name.caseInsensitiveCompare(kind.displayName) == .orderedSame ? "\(kind.displayName) Account" : name
     }
 
-    static func load(from defaults: UserDefaults) -> (accounts: [Account], unreadableEntries: [Any], retiredEntries: [Any]) {
-        guard let data = defaults.data(forKey: storageKey) else { return ([], [], []) }
+    static func load(from defaults: UserDefaults) -> (accounts: [Account], unreadableEntries: [Any]) {
+        guard let data = defaults.data(forKey: storageKey) else { return ([], []) }
         guard let entries = (try? JSONSerialization.jsonObject(with: data)) as? [Any] else {
             AppLog.error(LogTag.auth("accounts"), "cannot read the stored account list, which is not a JSON array")
-            return ([], [], [])
+            return ([], [])
         }
         var accounts: [Account] = []
         var unreadableEntries: [Any] = []
-        var retiredEntries: [Any] = []
         for (index, entry) in entries.enumerated() {
-            if let kind = (entry as? [String: Any])?["kind"] as? String, retiredKinds.contains(kind) {
-                retiredEntries.append(entry)
-                continue
-            }
             do {
                 let entryData = try JSONSerialization.data(withJSONObject: entry, options: .fragmentsAllowed)
                 accounts.append(try JSONDecoder().decode(Account.self, from: entryData))
@@ -83,28 +75,7 @@ final class AccountStore {
                 unreadableEntries.append(entry)
             }
         }
-        return (accounts.sorted { $0.addedAt < $1.addedAt }, unreadableEntries, retiredEntries)
-    }
-
-    /// Deletes each retired account's sign-in from the Keychain and returns the entries it couldn't, so
-    /// they stay stored and the next launch tries again.
-    private static func removeRetired(_ entries: [Any], from vault: any CredentialVault) -> [Any] {
-        entries.filter { entry in
-            let fields = entry as? [String: Any]
-            let kind = fields?["kind"] as? String ?? "unknown"
-            guard let id = (fields?["id"] as? String).flatMap(UUID.init(uuidString:)) else {
-                AppLog.error(LogTag.auth("accounts"), "cannot remove a stored \(kind) account with no readable id")
-                return true
-            }
-            do {
-                try vault.delete(id)
-                AppLog.info(LogTag.auth("accounts"), "removed \(kind) account \(id.uuidString.lowercased().prefix(8)), a provider OpenUsage no longer supports")
-                return false
-            } catch {
-                AppLog.error(LogTag.auth("accounts"), "could not remove the \(kind) account's sign-in, keeping it for the next launch: \(error.localizedDescription)")
-                return true
-            }
-        }
+        return (accounts.sorted { $0.addedAt < $1.addedAt }, unreadableEntries)
     }
 
     @discardableResult

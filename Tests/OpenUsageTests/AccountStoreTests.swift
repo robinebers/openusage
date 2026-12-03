@@ -83,40 +83,22 @@ final class AccountStoreTests: XCTestCase {
         XCTAssertEqual(AccountStore(defaults: defaults, vault: InMemoryCredentialVault()).accounts.map(\.label), ["Renamed"])
     }
 
-    func testARetiredProvidersAccountIsRemovedWithItsSignInOnLoad() throws {
-        let retiredID = UUID(uuidString: "A6A6A6A6-0000-4000-8000-000000000000")!
+    func testAnAntigravityAccountStaysStoredWithItsSignInThoughThisBuildHidesIt() throws {
+        let antigravityID = UUID(uuidString: "A6A6A6A6-0000-4000-8000-000000000000")!
+        let antigravity = #"{"id":"\#(antigravityID.uuidString)","kind":"antigravity","label":"Google","addedAt":1}"#
         let defaults = isolatedDefaults()
-        defaults.set(Data((#"[{"id":"8AD3B217-0000-4000-8000-000000000000","kind":"claude","label":"Work","addedAt":0},"#
-            + #"{"id":"\#(retiredID.uuidString)","kind":"antigravity","label":"Google","addedAt":1}]"#).utf8),
-            forKey: AccountStore.storageKey)
+        defaults.set(Data(#"[{"id":"8AD3B217-0000-4000-8000-000000000000","kind":"claude","label":"Work","addedAt":0},"#.utf8)
+            + Data((antigravity + "]").utf8), forKey: AccountStore.storageKey)
         let vault = InMemoryCredentialVault()
-        try vault.save(.oauth(OAuthTokens(accessToken: "google-access", refreshToken: "google-refresh")), for: retiredID)
-        try vault.save(.apiKey("claude"), for: StoredAccountList.claude.id)
+        let signIn = AccountCredential.oauth(OAuthTokens(accessToken: "google-access", refreshToken: "google-refresh"))
+        try vault.save(signIn, for: antigravityID)
 
         let store = AccountStore(defaults: defaults, vault: vault)
+        store.rename(StoredAccountList.claude.id, to: "Renamed")
 
-        XCTAssertEqual(store.accounts, [StoredAccountList.claude])
-        XCTAssertNil(try vault.load(retiredID), "the retired account's sign-in leaves the Keychain")
-        XCTAssertNotNil(try vault.load(StoredAccountList.claude.id))
+        XCTAssertEqual(store.accounts.map(\.kind), [.claude])
+        XCTAssertEqual(try vault.load(antigravityID), signIn)
         let stored = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(defaults.data(forKey: AccountStore.storageKey))) as? [[String: Any]])
-        XCTAssertEqual(stored.map { $0["kind"] as? String }, ["claude"], "the retired entry is gone from the stored list")
-    }
-
-    func testARetiredAccountWhoseSignInCannotBeDeletedStaysForTheNextLaunch() throws {
-        let retiredID = UUID(uuidString: "A6A6A6A6-0000-4000-8000-000000000000")!
-        let defaults = isolatedDefaults()
-        let list = Data(#"[{"id":"\#(retiredID.uuidString)","kind":"antigravity","label":"Google","addedAt":1}]"#.utf8)
-        defaults.set(list, forKey: AccountStore.storageKey)
-        let vault = FailingVault()
-        vault.deleteError.value = URLError(.unknown)
-
-        let store = AccountStore(defaults: defaults, vault: vault)
-
-        XCTAssertTrue(store.accounts.isEmpty)
-        XCTAssertEqual(defaults.data(forKey: AccountStore.storageKey), list, "kept, so the next launch deletes the sign-in")
-        vault.deleteError.value = nil
-        _ = AccountStore(defaults: defaults, vault: vault)
-        let stored = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(defaults.data(forKey: AccountStore.storageKey))) as? [Any])
-        XCTAssertTrue(stored.isEmpty)
+        XCTAssertEqual(stored.map { $0["kind"] as? String }, ["claude", "antigravity"])
     }
 }

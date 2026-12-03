@@ -52,8 +52,8 @@ it. If the provider refuses it, the old key stays. Copilot organization accounts
 **Remove Account…** at the bottom of the account's page deletes its sign-in from this Mac. For an
 account from a CLIProxyAPI hub, remove the login on the hub or remove the whole hub.
 
-OpenUsage no longer supports Antigravity. On launch it removes any Antigravity account and deletes its
-sign-in from this Mac.
+OpenUsage no longer supports Antigravity. Antigravity accounts no longer show, but their sign-ins
+stay on this Mac.
 
 ## Where things are stored
 
