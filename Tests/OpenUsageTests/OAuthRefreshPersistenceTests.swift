@@ -5,68 +5,67 @@ import XCTest
 
 @MainActor
 final class OAuthRefreshPersistenceTests: XCTestCase {
-    func testAntigravityRefreshPersistsTheNewAccessTokenAndUsesIt() async throws {
-        let account = Account(kind: .antigravity, label: "Google")
+    nonisolated private static let grokCredits = #"{"config":{"currentPeriod":{"type":"USAGE_PERIOD_TYPE_WEEKLY","start":"2099-01-01T00:00:00Z","end":"2099-01-08T00:00:00Z"},"creditUsagePercent":25}}"#
+
+    func testARefreshPersistsTheNewAccessTokenAndUsesIt() async throws {
+        let account = Account(kind: .grok, label: "Grok")
         let vault = InMemoryCredentialVault()
         try vault.save(
-            .oauth(OAuthTokens(accessToken: "old-access", refreshToken: "google-refresh", expiresAt: .distantPast)),
+            .oauth(OAuthTokens(accessToken: "old-access", refreshToken: "grok-refresh", expiresAt: .distantPast)),
             for: account.id
         )
         let http = RoutingHTTPClient { request in
-            switch request.url.absoluteString {
-            case "https://oauth2.googleapis.com/token":
+            switch request.url {
+            case GrokLogin.tokenURL:
                 return HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"access_token":"new-access","expires_in":3600}"#.utf8))
-            case "https://cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary":
-                let body = #"{"groups":[{"displayName":"Gemini Models","buckets":[{"bucketId":"gemini-5h","remainingFraction":0.8}]}]}"#
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data(body.utf8))
+            case GrokUsageClient.creditsConfigURL:
+                return HTTPResponse(statusCode: 200, headers: [:], body: Data(Self.grokCredits.utf8))
             default:
-                return HTTPResponse(statusCode: 404, headers: [:], body: Data())
+                return HTTPResponse(statusCode: 200, headers: [:], body: Data("{}".utf8))
             }
         }
         let runtime = AccountProviderRuntime(account: account, vault: vault, http: http)
 
         _ = try await runtime.refresh().get()
 
-        let tokenRequest = try XCTUnwrap(http.requests.first { $0.url.host() == "oauth2.googleapis.com" })
+        let tokenRequest = try XCTUnwrap(http.requests.first { $0.url == GrokLogin.tokenURL })
         XCTAssertEqual(String(decoding: tokenRequest.body ?? Data(), as: UTF8.self),
-                       "client_id=\(AntigravityLogin.clientID.urlFormEncoded)&client_secret=\(AntigravityLogin.clientSecret.urlFormEncoded)"
-                       + "&refresh_token=google-refresh&grant_type=refresh_token")
-        let quotaRequests = http.requests.filter { $0.url.path.hasSuffix("retrieveUserQuotaSummary") }
+                       "grant_type=refresh_token&client_id=\(GrokLogin.clientID.urlFormEncoded)&refresh_token=grok-refresh")
+        let quotaRequests = http.requests.filter { $0.url == GrokUsageClient.creditsConfigURL }
         XCTAssertFalse(quotaRequests.isEmpty)
         XCTAssertTrue(quotaRequests.allSatisfy { $0.headers["Authorization"] == "Bearer new-access" }, "\(quotaRequests)")
         guard case .oauth(let saved)? = try vault.load(account.id) else {
             return XCTFail("Expected the refreshed OAuth credential in the vault")
         }
         XCTAssertEqual(saved.accessToken, "new-access")
-        XCTAssertEqual(saved.refreshToken, "google-refresh")
+        XCTAssertEqual(saved.refreshToken, "grok-refresh")
         XCTAssertEqual(try XCTUnwrap(saved.expiresAt).timeIntervalSinceNow, 3600, accuracy: 5, "the provider's own expiry; the refresh margin applies when it is read")
     }
 
     func testOutageWhileRenewingEarlyKeepsTheStillValidToken() async throws {
         let now = Date()
-        let account = Account(kind: .antigravity, label: "Google")
+        let account = Account(kind: .grok, label: "Grok")
         let vault = InMemoryCredentialVault()
         let stored = AccountCredential.oauth(
-            OAuthTokens(accessToken: "old-access", refreshToken: "google-refresh", expiresAt: now.addingTimeInterval(120))
+            OAuthTokens(accessToken: "old-access", refreshToken: "grok-refresh", expiresAt: now.addingTimeInterval(120))
         )
         try vault.save(stored, for: account.id)
         let http = RoutingHTTPClient { request in
-            switch request.url.absoluteString {
-            case "https://oauth2.googleapis.com/token":
+            switch request.url {
+            case GrokLogin.tokenURL:
                 return HTTPResponse(statusCode: 503, headers: [:], body: Data())
-            case "https://cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary":
-                let body = #"{"groups":[{"displayName":"Gemini Models","buckets":[{"bucketId":"gemini-5h","remainingFraction":0.8}]}]}"#
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data(body.utf8))
+            case GrokUsageClient.creditsConfigURL:
+                return HTTPResponse(statusCode: 200, headers: [:], body: Data(Self.grokCredits.utf8))
             default:
-                return HTTPResponse(statusCode: 404, headers: [:], body: Data())
+                return HTTPResponse(statusCode: 200, headers: [:], body: Data("{}".utf8))
             }
         }
         let runtime = AccountProviderRuntime(account: account, vault: vault, http: http, now: { now })
 
         _ = try await runtime.refresh().get()
 
-        XCTAssertEqual(http.requests.filter { $0.url == AntigravityLogin.tokenURL }.count, 1)
-        let quotaRequests = http.requests.filter { $0.url.path.hasSuffix("retrieveUserQuotaSummary") }
+        XCTAssertEqual(http.requests.filter { $0.url == GrokLogin.tokenURL }.count, 1)
+        let quotaRequests = http.requests.filter { $0.url == GrokUsageClient.creditsConfigURL }
         XCTAssertFalse(quotaRequests.isEmpty)
         XCTAssertTrue(quotaRequests.allSatisfy { $0.headers["Authorization"] == "Bearer old-access" }, "\(quotaRequests)")
         XCTAssertEqual(try vault.load(account.id), stored)
@@ -90,7 +89,6 @@ final class OAuthRefreshPersistenceTests: XCTestCase {
             (.claude, ClaudeLogin.tokenURL),
             (.codex, CodexLogin.tokenURL),
             (.cursor, CursorUsageClient.refreshURL),
-            (.antigravity, AntigravityLogin.tokenURL),
             (.grok, GrokLogin.tokenURL)
         ]
         for (index, (answer, message, failureKind)) in cases.enumerated() {

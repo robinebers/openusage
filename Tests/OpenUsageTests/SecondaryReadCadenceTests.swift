@@ -117,15 +117,6 @@ final class SecondaryReadCadenceTests: XCTestCase {
         }
     }
 
-    func testAntigravityReadsCodeAssistHourly() async throws {
-        let counts = try await hourOfRefreshes(.antigravity, credential: .oauth(OAuthTokens(accessToken: "token"))) { request in
-            request.url.path.hasSuffix(AntigravityUsageClient.loadCodeAssistPath)
-                ? .json(#"{"cloudaicompanionProject":"p"}"#)
-                : .json(#"{"groups":[{"displayName":"Gemini Models","buckets":[{"bucketId":"gemini-5h","remainingFraction":0.8}]}]}"#)
-        }
-        XCTAssertEqual(counts.perHour.filter { $0.key.hasSuffix(AntigravityUsageClient.loadCodeAssistPath) }.values.reduce(0, +), 1)
-    }
-
     func testAForcedRefreshAsksTheHourlyReadsAgain() async throws {
         let codex = try await passThenForcedRefresh(.codex) { _ in .json(#"{"rate_limit":{}}"#) }
         XCTAssertEqual(codex.map { $0[CodexUsageClient.resetCreditsURL.path] }, [1, 2])

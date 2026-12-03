@@ -6,7 +6,7 @@ How the app behaves. If the app and a page here disagree, that is a bug.
 
 - [Dashboard](dashboard.md): the Priority and All Usage tabs, right-click menus, reordering, shortcuts
 - [Accounts](accounts.md): adding, renaming, and removing accounts, and how sign-in works
-- [CLIProxyAPI hubs](cliproxyapi.md): the Claude, ChatGPT, Antigravity, Devin, and Grok logins of a
+- [CLIProxyAPI hubs](cliproxyapi.md): the Claude, ChatGPT, Devin, and Grok logins of a
   CLIProxyAPI server
 - [Menu bar](menu-bar.md): what the strip shows
 - [Settings](settings.md): every option, and what carries over from 0.7.x

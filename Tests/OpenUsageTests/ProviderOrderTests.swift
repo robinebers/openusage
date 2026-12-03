@@ -10,9 +10,9 @@ final class ProviderOrderTests: XCTestCase {
 
         app.add(.grok)
         app.add(.cursor)
-        app.add(.antigravity)
+        app.add(.devin)
 
-        let expected = ["claude", "codex", "grok", "cursor", "antigravity"]
+        let expected = ["claude", "codex", "grok", "cursor", "devin"]
         XCTAssertEqual(app.accountsScreenFamilies, expected)
         XCTAssertEqual(app.dashboardFamilies, expected)
     }

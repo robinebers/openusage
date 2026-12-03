@@ -314,7 +314,7 @@ struct PriorityIconsPreview: View {
     private static let scale: CGFloat = 0.8
     private static let samples: [(kind: ProviderKind, badge: String?, label: String, value: String)] = [
         (.claude, "P", "Weekly", "38%"), (.claude, "A1", "Session", "26%"), (.codex, nil, "Weekly", "31%"),
-        (.cursor, nil, "Extra", "$310"), (.antigravity, nil, "Gemini", "12%"), (.grok, nil, "Weekly", "9%"),
+        (.cursor, nil, "Extra", "$310"), (.devin, nil, "Daily", "12%"), (.grok, nil, "Weekly", "9%"),
         (.copilot, nil, "Credits", "7%"),
     ]
 

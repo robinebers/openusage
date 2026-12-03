@@ -249,40 +249,6 @@ final class LimitsEnvelopeTests: XCTestCase {
     }
 
     @MainActor
-    func testAntigravityArgonWeeklyExportsSeparatelyAndIsOmittedWhenAbsent() throws {
-        let account = Account(kind: .antigravity, label: "Antigravity")
-        let descriptors = AccountProviderRuntime.widgetDescriptors(for: account)
-        let reset = OpenUsageISO8601.date(from: "2026-07-20T01:39:30.000Z")!
-        var snapshot = ProviderSnapshot(
-            providerID: account.cardID,
-            displayName: "Antigravity",
-            plan: "Pro",
-            lines: [
-                .progress(label: AntigravityMetric.weeklyLabel, used: 10, limit: 100, format: .percent,
-                          periodDurationMs: MetricPeriod.weekMs),
-                .progress(label: AntigravityMetric.argonWeeklyLabel, used: 75, limit: 100, format: .percent,
-                          resetsAt: reset, periodDurationMs: MetricPeriod.weekMs)
-            ],
-            refreshedAt: fetchedAt
-        )
-        let provider = AccountProviderRuntime.provider(for: account)
-        let argon = try limitResource("argonWeekly", of: provider, snapshot: snapshot, descriptors: descriptors)
-        let gemini = try limitResource("geminiWeekly", of: provider, snapshot: snapshot, descriptors: descriptors)
-
-        XCTAssertEqual(argon["unit"] as? String, "percent")
-        XCTAssertEqual(argon["used"] as? Double, 75)
-        XCTAssertEqual(argon["remaining"] as? Double, 25)
-        XCTAssertEqual(argon["windowSeconds"] as? Double, 604_800)
-        XCTAssertEqual(argon["resetsAt"] as? String, OpenUsageISO8601.string(from: reset))
-        XCTAssertEqual(gemini["used"] as? Double, 10)
-
-        snapshot.lines.removeAll { $0.label == AntigravityMetric.argonWeeklyLabel }
-        let root = try json(LimitsEnvelope.encode(input(provider, snapshot: snapshot, descriptors: descriptors)))
-        let entry = try XCTUnwrap((root["providers"] as? [String: Any])?[account.cardID] as? [String: Any])
-        XCTAssertEqual(Set((entry["resources"] as? [String: Any])?.keys.map { $0 } ?? []), ["geminiWeekly"])
-    }
-
-    @MainActor
     func testEveryProviderKindDeclaresTheDocumentedResourceKeys() {
         let actual = Dictionary(uniqueKeysWithValues: ProviderKind.allCases.map { kind in
             let descriptors = AccountProviderRuntime.widgetDescriptors(for: Account(kind: kind, label: kind.displayName))
@@ -293,7 +259,6 @@ final class LimitsEnvelopeTests: XCTestCase {
             "codex": ["session", "weekly", "spark", "sparkWeekly", "credits", "rateLimitResets"],
             "cursor": ["totalUsage", "grokBot", "autoUsage", "apiUsage", "onDemand", "requests", "credits"],
             "amp": ["agentUsage", "orbHours", "free", "credits"],
-            "antigravity": ["geminiSession", "geminiWeekly", "argonWeekly", "nonGeminiSession", "nonGeminiWeekly"],
             "copilot": ["premiumCredits", "extraUsage", "chat", "completions"],
             "devin": ["daily", "weekly", "extraUsageBalance"],
             "grok": ["weekly"],
