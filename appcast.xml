@@ -3,6 +3,38 @@
     <channel>
         <title>OpenUsage</title>
         <item>
+            <title>0.8.2-beta.1</title>
+            <pubDate>Fri, 04 Dec 2026 07:37:42 +0000</pubDate>
+            <sparkle:channel>beta</sparkle:channel>
+            <sparkle:version>912</sparkle:version>
+            <sparkle:shortVersionString>0.8.2-beta.1</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[## v0.8.2-beta.1
+
+### New Features
+- Follow the macOS language and translate Settings and dashboards into Simplified Chinese ([#1754](https://github.com/robinebers/openusage/pull/1754)) by @robinebers
+- Translate accounts, sign-in, menus, notifications and errors into Simplified Chinese ([#1755](https://github.com/robinebers/openusage/pull/1755)) by @robinebers
+
+### Bug Fixes
+- Unmount Settings when the panel closes ([#1762](https://github.com/robinebers/openusage/pull/1762)) by @robinebers
+
+### Chores
+- Run the three CI checks as parallel jobs ([#1753](https://github.com/robinebers/openusage/pull/1753)) by @robinebers
+
+---
+
+### Changelog
+**Full Changelog**: [v0.8.1...v0.8.2-beta.1](https://github.com/robinebers/openusage/compare/v0.8.1...v0.8.2-beta.1)
+
+- [baa0ba6](https://github.com/robinebers/openusage/commit/baa0ba6009477956f4ebe54b0daf019e3aba8095) feat(l10n): translate accounts, sign-in, menus, notifications and errors into Simplified Chinese (#1755) by @robinebers
+- [4141e91](https://github.com/robinebers/openusage/commit/4141e91d1ac9f98145d9f7d9fe198f0c9f775e2c) feat(l10n): follow the macOS language and translate Settings and dashboards into Simplified Chinese (#1754) by @robinebers
+- [679d2b6](https://github.com/robinebers/openusage/commit/679d2b69e2dc1b936567eaabd853265f00ff774e) Merge pull request #1753 from robinebers/ci-speedup by @robinebers
+- [a4f046a](https://github.com/robinebers/openusage/commit/a4f046adbf8fd75a4af4810047e279b058ffd638) fix(dashboard): unmount Settings when the panel closes (#1762) by @robinebers
+
+]]></description>
+            <enclosure url="https://github.com/robinebers/openusage/releases/download/v0.8.2-beta.1/OpenUsage-0.8.2-beta.1.dmg" length="20375569" type="application/octet-stream" sparkle:edSignature="68c9NFYP8x5maY0BJVUfcCasVyHLekBB/LazzHwdQra3lYzKbjSffZ1PX8tSodboqk3kas08jnIuFqhXC3uKCg=="/>
+        </item>
+        <item>
             <title>0.8.1</title>
             <pubDate>Thu, 03 Dec 2026 19:44:29 +0000</pubDate>
             <sparkle:version>904.1</sparkle:version>
