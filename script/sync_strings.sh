@@ -28,6 +28,14 @@ while [ $# -gt 0 ]; do
   shift
 done
 
+# The compiler names each file's strings after the file, so of two app files with one name, one's strings are lost.
+duplicates="$(find "$ROOT_DIR/Sources/OpenUsage" "$ROOT_DIR/Sources/OpenUsageApp" -name '*.swift' -exec basename {} \; | sort | uniq -d)"
+if [ -n "$duplicates" ]; then
+  echo "Swift files that share a name, so the string check would miss one; rename one of each:" >&2
+  echo "$duplicates" >&2
+  exit 1
+fi
+
 mkdir -p "$SCRATCH"
 if [ -z "$STRINGSDATA" ]; then
   STRINGSDATA="$SCRATCH/stringsdata"
