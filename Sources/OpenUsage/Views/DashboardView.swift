@@ -2,8 +2,7 @@ import SwiftUI
 
 struct DashboardView: View {
     /// Settings is expensive to mount because each menu picker creates an `NSPopUpButton`. Keep its
-    /// view tree alive after the first visit while the panel is open, so later screen switches don't
-    /// rebuild those controls. Closing the panel unmounts it.
+    /// view tree alive until the panel closes so later screen switches don't rebuild those controls.
     @State private var hasVisitedSettings = false
     @Environment(AppContainer.self) private var container
     @Environment(LayoutStore.self) private var layout
