@@ -43,7 +43,7 @@ final class AppNotifications: NSObject, UNUserNotificationCenterDelegate {
             AppLog.info(.notifications, "posted \(idPrefix)")
             return true
         } catch {
-            AppLog.error(.notifications, "post \(idPrefix) failed: \(error.localizedDescription)")
+            AppLog.error(.notifications, "post \(idPrefix) failed: \(error.logDescription)")
             return false
         }
     }
@@ -61,7 +61,7 @@ final class AppNotifications: NSObject, UNUserNotificationCenterDelegate {
                 AppLog.info(.notifications, "authorization \(granted ? "granted" : "refused")")
                 return granted
             } catch {
-                AppLog.error(.notifications, "authorization request failed: \(error.localizedDescription)")
+                AppLog.error(.notifications, "authorization request failed: \(error.logDescription)")
                 return false
             }
         @unknown default:

@@ -20,6 +20,6 @@ enum MenuBarLimit: String, Hashable, Sendable, CaseIterable {
     }
 
     var label: String {
-        self == .iconOnly ? "App Icon Only" : "Up to \(count)"
+        self == .iconOnly ? String(localized: "App Icon Only") : String(localized: "Up to \(count)")
     }
 }

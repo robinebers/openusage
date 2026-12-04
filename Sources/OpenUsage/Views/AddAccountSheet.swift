@@ -49,7 +49,7 @@ private struct ProviderChoiceStep: View {
     let cancel: () -> Void
 
     var body: some View {
-        SheetHeader(provider: nil, title: "Add Account", message: "Choose a provider to sign in to.")
+        SheetHeader(provider: nil, title: String(localized: "Add Account"), message: String(localized: "Choose a provider to sign in to."))
         ChoiceList(
             items: AddAccountChoice.all,
             selection: $flow.selection,
@@ -82,11 +82,11 @@ private struct MethodChoiceStep: View {
     var body: some View {
         SheetHeader(
             provider: provider,
-            title: "Add \(provider.displayName)",
-            message: "Sign in to your own seat, or add your organization’s billing with a token."
+            title: String(localized: "Add \(provider.displayName)"),
+            message: String(localized: "Sign in to your own seat, or add your organization’s billing with a token.")
         )
         ChoiceList(items: provider.authMethods, selection: $selection, choose: { flow.choose($0) }) { method in
-            Text(method == .organizationToken ? "Organization Billing" : "Sign In with GitHub")
+            Text(method == .organizationToken ? String(localized: "Organization Billing") : String(localized: "Sign In with GitHub"))
         }
         CancelRow(cancel: cancel)
     }
@@ -148,13 +148,13 @@ private struct BrowserSignInStep: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SheetHeader(provider: provider, title: "Sign In to \(provider.displayName)", message: message)
+            SheetHeader(provider: provider, title: String(localized: "Sign In to \(provider.displayName)"), message: message)
             if case .deviceCode(let userCode, _) = flow.prompt {
                 DeviceCodeBox(code: userCode)
                     .padding(.horizontal, 20)
             }
-            if flow.errorMessage == nil, let pasteField {
-                pastedCodeForm(pasteField)
+            if flow.errorMessage == nil, case .browser(_, acceptsPastedCode: true) = flow.prompt {
+                pastedCodeForm
             }
             SheetButtons(secondary: secondaryAction, primary: primaryAction)
             status
@@ -170,17 +170,10 @@ private struct BrowserSignInStep: View {
         let enterpriseDomain = flow.gitHubDomain?.saved
         return switch flow.prompt {
         case .deviceCode:
-            enterpriseDomain.map { "Open \($0)/login/device in your browser and enter this code." }
-                ?? "Open the verification page in your browser and enter this code."
-        case .browser: "Continue in your browser. This sheet closes when you’re signed in."
-        case nil: enterpriseDomain.map { "Signing in at \($0)." } ?? "Continue in your browser. This sheet closes when you’re signed in."
-        }
-    }
-
-    private var pasteField: (name: String, footer: String?)? {
-        switch flow.prompt {
-        case .browser(_, acceptsPastedCode: true): ("Code", "Paste the code here if your browser shows one.")
-        case .browser, .deviceCode, nil: nil
+            enterpriseDomain.map { String(localized: "Open \($0)/login/device in your browser and enter this code.") }
+                ?? String(localized: "Open the verification page in your browser and enter this code.")
+        case .browser: String(localized: "Continue in your browser. This sheet closes when you’re signed in.")
+        case nil: enterpriseDomain.map { String(localized: "Signing in at \($0).") } ?? String(localized: "Continue in your browser. This sheet closes when you’re signed in.")
         }
     }
 
@@ -202,22 +195,20 @@ private struct BrowserSignInStep: View {
     }
 
     private var statusText: String {
-        if flow.prompt == nil { return "Preparing sign-in…" }
-        return flow.isCodeSubmitted ? "Signing in…" : "Waiting for your browser…"
+        if flow.prompt == nil { return String(localized: "Preparing sign-in…") }
+        return flow.isCodeSubmitted ? String(localized: "Signing in…") : String(localized: "Waiting for your browser…")
     }
 
-    private func pastedCodeForm(_ field: (name: String, footer: String?)) -> some View {
+    private var pastedCodeForm: some View {
         Form {
             Section {
-                TextField(field.name, text: $flow.pastedCode, prompt: Text("Paste \(field.name.lowercased())"))
+                TextField("Code", text: $flow.pastedCode, prompt: Text("Paste code"))
                     .onSubmit { flow.submitCode() }
                     .disabled(flow.isCodeSubmitted)
             } footer: {
-                if let footer = field.footer {
-                    Text(footer)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
+                Text("Paste the code here if your browser shows one.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
         }
         .inlineGroupedForm()
@@ -225,23 +216,23 @@ private struct BrowserSignInStep: View {
 
     private var secondaryAction: SheetAction {
         if flow.errorMessage != nil, flow.canChangeDomain {
-            return SheetAction(title: "Change Domain") { flow.changeDomain() }
+            return SheetAction(title: String(localized: "Change Domain")) { flow.changeDomain() }
         }
         return switch flow.prompt {
-        case .browser(let url, _): SheetAction(title: "Copy Link") { copy(url.absoluteString) }
-        case .deviceCode(let userCode, _): SheetAction(title: "Copy Code") { copy(userCode) }
-        case nil: SheetAction(title: "Copy Link", isDisabled: true) {}
+        case .browser(let url, _): SheetAction(title: String(localized: "Copy Link")) { copy(url.absoluteString) }
+        case .deviceCode(let userCode, _): SheetAction(title: String(localized: "Copy Code")) { copy(userCode) }
+        case nil: SheetAction(title: String(localized: "Copy Link"), isDisabled: true) {}
         }
     }
 
     private var primaryAction: SheetAction {
         if flow.errorMessage != nil {
-            return SheetAction(title: "Try Again") { flow.signIn() }
+            return SheetAction(title: String(localized: "Try Again")) { flow.signIn() }
         }
         if flow.hasPastedCode {
-            return SheetAction(title: "Continue", isDisabled: !flow.canSubmitCode) { flow.submitCode() }
+            return SheetAction(title: String(localized: "Continue"), isDisabled: !flow.canSubmitCode) { flow.submitCode() }
         }
-        return SheetAction(title: "Open Browser", isDisabled: flow.prompt == nil) { flow.openBrowser() }
+        return SheetAction(title: String(localized: "Open Browser"), isDisabled: flow.prompt == nil) { flow.openBrowser() }
     }
 }
 
@@ -254,8 +245,8 @@ private struct APIKeyStep: View {
     var body: some View {
         SheetHeader(
             provider: provider,
-            title: "Add \(provider.displayName)",
-            message: "Enter an API key from your \(provider.displayName) account. It’s stored in your Keychain.",
+            title: String(localized: "Add \(provider.displayName)"),
+            message: String(localized: "Enter an API key from your \(provider.displayName) account. It’s stored in your Keychain."),
             link: Link("Get Your API Key", destination: keyPage)
         )
         Form {
@@ -272,8 +263,8 @@ private struct APIKeyStep: View {
         }
         .inlineGroupedForm()
         SheetButtons(
-            secondary: SheetAction(title: "Cancel", shortcut: .cancelAction, action: cancel),
-            primary: SheetAction(title: "Add Account", isDisabled: !flow.canAddKey) { flow.addKey() }
+            secondary: SheetAction(title: String(localized: "Cancel"), shortcut: .cancelAction, action: cancel),
+            primary: SheetAction(title: String(localized: "Add Account"), isDisabled: !flow.canAddKey) { flow.addKey() }
         )
         .padding(.bottom, 20)
     }
@@ -288,8 +279,8 @@ private struct GitHubDomainStep: View {
     var body: some View {
         SheetHeader(
             provider: provider,
-            title: "Sign In to \(provider.displayName)",
-            message: "Leave the domain blank for GitHub.com, or enter your company’s GitHub Enterprise address."
+            title: String(localized: "Sign In to \(provider.displayName)"),
+            message: String(localized: "Leave the domain blank for GitHub.com, or enter your company’s GitHub Enterprise address.")
         )
         Form {
             Section {
@@ -309,8 +300,8 @@ private struct GitHubDomainStep: View {
         }
         .inlineGroupedForm()
         SheetButtons(
-            secondary: SheetAction(title: "Cancel", shortcut: .cancelAction, action: cancel),
-            primary: SheetAction(title: "Continue") { flow.continueToSignIn() }
+            secondary: SheetAction(title: String(localized: "Cancel"), shortcut: .cancelAction, action: cancel),
+            primary: SheetAction(title: String(localized: "Continue")) { flow.continueToSignIn() }
         )
         .padding(.bottom, 20)
     }
@@ -324,8 +315,8 @@ private struct OrganizationTokenStep: View {
     var body: some View {
         SheetHeader(
             provider: provider,
-            title: "Add \(provider.displayName)",
-            message: "Enter your organization and a token that can read its billing. It’s stored in your Keychain."
+            title: String(localized: "Add \(provider.displayName)"),
+            message: String(localized: "Enter your organization and a token that can read its billing. It’s stored in your Keychain.")
         )
         Form {
             Section {
@@ -347,8 +338,8 @@ private struct OrganizationTokenStep: View {
         }
         .inlineGroupedForm()
         SheetButtons(
-            secondary: SheetAction(title: "Cancel", shortcut: .cancelAction, action: cancel),
-            primary: SheetAction(title: "Add Account", isDisabled: !flow.canAddKey) { flow.addKey() }
+            secondary: SheetAction(title: String(localized: "Cancel"), shortcut: .cancelAction, action: cancel),
+            primary: SheetAction(title: String(localized: "Add Account"), isDisabled: !flow.canAddKey) { flow.addKey() }
         )
         .padding(.bottom, 20)
     }

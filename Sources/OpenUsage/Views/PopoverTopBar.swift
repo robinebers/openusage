@@ -89,7 +89,7 @@ struct PopoverTopBar: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .hoverTooltip("Back")
+        .hoverTooltip(String(localized: "Back"))
         .accessibilityLabel("Back")
     }
 
@@ -163,7 +163,7 @@ private struct AccountTitle: View {
             }
             .buttonStyle(.plain)
             .onHover { isHovered = $0 }
-            .hoverTooltip("Rename Account")
+            .hoverTooltip(String(localized: "Rename Account"))
             .accessibilityLabel("\(provider.fullName), Rename Account")
         }
     }

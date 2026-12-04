@@ -20,7 +20,7 @@ struct ProviderSnapshotCache {
         do {
             return try decoder.decode(Payload.self, from: data).snapshots
         } catch {
-            AppLog.warn(.cache, "cache decode failed, dropping stored snapshots: \(error.localizedDescription)")
+            AppLog.warn(.cache, "cache decode failed, dropping stored snapshots: \(error.logDescription)")
             return [:]
         }
     }
@@ -31,7 +31,7 @@ struct ProviderSnapshotCache {
         do {
             userDefaults.set(try encoder.encode(Payload(snapshots: snapshots)), forKey: storageKey)
         } catch {
-            AppLog.warn(.cache, "encode failed, snapshot not persisted: \(error.localizedDescription)")
+            AppLog.warn(.cache, "encode failed, snapshot not persisted: \(error.logDescription)")
         }
     }
 }

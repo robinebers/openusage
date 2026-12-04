@@ -63,7 +63,7 @@ class MenuBarPanel: NSPanel {
         super.sendEvent(event)
     }
 
-    /// Settings stays mounted offscreen after its first visit, where its shortcut recorder is disabled.
+    /// Settings stays mounted offscreen until the panel closes, where its shortcut recorder is disabled.
     /// A disabled recorder still accepts focus, and then records the next key press as the global
     /// shortcut, so the panel refuses to focus it.
     override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
@@ -261,11 +261,11 @@ final class StatusItemController: NSObject {
         if panel.isVisible { hidePanel() }
 
         let menu = NSMenu()
-        menu.addItem(ClosureMenuItem(title: "Settings", systemSymbol: "gearshape", keyEquivalent: ",") { [weak self] in
+        menu.addItem(ClosureMenuItem(title: String(localized: "Settings"), systemSymbol: "gearshape", keyEquivalent: ",") { [weak self] in
             self?.openSettings()
         })
         menu.addItem(.separator())
-        menu.addItem(ClosureMenuItem(title: "Quit OpenUsage", systemSymbol: "power", keyEquivalent: "q") {
+        menu.addItem(ClosureMenuItem(title: String(localized: "Quit OpenUsage"), systemSymbol: "power", keyEquivalent: "q") {
             NSApplication.shared.terminate(nil)
         })
 

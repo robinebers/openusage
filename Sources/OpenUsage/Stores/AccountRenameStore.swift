@@ -23,7 +23,7 @@ final class AccountRenameStore {
         commit()
         serial += 1
         edit = Edit(providerID: providerID, serial: serial)
-        draft = account.shownLabel
+        draft = account.kind.accountName(account.label)
     }
 
     func commit(_ edit: Edit? = nil) {
@@ -31,7 +31,7 @@ final class AccountRenameStore {
         let label = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !label.isEmpty,
               let account = accounts.account(cardID: open.providerID),
-              account.shownLabel != label else { return }
+              account.kind.accountName(account.label) != label else { return }
         accounts.rename(account.id, to: label)
     }
 

@@ -22,7 +22,7 @@ struct Provider: Identifiable, Hashable {
 
     var accountName: String {
         guard let accountLabel, !accountLabel.isEmpty else { return displayName }
-        return accountLabel
+        return kind.accountName(accountLabel)
     }
 
     var fullName: String {
@@ -30,7 +30,17 @@ struct Provider: Identifiable, Hashable {
         return "\(displayName) · \(label)"
     }
 
+    /// The full name as stored, whatever the app's language, for the command line's JSON.
+    var storedFullName: String {
+        guard let label = storedLabelBesideName else { return displayName }
+        return "\(displayName) · \(kind.accountNameResource(label).english)"
+    }
+
     var labelBesideName: String? {
+        storedLabelBesideName.map(kind.accountName)
+    }
+
+    private var storedLabelBesideName: String? {
         guard let accountLabel, !accountLabel.isEmpty,
               accountLabel.caseInsensitiveCompare(displayName) != .orderedSame else { return nil }
         return accountLabel
@@ -38,6 +48,12 @@ struct Provider: Identifiable, Hashable {
 }
 
 struct ProviderLink: Hashable {
+    /// In the app's language.
     let label: String
     let url: URL
+
+    init(label: LocalizedStringResource, url: URL) {
+        self.label = String(localized: label)
+        self.url = url
+    }
 }

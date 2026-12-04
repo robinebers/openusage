@@ -27,7 +27,7 @@ struct LayoutV1Keys {
         do {
             return try JSONDecoder().decode(type, from: data)
         } catch {
-            AppLog.warn(.config, "layout '\(key)' failed to decode; leaving it out: \(error.localizedDescription)")
+            AppLog.warn(.config, "layout '\(key)' failed to decode; leaving it out: \(error.logDescription)")
             return nil
         }
     }

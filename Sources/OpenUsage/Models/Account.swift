@@ -46,6 +46,19 @@ enum ProviderKind: String, Codable, CaseIterable, Sendable {
         }
     }
 
+    /// Stored in English; `accountName(_:)` shows it in the app's language.
+    var defaultAccountName: String { "\(displayName) Account" }
+
+    func accountName(_ label: String) -> String {
+        String(localized: accountNameResource(label))
+    }
+
+    /// For a message that also goes to the log, which then names the account in English. A default name saved
+    /// under the provider's former name reads as the current one.
+    func accountNameResource(_ label: String) -> LocalizedStringResource {
+        label == defaultAccountName || label == formerName.map { "\($0) Account" } ? "\(displayName) Account" : "\(label)"
+    }
+
     var links: [ProviderLink] {
         switch self {
         case .claude: [.init(label: "Status Page", url: URL(string: "https://status.claude.com/")!),
@@ -100,12 +113,6 @@ struct Account: Codable, Identifiable, Hashable, Sendable {
 
     var authMethod: ProviderAuthMethod {
         organization != nil ? .organizationToken : kind.authMethods[0]
-    }
-
-    /// The name to show. An account 0.8.x named after its provider's former name shows the new one.
-    var shownLabel: String {
-        guard let former = kind.formerName, label == "\(former) Account" else { return label }
-        return "\(kind.displayName) Account"
     }
 
     var cardID: String {

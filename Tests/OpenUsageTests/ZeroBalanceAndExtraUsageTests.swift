@@ -80,6 +80,11 @@ final class ZeroBalanceAndExtraUsageTests: XCTestCase {
 
         let on = await shownRow(.grok, try lines(#","onDemandCap":{"val":2500}"#), key: "payAsYouGo")
         XCTAssertEqual(on?.unboundedDetail, "$25 cap")
+        XCTAssertEqual(on?.menuBarValue, "$25 cap", "the menu bar reads the cap as it did before translation")
+
+        // A reading saved before the amount and its word were split never shows the word twice.
+        let saved = await shownRow(.grok, [.badge(label: "Pay as you go", text: "$25 cap")], key: "payAsYouGo")
+        XCTAssertNil(saved)
     }
 
     func testDevinExtraUsageShowsAReportedZeroBalanceAndHidesWhenWindsurfReportsNone() async throws {

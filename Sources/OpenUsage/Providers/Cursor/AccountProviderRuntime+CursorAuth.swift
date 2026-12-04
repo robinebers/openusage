@@ -17,7 +17,7 @@ extension AccountProviderRuntime {
                 holdEarlyRenewal(after: error)
                 AppLog.warn(
                     LogTag.plugin("cursor"),
-                    "\(account.cardID) early token refresh failed; keeping the current token: \(error.localizedDescription)"
+                    "\(account.cardID) early token refresh failed; keeping the current token: \(error.logDescription)"
                 )
             }
         }

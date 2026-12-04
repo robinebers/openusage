@@ -4,7 +4,7 @@ enum DeviceCodePollResult<Value: Sendable>: Sendable {
     case pending
     case slowDown
     case complete(Value)
-    case failed(String)
+    case failed(LocalizedStringResource)
 }
 
 enum DeviceCodePoller {
@@ -27,7 +27,7 @@ enum DeviceCodePoller {
                 result = try await request()
                 networkError = nil
             } catch let error as URLError {
-                AppLog.warn(.auth, "device sign-in poll failed; polling again: \(error.localizedDescription)")
+                AppLog.warn(.auth, "device sign-in poll failed; polling again: \(error.logDescription)")
                 networkError = error
                 result = .pending
             }

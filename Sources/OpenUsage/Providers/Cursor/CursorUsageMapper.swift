@@ -183,7 +183,8 @@ enum CursorUsageMapper {
                 ))
             }
             if individualLimit == nil && facts.isTeamByShape && (limit > 0 || spent > 0) {
-                lineTitles["On-demand"] = "Team Spend"
+                let teamSpend: LocalizedStringResource = "Team Spend"
+                lineTitles["On-demand"] = teamSpend.key
             }
         }
 
@@ -201,9 +202,9 @@ enum CursorUsageMapper {
     static func shouldUseRequestBasedFallback(
         facts: CursorPlanUsageFacts,
         planName: String?
-    ) -> (shouldFallback: Bool, message: String) {
+    ) -> (shouldFallback: Bool, message: LocalizedStringResource?) {
         guard facts.isEnabled else {
-            return (false, "")
+            return (false, nil)
         }
 
         let normalizedPlan = planName?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
@@ -222,7 +223,7 @@ enum CursorUsageMapper {
             return (true, "Grok Build request-based usage data unavailable. Try again later.")
         }
 
-        return (false, "")
+        return (false, nil)
     }
 
     static func stripeBalanceCents(from body: [String: Any]?) -> Double {

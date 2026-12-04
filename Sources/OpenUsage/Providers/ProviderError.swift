@@ -1,18 +1,18 @@
 import Foundation
 
-enum ProviderError: Error, LocalizedError, Equatable {
+enum ProviderError: Error, UserFacingError, Equatable {
     case signInExpired(ProviderKind)
     case connectionFailed
     case invalidResponse
     case requestFailed(Int)
     case rateLimited(retryAfter: TimeInterval?)
-    case unavailable(String)
-    case keyRejected(String)
+    case unavailable(LocalizedStringResource)
+    case keyRejected(LocalizedStringResource)
     /// A server between OpenUsage and the provider, such as a CLIProxyAPI hub, can't be reached. `offline`
     /// when the request never left this Mac. See `URLError.meansOffline`.
-    case unreachable(String, offline: Bool = false)
+    case unreachable(LocalizedStringResource, offline: Bool = false)
 
-    var errorDescription: String? {
+    var message: LocalizedStringResource {
         switch self {
         case .signInExpired(let kind): "\(kind.displayName) sign-in expired. Sign in again to keep reading usage."
         case .connectionFailed: "Connection failed. Check your internet connection and try again."
@@ -22,6 +22,21 @@ enum ProviderError: Error, LocalizedError, Equatable {
         case .unavailable(let message): message
         case .keyRejected(let message): "\(message) Replace it on the account's page."
         case .unreachable(let message, _): message
+        }
+    }
+
+    /// A message compares by what it says, since `LocalizedStringResource` isn't `Equatable`.
+    static func == (lhs: ProviderError, rhs: ProviderError) -> Bool {
+        switch (lhs, rhs) {
+        case let (.signInExpired(left), .signInExpired(right)): left == right
+        case (.connectionFailed, .connectionFailed), (.invalidResponse, .invalidResponse): true
+        case let (.requestFailed(left), .requestFailed(right)): left == right
+        case let (.rateLimited(left), .rateLimited(right)): left == right
+        case let (.unavailable(left), .unavailable(right)), let (.keyRejected(left), .keyRejected(right)):
+            left.english == right.english
+        case let (.unreachable(left, leftOffline), .unreachable(right, rightOffline)):
+            left.english == right.english && leftOffline == rightOffline
+        default: false
         }
     }
 

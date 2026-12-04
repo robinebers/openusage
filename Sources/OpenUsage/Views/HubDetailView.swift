@@ -33,7 +33,7 @@ struct HubDetailView: View {
                             .cardSurface()
                         }
                         if unsupported > 0 {
-                            Text("\(CLIProxyHub.count(unsupported, "login")) OpenUsage doesn’t support yet")
+                            Text("^[\(unsupported) login](inflect: true) OpenUsage doesn’t support yet")
                                 .font(.callout)
                                 .foregroundStyle(.secondary)
                                 .padding(.horizontal, 12)
@@ -41,7 +41,7 @@ struct HubDetailView: View {
                     }
                 }
                 VStack(spacing: 0) {
-                    ReplaceKeyRow(field: "Management Key") { try await container.replaceHubKey($0, for: hubID) }
+                    ReplaceKeyRow(field: String(localized: "Management Key")) { try await container.replaceHubKey($0, for: hubID) }
                     removeRow(hub, accountCount: mirrored.count)
                 }
                 .cardSurface()
@@ -66,20 +66,20 @@ struct HubDetailView: View {
         }
         .buttonStyle(.plain)
         .confirmationDialog(
-            "Remove the Hub at \(hub.host)?",
+            String(localized: "Remove the Hub at \(hub.host)?"),
             isPresented: $isConfirmingRemoval,
             titleVisibility: .visible
         ) {
-            Button("Remove Hub and \(CLIProxyHub.count(accountCount, "Account"))", role: .destructive) { removeHub() }
+            Button("Remove Hub and ^[\(accountCount) Account](inflect: true)", role: .destructive) { removeHub() }
         } message: {
-            Text("Its \(CLIProxyHub.count(accountCount, "account")) and its management key are deleted from this Mac. Nothing changes on the hub.")
+            Text("Its ^[\(accountCount) account](inflect: true) and its management key are deleted from this Mac. Nothing changes on the hub.")
         }
     }
 
     private func removeHub() {
         container.hubs.remove(hubID)
         if container.accounts.hubs.contains(where: { $0.id == hubID }) {
-            removalError = container.accounts.lastError ?? "The hub could not be removed."
+            removalError = container.accounts.lastError ?? String(localized: "The hub could not be removed.")
         } else {
             popover.customizeHubID = nil
         }

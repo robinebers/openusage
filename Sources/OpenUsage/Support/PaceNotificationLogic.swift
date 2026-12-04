@@ -18,19 +18,19 @@ extension PaceMilestone {
 
     var notificationTitle: String {
         switch self {
-        case .critical: return "Critical"
-        case .warning: return "Warning"
-        case .burningFast: return "Burning Fast"
-        case .useItOrLoseIt: return "Use It or Lose It"
+        case .critical: return String(localized: "Critical")
+        case .warning: return String(localized: "Warning")
+        case .burningFast: return String(localized: "Burning Fast")
+        case .useItOrLoseIt: return String(localized: "Use It or Lose It")
         }
     }
 
     func body(_ limits: PriorityLimits) -> String {
         switch self {
-        case .critical: return "\(limits.critical)% or less left for this window."
-        case .warning: return "\(limits.warning)% or less left for this window."
-        case .burningFast: return "May run out before the limit resets."
-        case .useItOrLoseIt: return "Over 50% left, resets in under 24 hours."
+        case .critical: return String(localized: "\(limits.critical)% or less left for this window.")
+        case .warning: return String(localized: "\(limits.warning)% or less left for this window.")
+        case .burningFast: return String(localized: "May run out before the limit resets.")
+        case .useItOrLoseIt: return String(localized: "Over 50% left, resets in under 24 hours.")
         }
     }
 }

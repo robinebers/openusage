@@ -52,7 +52,7 @@ struct ProxyConfig: Equatable, Sendable {
         } catch CocoaError.fileReadNoSuchFile {
             return nil
         } catch {
-            AppLog.error(.config, "proxy off: \(error.localizedDescription)")
+            AppLog.error(.config, "proxy off: \(error.logDescription)")
             return nil
         }
     }

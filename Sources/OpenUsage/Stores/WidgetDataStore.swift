@@ -196,9 +196,9 @@ final class WidgetDataStore {
                     guard !Task.isCancelled else { return .failure(RefreshFailure(error: CancellationError())) }
                     return await provider.refresh()
                 }
-                    ?? .failure(RefreshFailure(message: "Refresh timed out after \(Int(providerRefreshTimeout))s", kind: .refused))
+                    ?? .failure(RefreshFailure("Refresh timed out after \(Int(providerRefreshTimeout))s", kind: .refused))
                 guard case .failure(let failure) = result, failure.kind == .offline, let delay = retries.popFirst() else { return result }
-                AppLog.warn(.refresh, "\(providerID) offline: \(failure.message) Retrying in \(Int(delay.rounded(.up)))s.")
+                AppLog.warn(.refresh, "\(providerID) offline: \(failure.logMessage) Retrying in \(Int(delay.rounded(.up)))s.")
                 guard (try? await Task.sleep(for: .seconds(delay))) != nil else { return result }
             }
         }
@@ -252,7 +252,7 @@ final class WidgetDataStore {
         let backoff = RefreshBackoff.after(failure, previous: backoffs[providerID], now: now())
         backoffs[providerID] = backoff
         let wait = Int(backoff.retryAt.timeIntervalSince(now()))
-        AppLog.warn(.refresh, "\(providerID) failed: \(failure.message) Next try in \(wait)s.")
+        AppLog.warn(.refresh, "\(providerID) failed: \(failure.logMessage) Next try in \(wait)s.")
         return .failed
     }
 
@@ -293,7 +293,7 @@ final class WidgetDataStore {
     }
 
     func notice(for providerID: String) -> String? {
-        backoffs[providerID] == nil ? snapshots[providerID]?.notice : errorMessage(for: providerID)
+        backoffs[providerID] == nil ? snapshots[providerID]?.notice?.localized : errorMessage(for: providerID)
     }
 
     func usageBreakdown(for descriptor: WidgetDescriptor) -> UsageBreakdown? {
@@ -307,7 +307,7 @@ final class WidgetDataStore {
                ?? descriptor.unreportedValues.map({ .values(label: descriptor.metricLabel, values: $0) }),
            let data = resolve(line, descriptor: descriptor) {
             result = data
-            result.title = snapshot.lineTitles?[descriptor.metricLabel] ?? result.title
+            result.title = snapshot.lineTitles?[descriptor.metricLabel]?.localized ?? result.title
         } else {
             result = descriptor.sample
             result.hasData = false
@@ -345,14 +345,14 @@ final class WidgetDataStore {
         let date = now()
         let backoff = backoffs[providerID]
         if let backoff, backoff.providerAsked, date < backoff.retryAt {
-            let name = providersByID[providerID]?.provider.displayName ?? "The provider"
-            return "\(name) asked OpenUsage to wait. Retrying at \(Formatters.compactClock(backoff.retryAt, now: date))."
+            let name = providersByID[providerID]?.provider.displayName ?? String(localized: "The provider")
+            return String(localized: "\(name) asked OpenUsage to wait. Retrying at \(Formatters.compactClock(backoff.retryAt, now: date)).")
         }
         if let snapshot = snapshots[providerID], snapshot.isStale(at: date),
            let duration = Formatters.duration(from: snapshot.refreshedAt, to: date) {
-            return "Last updated \(duration) ago"
+            return String(localized: "Last updated \(duration) ago")
         }
-        return backoff?.providerAsked == true ? "Waiting to retry after a rate limit." : nil
+        return backoff?.providerAsked == true ? String(localized: "Waiting to retry after a rate limit.") : nil
     }
 
     private func resolve(_ line: MetricLine, descriptor: WidgetDescriptor) -> WidgetData? {
@@ -379,7 +379,7 @@ final class WidgetDataStore {
             return data
         case .badge(_, let text):
             var data = descriptor.sample
-            data.valueTextOverride = text
+            data.valueTextOverride = data.unboundedValueWord.map { "\(text) \($0)" } ?? text
             return data
         }
     }

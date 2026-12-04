@@ -4,7 +4,7 @@ import ServiceManagement
 @MainActor
 @Observable
 final class LaunchAtLoginSetting {
-    static let failureMessage = "macOS wouldn't update Launch at Login. Check System Settings → Login Items."
+    static let failureMessage = String(localized: "macOS wouldn't update Launch at Login. Check System Settings → Login Items.")
 
     private(set) var isEnabled = false
     private(set) var errorMessage: String?
@@ -42,7 +42,7 @@ final class LaunchAtLoginSetting {
         } catch {
             AppLog.error(
                 .config,
-                "Launch at Login \(enabled ? "register" : "unregister") failed: \(error.localizedDescription)"
+                "Launch at Login \(enabled ? "register" : "unregister") failed: \(error.logDescription)"
             )
             isEnabled = currentStatus()
             errorMessage = Self.failureMessage

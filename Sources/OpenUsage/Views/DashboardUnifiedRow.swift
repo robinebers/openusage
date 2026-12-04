@@ -62,7 +62,7 @@ struct UnifiedLimitDetail: View {
                     Text(line.data.title)
                         .font(.system(size: 13, weight: .semibold))
                     Spacer(minLength: 0)
-                    Text(line.members.count == 1 ? "1 Account" : "\(line.members.count) Accounts")
+                    Text("^[\(line.members.count) Account](inflect: true)")
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                 }

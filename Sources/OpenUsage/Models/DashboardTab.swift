@@ -13,8 +13,8 @@ enum DashboardTab: String, Hashable, Sendable, CaseIterable {
 
     var label: String {
         switch self {
-        case .priority: "Priority"
-        case .allUsage: "All Usage"
+        case .priority: String(localized: "Priority")
+        case .allUsage: String(localized: "All Usage")
         }
     }
 }

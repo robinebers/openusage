@@ -54,7 +54,7 @@ final class RefreshBackoffTests: XCTestCase {
 
     func testTheBackoffCarriesTheFailureMessageAndShowsItUnlessTheProviderAsked() async {
         let clock = TestClock(start)
-        let runtime = makeRuntime([rateLimited(retryAfter: 60), .failure(RefreshFailure(message: "Refused", kind: .refused))])
+        let runtime = makeRuntime([rateLimited(retryAfter: 60), .failure(RefreshFailure("Refused", kind: .refused))])
         let store = makeStore(runtime, clock: clock)
 
         await store.refreshAll()

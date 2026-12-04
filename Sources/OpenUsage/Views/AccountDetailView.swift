@@ -20,7 +20,7 @@ struct AccountDetailView: View {
             VStack(alignment: .leading, spacing: PanelMetrics.sectionSpacing) {
                 if let host = provider.hubHost {
                     metricsCard
-                    infoRow(icon: CLIProxyHub.markID, "Managed by \(host)")
+                    infoRow(icon: CLIProxyHub.markID, String(localized: "Managed by \(host)"))
                 } else {
                     let problem = dataStore.problem(for: providerID)
                     if let problem {
@@ -31,7 +31,7 @@ struct AccountDetailView: View {
                     }
                     metricsCard
                     if let domain = provider.domain {
-                        infoRow(icon: provider.icon, "Signed in at \(domain)")
+                        infoRow(icon: provider.icon, String(localized: "Signed in at \(domain)"))
                     }
                     VStack(spacing: 0) {
                         if let field = container.accounts.account(cardID: providerID).flatMap(Self.replacedField) {
@@ -111,8 +111,8 @@ struct AccountDetailView: View {
 
     private static func replacedField(_ account: Account) -> String? {
         switch account.authMethod {
-        case .apiKey: "API Key"
-        case .organizationToken: "Token"
+        case .apiKey: String(localized: "API Key")
+        case .organizationToken: String(localized: "Token")
         case .oauth: nil
         }
     }
@@ -162,7 +162,7 @@ struct AccountDetailView: View {
         }
         .buttonStyle(.plain)
         .confirmationDialog(
-            "Remove \(provider.fullName)?",
+            String(localized: "Remove \(provider.fullName)?"),
             isPresented: $isConfirmingRemoval,
             titleVisibility: .visible
         ) {
@@ -176,7 +176,7 @@ struct AccountDetailView: View {
         guard let account = container.accounts.account(cardID: providerID) else { return }
         container.accounts.remove(account.id)
         if container.accounts.account(cardID: providerID) != nil {
-            removalError = container.accounts.lastError ?? "The account could not be removed."
+            removalError = container.accounts.lastError ?? String(localized: "The account could not be removed.")
         } else {
             popover.customizeProviderID = nil
         }
@@ -222,7 +222,7 @@ struct AccountMetricRow<Grip: View>: View {
             }
             .buttonStyle(.plain)
             .disabled(!isShown)
-            .accessibilityLabel(isPinned ? "Unpin \(title)" : "Pin \(title)")
+            .accessibilityLabel(isPinned ? String(localized: "Unpin \(title)") : String(localized: "Pin \(title)"))
             Toggle(title, isOn: $isShown)
                 .labelsHidden()
                 .toggleStyle(.switch)

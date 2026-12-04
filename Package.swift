@@ -28,6 +28,8 @@ let package = Package(
                 .product(name: "PostHog", package: "posthog-ios")
             ],
             path: "Sources/OpenUsage",
+            // script/build_and_run.sh and script/release.sh compile the catalog into the app bundle.
+            exclude: ["Localizable.xcstrings"],
             resources: [
                 .copy("Resources/ProviderIcons")
             ],

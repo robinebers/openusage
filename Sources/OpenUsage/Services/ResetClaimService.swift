@@ -15,26 +15,30 @@ extension ResetClaimOutcome {
     func message(now: Date = Date()) -> String {
         switch self {
         case .success:
-            "Reset claimed. Enjoy!"
+            String(localized: "Reset claimed. Enjoy!")
         case .nothingToReset:
-            "Your usage doesn't need a reset yet"
+            String(localized: "Your usage doesn't need a reset yet")
         case .noCredit:
-            "That reset is no longer available"
+            String(localized: "That reset is no longer available")
         case .unconfirmed:
-            "Your reset may still be going through. Check again in a minute."
+            String(localized: "Your reset may still be going through. Check again in a minute.")
         case .unavailableNow(let until):
-            "Resets can't be used right now." + (until.flatMap { Formatters.whenLabel(at: $0, mode: .relative, now: now) }
-                .map { $0 == Formatters.imminent ? " Try again soon." : " Try again in \($0)." } ?? "")
+            switch until.flatMap({ Formatters.whenLabel(at: $0, mode: .relative, now: now) }) {
+            case nil: String(localized: "Resets can't be used right now.")
+            case Formatters.imminent: String(localized: "Resets can't be used right now. Try again soon.")
+            case let when?: String(localized: "Resets can't be used right now. Try again in \(when).")
+            }
         case .notNextReset(let next):
-            "Claude wants \(next.map { "your \($0.title)" } ?? "another reset") used first. Nothing was used."
+            next.map { String(localized: "Claude wants your \($0.title) used first. Nothing was used.") }
+                ?? String(localized: "Claude wants another reset used first. Nothing was used.")
         case .failed(.signInExpired):
-            "Your sign-in expired. Sign in again from the account's page."
+            String(localized: "Your sign-in expired. Sign in again from the account's page.")
         case .failed(.notPermitted):
-            "This sign-in can't use resets. Remove the account and add it again."
+            String(localized: "This sign-in can't use resets. Remove the account and add it again.")
         case .failed(.connection):
-            "Couldn't connect. Check your internet connection and try again."
+            String(localized: "Couldn't connect. Check your internet connection and try again.")
         case .failed(.refused):
-            "Couldn't reset usage. Please try again."
+            String(localized: "Couldn't reset usage. Please try again.")
         }
     }
 }
@@ -63,10 +67,10 @@ enum ResetKind: Int, Sendable {
 
     var title: String {
         switch self {
-        case .session: "Session Reset"
-        case .weekly: "Weekly Reset"
-        case .fable: "Fable Reset"
-        case .full: "Full Reset"
+        case .session: String(localized: "Session Reset")
+        case .weekly: String(localized: "Weekly Reset")
+        case .fable: String(localized: "Fable Reset")
+        case .full: String(localized: "Full Reset")
         }
     }
 }

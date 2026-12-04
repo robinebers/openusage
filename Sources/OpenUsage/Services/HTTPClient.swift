@@ -80,10 +80,8 @@ struct URLSessionHTTPClient: HTTPClient {
     }
 }
 
-enum HTTPClientError: Error, LocalizedError {
+enum HTTPClientError: Error, UserFacingError {
     case invalidResponse
 
-    var errorDescription: String? {
-        "Invalid HTTP response."
-    }
+    var message: LocalizedStringResource { "Invalid HTTP response." }
 }

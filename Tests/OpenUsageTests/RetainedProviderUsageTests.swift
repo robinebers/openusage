@@ -28,8 +28,7 @@ final class RetainedProviderUsageTests: XCTestCase {
         let mapped = try GrokUsageMapper.mapCreditsConfig(response)
 
         XCTAssertTrue(mapped.lines.contains { $0.label == "Weekly limit" })
-        guard case .badge(_, let text) = mapped.lines.first(where: { $0.label == "Pay as you go" })
-        else { return XCTFail("expected Pay as you go badge") }
-        XCTAssertEqual(text, "$25 cap")
+        // The saved reading holds only the amount; the row adds the word "cap" in the app's language.
+        XCTAssertEqual(mapped.lines.first { $0.label == "Pay-as-you-go cap" }, .badge(label: "Pay-as-you-go cap", text: "$25"))
     }
 }

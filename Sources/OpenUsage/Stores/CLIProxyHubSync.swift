@@ -26,7 +26,7 @@ final class CLIProxyHubSync {
         self.isEnabled = isEnabled
     }
 
-    func status(of hubID: UUID) -> Status { isEnabled ? statuses[hubID] ?? .checking : .failed(CLIProxyHub.offMessage) }
+    func status(of hubID: UUID) -> Status { isEnabled ? statuses[hubID] ?? .checking : .failed(String(localized: CLIProxyHub.offMessage)) }
 
     /// Connects a hub once its login list answers to the key, so a wrong URL or key saves nothing.
     func connect(url input: String, key: String) async throws {
