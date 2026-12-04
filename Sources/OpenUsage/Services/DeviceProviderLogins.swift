@@ -191,7 +191,7 @@ struct CursorLogin: ProviderLogin {
                 URLQueryItem(name: "uuid", value: uuid),
                 URLQueryItem(name: "verifier", value: pkce.verifier)
             ]
-            guard let url = poll.url else { return .failed("Cursor sign-in URL was invalid.") }
+            guard let url = poll.url else { return .failed("Grok Build sign-in URL was invalid.") }
             let response = try await LoginHTTP.get(url, using: http)
             if (200..<300).contains(response.statusCode),
                let token = try? LoginHTTP.decode(CursorTokenResponse.self, from: response),
@@ -199,10 +199,10 @@ struct CursorLogin: ProviderLogin {
                 return .complete(token)
             }
             if response.statusCode == 404 || response.statusCode == 202 { return .pending }
-            return .failed("Cursor sign-in failed.")
+            return .failed("Grok Build sign-in failed.")
         }
         let userID = CursorUsageClient.session(from: token.accessToken)?.userID
-        return (await profileName(accessToken: token.accessToken) ?? "Cursor Account", .oauth(OAuthTokens(
+        return (await profileName(accessToken: token.accessToken) ?? "Grok Build Account", .oauth(OAuthTokens(
             accessToken: token.accessToken,
             refreshToken: token.refreshToken,
             expiresAt: ProviderParse.jwtExpiry(token.accessToken),
@@ -218,7 +218,7 @@ struct CursorLogin: ProviderLogin {
             let profile = try LoginHTTP.decode(CursorProfile.self, from: response)
             return [profile.email, profile.name].compactMap { $0 }.first { !$0.isEmpty }
         } catch {
-            AppLog.warn(LogTag.auth("cursor"), "profile read failed, naming the account Cursor Account: \(error.localizedDescription)")
+            AppLog.warn(LogTag.auth("cursor"), "profile read failed, naming the account Grok Build Account: \(error.localizedDescription)")
             return nil
         }
     }

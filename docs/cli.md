@@ -82,7 +82,7 @@ Each resource is one value with a `unit`:
 - `resetsAt`, `windowSeconds`, and `expiresAt` (a list of instants for a balance of resets) appear
   only when the provider supplies them.
 - A resource with no current value is left out, not shown as zero.
-- `unit` follows the provider's live format. Cursor `totalUsage` is `percent`, or `requests` on
+- `unit` follows the provider's live format. Grok Build `totalUsage` is `percent`, or `requests` on
   request-based Enterprise plans. Copilot `premiumCredits` is `percent` on paid plans, or a
   `credits` count on org-managed seats that only report personal usage. Claude `extraUsage` is the
   account's billing currency, such as `usd` or `eur`.
@@ -96,7 +96,7 @@ account's right-click menu.
 | --- | --- |
 | Claude | `session`, `weekly`, `sonnet`, `fable`, `extraUsage`, `rateLimitResets` |
 | ChatGPT (`codex`) | `session`, `weekly`, `spark`, `sparkWeekly`, `credits`, `rateLimitResets` |
-| Cursor | `totalUsage`, `grokBot`, `autoUsage`, `apiUsage`, `onDemand`, `requests`, `credits` |
+| Grok Build (`cursor`) | `totalUsage`, `grokBot`, `autoUsage`, `apiUsage`, `onDemand`, `requests`, `credits` |
 | Amp | `agentUsage`, `orbHours`, `free`, `credits` |
 | Copilot | `premiumCredits`, `extraUsage`, `chat`, `completions`; an organization account: `orgCredits`, `orgSpend` |
 | Devin | `daily`, `weekly`, `extraUsageBalance` |

@@ -84,7 +84,7 @@ enum CursorUsageMapper {
         guard facts.isEnabled,
               let planUsage = usage["planUsage"] as? [String: Any]
         else {
-            throw ProviderError.unavailable("No active Cursor subscription.")
+            throw ProviderError.unavailable("No active Grok Build subscription.")
         }
 
         let normalizedPlan = planName?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
@@ -132,7 +132,7 @@ enum CursorUsageMapper {
             } else if let percent = facts.totalPercentUsed {
                 lines.append(.percent("Total usage", percent, resetsAt: cycle.resetsAt, periodMs: cycle.periodDurationMs))
             } else {
-                throw ProviderError.unavailable("Cursor request-based usage data unavailable. Try again later.")
+                throw ProviderError.unavailable("Grok Build request-based usage data unavailable. Try again later.")
             }
         } else {
             lines.append(.percent("Total usage", totalUsagePercent, resetsAt: cycle.resetsAt, periodMs: cycle.periodDurationMs))
@@ -215,11 +215,11 @@ enum CursorUsageMapper {
             return (true, "Team request-based usage data unavailable. Try again later.")
         }
         if facts.planUsageUnusable && !facts.hasTotalUsagePercent && normalizedPlan.isEmpty && planName == nil {
-            return (true, "Cursor request-based usage data unavailable. Try again later.")
+            return (true, "Grok Build request-based usage data unavailable. Try again later.")
         }
 
         if facts.isTeamByShape && facts.planUsageLimitMissing && !facts.hasModelPools {
-            return (true, "Cursor request-based usage data unavailable. Try again later.")
+            return (true, "Grok Build request-based usage data unavailable. Try again later.")
         }
 
         return (false, "")

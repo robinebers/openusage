@@ -21,7 +21,7 @@ A wait a provider asked for (HTTP 429) holds even for ⌘R. Accounts fetch in pa
 
 Usage is read on every refresh. These reads happen at most once an hour, and on ⌘R:
 
-- The plan name, and Cursor's membership.
+- The plan name, and Grok Build's membership.
 - ChatGPT's reset credits. The count still updates every refresh.
 - Claude's reset grants, read right after usage when they are due. ⌘R rereads them only after 15
   minutes. A read that can't connect, such as after the Mac wakes with no network, is tried again on
@@ -31,7 +31,7 @@ Usage is read on every refresh. These reads happen at most once an hour, and on 
 
 Usage history:
 
-- [Cursor](providers.md#cursor) reads today and yesterday every refresh, and each older day until
+- [Grok Build](providers.md#grok-build) reads today and yesterday every refresh, and each older day until
   one read of it succeeds.
 - [Ollama](providers.md#ollama) and [ChatGPT](providers.md#chatgpt) read it hourly, at the start
   of a UTC day, and on ⌘R.
@@ -68,7 +68,7 @@ Values more than two refresh cycles old get a clock next to the account's name, 
 
 ## Expired sign-ins
 
-OAuth accounts renew their sign-in 5 minutes before it expires. Cursor renews in the last 7 days of
+OAuth accounts renew their sign-in 5 minutes before it expires. Grok Build renews in the last 7 days of
 its 60-day token. If Claude, ChatGPT, or Grok refuses the token anyway (HTTP 401),
 OpenUsage renews once and retries.
 

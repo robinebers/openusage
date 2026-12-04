@@ -25,7 +25,7 @@ enum ProviderKind: String, Codable, CaseIterable, Sendable {
         switch self {
         case .claude: "Claude"
         case .codex: "ChatGPT"
-        case .cursor: "Cursor"
+        case .cursor: "Grok Build"
         case .amp: "Amp"
         case .copilot: "Copilot"
         case .devin: "Devin"

@@ -282,7 +282,7 @@ final class ProviderLoginTests: XCTestCase {
             pastedCode: emptyInput()
         )
 
-        XCTAssertEqual(result.label, "Cursor Account")
+        XCTAssertEqual(result.label, "Grok Build Account")
         XCTAssertEqual(result.credential.identity, "cursor:user_abc", "the id comes from the token's subject; the poll carries no user id")
         let authorizeURL = try XCTUnwrap(prompt.value?.browserURL)
         XCTAssertEqual(authorizeURL.host, "cursor.com")
@@ -322,7 +322,7 @@ final class ProviderLoginTests: XCTestCase {
         let result = try await CursorLogin(http: http).login(prompt: { _ in }, pastedCode: emptyInput())
 
         XCTAssertNotNil(http.requests.first { $0.url.path == "/api/auth/me" })
-        XCTAssertEqual(result.label, "Cursor Account")
+        XCTAssertEqual(result.label, "Grok Build Account")
         XCTAssertEqual(result.credential.identity, "cursor:user_abc")
     }
 

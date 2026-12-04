@@ -30,7 +30,7 @@ Priority shows only what needs you, most urgent first.
 - **Needs Attention** names an account whose refresh failed or whose provider sent a notice.
   **Fix** opens the account's page with the reason and how to fix it.
 - **Used Up** always comes last. It lists what has run out, soonest reset first. A balance with no
-  limit, such as Cursor credits, shows here only at exactly zero.
+  limit, such as Grok Build credits, shows here only at exactly zero.
 
 With Pace Marks on, each limit's ring carries the same pace mark as its bar in All Usage, clockwise
 from 12 o'clock.
