@@ -2,7 +2,7 @@ import SwiftUI
 
 struct DashboardView: View {
     /// Settings is expensive to mount because each menu picker creates an `NSPopUpButton`. Keep its
-    /// view tree alive after the first visit so later screen switches don't rebuild those controls.
+    /// view tree alive until the panel closes so later screen switches don't rebuild those controls.
     @State private var hasVisitedSettings = false
     @Environment(AppContainer.self) private var container
     @Environment(LayoutStore.self) private var layout
@@ -114,7 +114,7 @@ struct DashboardView: View {
                     withAnimation(Motion.navigation, completionCriteria: .removed) {
                         slideProgress = 1
                     } completion: {
-                        settledSlideID = id
+                        if popover.screenSlideID == id { settledSlideID = id }
                     }
                 }
             }
@@ -169,6 +169,9 @@ struct DashboardView: View {
     private func resetTransientState() {
         container.renaming.commit()
         popover.reset()
+        // A mounted grouped Form leaks a SwiftUI observation on every refresh: https://github.com/robinebers/openusage/issues/1745
+        hasVisitedSettings = false
+        settledSlideID = popover.screenSlideID
         reorderLift = nil
         animatedHeight = 0
         didEstablishHeight = false
@@ -182,8 +185,8 @@ struct DashboardView: View {
     /// A pure offset never touches opacity, so the glass keeps sampling the live popover backdrop. The
     /// pages are a `ForEach` keyed by screen, so the incoming page keeps its identity (and scroll
     /// position) when the slide collapses back to one page. Settings lives in a sibling overlay after
-    /// its first visit so its expensive native controls survive navigation; an empty pager slot keeps
-    /// its slide geometry unchanged. `.animation(nil, value:)` stops the
+    /// its first visit until the panel closes, so its expensive native controls survive navigation; an
+    /// empty pager slot keeps its slide geometry unchanged. `.animation(nil, value:)` stops the
     /// one-frame structural re-layout at the start of a switch from inheriting the footer buttons'
     /// mode-switch animation — only `slideProgress` animates the offset.
     private var modeBody: some View {
