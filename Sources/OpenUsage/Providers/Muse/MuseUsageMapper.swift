@@ -6,7 +6,7 @@ enum MuseUsageMapper {
     /// and a window Muse has never reported, read 0%.
     static func map(_ account: MuseAccount, lastKnown: [MetricLine], now: Date) throws -> ProviderUsage {
         guard account.isSubscribed else {
-            throw ProviderError.unavailable(String(localized: "No Muse Code subscription on this account."))
+            throw ProviderError.unavailable("No Muse Code subscription on this account.")
         }
         let windows = [
             ("Session", account.usage?.window, MetricPeriod.sessionMs),

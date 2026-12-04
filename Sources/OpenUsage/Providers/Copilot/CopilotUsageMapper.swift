@@ -37,7 +37,7 @@ enum CopilotUsageMapper {
 
         guard !lines.isEmpty else {
             guard ProviderParse.bool(body["token_based_billing"]) == true else {
-                throw ProviderError.unavailable(String(localized: "Copilot usage data is unavailable for this account."))
+                throw ProviderError.unavailable("Copilot usage data is unavailable for this account.")
             }
             return ProviderUsage(plan: plan, lines: personalCreditsLines(premium))
         }

@@ -105,7 +105,7 @@ extension AccountProviderRuntime {
             [
                 .percent(key: "weekly", provider: provider, title: "Weekly", metricLabel: "Weekly limit")
                     .exportingLimit("weekly", unit: "percent"),
-                .badge(key: "payAsYouGo", provider: provider, title: "Extra Usage", metricLabel: "Pay as you go")
+                .values(key: "payAsYouGo", provider: provider, title: "Extra Usage", metricLabel: "Pay as you go")
             ]
         case .muse:
             [

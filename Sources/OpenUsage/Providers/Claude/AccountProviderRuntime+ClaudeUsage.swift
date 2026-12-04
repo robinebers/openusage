@@ -65,7 +65,7 @@ extension AccountProviderRuntime {
         do {
             tokens = try await freshTokens(try await loadCredential(), grant: ClaudeLogin.refresh)
         } catch {
-            AppLog.notice(tag, "\(account.cardID) hourly plan read skipped: \(error.localizedDescription)")
+            AppLog.notice(tag, "\(account.cardID) hourly plan read skipped: \(error.logDescription)")
             return nil
         }
         try? await readClaudeProfile(session, tokens: tokens)
@@ -93,7 +93,7 @@ extension AccountProviderRuntime {
             session.planRead.record(ClaudeUsageMapper.formatLivePlan(profile: profile), at: now())
         } catch {
             guard !Task.isCancelled else { throw error }
-            AppLog.warn(LogTag.plugin("claude"), "plan lookup failed; retrying in an hour: \(error.localizedDescription)")
+            AppLog.warn(LogTag.plugin("claude"), "plan lookup failed; retrying in an hour: \(error.logDescription)")
             session.planRead.record(nil, at: now())
             throw error
         }

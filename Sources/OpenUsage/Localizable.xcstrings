@@ -1,42 +1,12 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "\n\nOpen source on " : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "\n\n开源于 "
-          }
-        }
-      }
-    },
-    "\nMaintained also by " : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "\n共同维护者："
-          }
-        }
-      }
-    },
     " %@" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : " %@"
-          }
-        }
-      }
-    },
-    " and gives back what Fable used of your weekly limit" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "，并退回 Fable 占用的每周限额"
           }
         }
       }
@@ -50,6 +20,9 @@
           }
         }
       }
+    },
+    "%@" : {
+      "shouldTranslate" : false
     },
     "%@ Account" : {
       "localizations" : {
@@ -97,16 +70,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ %2$@"
-          }
-        }
-      }
-    },
-    "%@ cap" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "上限 %@"
           }
         }
       }
@@ -331,36 +294,6 @@
         }
       }
     },
-    ", " : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "、"
-          }
-        }
-      }
-    },
-    ". This can't be undone." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "。此操作无法撤销。"
-          }
-        }
-      }
-    },
-    "1 Account" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 个账户"
-          }
-        }
-      }
-    },
     "12-hour" : {
       "localizations" : {
         "zh-Hans" : {
@@ -392,7 +325,6 @@
       }
     },
     "API Keys" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -493,7 +425,6 @@
       }
     },
     "Agent Usage" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -542,6 +473,9 @@
           }
         }
       }
+    },
+    "Amp Free" : {
+      "shouldTranslate" : false
     },
     "Amp device sign-in was denied." : {
       "localizations" : {
@@ -603,6 +537,9 @@
         }
       }
     },
+    "BYOK" : {
+      "shouldTranslate" : false
+    },
     "Back" : {
       "localizations" : {
         "zh-Hans" : {
@@ -614,7 +551,6 @@
       }
     },
     "Balance" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -645,7 +581,6 @@
       }
     },
     "Budget" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -736,7 +671,6 @@
       }
     },
     "Chat" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -811,7 +745,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "代码"
+            "value" : "授权码"
           }
         }
       }
@@ -827,7 +761,6 @@
       }
     },
     "Completions" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -942,7 +875,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "复制代码"
+            "value" : "复制验证码"
           }
         }
       }
@@ -1057,18 +990,17 @@
         }
       }
     },
-    "Created by " : {
+    "Created by [Robin Ebers](https://itsbyrob.in/x)" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "作者："
+            "value" : "作者：[Robin Ebers](https://itsbyrob.in/x)"
           }
         }
       }
     },
     "Credit Limit" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -1079,7 +1011,6 @@
       }
     },
     "Credits" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -1110,7 +1041,6 @@
       }
     },
     "Cursor Models" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -1151,7 +1081,6 @@
       }
     },
     "Daily" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -1392,7 +1321,6 @@
       }
     },
     "Extra Usage" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -1401,6 +1329,9 @@
           }
         }
       }
+    },
+    "Fable" : {
+      "shouldTranslate" : false
     },
     "Fable Reset" : {
       "localizations" : {
@@ -1423,7 +1354,6 @@
       }
     },
     "Free Requests" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -1502,6 +1432,9 @@
           }
         }
       }
+    },
+    "Grok Bot" : {
+      "shouldTranslate" : false
     },
     "Grok team accounts have no personal quota." : {
       "localizations" : {
@@ -1634,7 +1567,6 @@
       }
     },
     "Key Limit" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -1644,13 +1576,12 @@
         }
       }
     },
-    "Last 30 Days" : {
-      "extractionState" : "manual",
+    "Last %lld Days" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "最近 30 天"
+            "value" : "最近 %lld 天"
           }
         }
       }
@@ -1706,7 +1637,6 @@
       }
     },
     "Limit Resets" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -1742,6 +1672,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "日志级别"
+          }
+        }
+      }
+    },
+    "Maintained also by [Mert](https://github.com/validatedev) & [David](https://github.com/davidarny)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共同维护者：[Mert](https://github.com/validatedev) 和 [David](https://github.com/davidarny)"
           }
         }
       }
@@ -1847,7 +1787,6 @@
       }
     },
     "Monthly" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -2082,7 +2021,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在浏览器中打开 %@/login/device 并输入此代码。"
+            "value" : "在浏览器中打开 %@/login/device 并输入此验证码。"
           }
         }
       }
@@ -2093,6 +2032,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开浏览器"
+          }
+        }
+      }
+    },
+    "Open source on [GitHub](https://github.com/robinebers/openusage)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开源于 [GitHub](https://github.com/robinebers/openusage)"
           }
         }
       }
@@ -2112,7 +2061,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在浏览器中打开验证页面并输入此代码。"
+            "value" : "在浏览器中打开验证页面并输入此验证码。"
           }
         }
       }
@@ -2228,7 +2177,6 @@
       }
     },
     "Orb Hours" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -2239,7 +2187,6 @@
       }
     },
     "Org Credits" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -2250,7 +2197,6 @@
       }
     },
     "Org Spend" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -2291,7 +2237,6 @@
       }
     },
     "Other Models" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -2356,7 +2301,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "粘贴代码"
+            "value" : "粘贴授权码"
           }
         }
       }
@@ -2366,7 +2311,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "如果浏览器显示了代码，请粘贴到这里。"
+            "value" : "如果浏览器显示了授权码，请粘贴到这里。"
           }
         }
       }
@@ -2411,13 +2356,12 @@
         }
       }
     },
-    "Prior 30 Days" : {
-      "extractionState" : "manual",
+    "Prior %lld Days" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "之前 30 天"
+            "value" : "之前 %lld 天"
           }
         }
       }
@@ -2472,22 +2416,62 @@
         }
       }
     },
-    "Refills your %@ and %@ limits now" : {
+    "Refills your Fable limit now and gives back what Fable used of your weekly limit. This can't be undone." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "立即补满 %1$@ 和 %2$@ 限额"
+            "value" : "立即补满 Fable 限额，并退回 Fable 占用的每周限额。此操作无法撤销。"
           }
         }
       }
     },
-    "Refills your %@ limit now" : {
+    "Refills your Fable limit now. This can't be undone." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "立即补满 %@ 限额"
+            "value" : "立即补满 Fable 限额。此操作无法撤销。"
+          }
+        }
+      }
+    },
+    "Refills your session and Fable limits now and gives back what Fable used of your weekly limit. This can't be undone." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "立即补满会话和 Fable 限额，并退回 Fable 占用的每周限额。此操作无法撤销。"
+          }
+        }
+      }
+    },
+    "Refills your session and Fable limits now. This can't be undone." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "立即补满会话和 Fable 限额。此操作无法撤销。"
+          }
+        }
+      }
+    },
+    "Refills your session and weekly limits now. This can't be undone." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "立即补满会话和每周限额。此操作无法撤销。"
+          }
+        }
+      }
+    },
+    "Refills your session limit now and gives back what Fable used of your weekly limit. This can't be undone." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "立即补满会话限额，并退回 Fable 占用的每周限额。此操作无法撤销。"
           }
         }
       }
@@ -2498,6 +2482,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "立即补满会话限额。此操作无法撤销。"
+          }
+        }
+      }
+    },
+    "Refills your session, weekly and Fable limits now. This can't be undone." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "立即补满会话、每周和 Fable 限额。此操作无法撤销。"
+          }
+        }
+      }
+    },
+    "Refills your weekly and Fable limits now. This can't be undone." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "立即补满每周和 Fable 限额。此操作无法撤销。"
           }
         }
       }
@@ -2663,7 +2667,6 @@
       }
     },
     "Requests" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -2814,7 +2817,6 @@
       }
     },
     "Session" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -3064,8 +3066,13 @@
         }
       }
     },
+    "Sonnet" : {
+      "shouldTranslate" : false
+    },
+    "Spark" : {
+      "shouldTranslate" : false
+    },
     "Spark Weekly" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -3076,7 +3083,6 @@
       }
     },
     "Spend" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -3087,7 +3093,6 @@
       }
     },
     "Status Page" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -3118,7 +3123,6 @@
       }
     },
     "Team Spend" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -3419,7 +3423,6 @@
       }
     },
     "This Month" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -3430,7 +3433,6 @@
       }
     },
     "This Week" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -3521,7 +3523,6 @@
       }
     },
     "Today" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -3562,7 +3563,6 @@
       }
     },
     "Total Usage" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -3702,6 +3702,16 @@
         }
       }
     },
+    "Updating…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在更新…"
+          }
+        }
+      }
+    },
     "Usage" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3713,7 +3723,6 @@
       }
     },
     "Usage Dashboard" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -3834,7 +3843,6 @@
       }
     },
     "Web Searches" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -3855,7 +3863,6 @@
       }
     },
     "Weekly" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -3926,7 +3933,6 @@
       }
     },
     "Yesterday" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -3986,6 +3992,16 @@
         }
       }
     },
+    "^[%lld Account](inflect: true)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个账户"
+          }
+        }
+      }
+    },
     "^[%lld account](inflect: true)" : {
       "localizations" : {
         "zh-Hans" : {
@@ -4027,7 +4043,6 @@
       }
     },
     "available" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -4037,8 +4052,17 @@
         }
       }
     },
+    "cap" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上限"
+          }
+        }
+      }
+    },
     "credits" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -4049,7 +4073,6 @@
       }
     },
     "events" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -4099,30 +4122,27 @@
         }
       }
     },
-    "in 30 days" : {
-      "extractionState" : "manual",
+    "in %lld days" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "30 天内"
+            "value" : "%lld 天内"
           }
         }
       }
     },
-    "in prior 30 days" : {
-      "extractionState" : "manual",
+    "in prior %lld days" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "之前 30 天内"
+            "value" : "之前 %lld 天内"
           }
         }
       }
     },
     "left" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -4173,22 +4193,11 @@
       }
     },
     "requests" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "次请求"
-          }
-        }
-      }
-    },
-    "session" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "会话"
           }
         }
       }
@@ -4204,7 +4213,6 @@
       }
     },
     "spent" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -4225,7 +4233,6 @@
       }
     },
     "this month" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -4236,7 +4243,6 @@
       }
     },
     "this week" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -4247,7 +4253,6 @@
       }
     },
     "today" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -4268,7 +4273,6 @@
       }
     },
     "tokens" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -4289,22 +4293,11 @@
       }
     },
     "turns" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "轮"
-          }
-        }
-      }
-    },
-    "weekly" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "每周"
           }
         }
       }
@@ -4320,7 +4313,6 @@
       }
     },
     "yesterday" : {
-      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {

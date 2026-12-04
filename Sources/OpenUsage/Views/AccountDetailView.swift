@@ -67,7 +67,7 @@ struct AccountDetailView: View {
 
     private func metricRow(_ metric: WidgetDescriptor) -> some View {
         AccountMetricRow(
-            title: metric.title.localized,
+            title: metric.title,
             isShown: Binding(
                 get: { layout.isMetricShown(metric.id) },
                 set: { layout.setMetric(metric.id, shown: $0) }
@@ -94,7 +94,7 @@ struct AccountDetailView: View {
                     id: metric.id,
                     preview: AnyView(
                         AccountMetricRow(
-                            title: metric.title.localized,
+                            title: metric.title,
                             isShown: .constant(layout.isMetricShown(metric.id)),
                             isPinned: .constant(layout.isMetricPinned(metric.id))
                         ) { ReorderGrip() }

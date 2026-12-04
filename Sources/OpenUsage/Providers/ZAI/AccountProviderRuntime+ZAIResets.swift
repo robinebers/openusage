@@ -10,7 +10,7 @@ extension AccountProviderRuntime {
         } catch {
             AppLog.warn(
                 LogTag.plugin("zai"),
-                "\(account.cardID) reset list fetch failed; retrying in an hour: \(error.localizedDescription)"
+                "\(account.cardID) reset list fetch failed; retrying in an hour: \(error.logDescription)"
             )
             zaiResetsRead.record(nil, at: now())
         }
@@ -35,7 +35,7 @@ extension AccountProviderRuntime {
             apiKey = key
             current = try await readZAIResets(apiKey: apiKey)
         } catch {
-            AppLog.error(tag, "\(cardID) reset claim: couldn't read the reset list: \(error.localizedDescription)")
+            AppLog.error(tag, "\(cardID) reset claim: couldn't read the reset list: \(error.logDescription)")
             return .failed(ResetClaimFailure(error))
         }
         guard current.first(where: { $0.window == reset.window }) == reset else {
@@ -47,7 +47,7 @@ extension AccountProviderRuntime {
         do {
             response = try await ZAIUsageClient(http: http).useReset(reset, requestID: requestID, apiKey: apiKey)
         } catch {
-            AppLog.error(tag, "\(cardID) reset claim: request failed: \(error.localizedDescription)")
+            AppLog.error(tag, "\(cardID) reset claim: request failed: \(error.logDescription)")
             return .failed(ResetClaimFailure(error))
         }
         let outcome = ZAIResetsMapper.claimOutcome(from: response)

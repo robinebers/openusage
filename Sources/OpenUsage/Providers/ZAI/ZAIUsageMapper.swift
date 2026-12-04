@@ -12,7 +12,7 @@ enum ZAIUsageMapper {
         }
         if (root["success"] as? Bool) == false,
            (root["msg"] as? String)?.localizedCaseInsensitiveContains("coding plan") == true {
-            throw ProviderError.unavailable(String(localized: "No active GLM Coding Plan. Subscribe at z.ai/subscribe to see usage."))
+            throw ProviderError.unavailable("No active GLM Coding Plan. Subscribe at z.ai/subscribe to see usage.")
         }
         if (root["success"] as? Bool) == false, (root["code"] as? Int) == 401 {
             throw ProviderError.signInExpired(.zai)

@@ -54,14 +54,4 @@ extension WidgetDescriptor {
         sample.showsResetExpiries = showsResetExpiries
         return WidgetDescriptor(provider: provider, key: key, metricLabel: metricLabel ?? title.english, sample: sample)
     }
-
-    static func badge(
-        key: String,
-        provider: Provider,
-        title: LocalizedStringResource,
-        metricLabel: String? = nil
-    ) -> WidgetDescriptor {
-        WidgetDescriptor(provider: provider, key: key, metricLabel: metricLabel ?? title.english,
-                         sample: WidgetData(title: String(localized: title), kind: .count, used: 0, limit: nil))
-    }
 }

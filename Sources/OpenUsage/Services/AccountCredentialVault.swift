@@ -23,11 +23,11 @@ struct ProvisionalCredentialVault: CredentialVault {
     func delete(_ id: UUID) throws { stored.withLock { $0 = nil } }
 }
 
-enum CredentialVaultError: LocalizedError {
+enum CredentialVaultError: UserFacingError {
     case missingCredential
 
-    var errorDescription: String? {
-        String(localized: "This account's sign-in is missing from the Keychain. Sign in again from the account's page.")
+    var message: LocalizedStringResource {
+        "This account's sign-in is missing from the Keychain. Sign in again from the account's page."
     }
 }
 
@@ -106,14 +106,14 @@ struct KeychainItems: Sendable {
     }
 }
 
-enum KeychainVaultError: LocalizedError {
+enum KeychainVaultError: UserFacingError {
     case status(OSStatus)
 
-    var errorDescription: String? {
+    var message: LocalizedStringResource {
         switch self {
         case .status(let status):
             let reason = SecCopyErrorMessageString(status, nil) as String? ?? "error \(status)"
-            return String(localized: "OpenUsage couldn't use its Keychain item for this account (\(reason)).")
+            return "OpenUsage couldn't use its Keychain item for this account (\(reason))."
         }
     }
 }

@@ -16,7 +16,7 @@ final class LayoutPersistence {
         do {
             return try JSONDecoder().decode(LayoutState.self, from: data)
         } catch {
-            AppLog.warn(.config, "saved layout failed to decode; starting a new one: \(error.localizedDescription)")
+            AppLog.warn(.config, "saved layout failed to decode; starting a new one: \(error.logDescription)")
             return nil
         }
     }
@@ -25,7 +25,7 @@ final class LayoutPersistence {
         do {
             defaults.set(try JSONEncoder().encode(state), forKey: Self.key)
         } catch {
-            AppLog.warn(.config, "failed to persist layout: \(error.localizedDescription)")
+            AppLog.warn(.config, "failed to persist layout: \(error.logDescription)")
         }
     }
 }

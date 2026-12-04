@@ -66,7 +66,7 @@ extension AccountProviderRuntime {
             let offlineBeforeAnswer = !answered && ResetClaimFailure(error) == .connection
             AppLog.warn(
                 tag,
-                "\(account.cardID) reset grants lookup failed; retrying \(offlineBeforeAnswer ? "on the next pass" : "in an hour"): \(error.localizedDescription)"
+                "\(account.cardID) reset grants lookup failed; retrying \(offlineBeforeAnswer ? "on the next pass" : "in an hour"): \(error.logDescription)"
             )
             if !offlineBeforeAnswer { session.resetGrants.askedAt = now }
             throw error
@@ -87,7 +87,7 @@ extension AccountProviderRuntime {
             // A reset listed from the saved answer is checked against a fresh one before anything is spent.
             if session.resetGrants.check == nil { try await readClaudeResetGrants(session, accessToken: tokens.accessToken) }
         } catch {
-            AppLog.error(tag, "\(cardID) reset claim: couldn't prepare the claim: \(error.localizedDescription)")
+            AppLog.error(tag, "\(cardID) reset claim: couldn't prepare the claim: \(error.logDescription)")
             return .failed(ResetClaimFailure(error))
         }
         guard let status = session.resetGrants.check?.status, let chosen = status.claimableGrant(grantID) else {
@@ -108,7 +108,7 @@ extension AccountProviderRuntime {
             guard let uuid = session.organizationUUID else { throw ProviderError.invalidResponse }
             organizationUUID = uuid
         } catch {
-            AppLog.error(tag, "\(cardID) reset claim: couldn't prepare the claim: \(error.localizedDescription)")
+            AppLog.error(tag, "\(cardID) reset claim: couldn't prepare the claim: \(error.logDescription)")
             return .failed(ResetClaimFailure(error))
         }
 
@@ -121,7 +121,7 @@ extension AccountProviderRuntime {
                 )
             }.response
         } catch {
-            AppLog.error(tag, "\(cardID) reset claim: request failed: \(error.localizedDescription)")
+            AppLog.error(tag, "\(cardID) reset claim: request failed: \(error.logDescription)")
             session.resetGrants.unsettledClaims[grantID] = requestID
             return .failed(ResetClaimFailure(error))
         }

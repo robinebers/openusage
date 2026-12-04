@@ -59,7 +59,7 @@ final class DevelopmentDataMode {
             try await openApplication(destination)
             terminate()
         } catch {
-            AppLog.error(.lifecycle, "cannot switch development data mode: \(error.localizedDescription)")
+            AppLog.error(.lifecycle, "cannot switch development data mode: \(error.logDescription)")
             errorMessage = "OpenUsage couldn't open the other development app. Your current app is still running. Try again."
         }
     }

@@ -76,7 +76,8 @@ if [ -n "$untranslated" ]; then
   echo "$untranslated" >&2
   status=1
 fi
-mismatched="$(jq -r 'def args: [scan("%(?:([0-9]+)\\$)?((?:ll|hh|[lhqztj])?[@a-zA-Z])")] | to_entries
+# An escaped percent sign (%%) is text, not a placeholder.
+mismatched="$(jq -r 'def args: [gsub("%%"; "") | scan("%(?:([0-9]+)\\$)?((?:ll|hh|[lhqztj])?[@a-zA-Z])")] | to_entries
     | map("\(.value[0] // (.key + 1 | tostring)):\(.value[1])") | sort;
   .strings | to_entries[]
   | select(.value.localizations["zh-Hans"])

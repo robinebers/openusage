@@ -42,7 +42,7 @@ final class LaunchAtLoginSetting {
         } catch {
             AppLog.error(
                 .config,
-                "Launch at Login \(enabled ? "register" : "unregister") failed: \(error.localizedDescription)"
+                "Launch at Login \(enabled ? "register" : "unregister") failed: \(error.logDescription)"
             )
             isEnabled = currentStatus()
             errorMessage = Self.failureMessage

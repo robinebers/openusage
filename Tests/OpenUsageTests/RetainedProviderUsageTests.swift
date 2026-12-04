@@ -28,8 +28,8 @@ final class RetainedProviderUsageTests: XCTestCase {
         let mapped = try GrokUsageMapper.mapCreditsConfig(response)
 
         XCTAssertTrue(mapped.lines.contains { $0.label == "Weekly limit" })
-        guard case .badge(_, let text) = mapped.lines.first(where: { $0.label == "Pay as you go" })
-        else { return XCTFail("expected Pay as you go badge") }
-        XCTAssertEqual(text, "$25 cap")
+        // The cap's word stays English in the saved reading and translates when shown.
+        XCTAssertEqual(mapped.lines.first { $0.label == "Pay as you go" },
+                       .values(label: "Pay as you go", values: [MetricValue(number: 25, kind: .dollars, label: "cap")]))
     }
 }

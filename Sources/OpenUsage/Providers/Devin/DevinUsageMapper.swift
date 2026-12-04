@@ -25,7 +25,7 @@ enum DevinUsageMapper {
             lines.append(.values(label: "Extra usage balance", values: [MetricValue(number: max(0, micros) / 1_000_000, kind: .dollars)]))
         }
         guard !lines.isEmpty else {
-            throw ProviderError.unavailable(String(localized: "Devin reports no quota for this account."))
+            throw ProviderError.unavailable("Devin reports no quota for this account.")
         }
         let plan = (planInfo["planName"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
         return ProviderUsage(plan: plan, lines: lines)

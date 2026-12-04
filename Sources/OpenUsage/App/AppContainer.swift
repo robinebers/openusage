@@ -122,7 +122,7 @@ final class AppContainer {
         if case .oauth = credential, let signedIn = credential.identity,
            let saved = try? accounts.credential(for: account.id), case .oauth = saved,
            let savedIdentity = saved.identity, savedIdentity != signedIn {
-            throw ProviderError.unavailable(String(localized: "That's a different account. Sign in to this one, or use Add New Account."))
+            throw ProviderError.unavailable("That's a different account. Sign in to this one, or use Add New Account.")
         }
         try accounts.checkForDuplicate(credential, kind: account.kind, organization: account.organization, excluding: account.id)
         // The new sign-in reads into its own runtime and vault: the previous sign-in's history and plan
@@ -142,7 +142,7 @@ final class AppContainer {
             try Task.checkCancellation()
             guard let index = providers.firstIndex(where: { $0.provider.id == providerID }) else { return }
             guard providers[index] === runtime else {
-                throw ProviderError.unavailable(String(localized: "This account’s sign-in changed while OpenUsage was checking it. Try again."))
+                throw ProviderError.unavailable("This account’s sign-in changed while OpenUsage was checking it. Try again.")
             }
             // A read can renew the sign-in, so what's saved is what the read ended on.
             try accounts.replaceCredential(provisional.load(account.id) ?? credential, for: account.id)

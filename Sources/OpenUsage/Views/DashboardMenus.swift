@@ -37,7 +37,7 @@ enum DashboardMenus {
     }
 
     private static func links(_ provider: Provider) -> [DashboardMenuItem] {
-        provider.links.map { DashboardMenuItem(title: $0.label.localized, command: .open($0.url)) }
+        provider.links.map { DashboardMenuItem(title: $0.label, command: .open($0.url)) }
     }
 
     static func metric(_ metricIDs: [String], pinned: Bool) -> [DashboardMenuItem] {

@@ -46,7 +46,7 @@ enum LimitsEnvelope {
         let resources: [String: WireResource]
 
         init(provider: Provider, snapshot: ProviderSnapshot, descriptors: [WidgetDescriptor], generatedAt: Date) {
-            displayName = provider.fullName
+            displayName = provider.storedFullName
             plan = snapshot.plan
             fetchedAt = OpenUsageISO8601.string(from: snapshot.refreshedAt)
             expiresAt = OpenUsageISO8601.string(from: snapshot.staleAt)

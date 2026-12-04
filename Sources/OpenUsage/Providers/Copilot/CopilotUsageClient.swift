@@ -35,9 +35,9 @@ struct CopilotUsageClient: Sendable {
             "User-Agent": "OpenUsage",
             "X-GitHub-Api-Version": "2022-11-28"
         ])
-        if ProviderError.isAuthFailure(response) { throw ProviderError.keyRejected(String(localized: "GitHub rejected the token.")) }
+        if ProviderError.isAuthFailure(response) { throw ProviderError.keyRejected("GitHub rejected the token.") }
         if response.statusCode == 404 {
-            throw ProviderError.unavailable(String(localized: "GitHub has no organization “\(organization)” this token can read."))
+            throw ProviderError.unavailable("GitHub has no organization “\(organization)” this token can read.")
         }
         guard (200..<300).contains(response.statusCode) else { throw ProviderError.failed(response) }
         guard let lines = CopilotOrgBillingMapper.usageLines(response) else { throw ProviderError.invalidResponse }
