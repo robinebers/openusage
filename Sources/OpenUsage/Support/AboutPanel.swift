@@ -24,23 +24,14 @@ enum AboutPanel {
             .paragraphStyle: paragraph,
         ]
 
-        let credits = NSMutableAttributedString()
-        credits.append(NSAttributedString(string: "Created by ", attributes: base))
-        credits.append(link("Robin Ebers", "https://itsbyrob.in/x", base: base))
-        credits.append(NSAttributedString(string: "\nMaintained also by ", attributes: base))
-        credits.append(link("Mert", "https://github.com/validatedev", base: base))
-        credits.append(NSAttributedString(string: " & ", attributes: base))
-        credits.append(link("David", "https://github.com/davidarny", base: base))
-        credits.append(NSAttributedString(string: "\n\nOpen source on ", attributes: base))
-        credits.append(link("GitHub", "https://github.com/robinebers/openusage", base: base))
+        // Each line is one sentence with its links, so a translation can place the names where its grammar needs them.
+        var lines = AttributedString(localized: "Created by [Robin Ebers](https://itsbyrob.in/x)")
+        lines += AttributedString("\n")
+        lines += AttributedString(localized: "Maintained also by [Mert](https://github.com/validatedev) & [David](https://github.com/davidarny)")
+        lines += AttributedString("\n\n")
+        lines += AttributedString(localized: "Open source on [GitHub](https://github.com/robinebers/openusage)")
+        let credits = NSMutableAttributedString(lines)
+        credits.addAttributes(base, range: NSRange(location: 0, length: credits.length))
         return credits
-    }
-
-    private static func link(_ text: String, _ urlString: String, base: [NSAttributedString.Key: Any]) -> NSAttributedString {
-        var attributes = base
-        if let url = URL(string: urlString) {
-            attributes[.link] = url
-        }
-        return NSAttributedString(string: text, attributes: attributes)
     }
 }

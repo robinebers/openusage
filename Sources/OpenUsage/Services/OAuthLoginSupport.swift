@@ -108,7 +108,7 @@ struct OAuthGrant: Sendable {
     var expiresAt: Date?
 }
 
-enum LoginError: LocalizedError, Sendable {
+enum LoginError: UserFacingError, Sendable {
     case cancelled
     case invalidResponse
     case requestFailed(Int)
@@ -117,9 +117,9 @@ enum LoginError: LocalizedError, Sendable {
     case listenerFailed(String)
     case invalidCallback
     case authorizationFailed(String)
-    case failed(String)
+    case failed(LocalizedStringResource)
 
-    var errorDescription: String? {
+    var message: LocalizedStringResource {
         switch self {
         case .cancelled: "Sign-in was cancelled."
         case .invalidResponse: "The sign-in service returned an invalid response."

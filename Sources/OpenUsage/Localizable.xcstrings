@@ -24,12 +24,22 @@
     "%@" : {
       "shouldTranslate" : false
     },
-    "%@ OpenUsage doesn’t support yet" : {
+    "%@ Account" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenUsage 尚不支持的 %@"
+            "value" : "%@ 账户"
+          }
+        }
+      }
+    },
+    "%@ Replace it on the account's page." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 请在账户页面中替换。"
           }
         }
       }
@@ -64,12 +74,42 @@
         }
       }
     },
+    "%@ device sign-in expired." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 设备登录已过期。"
+          }
+        }
+      }
+    },
+    "%@ device sign-in failed." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 设备登录失败。"
+          }
+        }
+      }
+    },
     "%@ didn't report any data for this range." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 未报告此时间范围的任何数据。"
+          }
+        }
+      }
+    },
+    "%@ has no Copilot seat on %@. Ask your GitHub admin for one, then try again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 在 %2$@ 上没有 Copilot 席位。请向 GitHub 管理员申请后重试。"
           }
         }
       }
@@ -90,6 +130,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 指向另一个 OpenUsage 副本。安装会将其指向此副本。"
+          }
+        }
+      }
+    },
+    "%@ rejected the API key." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 拒绝了此 API 密钥。"
+          }
+        }
+      }
+    },
+    "%@ sign-in expired. Sign in again to keep reading usage." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 登录已过期。请重新登录以继续读取用量。"
           }
         }
       }
@@ -164,6 +224,16 @@
         }
       }
     },
+    "%lld%% or less left for this window." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此周期剩余 %lld%% 或更少。"
+          }
+        }
+      }
+    },
     "%lldd" : {
       "localizations" : {
         "zh-Hans" : {
@@ -224,16 +294,6 @@
         }
       }
     },
-    "1 Account" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 个账户"
-          }
-        }
-      }
-    },
     "12-hour" : {
       "localizations" : {
         "zh-Hans" : {
@@ -255,6 +315,16 @@
       }
     },
     "API Key" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API 密钥"
+          }
+        }
+      }
+    },
+    "API Keys" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -290,6 +360,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "账户"
+          }
+        }
+      }
+    },
+    "Add %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加 %@"
           }
         }
       }
@@ -397,6 +477,16 @@
     "Amp Free" : {
       "shouldTranslate" : false
     },
+    "Amp device sign-in was denied." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amp 设备登录被拒绝。"
+          }
+        }
+      }
+    },
     "App Icon Only" : {
       "localizations" : {
         "zh-Hans" : {
@@ -413,6 +503,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "外观"
+          }
+        }
+      }
+    },
+    "Authorization code was missing." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "缺少授权码。"
+          }
+        }
+      }
+    },
+    "Authorization failed: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "授权失败：%@"
           }
         }
       }
@@ -500,6 +610,16 @@
         }
       }
     },
+    "CLIProxyAPI hubs are turned off in this version of OpenUsage." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此版本的 OpenUsage 已关闭 CLIProxyAPI Hub。"
+          }
+        }
+      }
+    },
     "Cache Read" : {
       "localizations" : {
         "zh-Hans" : {
@@ -526,6 +646,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "取消"
+          }
+        }
+      }
+    },
+    "Can’t reach the CLIProxyAPI hub at %@." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法连接位于 %@ 的 CLIProxyAPI Hub。"
+          }
+        }
+      }
+    },
+    "Change Domain" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更改域名"
           }
         }
       }
@@ -560,6 +700,56 @@
         }
       }
     },
+    "Choose a provider to sign in to." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择要登录的服务商。"
+          }
+        }
+      }
+    },
+    "Claude didn’t return your profile. Click Try Again to sign in again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude 未返回你的个人资料。请点击“重试”重新登录。"
+          }
+        }
+      }
+    },
+    "Claude wants another reset used first. Nothing was used." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude 要求先使用另一次重置。未消耗任何重置。"
+          }
+        }
+      }
+    },
+    "Claude wants your %@ used first. Nothing was used." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude 要求先使用你的 %@。未消耗任何重置。"
+          }
+        }
+      }
+    },
+    "Code" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "授权码"
+          }
+        }
+      }
+    },
     "Command Line" : {
       "localizations" : {
         "zh-Hans" : {
@@ -576,6 +766,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "补全"
+          }
+        }
+      }
+    },
+    "Connect" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接"
+          }
+        }
+      }
+    },
+    "Connect CLIProxyAPI" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接 CLIProxyAPI"
+          }
+        }
+      }
+    },
+    "Connecting…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在连接…"
+          }
+        }
+      }
+    },
+    "Connection failed. Check your internet connection and try again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接失败。请检查网络连接后重试。"
+          }
+        }
+      }
+    },
+    "Continue" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "继续"
+          }
+        }
+      }
+    },
+    "Continue in your browser. This sheet closes when you’re signed in." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在浏览器中继续。登录后此窗口会自动关闭。"
+          }
+        }
+      }
+    },
+    "Copied to clipboard" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已复制到剪贴板"
+          }
+        }
+      }
+    },
+    "Copilot usage data is unavailable for this account." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此账户的 Copilot 用量数据不可用。"
           }
         }
       }
@@ -600,6 +870,26 @@
         }
       }
     },
+    "Copy Code" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "复制验证码"
+          }
+        }
+      }
+    },
+    "Copy Link" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "复制链接"
+          }
+        }
+      }
+    },
     "Copy Priority Screenshot" : {
       "localizations" : {
         "zh-Hans" : {
@@ -616,6 +906,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "费用"
+          }
+        }
+      }
+    },
+    "Could not start the sign-in callback: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法启动登录回调：%@"
+          }
+        }
+      }
+    },
+    "Couldn't connect. Check your internet connection and try again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法连接。请检查网络连接后重试。"
           }
         }
       }
@@ -640,6 +950,26 @@
         }
       }
     },
+    "Couldn't reset usage. Please try again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法重置用量。请重试。"
+          }
+        }
+      }
+    },
+    "Couldn’t reach %@. Check the address and your connection." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法连接 %@。请检查地址和网络连接。"
+          }
+        }
+      }
+    },
     "Countdown" : {
       "localizations" : {
         "zh-Hans" : {
@@ -656,6 +986,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "创建令牌"
+          }
+        }
+      }
+    },
+    "Created by [Robin Ebers](https://itsbyrob.in/x)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "作者：[Robin Ebers](https://itsbyrob.in/x)"
           }
         }
       }
@@ -710,6 +1050,36 @@
         }
       }
     },
+    "Cursor request-based usage data unavailable. Try again later." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cursor 按请求计费的用量数据不可用。请稍后重试。"
+          }
+        }
+      }
+    },
+    "Cursor sign-in URL was invalid." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cursor 登录链接无效。"
+          }
+        }
+      }
+    },
+    "Cursor sign-in failed." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cursor 登录失败。"
+          }
+        }
+      }
+    },
     "Daily" : {
       "localizations" : {
         "zh-Hans" : {
@@ -750,6 +1120,56 @@
         }
       }
     },
+    "Device sign-in expired." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设备登录已过期。"
+          }
+        }
+      }
+    },
+    "Device sign-in failed." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设备登录失败。"
+          }
+        }
+      }
+    },
+    "Devin didn’t accept the sign-in. Click Try Again to sign in again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Devin 未接受此次登录。请点击“重试”重新登录。"
+          }
+        }
+      }
+    },
+    "Devin reports no quota for this account." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Devin 报告此账户没有配额。"
+          }
+        }
+      }
+    },
+    "Devin signed you in but didn’t return your account. Click Try Again to sign in again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Devin 已登录但未返回你的账户。请点击“重试”重新登录。"
+          }
+        }
+      }
+    },
     "Dismiss" : {
       "localizations" : {
         "zh-Hans" : {
@@ -786,6 +1206,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "编辑账户…"
+          }
+        }
+      }
+    },
+    "Enter an API key from your %@ account. It’s stored in your Keychain." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "输入你 %@ 账户的 API 密钥。它会存储在你的钥匙串中。"
+          }
+        }
+      }
+    },
+    "Enter the hub’s address, like https://hub.example.com or http://192.168.1.20:8317." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "输入 Hub 的地址，例如 https://hub.example.com 或 http://192.168.1.20:8317。"
+          }
+        }
+      }
+    },
+    "Enter the hub’s management key." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "输入 Hub 的管理密钥。"
+          }
+        }
+      }
+    },
+    "Enter your CLIProxyAPI server’s address and management key. Its Claude, ChatGPT, Devin, and Grok logins appear as accounts. The key is stored in your Keychain." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "输入 CLIProxyAPI 服务器的地址和管理密钥。其中的 Claude、ChatGPT、Devin 和 Grok 登录会显示为账户。密钥存储在你的钥匙串中。"
+          }
+        }
+      }
+    },
+    "Enter your organization and a token that can read its billing. It’s stored in your Keychain." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "输入你的组织和可读取其账单的令牌。它会存储在你的钥匙串中。"
+          }
+        }
+      }
+    },
+    "Enterprise usage data unavailable. Try again later." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "企业用量数据不可用。请稍后重试。"
           }
         }
       }
@@ -913,6 +1393,36 @@
         }
       }
     },
+    "GitHub device sign-in was denied." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub 设备登录被拒绝。"
+          }
+        }
+      }
+    },
+    "GitHub has no organization “%@” this token can read." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub 上没有此令牌可读取的组织“%@”。"
+          }
+        }
+      }
+    },
+    "GitHub rejected the token." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub 拒绝了此令牌。"
+          }
+        }
+      }
+    },
     "Global Shortcut" : {
       "localizations" : {
         "zh-Hans" : {
@@ -925,6 +1435,16 @@
     },
     "Grok Bot" : {
       "shouldTranslate" : false
+    },
+    "Grok team accounts have no personal quota." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grok 团队账户没有个人配额。"
+          }
+        }
+      }
     },
     "Help Make OpenUsage Better" : {
       "localizations" : {
@@ -1016,12 +1536,22 @@
         }
       }
     },
-    "Its %@ and its management key are deleted from this Mac. Nothing changes on the hub." : {
+    "Invalid HTTP response." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "它的 %@ 和管理密钥将从这台 Mac 上删除。Hub 上不会有任何更改。"
+            "value" : "HTTP 响应无效。"
+          }
+        }
+      }
+    },
+    "Its ^[%lld account](inflect: true) and its management key are deleted from this Mac. Nothing changes on the hub." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其 %lld 个账户和管理密钥将从这台 Mac 上删除，Hub 上不会有任何变化。"
           }
         }
       }
@@ -1072,6 +1602,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登录时启动"
+          }
+        }
+      }
+    },
+    "Leave the domain blank for GitHub.com, or enter your company’s GitHub Enterprise address." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用 GitHub.com 请留空域名，或输入你公司的 GitHub Enterprise 地址。"
           }
         }
       }
@@ -1136,12 +1676,32 @@
         }
       }
     },
+    "Maintained also by [Mert](https://github.com/validatedev) & [David](https://github.com/davidarny)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共同维护者：[Mert](https://github.com/validatedev) 和 [David](https://github.com/davidarny)"
+          }
+        }
+      }
+    },
     "Manage Accounts…" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "管理账户…"
+          }
+        }
+      }
+    },
+    "Managed by %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "由 %@ 管理"
           }
         }
       }
@@ -1176,6 +1736,16 @@
         }
       }
     },
+    "May run out before the limit resets." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可能在限额重置前用完。"
+          }
+        }
+      }
+    },
     "Menu Bar Icons" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1192,6 +1762,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "菜单栏预览"
+          }
+        }
+      }
+    },
+    "Meta device sign-in was denied." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meta 设备登录被拒绝。"
           }
         }
       }
@@ -1256,12 +1836,52 @@
         }
       }
     },
+    "Next update in %lldm" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 分钟后更新"
+          }
+        }
+      }
+    },
+    "Next update in %llds" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 秒后更新"
+          }
+        }
+      }
+    },
     "No Accounts" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "没有账户"
+          }
+        }
+      }
+    },
+    "No Muse Code subscription on this account." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此账户没有 Muse Code 订阅。"
+          }
+        }
+      }
+    },
+    "No OpenCode Go subscription on this account." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此账户没有 OpenCode Go 订阅。"
           }
         }
       }
@@ -1276,12 +1896,42 @@
         }
       }
     },
+    "No active Cursor subscription." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有有效的 Cursor 订阅。"
+          }
+        }
+      }
+    },
+    "No active GLM Coding Plan. Subscribe at z.ai/subscribe to see usage." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有有效的 GLM Coding Plan。请在 z.ai/subscribe 订阅以查看用量。"
+          }
+        }
+      }
+    },
     "No data" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "无数据"
+          }
+        }
+      }
+    },
+    "No local port was assigned." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未分配本地端口。"
           }
         }
       }
@@ -1336,6 +1986,16 @@
         }
       }
     },
+    "Only GET is supported." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅支持 GET 请求。"
+          }
+        }
+      }
+    },
     "Only needed for GitHub Enterprise on GHE.com." : {
       "localizations" : {
         "zh-Hans" : {
@@ -1356,12 +2016,62 @@
         }
       }
     },
+    "Open %@/login/device in your browser and enter this code." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在浏览器中打开 %@/login/device 并输入此验证码。"
+          }
+        }
+      }
+    },
+    "Open Browser" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开浏览器"
+          }
+        }
+      }
+    },
+    "Open source on [GitHub](https://github.com/robinebers/openusage)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开源于 [GitHub](https://github.com/robinebers/openusage)"
+          }
+        }
+      }
+    },
     "Open the CLIProxyAPI Hub at %@" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开位于 %@ 的 CLIProxyAPI Hub"
+          }
+        }
+      }
+    },
+    "Open the verification page in your browser and enter this code." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在浏览器中打开验证页面并输入此验证码。"
+          }
+        }
+      }
+    },
+    "OpenCode device sign-in was denied." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenCode 设备登录被拒绝。"
           }
         }
       }
@@ -1396,6 +2106,36 @@
         }
       }
     },
+    "OpenUsage couldn't check the saved sign-in for %@. Check Keychain access and try again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenUsage 无法检查 %@ 的已保存登录。请检查钥匙串访问权限后重试。"
+          }
+        }
+      }
+    },
+    "OpenUsage couldn't use its Keychain item for this account (%@)." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenUsage 无法使用此账户的钥匙串项目（%@）。"
+          }
+        }
+      }
+    },
+    "OpenUsage couldn’t save this hub’s logins in the Keychain. It tries again when Accounts opens." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenUsage 无法将此 Hub 的登录保存到钥匙串。打开账户时会重试。"
+          }
+        }
+      }
+    },
     "OpenUsage no longer reads your local accounts automatically. Add back any account you'd like it to track. Even multiple of the same provider!" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1412,6 +2152,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenUsage 可以跟踪任意数量的账户。添加后立即显示，同一服务商的多个账户也可以！"
+          }
+        }
+      }
+    },
+    "OpenUsage works with GitHub Enterprise on GHE.com. Enter an address like octocorp.ghe.com." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenUsage 支持 GHE.com 上的 GitHub Enterprise。请输入类似 octocorp.ghe.com 的地址。"
           }
         }
       }
@@ -1526,6 +2276,16 @@
         }
       }
     },
+    "Over 50% left, resets in under 24 hours." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "剩余超过 50%，不到 24 小时后重置。"
+          }
+        }
+      }
+    },
     "Pace Marks" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1536,12 +2296,22 @@
         }
       }
     },
-    "Paste %@" : {
+    "Paste code" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "粘贴 %@"
+            "value" : "粘贴授权码"
+          }
+        }
+      }
+    },
+    "Paste the code here if your browser shows one." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果浏览器显示了授权码，请粘贴到这里。"
           }
         }
       }
@@ -1572,6 +2342,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已置顶"
+          }
+        }
+      }
+    },
+    "Preparing sign-in…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在准备登录…"
           }
         }
       }
@@ -1746,6 +2526,16 @@
         }
       }
     },
+    "Refresh now (⌘R)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "立即刷新 (⌘R)"
+          }
+        }
+      }
+    },
     "Refresh timed out after %llds" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1806,12 +2596,12 @@
         }
       }
     },
-    "Remove Hub and %@" : {
+    "Remove Hub and ^[%lld Account](inflect: true)" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "移除 Hub 和 %@"
+            "value" : "移除 Hub 和 %lld 个账户"
           }
         }
       }
@@ -1842,6 +2632,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重命名"
+          }
+        }
+      }
+    },
+    "Rename Account" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重命名账户"
           }
         }
       }
@@ -1912,6 +2712,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重置时间"
+          }
+        }
+      }
+    },
+    "Reset claimed. Enjoy!" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已领取重置。尽情使用吧！"
+          }
+        }
+      }
+    },
+    "Resets can't be used right now." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前无法使用重置。"
+          }
+        }
+      }
+    },
+    "Resets can't be used right now. Try again in %@." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前无法使用重置。请在 %@后重试。"
+          }
+        }
+      }
+    },
+    "Resets can't be used right now. Try again soon." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前无法使用重置。请稍后重试。"
           }
         }
       }
@@ -2106,12 +2946,122 @@
         }
       }
     },
+    "Sign In to %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录 %@"
+          }
+        }
+      }
+    },
     "Sign In with GitHub" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用 GitHub 登录"
+          }
+        }
+      }
+    },
+    "Sign in to your own seat, or add your organization’s billing with a token." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录你自己的席位，或使用令牌添加组织账单。"
+          }
+        }
+      }
+    },
+    "Sign-in callback not found." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未找到登录回调。"
+          }
+        }
+      }
+    },
+    "Sign-in complete. You may close this page." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录完成。你可以关闭此页面。"
+          }
+        }
+      }
+    },
+    "Sign-in failed with HTTP %lld." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录失败（HTTP %lld）。"
+          }
+        }
+      }
+    },
+    "Sign-in failed." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录失败。"
+          }
+        }
+      }
+    },
+    "Sign-in state did not match." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录状态不匹配。"
+          }
+        }
+      }
+    },
+    "Sign-in was cancelled." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录已取消。"
+          }
+        }
+      }
+    },
+    "Signed in at %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已在 %@ 登录"
+          }
+        }
+      }
+    },
+    "Signing in at %@." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在 %@ 登录。"
+          }
+        }
+      }
+    },
+    "Signing in…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在登录…"
           }
         }
       }
@@ -2138,6 +3088,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "支出"
+          }
+        }
+      }
+    },
+    "Status Page" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "状态页面"
           }
         }
       }
@@ -2172,12 +3132,172 @@
         }
       }
     },
+    "Team request-based usage data unavailable. Try again later." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "团队按请求计费的用量数据不可用。请稍后重试。"
+          }
+        }
+      }
+    },
     "Terminal Helper" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "终端助手"
+          }
+        }
+      }
+    },
+    "That reset is no longer available" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "该重置已不可用"
+          }
+        }
+      }
+    },
+    "That's a different account. Sign in to this one, or use Add New Account." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这是另一个账户。请登录此账户，或使用“添加新账户”。"
+          }
+        }
+      }
+    },
+    "The CLIProxyAPI hub at %@ answered with an error (HTTP %lld)." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "位于 %1$@ 的 CLIProxyAPI Hub 返回了错误（HTTP %2$lld）。"
+          }
+        }
+      }
+    },
+    "The CLIProxyAPI hub at %@ blocked this Mac after too many wrong keys. Wait 30 minutes, then replace the management key in Accounts." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "位于 %@ 的 CLIProxyAPI Hub 因密钥错误次数过多已阻止此 Mac。请等待 30 分钟，然后在账户中替换管理密钥。"
+          }
+        }
+      }
+    },
+    "The CLIProxyAPI hub at %@ couldn’t reach %@." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "位于 %1$@ 的 CLIProxyAPI Hub 无法连接 %2$@。"
+          }
+        }
+      }
+    },
+    "The CLIProxyAPI hub at %@ couldn’t reach the provider." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "位于 %@ 的 CLIProxyAPI Hub 无法连接服务商。"
+          }
+        }
+      }
+    },
+    "The CLIProxyAPI hub at %@ has its management API turned off. Set a management key in its config." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "位于 %@ 的 CLIProxyAPI Hub 已关闭管理 API。请在其配置中设置管理密钥。"
+          }
+        }
+      }
+    },
+    "The CLIProxyAPI hub at %@ has no working sign-in for this login. Sign it in again on the hub." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "位于 %@ 的 CLIProxyAPI Hub 没有此登录的有效凭据。请在 Hub 上重新登录。"
+          }
+        }
+      }
+    },
+    "The CLIProxyAPI hub at %@ isn’t the address its management key was saved for. Remove the hub and connect it again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "位于 %@ 的 CLIProxyAPI Hub 与保存管理密钥时的地址不符。请移除该 Hub 后重新连接。"
+          }
+        }
+      }
+    },
+    "The CLIProxyAPI hub at %@ only allows management from its own machine. Turn on allow-remote in its config." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "位于 %@ 的 CLIProxyAPI Hub 仅允许从本机管理。请在其配置中开启 allow-remote。"
+          }
+        }
+      }
+    },
+    "The CLIProxyAPI hub at %@ rejected the management key. Replace it in Accounts." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "位于 %@ 的 CLIProxyAPI Hub 拒绝了管理密钥。请在账户中替换。"
+          }
+        }
+      }
+    },
+    "The CLIProxyAPI hub at %@ sent a login list OpenUsage can't read." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "位于 %@ 的 CLIProxyAPI Hub 发送的登录列表 OpenUsage 无法读取。"
+          }
+        }
+      }
+    },
+    "The account could not be removed." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法移除此账户。"
+          }
+        }
+      }
+    },
+    "The account could not be saved." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法保存此账户。"
+          }
+        }
+      }
+    },
+    "The authorization code was invalid." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "授权码无效。"
           }
         }
       }
@@ -2192,6 +3312,26 @@
         }
       }
     },
+    "The hub at %@ is already connected." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "位于 %@ 的 Hub 已连接。"
+          }
+        }
+      }
+    },
+    "The hub could not be removed." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法移除此 Hub。"
+          }
+        }
+      }
+    },
     "The hub needs remote management turned on. OpenUsage uses https unless you type http://, which works only for this Mac, your local network, or Tailscale." : {
       "localizations" : {
         "zh-Hans" : {
@@ -2202,12 +3342,82 @@
         }
       }
     },
+    "The management key for the CLIProxyAPI hub at %@ is missing. Replace it in Accounts." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "缺少位于 %@ 的 CLIProxyAPI Hub 的管理密钥。请在账户中替换。"
+          }
+        }
+      }
+    },
     "The provider" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "服务商"
+          }
+        }
+      }
+    },
+    "The provider asked OpenUsage to wait before asking again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "服务商要求 OpenUsage 稍候再请求。"
+          }
+        }
+      }
+    },
+    "The provider request failed (HTTP %lld)." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "服务商请求失败（HTTP %lld）。"
+          }
+        }
+      }
+    },
+    "The provider returned an invalid response." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "服务商返回了无效的响应。"
+          }
+        }
+      }
+    },
+    "The sign-in callback request was invalid." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录回调请求无效。"
+          }
+        }
+      }
+    },
+    "The sign-in response did not match this request." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录响应与此请求不匹配。"
+          }
+        }
+      }
+    },
+    "The sign-in service returned an invalid response." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录服务返回了无效的响应。"
           }
         }
       }
@@ -2238,6 +3448,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "本周"
+          }
+        }
+      }
+    },
+    "This account is already added as %@." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此账户已添加为 %@。"
+          }
+        }
+      }
+    },
+    "This account's sign-in is missing from the Keychain. Sign in again from the account's page." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "钥匙串中缺少此账户的登录信息。请在账户页面重新登录。"
+          }
+        }
+      }
+    },
+    "This account’s sign-in changed while OpenUsage was checking it. Try again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenUsage 检查时此账户的登录发生了变化。请重试。"
+          }
+        }
+      }
+    },
+    "This hub doesn’t use https. Try %@." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 Hub 未使用 https。请尝试 %@。"
+          }
+        }
+      }
+    },
+    "This login is no longer on the CLIProxyAPI hub at %@." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此登录已不在位于 %@ 的 CLIProxyAPI Hub 上。"
+          }
+        }
+      }
+    },
+    "This sign-in can't use resets. Remove the account and add it again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此登录无法使用重置。请移除账户后重新添加。"
           }
         }
       }
@@ -2308,6 +3578,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "总用量"
+          }
+        }
+      }
+    },
+    "Total usage limit missing from API response." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API 响应中缺少总用量限额。"
+          }
+        }
+      }
+    },
+    "Try Again" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重试"
           }
         }
       }
@@ -2422,12 +3712,32 @@
         }
       }
     },
+    "Updating…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在更新…"
+          }
+        }
+      }
+    },
     "Usage" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "用量"
+          }
+        }
+      }
+    },
+    "Usage Dashboard" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用量面板"
           }
         }
       }
@@ -2448,6 +3758,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "过期作废"
+          }
+        }
+      }
+    },
+    "Use https for %@. OpenUsage uses http only for a hub on this Mac, your local network, or Tailscale." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请为 %@ 使用 https。OpenUsage 仅对本机、局域网或 Tailscale 上的 Hub 使用 http。"
           }
         }
       }
@@ -2498,6 +3818,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在等待用量"
+          }
+        }
+      }
+    },
+    "Waiting for your browser…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在等待浏览器…"
           }
         }
       }
@@ -2642,6 +3972,66 @@
         }
       }
     },
+    "Your reset may still be going through. Check again in a minute." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的重置可能仍在处理中。请一分钟后再查看。"
+          }
+        }
+      }
+    },
+    "Your sign-in expired. Sign in again from the account's page." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的登录已过期。请在账户页面重新登录。"
+          }
+        }
+      }
+    },
+    "Your usage doesn't need a reset yet" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的用量暂时不需要重置"
+          }
+        }
+      }
+    },
+    "^[%lld Account](inflect: true)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个账户"
+          }
+        }
+      }
+    },
+    "^[%lld account](inflect: true)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个账户"
+          }
+        }
+      }
+    },
+    "^[%lld login](inflect: true) OpenUsage doesn’t support yet" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个 OpenUsage 尚不支持的登录"
+          }
+        }
+      }
+    },
     "a reset expires within 48 hours" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2668,6 +4058,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "可用"
+          }
+        }
+      }
+    },
+    "cap" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上限"
           }
         }
       }
@@ -2768,6 +4168,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "macOS 无法准备授权请求。"
+          }
+        }
+      }
+    },
+    "macOS is keeping OpenUsage from the CLIProxyAPI hub at %@. Allow OpenUsage under System Settings → Privacy & Security → Local Network." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS 阻止了 OpenUsage 访问位于 %@ 的 CLIProxyAPI Hub。请在“系统设置”→“隐私与安全性”→“本地网络”中允许 OpenUsage。"
           }
         }
       }
@@ -2888,6 +4298,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "轮"
+          }
+        }
+      }
+    },
+    "xAI device sign-in failed." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "xAI 设备登录失败。"
           }
         }
       }

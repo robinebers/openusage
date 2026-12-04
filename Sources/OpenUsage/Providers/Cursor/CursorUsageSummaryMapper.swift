@@ -24,7 +24,7 @@ enum CursorUsageSummaryMapper {
         summary: [String: Any]?,
         requestUsage: [String: Any]?,
         planName: String?,
-        unavailableMessage: String
+        unavailableMessage: LocalizedStringResource? = nil
     ) throws -> ProviderUsage {
         let cycle = billingCycle(summary: summary, requestUsage: requestUsage)
         var lines: [MetricLine] = []
@@ -37,7 +37,8 @@ enum CursorUsageSummaryMapper {
         appendOnDemand(summary, cycle: cycle, to: &lines)
 
         guard !lines.isEmpty else {
-            throw ProviderError.unavailable(unavailableMessage)
+            if let unavailableMessage { throw ProviderError.unavailable(unavailableMessage) }
+            throw ProviderError.unavailable("Cursor request-based usage data unavailable. Try again later.")
         }
 
         return ProviderUsage(

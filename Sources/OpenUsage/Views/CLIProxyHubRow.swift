@@ -15,7 +15,7 @@ struct CLIProxyHubRow: View {
                     .foregroundStyle(.primary)
                     .truncationMode(.middle)
                     .layoutPriority(1)
-                Text(CLIProxyHub.count(container.accounts.accounts(onHub: hub.id).count, "account"))
+                Text("^[\(container.accounts.accounts(onHub: hub.id).count) account](inflect: true)")
                     .foregroundStyle(.secondary)
                 if case .failed(let message) = container.hubs.status(of: hub.id) {
                     Image(systemName: "exclamationmark.triangle.fill")
@@ -42,11 +42,5 @@ struct CLIProxyHubRow: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, PanelMetrics.controlRowPadding)
-    }
-}
-
-extension CLIProxyHub {
-    static func count(_ count: Int, _ noun: String) -> String {
-        "\(count) \(noun)\(count == 1 ? "" : "s")"
     }
 }

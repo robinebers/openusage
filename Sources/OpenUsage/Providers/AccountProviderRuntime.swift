@@ -140,10 +140,11 @@ final class AccountProviderRuntime: ProviderRuntime {
         if let hub = account.hub {
             return HubRefusal.noToken.error(host: hub.host, upstream: nil)
         }
-        return switch account.authMethod {
-        case .oauth: .signInExpired(account.kind)
-        case .apiKey: .keyRejected("\(account.kind.displayName) rejected the API key.")
-        case .organizationToken: .keyRejected("GitHub rejected the token.")
+        // Each message is returned on its own: some compilers list only the first literal of a switch expression.
+        switch account.authMethod {
+        case .oauth: return .signInExpired(account.kind)
+        case .apiKey: return .keyRejected("\(account.kind.displayName) rejected the API key.")
+        case .organizationToken: return .keyRejected("GitHub rejected the token.")
         }
     }
 
@@ -179,7 +180,7 @@ final class AccountProviderRuntime: ProviderRuntime {
             return try await renewedTokens(tokens, grant: grant)
         } catch let error where expiresAt > now() {
             holdEarlyRenewal(after: error)
-            AppLog.warn(.auth, "\(account.cardID) early token renewal failed; keeping the current token: \(error.localizedDescription)")
+            AppLog.warn(.auth, "\(account.cardID) early token renewal failed; keeping the current token: \(error.logDescription)")
             return tokens
         }
     }
@@ -346,7 +347,7 @@ final class AccountProviderRuntime: ProviderRuntime {
                 try ProviderError.requireSuccess(status, kind: .opencodeGo)
                 plan = try OpenCodeUsageMapper.plan(goStatus: status.body)
             } catch {
-                AppLog.warn(LogTag.plugin("opencode"), "plan lookup failed; retrying in an hour: \(error.localizedDescription)")
+                AppLog.warn(LogTag.plugin("opencode"), "plan lookup failed; retrying in an hour: \(error.logDescription)")
             }
             planRead = SecondaryRead()
             planRead.record(plan, at: now())
@@ -421,7 +422,7 @@ final class AccountProviderRuntime: ProviderRuntime {
         do {
             try await replaceCredential(.oauth(tokens))
         } catch {
-            AppLog.error(.auth, "\(account.cardID) couldn't save the renewed sign-in; keeping it and retrying: \(error.localizedDescription)")
+            AppLog.error(.auth, "\(account.cardID) couldn't save the renewed sign-in; keeping it and retrying: \(error.logDescription)")
         }
     }
 

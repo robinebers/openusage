@@ -10,7 +10,7 @@ extension AccountProviderRuntime {
         } catch {
             AppLog.warn(
                 LogTag.plugin("codex"),
-                "\(account.cardID) reset-credit fetch failed; retrying in an hour: \(error.localizedDescription)"
+                "\(account.cardID) reset-credit fetch failed; retrying in an hour: \(error.logDescription)"
             )
             codexResetCreditsRead.record(nil, at: now())
         }
@@ -24,7 +24,7 @@ extension AccountProviderRuntime {
         do {
             tokens = try await freshTokens(try await loadCredential(), grant: CodexLogin.refresh)
         } catch {
-            AppLog.error(tag, "\(cardID) reset claim: couldn't prepare the claim: \(error.localizedDescription)")
+            AppLog.error(tag, "\(cardID) reset claim: couldn't prepare the claim: \(error.logDescription)")
             return .failed(ResetClaimFailure(error))
         }
         let client = CodexUsageClient(http: http)
@@ -44,7 +44,7 @@ extension AccountProviderRuntime {
                     try await client.fetchResetCredits(accessToken: tokens.accessToken, accountID: accountID)
                 }
             } catch {
-                AppLog.error(tag, "\(cardID) reset claim: credit list fetch failed: \(error.localizedDescription)")
+                AppLog.error(tag, "\(cardID) reset claim: credit list fetch failed: \(error.logDescription)")
                 return .failed(ResetClaimFailure(error))
             }
             if ProviderError.isAuthFailure(list) {
@@ -72,7 +72,7 @@ extension AccountProviderRuntime {
                 )
             }.response
         } catch {
-            AppLog.error(tag, "\(cardID) reset claim: consume request failed: \(error.localizedDescription)")
+            AppLog.error(tag, "\(cardID) reset claim: consume request failed: \(error.logDescription)")
             return .failed(ResetClaimFailure(error))
         }
         let outcome = CodexUsageMapper.resetClaimOutcome(from: response)

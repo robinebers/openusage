@@ -122,7 +122,7 @@ struct CLIProxyHubClient: Sendable {
                 offline: true
             )
         }
-        AppLog.warn(LogTag.auth("cliproxy"), "\(host) \(path) unreachable: \(error.localizedDescription)")
+        AppLog.warn(LogTag.auth("cliproxy"), "\(host) \(path) unreachable: \(error.logDescription)")
         return .unreachable("Can’t reach the CLIProxyAPI hub at \(host).", offline: (error as? URLError)?.meansOffline == true)
     }
 }
@@ -169,24 +169,29 @@ enum HubRefusal: Equatable {
     /// A refusal that a repeat would turn into another strike toward the hub's IP ban.
     var closesGate: Bool { self == .keyRejected || self == .banned }
 
+    /// Each message is returned on its own: some compilers list only the first literal of a switch expression.
     func error(host: String, upstream: String?) -> ProviderError {
         switch self {
         case .keyRejected:
-            .unavailable("The CLIProxyAPI hub at \(host) rejected the management key. Replace it in Accounts.")
+            return .unavailable("The CLIProxyAPI hub at \(host) rejected the management key. Replace it in Accounts.")
         case .banned:
-            .unavailable("The CLIProxyAPI hub at \(host) blocked this Mac after too many wrong keys. Wait 30 minutes, then replace the management key in Accounts.")
+            return .unavailable("The CLIProxyAPI hub at \(host) blocked this Mac after too many wrong keys. Wait 30 minutes, then replace the management key in Accounts.")
         case .remoteManagementOff:
-            .unavailable("The CLIProxyAPI hub at \(host) only allows management from its own machine. Turn on allow-remote in its config.")
+            return .unavailable("The CLIProxyAPI hub at \(host) only allows management from its own machine. Turn on allow-remote in its config.")
         case .managementOff:
-            .unavailable("The CLIProxyAPI hub at \(host) has its management API turned off. Set a management key in its config.")
+            return .unavailable("The CLIProxyAPI hub at \(host) has its management API turned off. Set a management key in its config.")
         case .loginMissing:
-            .unavailable("This login is no longer on the CLIProxyAPI hub at \(host).")
+            return .unavailable("This login is no longer on the CLIProxyAPI hub at \(host).")
         case .noToken:
-            .unavailable("The CLIProxyAPI hub at \(host) has no working sign-in for this login. Sign it in again on the hub.")
+            return .unavailable("The CLIProxyAPI hub at \(host) has no working sign-in for this login. Sign it in again on the hub.")
         case .upstreamUnreachable:
-            .unreachable("The CLIProxyAPI hub at \(host) couldn’t reach \(upstream ?? "the provider").")
+            if let upstream {
+                return .unreachable("The CLIProxyAPI hub at \(host) couldn’t reach \(upstream).")
+            } else {
+                return .unreachable("The CLIProxyAPI hub at \(host) couldn’t reach the provider.")
+            }
         case .failed(let status):
-            .unavailable("The CLIProxyAPI hub at \(host) answered with an error (HTTP \(status)).")
+            return .unavailable("The CLIProxyAPI hub at \(host) answered with an error (HTTP \(status)).")
         }
     }
 }

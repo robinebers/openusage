@@ -246,7 +246,7 @@ final class AddAccountFlow {
             credential: result.credential
         )
         guard store.accounts.contains(where: { $0.id == account.id }) else {
-            return fail(store.lastError ?? "The account could not be saved.")
+            return fail(store.lastError ?? String(localized: "The account could not be saved."))
         }
         finish()
     }

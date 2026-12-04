@@ -293,7 +293,7 @@ final class WidgetDataStore {
     }
 
     func notice(for providerID: String) -> String? {
-        backoffs[providerID] == nil ? snapshots[providerID]?.notice : errorMessage(for: providerID)
+        backoffs[providerID] == nil ? snapshots[providerID]?.notice?.localized : errorMessage(for: providerID)
     }
 
     func usageBreakdown(for descriptor: WidgetDescriptor) -> UsageBreakdown? {
@@ -379,7 +379,7 @@ final class WidgetDataStore {
             return data
         case .badge(_, let text):
             var data = descriptor.sample
-            data.valueTextOverride = text
+            data.valueTextOverride = data.unboundedValueWord.map { "\(text) \($0)" } ?? text
             return data
         }
     }

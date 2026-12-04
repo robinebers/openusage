@@ -105,7 +105,9 @@ extension AccountProviderRuntime {
             [
                 .percent(key: "weekly", provider: provider, title: "Weekly", metricLabel: "Weekly limit")
                     .exportingLimit("weekly", unit: "percent"),
-                .badge(key: "payAsYouGo", provider: provider, title: "Extra Usage", metricLabel: "Pay as you go")
+                // The badge holds the amount and the descriptor its word. The label differs from the one saved
+                // readings carried with "cap" in the text, so those never show it twice.
+                .badge(key: "payAsYouGo", provider: provider, title: "Extra Usage", metricLabel: "Pay-as-you-go cap", valueWord: "cap")
             ]
         case .muse:
             [

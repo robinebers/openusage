@@ -202,9 +202,9 @@ enum CursorUsageMapper {
     static func shouldUseRequestBasedFallback(
         facts: CursorPlanUsageFacts,
         planName: String?
-    ) -> (shouldFallback: Bool, message: String) {
+    ) -> (shouldFallback: Bool, message: LocalizedStringResource?) {
         guard facts.isEnabled else {
-            return (false, "")
+            return (false, nil)
         }
 
         let normalizedPlan = planName?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
@@ -223,7 +223,7 @@ enum CursorUsageMapper {
             return (true, "Cursor request-based usage data unavailable. Try again later.")
         }
 
-        return (false, "")
+        return (false, nil)
     }
 
     static func stripeBalanceCents(from body: [String: Any]?) -> Double {

@@ -38,9 +38,9 @@ enum APIKeyV1Files {
                         AppLog.notice(.config, "imported the \(kind.displayName) key 0.7.x saved in \(file)")
                     }
                 } catch ProviderError.keyRejected(let message) {
-                    AppLog.warn(.config, "skipped the \(kind.displayName) key 0.7.x saved in \(file): \(message)")
+                    AppLog.warn(.config, "skipped the \(kind.displayName) key 0.7.x saved in \(file): \(message.english)")
                 } catch {
-                    AppLog.warn(.config, "could not check the \(kind.displayName) key 0.7.x saved in \(file), trying again next launch: \(error.localizedDescription)")
+                    AppLog.warn(.config, "could not check the \(kind.displayName) key 0.7.x saved in \(file), trying again next launch: \(error.logDescription)")
                     continue
                 }
             }
@@ -66,7 +66,7 @@ enum APIKeyV1Files {
         } catch CocoaError.fileReadNoSuchFile {
             return nil
         } catch {
-            AppLog.warn(.config, "cannot read \(url.lastPathComponent), leaving it out: \(error.localizedDescription)")
+            AppLog.warn(.config, "cannot read \(url.lastPathComponent), leaving it out: \(error.logDescription)")
             return nil
         }
     }

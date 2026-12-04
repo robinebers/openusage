@@ -6,7 +6,8 @@ set -euo pipefail
 #
 # Usage: script/sync_strings.sh [--check] [--stringsdata DIR]
 #   --check            change nothing; fail when a sync would change the catalog, a key lacks Chinese,
-#                      a key is stale, or a key was added by hand instead of found in the code.
+#                      a key is stale, a key was added by hand instead of found in the code, or a
+#                      translation's placeholders differ from its key's.
 #   --stringsdata DIR  read the strings a build already emitted into DIR (swift build -Xswiftc
 #                      -emit-localized-strings -Xswiftc -emit-localized-strings-path -Xswiftc DIR)
 #                      instead of building again.
@@ -81,6 +82,18 @@ untranslated="$(jq -r '.strings | to_entries[]
 if [ -n "$untranslated" ]; then
   echo "Strings that are stale or lack a translated zh-Hans value:" >&2
   echo "$untranslated" >&2
+  status=1
+fi
+# An escaped percent sign (%%) is text, not a placeholder.
+mismatched="$(jq -r 'def args: [gsub("%%"; "") | scan("%(?:([0-9]+)\\$)?((?:ll|hh|[lhqztj])?[@a-zA-Z])")] | to_entries
+    | map("\(.value[0] // (.key + 1 | tostring)):\(.value[1])") | sort;
+  .strings | to_entries[]
+  | select(.value.localizations["zh-Hans"])
+  | select((.key | args) != (.value.localizations["zh-Hans"].stringUnit.value | args))
+  | .key' "$target")"
+if [ -n "$mismatched" ]; then
+  echo "Strings whose zh-Hans value has different placeholders:" >&2
+  echo "$mismatched" >&2
   status=1
 fi
 exit "$status"

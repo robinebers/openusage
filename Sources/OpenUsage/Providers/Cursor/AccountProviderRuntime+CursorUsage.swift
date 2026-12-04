@@ -44,7 +44,7 @@ extension AccountProviderRuntime {
         } else if facts.shouldTryGenericRequestFallback,
                   let requestUsage = await optionalJSON("request-based usage", { try await client.fetchRequestBasedUsage(accessToken: accessToken) }),
                   let requestBased = try? CursorUsageSummaryMapper.map(
-                      summary: nil, requestUsage: requestUsage, planName: displayPlanName, unavailableMessage: ""
+                      summary: nil, requestUsage: requestUsage, planName: displayPlanName
                   ) {
             mapped = requestBased
         } else if isMerged {
@@ -96,7 +96,7 @@ extension AccountProviderRuntime {
         do {
             response = try await request()
         } catch {
-            AppLog.warn(tag, "\(account.cardID) optional \(label) request failed: \(error.localizedDescription)")
+            AppLog.warn(tag, "\(account.cardID) optional \(label) request failed: \(error.logDescription)")
             return nil
         }
         guard let response else {

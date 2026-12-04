@@ -55,7 +55,7 @@ final class AccountStore {
     /// own becomes the provider's default account name.
     static func name(_ label: String, for kind: ProviderKind) -> String {
         let name = label.trimmingCharacters(in: .whitespacesAndNewlines)
-        return name.isEmpty || name.caseInsensitiveCompare(kind.displayName) == .orderedSame ? "\(kind.displayName) Account" : name
+        return name.isEmpty || name.caseInsensitiveCompare(kind.displayName) == .orderedSame ? kind.defaultAccountName : name
     }
 
     static func load(from defaults: UserDefaults) -> (accounts: [Account], unreadableEntries: [Any]) {
@@ -88,7 +88,7 @@ final class AccountStore {
             didChange?()
         } catch {
             lastError = error.localizedDescription
-            AppLog.error(LogTag.auth("accounts"), "could not save account: \(error.localizedDescription)")
+            AppLog.error(LogTag.auth("accounts"), "could not save account: \(error.logDescription)")
         }
         return account
     }
@@ -109,7 +109,7 @@ final class AccountStore {
             didChange?()
         } catch {
             lastError = error.localizedDescription
-            AppLog.error(LogTag.auth("accounts"), "could not remove account credential: \(error.localizedDescription)")
+            AppLog.error(LogTag.auth("accounts"), "could not remove account credential: \(error.logDescription)")
         }
     }
 
@@ -139,11 +139,11 @@ final class AccountStore {
                 do {
                     guard try credentialVault.load(account.id)?.identity == identity else { continue }
                 } catch {
-                    AppLog.error(.auth, "\(account.cardID) could not check its Keychain item for a duplicate sign-in: \(error.localizedDescription)")
-                    throw ProviderError.unavailable("OpenUsage couldn't check the saved sign-in for \(account.label). Check Keychain access and try again.")
+                    AppLog.error(.auth, "\(account.cardID) could not check its Keychain item for a duplicate sign-in: \(error.logDescription)")
+                    throw ProviderError.unavailable("OpenUsage couldn't check the saved sign-in for \(account.kind.accountNameResource(account.label)). Check Keychain access and try again.")
                 }
             }
-            throw ProviderError.unavailable("This account is already added as \(account.label).")
+            throw ProviderError.unavailable("This account is already added as \(account.kind.accountNameResource(account.label)).")
         }
     }
 
@@ -178,7 +178,7 @@ final class AccountStore {
             try hubKeys.delete(hubID)
         } catch {
             lastError = error.localizedDescription
-            return AppLog.error(LogTag.auth("cliproxy"), "could not remove a hub's credentials: \(error.localizedDescription)")
+            return AppLog.error(LogTag.auth("cliproxy"), "could not remove a hub's credentials: \(error.logDescription)")
         }
         accounts.removeAll { mirrored.contains($0.id) }
         unreadableEntries.removeAll(where: isOnHub)
@@ -229,7 +229,7 @@ final class AccountStore {
         persist()
         didChange?()
         if let failure = failures.first {
-            AppLog.error(LogTag.auth("cliproxy"), "could not save \(failures.count) of \(hub.host)'s logins in the Keychain: \(failure.localizedDescription)")
+            AppLog.error(LogTag.auth("cliproxy"), "could not save \(failures.count) of \(hub.host)'s logins in the Keychain: \(failure.logDescription)")
             throw ProviderError.unavailable("OpenUsage couldn’t save this hub’s logins in the Keychain. It tries again when Accounts opens.")
         }
     }

@@ -21,6 +21,22 @@ final class AccountStoreTests: XCTestCase {
         )
     }
 
+    func testTheDefaultNameIsStoredInEnglishAndTranslatedOnlyWhenShown() throws {
+        let defaults = isolatedDefaults()
+        let store = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
+        let account = store.add(kind: .claude, label: "", credential: .apiKey("key"))
+        let renaming = AccountRenameStore(accounts: store)
+        renaming.begin(account.cardID)
+        XCTAssertEqual(renaming.draft, "Claude Account")
+        renaming.commit()
+
+        let saved = try JSONDecoder().decode([Account].self, from: XCTUnwrap(defaults.data(forKey: AccountStore.storageKey)))
+        XCTAssertEqual(saved.map(\.label), ["Claude Account"], "the stored name doesn't depend on the app's language")
+        XCTAssertEqual(AccountProviderRuntime.provider(for: account).labelBesideName, "Claude Account")
+        XCTAssertEqual(ProviderKind.claude.accountName("Work"), "Work", "a name the user chose is never translated")
+        // LocalizationCatalogTests reads the same "%@ Account" entry in Simplified Chinese.
+    }
+
     func testAStoredAccountWithoutANameTheDashboardShowsIsNamedOnLoad() throws {
         let defaults = isolatedDefaults()
         let stored = [

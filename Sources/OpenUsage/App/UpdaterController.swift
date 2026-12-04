@@ -111,7 +111,7 @@ final class UpdaterController: NSObject, SPUUpdaterDelegate, SPUStandardUserDriv
         } else if code == Int(SUError.installationCanceledError.rawValue) {
             AppLog.info(.updates, "check finished (channel=\(channel), user canceled)")
         } else {
-            AppLog.warn(.updates, "check/download failed: \(error.localizedDescription)")
+            AppLog.warn(.updates, "check/download failed: \(error.logDescription)")
         }
     }
 

@@ -218,7 +218,7 @@ struct CursorLogin: ProviderLogin {
             let profile = try LoginHTTP.decode(CursorProfile.self, from: response)
             return [profile.email, profile.name].compactMap { $0 }.first { !$0.isEmpty }
         } catch {
-            AppLog.warn(LogTag.auth("cursor"), "profile read failed, naming the account Cursor Account: \(error.localizedDescription)")
+            AppLog.warn(LogTag.auth("cursor"), "profile read failed, naming the account Cursor Account: \(error.logDescription)")
             return nil
         }
     }
@@ -296,7 +296,7 @@ private func deviceAuthorization(
     startFields: [String: String] = [:],
     headers: [String: String] = [:],
     verificationPage: URL? = nil,
-    deniedMessage: String,
+    deniedMessage: LocalizedStringResource,
     http: any HTTPClient,
     prompt: @Sendable (LoginPrompt) async -> Void
 ) async throws -> OAuthTokenResponse {
@@ -320,12 +320,13 @@ private func deviceAuthorization(
         if let token = try? JSONDecoder().decode(OAuthTokenResponse.self, from: response.body) {
             return .complete(token)
         }
-        return switch ProviderParse.jsonObject(response.body)?["error"] as? String {
-        case "authorization_pending": .pending
-        case "slow_down": .slowDown
-        case "expired_token": .failed("\(provider) device sign-in expired.")
-        case "access_denied": .failed(deniedMessage)
-        default: .failed("\(provider) device sign-in failed.")
+        // Each message is returned on its own: some compilers list only the first literal of a switch expression.
+        switch ProviderParse.jsonObject(response.body)?["error"] as? String {
+        case "authorization_pending": return .pending
+        case "slow_down": return .slowDown
+        case "expired_token": return .failed("\(provider) device sign-in expired.")
+        case "access_denied": return .failed(deniedMessage)
+        default: return .failed("\(provider) device sign-in failed.")
         }
     }
 }

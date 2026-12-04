@@ -19,7 +19,7 @@ struct OpenRouterActivitySource: UsageHistorySource {
         do {
             response = try await client.activity(apiKey: apiKey, date: days.count == 1 ? days.first : nil)
         } catch {
-            AppLog.warn(tag, "\(accountID) activity request failed: \(error.localizedDescription)")
+            AppLog.warn(tag, "\(accountID) activity request failed: \(error.logDescription)")
             return ([:], nil)
         }
         guard (200..<300).contains(response.statusCode) else {
