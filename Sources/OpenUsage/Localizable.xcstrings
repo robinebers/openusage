@@ -4137,7 +4137,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld 天内"
+            "value" : "（%lld 天内）"
           }
         }
       }
@@ -4147,7 +4147,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "之前 %lld 天内"
+            "value" : "（之前 %lld 天内）"
           }
         }
       }
@@ -4237,7 +4237,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "本月"
+            "value" : "（本月）"
           }
         }
       }
@@ -4247,7 +4247,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "本周"
+            "value" : "（本周）"
           }
         }
       }
@@ -4257,7 +4257,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "今天"
+            "value" : "（今天）"
           }
         }
       }
@@ -4317,7 +4317,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "昨天"
+            "value" : "（昨天）"
           }
         }
       }
