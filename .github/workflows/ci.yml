@@ -10,15 +10,20 @@ on:
 permissions:
   contents: read
 
+# The three checks build the package in three configurations (debug, debug with the development sample
+# data, release) that share no build products, so they run as parallel jobs instead of one after
+# another. A cached `.build` does not help: SwiftPM recompiles every dependency after a restore anyway.
+# So the jobs cache only the fetched packages, keyed on Package.resolved, which skips the clone.
+#
+# Every job builds against the macOS 26 SDK with the package's macOS 15 deployment target (Package.swift
+# .macOS(.v15)), so this compiles the whole codebase — including the `if #available(macOS 26, *)` Liquid
+# Glass branches — for the macOS 15 floor. That is the floor's compile guarantee: a binary built here
+# reports minos 15.0. We do NOT add a macos-15 runner leg — back-deployment compiles against the newest
+# SDK, and a stock macos-15 runner ships Swift 6.1 without the macOS 26 SDK, so it cannot build this
+# package. Runtime verification on Sequoia is a manual smoke pass.
 jobs:
-  check:
-    name: Build and Test
-    # Builds against the macOS 26 SDK with the package's macOS 15 deployment target (Package.swift
-    # .macOS(.v15)), so this compiles the whole codebase — including the `if #available(macOS 26, *)`
-    # Liquid Glass branches — for the macOS 15 floor. That is the floor's compile guarantee: a binary
-    # built here reports minos 15.0. We do NOT add a macos-15 runner leg — back-deployment compiles
-    # against the newest SDK, and a stock macos-15 runner ships Swift 6.1 without the macOS 26 SDK, so
-    # it cannot build this package. Runtime verification on Sequoia is a manual smoke pass.
+  test:
+    name: Build and Run Tests
     runs-on: macos-26
     timeout-minutes: 12
     steps:
@@ -40,19 +45,88 @@ jobs:
           check 35e88e93 v0.8.0-beta.8 888
           check 35e88e93 v0.8.0 888.1
 
-      - name: Build
-        run: swift build
+      # Only this job saves the package cache; the other two restore it, so they never race to save it.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            .build/repositories
+            .build/checkouts
+            .build/artifacts
+            .build/workspace-state.json
+          key: spm-packages-${{ hashFiles('Package.resolved') }}
+          restore-keys: spm-packages-
 
-      - name: Run tests
+      # `swift test` builds every target, the apps included, before it runs the tests. One invocation
+      # instead of `swift build` then `swift test` saves SwiftPM's ~10s startup and lets the compiler
+      # overlap the apps and the tests.
+      - name: Build and run tests
         run: swift test
+
+  development:
+    name: Test Development Sample Data
+    runs-on: macos-26
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            .build/repositories
+            .build/checkouts
+            .build/artifacts
+            .build/workspace-state.json
+          key: spm-packages-${{ hashFiles('Package.resolved') }}
+          restore-keys: spm-packages-
 
       - name: Test development sample data
         run: swift test -Xswiftc -DOPENUSAGE_DEVELOPMENT --filter 'DevelopmentDemoTests|DevelopmentDataModeTests'
 
+  production:
+    name: Verify Production Excludes Development Sample Data
+    runs-on: macos-26
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            .build/repositories
+            .build/checkouts
+            .build/artifacts
+            .build/workspace-state.json
+          key: spm-packages-${{ hashFiles('Package.resolved') }}
+          restore-keys: spm-packages-
+
+      # This job never passes OPENUSAGE_DEVELOPMENT, so its fresh `.build` is the clean production build
+      # verify_no_demo.sh needs. One invocation builds both products, OpenUsage and openusage-cli.
+      - name: Build release
+        run: swift build -c release
+
+      # `.build/release` is SwiftPM's release bin directory; reading it directly skips another ~10s
+      # `swift build --show-bin-path` startup. verify_no_demo.sh fails if either executable is missing.
       - name: Verify production excludes development sample data
+        run: ./script/verify_no_demo.sh .build/release/OpenUsage .build/release/openusage-cli
+
+  # Branch protection requires the "Build and Test" check, so this job keeps that name and passes only
+  # when every check above passed.
+  check:
+    name: Build and Test
+    if: always()
+    needs: [test, development, production]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every check to pass
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
-          production_scratch="$RUNNER_TEMP/openusage-production"
-          swift build -c release --scratch-path "$production_scratch" --product OpenUsage
-          swift build -c release --scratch-path "$production_scratch" --product openusage-cli
-          production_bin="$(swift build -c release --scratch-path "$production_scratch" --show-bin-path)"
-          ./script/verify_no_demo.sh "$production_bin/OpenUsage" "$production_bin/openusage-cli"
+          echo "Results: $RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = success ] || { echo "A required check did not pass ($result)." >&2; exit 1; }
+          done
