@@ -114,14 +114,14 @@ struct WidgetData: Hashable {
     var unboundedFigures: [String] {
         guard hasData else { return [Self.noDataDetail] }
         if let valueTextOverride { return [valueTextOverride] }
-        if values.count == 1, values[0].kind == .dollars, let word = unboundedValueWord {
-            return ["\(MetricFormatter.number(values[0].number, kind: .dollars, style: .row, currencyCode: values[0].currencyCode)) \(word.localized)"]
+        if values.count == 1, let word = unboundedValueWord {
+            return ["\(MetricFormatter.number(values[0].number, kind: values[0].kind, style: .row, currencyCode: values[0].currencyCode)) \(word)"]
         }
         if !values.isEmpty {
             let hasDollars = values.contains { $0.kind == .dollars }
             return values.filter { !hasDollars || $0.label != "credits" }.map { MetricFormatter.string(for: $0, style: .row) }
         }
-        return ["\(valueText) \(unboundedValueWord?.localized ?? displayMode.label.lowercased())"]
+        return ["\(valueText) \(unboundedValueWord ?? displayMode.label.lowercased())"]
     }
 
     static let expiryWarningWindow: TimeInterval = 7 * 24 * 60 * 60

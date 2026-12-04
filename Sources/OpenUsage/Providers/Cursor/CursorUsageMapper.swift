@@ -183,7 +183,8 @@ enum CursorUsageMapper {
                 ))
             }
             if individualLimit == nil && facts.isTeamByShape && (limit > 0 || spent > 0) {
-                lineTitles["On-demand"] = "Team Spend"
+                let teamSpend: LocalizedStringResource = "Team Spend"
+                lineTitles["On-demand"] = teamSpend.key
             }
         }
 

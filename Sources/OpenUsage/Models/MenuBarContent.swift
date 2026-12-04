@@ -35,7 +35,7 @@ enum MenuBarContentBuilder {
             : board.runningOut.map { ($0.provider, $0.line) }
         let usedUp = alwaysShows ? board.usedUp.map { ($0.provider, $0.line) } : []
         let shown = (counted + usedUp).prefix(limit.count).map { provider, line in
-            let label = line.data.title.localized
+            let label = line.data.title
             return MenuBarContent.Item(
                 id: line.id,
                 provider: provider,

@@ -21,6 +21,9 @@ jobs:
     # it cannot build this package. Runtime verification on Sequoia is a manual smoke pass.
     runs-on: macos-26
     timeout-minutes: 12
+    env:
+      STRINGS_DIR: ${{ github.workspace }}/.build/stringsdata
+      STRINGS_FLAGS: -Xswiftc -emit-localized-strings -Xswiftc -emit-localized-strings-path -Xswiftc ${{ github.workspace }}/.build/stringsdata
     steps:
       - uses: actions/checkout@v7
         with:
@@ -40,14 +43,18 @@ jobs:
           check 35e88e93 v0.8.0-beta.8 888
           check 35e88e93 v0.8.0 888.1
 
+      # The build also lists the strings the code localizes, so the translation check needs no second
+      # build. The tests take the same flags to reuse the build.
       - name: Build
-        run: swift build
+        run: |
+          mkdir -p "$STRINGS_DIR"
+          swift build $STRINGS_FLAGS
 
       - name: Check translations
-        run: script/sync_strings.sh --check
+        run: script/sync_strings.sh --check --stringsdata "$STRINGS_DIR"
 
       - name: Run tests
-        run: swift test
+        run: swift test $STRINGS_FLAGS
 
       - name: Test development sample data
         run: swift test -Xswiftc -DOPENUSAGE_DEVELOPMENT --filter 'DevelopmentDemoTests|DevelopmentDataModeTests'

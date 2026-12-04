@@ -196,9 +196,9 @@ final class WidgetDataStore {
                     guard !Task.isCancelled else { return .failure(RefreshFailure(error: CancellationError())) }
                     return await provider.refresh()
                 }
-                    ?? .failure(RefreshFailure(message: String(localized: "Refresh timed out after \(Int(providerRefreshTimeout))s"), kind: .refused))
+                    ?? .failure(RefreshFailure("Refresh timed out after \(Int(providerRefreshTimeout))s", kind: .refused))
                 guard case .failure(let failure) = result, failure.kind == .offline, let delay = retries.popFirst() else { return result }
-                AppLog.warn(.refresh, "\(providerID) offline: \(failure.message) Retrying in \(Int(delay.rounded(.up)))s.")
+                AppLog.warn(.refresh, "\(providerID) offline: \(failure.logMessage) Retrying in \(Int(delay.rounded(.up)))s.")
                 guard (try? await Task.sleep(for: .seconds(delay))) != nil else { return result }
             }
         }
@@ -252,7 +252,7 @@ final class WidgetDataStore {
         let backoff = RefreshBackoff.after(failure, previous: backoffs[providerID], now: now())
         backoffs[providerID] = backoff
         let wait = Int(backoff.retryAt.timeIntervalSince(now()))
-        AppLog.warn(.refresh, "\(providerID) failed: \(failure.message) Next try in \(wait)s.")
+        AppLog.warn(.refresh, "\(providerID) failed: \(failure.logMessage) Next try in \(wait)s.")
         return .failed
     }
 
@@ -307,7 +307,7 @@ final class WidgetDataStore {
                ?? descriptor.unreportedValues.map({ .values(label: descriptor.metricLabel, values: $0) }),
            let data = resolve(line, descriptor: descriptor) {
             result = data
-            result.title = snapshot.lineTitles?[descriptor.metricLabel] ?? result.title
+            result.title = snapshot.lineTitles?[descriptor.metricLabel]?.localized ?? result.title
         } else {
             result = descriptor.sample
             result.hasData = false

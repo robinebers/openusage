@@ -24,6 +24,10 @@ final class DashboardLabelFitTests: XCTestCase {
         }
     }
 
+    func testTheEnglishResetColumnKeepsItsWidth() {
+        XCTAssertEqual(DashboardGrid.resetWidth, 56, "only a longer translation widens the column")
+    }
+
     func testTheWidestCountdownsFitTheResetColumn() {
         for countdown in ["11mo 29d", "29d 23h", "23h 59m"] {
             let text = Text(countdown).font(DashboardMetricRow.resetFont).monospacedDigit().fixedSize()

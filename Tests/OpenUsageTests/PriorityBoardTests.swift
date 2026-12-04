@@ -141,7 +141,7 @@ final class PriorityBoardTests: XCTestCase {
     }
 
     private func zero(_ kind: MetricKind, label: String? = nil) -> MetricValue {
-        MetricValue(number: 0, kind: kind, label: label)
+        MetricValue(number: 0, kind: kind, englishLabel: label)
     }
 
     func testExactlyTheseMetricsAreBalances() {
@@ -334,7 +334,7 @@ final class PriorityBoardTests: XCTestCase {
         let provider = Provider(id: "claude@1", kind: .claude, accountLabel: email)
         let weekly = WidgetDescriptor.percent(key: "weekly", provider: provider, title: "Weekly")
         let other = WidgetDescriptor.percent(key: "weekly", provider: work, title: "Weekly")
-        let failure = RefreshFailure(message: "Replace the token for \(email).", kind: .refused)
+        let failure = RefreshFailure("Replace the token for \(email).", kind: .refused)
         let runtime = StubRuntime(provider: provider, descriptors: [weekly], failure: failure)
         let store = WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults(), now: { self.now })
         let groups = [ProviderMetrics(provider: provider, metrics: [weekly]), ProviderMetrics(provider: work, metrics: [other])]
@@ -377,7 +377,7 @@ final class PriorityBoardTests: XCTestCase {
         let weekly = WidgetDescriptor.percent(key: "weekly", provider: personal, title: "Weekly")
         let codex = WidgetDescriptor.percent(key: "weekly", provider: chatGPT, title: "Weekly")
         let broken = WidgetDescriptor.percent(key: "weekly", provider: work, title: "Weekly")
-        let failure = RefreshFailure(message: "Replace the token.", kind: .refused)
+        let failure = RefreshFailure("Replace the token.", kind: .refused)
         let runtime = StubRuntime(provider: work, descriptors: [broken], failure: failure)
         let store = WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults(), now: { self.now })
         let groups = [

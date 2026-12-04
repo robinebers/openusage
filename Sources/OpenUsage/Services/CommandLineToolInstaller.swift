@@ -18,7 +18,7 @@ final class CommandLineToolInstaller {
         case install(replacing: String?)
         case uninstall
     }
-    enum OperationResult { case success, cancelled, failure(String) }
+    enum OperationResult { case success, cancelled, failure(LocalizedStringResource) }
 
     private(set) var status: Status
     private(set) var errorMessage: String?
@@ -73,16 +73,16 @@ final class CommandLineToolInstaller {
         }
         var replacing: String?
         if case .linkedToAnotherCopy(let target) = status { replacing = target }
-        handle(performPrivileged(.install(replacing: replacing), sourcePath, destinationPath), action: "install") {
-            String(localized: "Couldn't install the terminal helper: \($0)")
+        handle(performPrivileged(.install(replacing: replacing), sourcePath, destinationPath)) {
+            "Couldn't install the terminal helper: \($0)"
         }
     }
 
     func uninstall() {
         refreshStatus()
         guard status == .installed else { return }
-        handle(performPrivileged(.uninstall, sourcePath, destinationPath), action: "remove") {
-            String(localized: "Couldn't remove the terminal helper: \($0)")
+        handle(performPrivileged(.uninstall, sourcePath, destinationPath)) {
+            "Couldn't remove the terminal helper: \($0)"
         }
     }
 
@@ -94,15 +94,16 @@ final class CommandLineToolInstaller {
         return bundle.hasPrefix("OpenUsage") && bundle.hasSuffix(".app")
     }
 
-    private func handle(_ result: OperationResult, action: String, failure: (String) -> String) {
+    private func handle(_ result: OperationResult, failure: (LocalizedStringResource) -> LocalizedStringResource) {
         switch result {
         case .success:
             errorMessage = nil
         case .cancelled:
             break
-        case .failure(let message):
-            errorMessage = failure(message)
-            AppLog.error(.config, "Terminal helper \(action) failed: \(message)")
+        case .failure(let reason):
+            let message = failure(reason)
+            errorMessage = String(localized: message)
+            AppLog.error(.config, message.english)
         }
         refreshStatus()
     }
@@ -152,7 +153,7 @@ final class CommandLineToolInstaller {
         let command = shellCommand(for: operation, source: sourcePath, destination: destinationPath)
         let source = "do shell script \(appleScriptStringLiteral(command)) with administrator privileges"
         guard let script = NSAppleScript(source: source) else {
-            return .failure(String(localized: "macOS couldn't prepare the authorization request."))
+            return .failure("macOS couldn't prepare the authorization request.")
         }
         var errorInfo: NSDictionary?
         script.executeAndReturnError(&errorInfo)
@@ -160,10 +161,11 @@ final class CommandLineToolInstaller {
         if let code = errorInfo[NSAppleScript.errorNumber] as? Int, code == -128 {
             return .cancelled
         }
-        return .failure(
-            (errorInfo[NSAppleScript.errorMessage] as? String)
-                ?? String(localized: "macOS rejected the authorization request.")
-        )
+        // macOS words its own reason, so it shows as macOS sent it.
+        guard let reason = errorInfo[NSAppleScript.errorMessage] as? String else {
+            return .failure("macOS rejected the authorization request.")
+        }
+        return .failure("\(reason)")
     }
 
     private static func shellQuote(_ value: String) -> String {

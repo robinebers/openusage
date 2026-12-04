@@ -25,10 +25,10 @@ extension WidgetData {
         guard hasData, isBounded else {
             let figures = unboundedFigures
             let detail = figures.count > 1 ? figures.dropFirst().joined(separator: " · ") : nil
-            return DashboardRowModel(label: title.localized, mark: .value(figures[0], detail: detail, severity: expirySeverity(now: now)))
+            return DashboardRowModel(label: title, mark: .value(figures[0], detail: detail, severity: expirySeverity(now: now)))
         }
         return DashboardRowModel(
-            label: title.localized,
+            label: title,
             mark: .bar(
                 fill: fraction,
                 severity: severity,
@@ -68,6 +68,6 @@ extension WidgetData {
         guard hasMeterStyleToggle, let limit else { return nil }
         let other = displayMode == .remaining ? used : max(0, limit - used)
         let word = (displayMode == .remaining ? WidgetDisplayMode.used : .remaining).label.lowercased()
-        return "\(MetricFormatter.number(other, kind: kind, style: .row, currencyCode: currencyCode)) \(word.localized)"
+        return "\(MetricFormatter.number(other, kind: kind, style: .row, currencyCode: currencyCode)) \(word)"
     }
 }

@@ -71,7 +71,7 @@ enum UsageWindow: Codable, Hashable, Sendable {
     case thisWeek
     case thisMonth
 
-    var title: String {
+    var title: LocalizedStringResource {
         switch self {
         case .today: "Today"
         case .yesterday: "Yesterday"
@@ -82,7 +82,7 @@ enum UsageWindow: Codable, Hashable, Sendable {
         }
     }
 
-    var phrase: String {
+    var phrase: LocalizedStringResource {
         switch self {
         case .today: "today"
         case .yesterday: "yesterday"
