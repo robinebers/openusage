@@ -38,6 +38,14 @@ enum ProviderKind: String, Codable, CaseIterable, Sendable {
         }
     }
 
+    /// The name 0.8.x showed, which a saved account name can still carry.
+    var formerName: String? {
+        switch self {
+        case .cursor: "Cursor"
+        default: nil
+        }
+    }
+
     var links: [ProviderLink] {
         switch self {
         case .claude: [.init(label: "Status Page", url: URL(string: "https://status.claude.com/")!),
@@ -92,6 +100,12 @@ struct Account: Codable, Identifiable, Hashable, Sendable {
 
     var authMethod: ProviderAuthMethod {
         organization != nil ? .organizationToken : kind.authMethods[0]
+    }
+
+    /// The name to show. An account 0.8.x named after its provider's former name shows the new one.
+    var shownLabel: String {
+        guard let former = kind.formerName, label == "\(former) Account" else { return label }
+        return "\(kind.displayName) Account"
     }
 
     var cardID: String {

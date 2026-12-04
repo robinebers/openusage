@@ -38,6 +38,28 @@ final class AccountStoreTests: XCTestCase {
         XCTAssertEqual(saved.map(\.label), ["OpenRouter Account", "OpenRouter Account", "Work"], "the names are saved")
     }
 
+    /// Cursor is now Grok Build (#1757): a name 0.8.x saved shows under the new name, and nothing saved is rewritten.
+    func testACursorAccountNamedBeforeTheRenameShowsGrokBuildAndKeepsItsSavedName() throws {
+        let defaults = isolatedDefaults()
+        let stored = [
+            Account(kind: .cursor, label: "Cursor Account", addedAt: Date(timeIntervalSince1970: 1)),
+            Account(kind: .cursor, label: "Grok Build", addedAt: Date(timeIntervalSince1970: 2)),
+            Account(kind: .claude, label: "Claude Account", addedAt: Date(timeIntervalSince1970: 3))
+        ]
+        let saved = try JSONEncoder().encode(stored)
+        defaults.set(saved, forKey: AccountStore.storageKey)
+
+        let store = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
+
+        XCTAssertEqual(store.accounts.map(\.label), ["Cursor Account", "Grok Build", "Claude Account"])
+        XCTAssertEqual(defaults.data(forKey: AccountStore.storageKey), saved, "nothing saved is rewritten")
+        XCTAssertEqual(store.accounts.map { AccountProviderRuntime.provider(for: $0).fullName },
+                       ["Grok Build · Grok Build Account", "Grok Build", "Claude · Claude Account"])
+        let renaming = AccountRenameStore(accounts: store)
+        renaming.begin(store.accounts[0].cardID)
+        XCTAssertEqual(renaming.draft, "Grok Build Account")
+    }
+
     func testANewAccountNeverTakesTheCardIDOfOneAlreadyAdded() throws {
         var ids = [
             "1A2B3C4D-0000-4000-8000-000000000001", "1A2B3C4D-0000-4000-8000-000000000002",
