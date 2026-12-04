@@ -108,7 +108,7 @@ enum CursorUsageSummaryMapper {
         to lines: inout [MetricLine]
     ) {
         let plan = ((summary?["individualUsage"] as? [String: Any])?["plan"] as? [String: Any])
-        for (key, label) in [("autoPercentUsed", "Build Models"), ("apiPercentUsed", "Other Models")] {
+        for (key, label) in [("autoPercentUsed", "Cursor Models"), ("apiPercentUsed", "Other Models")] {
             guard let percent = ProviderParse.number(plan?[key]) else { continue }
             lines.append(.percent(label, percent, resetsAt: cycle.resetsAt, periodMs: cycle.periodDurationMs))
         }

@@ -8,7 +8,7 @@ final class CursorTeamPoolTests: XCTestCase {
             "autoPercentUsed": 2.6476190476190475, "apiPercentUsed": 11.65, "totalPercentUsed": 4.088
         ])
         assertPercent(mapped, "Total usage", 4.088)
-        assertPercent(mapped, "Build Models", 2.6476190476190475)
+        assertPercent(mapped, "Cursor Models", 2.6476190476190475)
         assertPercent(mapped, "Other Models", 11.65)
     }
 
@@ -18,7 +18,7 @@ final class CursorTeamPoolTests: XCTestCase {
             "autoPercentUsed": 0.3728571428571429, "apiPercentUsed": 2.025
         ])
         XCTAssertNil(mapped.lines.first { $0.label == "Total usage" })
-        assertPercent(mapped, "Build Models", 0.3728571428571429)
+        assertPercent(mapped, "Cursor Models", 0.3728571428571429)
         assertPercent(mapped, "Other Models", 2.025)
     }
 
@@ -37,7 +37,7 @@ final class CursorTeamPoolTests: XCTestCase {
         let mapped = try CursorUsageMapper.mapUsage(
             usage: usage, planName: nil, creditGrants: nil, stripeBalanceCents: 0
         )
-        assertPercent(mapped, "Build Models", 0)
+        assertPercent(mapped, "Cursor Models", 0)
         assertPercent(mapped, "Other Models", 0)
     }
 
@@ -49,8 +49,8 @@ final class CursorTeamPoolTests: XCTestCase {
             ],
             planName: nil, creditGrants: nil, stripeBalanceCents: 0
         )
-        guard case .progress(_, _, _, _, _, let periodMs) = mapped.lines.first(where: { $0.label == "Build Models" })
-        else { return XCTFail("expected Build Models") }
+        guard case .progress(_, _, _, _, _, let periodMs) = mapped.lines.first(where: { $0.label == "Cursor Models" })
+        else { return XCTFail("expected Cursor Models") }
         XCTAssertEqual(periodMs, CursorUsageMapper.billingPeriodMs)
     }
 

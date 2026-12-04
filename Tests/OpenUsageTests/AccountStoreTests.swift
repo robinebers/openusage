@@ -44,17 +44,18 @@ final class AccountStoreTests: XCTestCase {
         let stored = [
             Account(kind: .cursor, label: "Cursor Account", addedAt: Date(timeIntervalSince1970: 1)),
             Account(kind: .cursor, label: "Grok Build", addedAt: Date(timeIntervalSince1970: 2)),
-            Account(kind: .claude, label: "Claude Account", addedAt: Date(timeIntervalSince1970: 3))
+            Account(kind: .cursor, label: "Cursor", addedAt: Date(timeIntervalSince1970: 3)),
+            Account(kind: .claude, label: "Claude Account", addedAt: Date(timeIntervalSince1970: 4))
         ]
         let saved = try JSONEncoder().encode(stored)
         defaults.set(saved, forKey: AccountStore.storageKey)
 
         let store = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
 
-        XCTAssertEqual(store.accounts.map(\.label), ["Cursor Account", "Grok Build", "Claude Account"])
+        XCTAssertEqual(store.accounts.map(\.label), ["Cursor Account", "Grok Build", "Cursor", "Claude Account"])
         XCTAssertEqual(defaults.data(forKey: AccountStore.storageKey), saved, "nothing saved is rewritten")
         XCTAssertEqual(store.accounts.map { AccountProviderRuntime.provider(for: $0).fullName },
-                       ["Grok Build · Grok Build Account", "Grok Build", "Claude · Claude Account"])
+                       ["Grok Build · Grok Build Account", "Grok Build", "Grok Build · Cursor", "Claude · Claude Account"])
         let renaming = AccountRenameStore(accounts: store)
         renaming.begin(store.accounts[0].cardID)
         XCTAssertEqual(renaming.draft, "Grok Build Account")

@@ -78,5 +78,12 @@ final class LayoutPersistenceTests: XCTestCase {
         let provider = try XCTUnwrap(layoutStore.provider(id: "cursor@3f2a9c1e"))
         XCTAssertEqual(provider.displayName, "Grok Build")
         XCTAssertEqual(provider.fullName, "Grok Build · dev@example.com")
+        let models = try XCTUnwrap(registry.descriptors(for: "cursor@3f2a9c1e").first { $0.key == "auto" })
+        let cached = ProviderSnapshot(
+            providerID: "cursor@3f2a9c1e", displayName: "Cursor", plan: "Pro",
+            lines: [.progress(label: "Cursor Models", used: 30, limit: 100, format: .percent)]
+        )
+        XCTAssertEqual(models.title, "Build Models")
+        XCTAssertNotNil(cached.line(label: models.metricLabel), "a snapshot 0.8.1 cached still fills the Build Models row")
     }
 }

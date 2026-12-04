@@ -32,7 +32,9 @@ final class AccountStore {
         let stored = Self.load(from: defaults)
         accounts = stored.accounts.map { account in
             var named = account
-            named.label = Self.name(account.label, for: account.kind, savedBeside: account.kind.formerName ?? account.kind.displayName)
+            if account.kind.formerName == nil || account.label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                named.label = Self.name(account.label, for: account.kind)
+            }
             return named
         }
         unreadableEntries = stored.unreadableEntries
@@ -52,11 +54,10 @@ final class AccountStore {
     }
 
     /// The dashboard leaves out a name that only repeats the provider's, so a blank name or the provider's
-    /// own becomes the provider's default account name. A saved name is checked against the provider name it
-    /// was saved beside.
-    static func name(_ label: String, for kind: ProviderKind, savedBeside providerName: String? = nil) -> String {
+    /// own becomes the provider's default account name.
+    static func name(_ label: String, for kind: ProviderKind) -> String {
         let name = label.trimmingCharacters(in: .whitespacesAndNewlines)
-        return name.isEmpty || name.caseInsensitiveCompare(providerName ?? kind.displayName) == .orderedSame ? "\(kind.displayName) Account" : name
+        return name.isEmpty || name.caseInsensitiveCompare(kind.displayName) == .orderedSame ? "\(kind.displayName) Account" : name
     }
 
     static func load(from defaults: UserDefaults) -> (accounts: [Account], unreadableEntries: [Any]) {
