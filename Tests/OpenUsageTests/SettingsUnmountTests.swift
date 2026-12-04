@@ -25,6 +25,17 @@ final class SettingsUnmountTests: QuietWindowTestCase {
         }
     }
 
+    func testSettingsLeavesTheHierarchyWhenThePanelClosesMidSlideToIt() async throws {
+        let hosted = try await hostPopover(accounts: ["Work"])
+        hosted.open()
+        try await Task.sleep(for: .milliseconds(500))
+        hosted.popover.toggle(.settings)
+        try await Task.sleep(for: .milliseconds(30))
+        close(hosted)
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertTrue(switches(in: hosted.host).isEmpty, "the closed panel kept Settings")
+    }
+
     private func openOnSettings() async throws -> HostedPopover {
         let hosted = try await hostPopover(accounts: ["Work"])
         hosted.open()

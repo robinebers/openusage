@@ -115,7 +115,7 @@ struct DashboardView: View {
                     withAnimation(Motion.navigation, completionCriteria: .removed) {
                         slideProgress = 1
                     } completion: {
-                        settledSlideID = id
+                        if popover.screenSlideID == id { settledSlideID = id }
                     }
                 }
             }
