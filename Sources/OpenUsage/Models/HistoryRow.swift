@@ -4,19 +4,12 @@ import Foundation
 enum HistoryRow: Hashable, Sendable {
     /// "Today  $1.20 · 1.2M tokens"
     case window(UsageWindow, UsageMeasure, then: UsageMeasure? = nil)
-    /// "Usage Events  4.1K in 30 days"
-    case measure(String, UsageMeasure, over: UsageWindow)
-
-    var title: String {
-        switch self {
-        case .window(let window, _, _): window.title
-        case .measure(let title, _, _): title
-        }
-    }
+    /// "Requests  4.1K in 30 days"; the descriptor names the row.
+    case measure(UsageMeasure, over: UsageWindow)
 
     var window: UsageWindow {
         switch self {
-        case .window(let window, _, _), .measure(_, _, let window): window
+        case .window(let window, _, _), .measure(_, over: let window): window
         }
     }
 
@@ -26,8 +19,8 @@ enum HistoryRow: Hashable, Sendable {
         let values: [MetricValue] = switch self {
         case .window(_, let first, let then):
             [first, then].compactMap { $0 }.compactMap { measure in totals[measure].map(measure.metricValue) }
-        case .measure(_, let measure, let window):
-            totals[measure].map { [MetricValue(number: $0, kind: measure.metricValue($0).kind, label: window.phrase)] } ?? []
+        case .measure(let measure, _):
+            totals[measure].map { [MetricValue(number: $0, kind: measure.metricValue($0).kind)] } ?? []
         }
         return values.isEmpty ? nil : .values(label: label, values: values)
     }
@@ -56,8 +49,10 @@ enum HistoryRow: Hashable, Sendable {
 }
 
 extension WidgetDescriptor {
-    static func history(key: String, provider: Provider, _ row: HistoryRow) -> WidgetDescriptor {
-        var descriptor = values(key: key, provider: provider, title: row.title)
+    /// A window row is titled by its window. A measure row needs `title`, and its figure reads with the window's phrase.
+    static func history(key: String, provider: Provider, title: LocalizedStringResource? = nil, _ row: HistoryRow) -> WidgetDescriptor {
+        let phrase: LocalizedStringResource? = if case .measure = row { row.window.phrase } else { nil }
+        var descriptor = values(key: key, provider: provider, title: title ?? row.window.title, valueWord: phrase)
         descriptor.historyRow = row
         if case .window(_, let first, let then) = row {
             descriptor.unreportedValues = [first, then].compactMap(\.self).map { $0.metricValue(0) }

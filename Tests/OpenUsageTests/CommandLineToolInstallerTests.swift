@@ -34,7 +34,7 @@ final class CommandLineToolInstallerTests: XCTestCase {
                     }
                     return .success
                 } catch {
-                    return .failure(error.localizedDescription)
+                    return .failure("\(error.localizedDescription)")
                 }
             }
         )
@@ -73,7 +73,7 @@ final class CommandLineToolInstallerTests: XCTestCase {
                         }
                         return .success
                     } catch {
-                        return .failure(error.localizedDescription)
+                        return .failure("\(error.localizedDescription)")
                     }
                 }
             )

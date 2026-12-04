@@ -37,18 +37,18 @@ final class UsageHistoryTests: XCTestCase {
 
     func testAZeroFromReadDaysConfirmsNoUsageOnlyWhenNoDayFailed() throws {
         let row = HistoryRow.window(.lastDays(2), .tokens)
-        let expected = MetricLine.values(label: row.title, values: [MetricValue(number: 0, kind: .count, label: "tokens")])
+        let expected = MetricLine.values(label: "Last 2 Days", values: [MetricValue(number: 0, kind: .count, label: "tokens")])
         var days = [0: UsageDay(totals: .zero([.tokens])), 1: UsageDay(totals: UsageTotals())]
 
         let sparse = history(days)
-        XCTAssertEqual(row.line(label: row.title, in: sparse), expected)
+        XCTAssertEqual(row.line(label: "Last 2 Days", in: sparse), expected)
         XCTAssertTrue(try XCTUnwrap(row.breakdown(in: sparse)).isEmpty, "both days were successfully read")
 
         days[1] = nil
         let partial = history(days)
-        XCTAssertEqual(row.line(label: row.title, in: partial), expected, "keep the figure from the day that was read")
+        XCTAssertEqual(row.line(label: "Last 2 Days", in: partial), expected, "keep the figure from the day that was read")
         XCTAssertFalse(try XCTUnwrap(row.breakdown(in: partial)).isEmpty, "the other day's activity is unknown")
-        XCTAssertNil(row.line(label: row.title, in: history([:])))
+        XCTAssertNil(row.line(label: "Last 2 Days", in: history([:])))
     }
 
     func testARowSumsTheDaysThatReportAFigureAndHidesWhenNoneDo() {
@@ -59,8 +59,16 @@ final class UsageHistoryTests: XCTestCase {
         XCTAssertEqual(HistoryRow.window(.lastDays(30), .spend, then: .tokens).line(label: "Last 30 Days", in: history),
                        .values(label: "Last 30 Days", values: [MetricValue(number: 30, kind: .dollars), MetricValue(number: 2_900, kind: .count, label: "tokens")]))
         XCTAssertNil(HistoryRow.window(.lastDays(30), .requests).line(label: "Last 30 Days", in: history))
-        XCTAssertEqual(HistoryRow.measure("Usage Events", .usageEvents, over: .lastDays(30)).line(label: "Usage Events", in: history),
-                       .values(label: "Usage Events", values: [MetricValue(number: 60, kind: .count, label: "in 30 days")]))
+        let events = HistoryRow.measure(.usageEvents, over: .lastDays(30))
+        XCTAssertEqual(events.line(label: "Usage Events", in: history),
+                       .values(label: "Usage Events", values: [MetricValue(number: 60, kind: .count)]))
+
+        // The row's figure reads with the window's phrase, which the descriptor carries in the app's language.
+        let descriptor = WidgetDescriptor.history(key: "events", provider: Provider(id: "ollama", kind: .ollama), title: "Usage Events", events)
+        XCTAssertEqual(descriptor.metricLabel, "Usage Events")
+        var row = descriptor.sample
+        row.values = [MetricValue(number: 60, kind: .count)]
+        XCTAssertEqual(row.unboundedFigures, ["60 in 30 days"])
     }
 
     func testRestoredWindowsUseTheOriginalReportingDayAfterProviderMidnight() throws {

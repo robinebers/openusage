@@ -36,9 +36,10 @@ Then wire up the runtime:
 - Add a `refresh<Name>` function and its case in `AccountProviderRuntime.swift`, and add the kind
   to the `nil` case of `resetClaimService`.
 - Put any token refresh in an extension in the provider folder.
-- Metric titles and value words stay English in code and translate when shown. Add each new one to
-  `Localizable.xcstrings` as a manual string with its Simplified Chinese, and run
-  `script/sync_strings.sh` after adding any user-facing text.
+- Write user-facing text as a string literal where it is declared (`String(localized:)`, a descriptor's
+  `title`, a `MetricValue` unit). Metric labels a provider's lines match on stay English. Run
+  `script/sync_strings.sh` and give each new string its Simplified Chinese in `Localizable.xcstrings`;
+  mark brand and model names "Don't Translate". CI fails on a string without either.
 
 ## 4. Defaults
 

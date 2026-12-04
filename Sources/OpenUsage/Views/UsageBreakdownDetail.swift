@@ -26,7 +26,7 @@ struct UsageBreakdownDetail: View {
             .fixedSize(horizontal: false, vertical: true)
             .overlay(alignment: .topTrailing) {
                 if case .reported(let breakdown) = content, !breakdown.isEmpty {
-                    CopyFeedbackButton(accessibilityLabel: String(localized: "Copy \(breakdown.archivedTitle() ?? breakdown.window.title.localized) Usage"), copied: $copied, action: { onCopy(breakdown, figure) })
+                    CopyFeedbackButton(accessibilityLabel: String(localized: "Copy \(breakdown.archivedTitle() ?? String(localized: breakdown.window.title)) Usage"), copied: $copied, action: { onCopy(breakdown, figure) })
                         .padding(4)
                         .background(Theme.controlFill, in: Circle())
                         .padding(10)
@@ -48,7 +48,7 @@ struct UsageBreakdownDetail: View {
         case let .saved(window, figures, status, date):
             let saved = date.map { String(localized: "Saved \($0.formatted(date: .abbreviated, time: .shortened))") } ?? String(localized: "Saved Total")
             VStack(alignment: .leading, spacing: 14) {
-                UsageSummary(title: "\(window.title.localized) · \(saved)", figures: figures)
+                UsageSummary(title: "\(String(localized: window.title)) · \(saved)", figures: figures)
                 if status.refreshing {
                     HStack(spacing: 6) {
                         MotionAwareProgressView(controlSize: .small)
@@ -91,7 +91,7 @@ struct UsageBreakdownContent: View {
     }
 
     private var title: some View {
-        Text(breakdown.archivedTitle() ?? breakdown.window.title.localized)
+        Text(breakdown.archivedTitle() ?? String(localized: breakdown.window.title))
             .font(.system(size: 11, weight: .semibold))
             .foregroundStyle(.secondary)
             .lineLimit(1)
@@ -125,7 +125,7 @@ struct UsageBreakdownContent: View {
 
     private var details: some View {
         VStack(alignment: .leading, spacing: 14) {
-            UsageSummary(title: breakdown.archivedTitle() ?? breakdown.window.title.localized, figures: breakdown.figures)
+            UsageSummary(title: breakdown.archivedTitle() ?? String(localized: breakdown.window.title), figures: breakdown.figures)
             if !breakdown.tokenParts.isEmpty {
                 TokenMix(parts: breakdown.tokenParts, fillsTotal: breakdown.tokenPartsFillTotal)
             }

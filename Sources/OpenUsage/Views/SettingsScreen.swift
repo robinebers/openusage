@@ -312,7 +312,7 @@ struct PriorityIconsPreview: View {
 
     private static let height: CGFloat = 30
     private static let scale: CGFloat = 0.8
-    private static let samples: [(kind: ProviderKind, badge: String?, label: String, value: String)] = [
+    private static let samples: [(kind: ProviderKind, badge: String?, label: LocalizedStringResource, value: String)] = [
         (.claude, "P", "Weekly", "38%"), (.claude, "A1", "Session", "26%"), (.codex, nil, "Weekly", "31%"),
         (.cursor, nil, "Extra Usage", "$310"), (.devin, nil, "Daily", "12%"), (.grok, nil, "Weekly", "9%"),
         (.copilot, nil, "Credits", "7%"),
@@ -324,8 +324,8 @@ struct PriorityIconsPreview: View {
             MenuBarContent.Item(
                 id: "sample.\(index)",
                 provider: Provider(id: "sample.\(index)", kind: sample.kind, badge: sample.badge),
-                label: sample.label.localized,
-                shortLabel: MenuBarContentBuilder.shortLabel(sample.label.localized),
+                label: String(localized: sample.label),
+                shortLabel: MenuBarContentBuilder.shortLabel(String(localized: sample.label)),
                 value: sample.value
             )
         }
@@ -350,11 +350,12 @@ struct PriorityIconsPreview: View {
     }
 }
 
+/// Shows text that is already in the app's language, such as an error, exactly as given.
 private struct SettingsNote: View {
-    let text: LocalizedStringKey
+    let text: String
 
     init(_ text: String) {
-        self.text = LocalizedStringKey(text)
+        self.text = text
     }
 
     var body: some View {

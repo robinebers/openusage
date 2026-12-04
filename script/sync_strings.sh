@@ -4,21 +4,39 @@ set -euo pipefail
 # Syncs Sources/OpenUsage/Localizable.xcstrings with the strings the app's code asks to localize.
 # The compiler lists them while building; xcstringstool adds new keys and marks gone ones stale.
 #
-# Usage: script/sync_strings.sh [--check]
-#   --check  change nothing; fail when a sync would change the catalog, or a key lacks Chinese,
-#            or a key is stale.
+# Usage: script/sync_strings.sh [--check] [--stringsdata DIR]
+#   --check            change nothing; fail when a sync would change the catalog, a key lacks Chinese,
+#                      a key is stale, or a key was added by hand instead of found in the code.
+#   --stringsdata DIR  read the strings a build already emitted into DIR (swift build -Xswiftc
+#                      -emit-localized-strings -Xswiftc -emit-localized-strings-path -Xswiftc DIR)
+#                      instead of building again.
+# A key marked "Don't Translate" (shouldTranslate false) needs no Chinese.
 
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 CATALOG="$ROOT_DIR/Sources/OpenUsage/Localizable.xcstrings"
 SCRATCH="$ROOT_DIR/.build/strings"
-STRINGSDATA="$SCRATCH/stringsdata"
+STRINGSDATA=""
+CHECK=0
 
-mkdir -p "$STRINGSDATA"
-swift build --product OpenUsage --scratch-path "$SCRATCH" \
-  -Xswiftc -emit-localized-strings -Xswiftc -emit-localized-strings-path -Xswiftc "$STRINGSDATA"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --check) CHECK=1 ;;
+    --stringsdata) STRINGSDATA="$2"; shift ;;
+    *) echo "usage: script/sync_strings.sh [--check] [--stringsdata DIR]" >&2; exit 2 ;;
+  esac
+  shift
+done
+
+mkdir -p "$SCRATCH"
+if [ -z "$STRINGSDATA" ]; then
+  STRINGSDATA="$SCRATCH/stringsdata"
+  mkdir -p "$STRINGSDATA"
+  swift build --product OpenUsage --scratch-path "$SCRATCH" \
+    -Xswiftc -emit-localized-strings -Xswiftc -emit-localized-strings-path -Xswiftc "$STRINGSDATA"
+fi
 
 # The compiler rewrites a file's strings only when it recompiles that file, so the folder keeps them
-# between runs. Use the app's own files that still exist; dependencies emit strings too.
+# between runs. Use the app's own files that still exist; dependencies and tests emit strings too.
 sources=()
 for file in "$STRINGSDATA"/*.stringsdata; do
   source="$(jq -r .source "$file")"
@@ -26,23 +44,31 @@ for file in "$STRINGSDATA"/*.stringsdata; do
     "$ROOT_DIR"/Sources/OpenUsage/* | "$ROOT_DIR"/Sources/OpenUsageApp/*) [ -f "$source" ] && sources+=("$file") ;;
   esac
 done
+[ ${#sources[@]} -gt 0 ] || { echo "no strings found in $STRINGSDATA" >&2; exit 1; }
 
 target="$CATALOG"
-if [ "${1:-}" = "--check" ]; then
+if [ "$CHECK" = 1 ]; then
   target="$SCRATCH/Localizable.xcstrings"
   cp "$CATALOG" "$target"
 fi
 xcrun xcstringstool sync "$target" --stringsdata "${sources[@]}"
 
-[ "${1:-}" = "--check" ] || exit 0
+[ "$CHECK" = 1 ] || exit 0
 status=0
 if ! diff -q "$CATALOG" "$target" >/dev/null; then
   echo "Localizable.xcstrings is out of date with the code; run script/sync_strings.sh" >&2
   diff "$CATALOG" "$target" | head -40 >&2
   status=1
 fi
+manual="$(jq -r '.strings | to_entries[] | select(.value.extractionState == "manual") | .key' "$target")"
+if [ -n "$manual" ]; then
+  echo "Strings added by hand; declare them in code as LocalizedStringResource instead:" >&2
+  echo "$manual" >&2
+  status=1
+fi
 untranslated="$(jq -r '.strings | to_entries[]
-  | select(.value.extractionState == "stale" or .value.localizations["zh-Hans"].stringUnit.state != "translated")
+  | select(.value.extractionState == "stale"
+      or (.value.shouldTranslate != false and .value.localizations["zh-Hans"].stringUnit.state != "translated"))
   | .key' "$target")"
 if [ -n "$untranslated" ]; then
   echo "Strings that are stale or lack a translated zh-Hans value:" >&2

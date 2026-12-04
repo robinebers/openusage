@@ -28,25 +28,30 @@ struct ClaudeResetGrantStatus: Hashable, Sendable, Codable {
             return .full
         }
 
+        /// One whole sentence per case, so each translates as a sentence.
         var confirmDetail: String? {
             // A window this doesn't recognize leaves the general wording, never a list that understates.
-            var names: [String] = []
-            for window in clears {
-                switch window {
-                case "five_hour": names.append(String(localized: "session"))
-                case "seven_day": names.append(String(localized: "weekly"))
-                case "seven_day_overage_included": names.append("Fable")
-                default: return nil
-                }
+            let known = ["five_hour", "seven_day", "seven_day_overage_included"]
+            guard !clears.isEmpty, clears.allSatisfy(known.contains) else { return nil }
+            let session = clears.contains("five_hour"), weekly = clears.contains("seven_day")
+            let fable = clears.contains("seven_day_overage_included")
+            let message: LocalizedStringResource = switch (session, weekly, fable, givesBackWeekly && !weekly) {
+            case (true, false, false, false): "Refills your session limit now. This can't be undone."
+            case (false, true, false, _): "Refills your weekly limit now. This can't be undone."
+            case (false, false, true, false): "Refills your Fable limit now. This can't be undone."
+            case (true, true, false, _): "Refills your session and weekly limits now. This can't be undone."
+            case (true, false, true, false): "Refills your session and Fable limits now. This can't be undone."
+            case (false, true, true, _): "Refills your weekly and Fable limits now. This can't be undone."
+            case (true, true, true, _): "Refills your session, weekly and Fable limits now. This can't be undone."
+            case (true, false, false, true):
+                "Refills your session limit now and gives back what Fable used of your weekly limit. This can't be undone."
+            case (false, false, true, true):
+                "Refills your Fable limit now and gives back what Fable used of your weekly limit. This can't be undone."
+            case (true, false, true, true):
+                "Refills your session and Fable limits now and gives back what Fable used of your weekly limit. This can't be undone."
+            case (false, false, false, _): "Immediately reset your usage limits. This can't be undone."
             }
-            guard let last = names.last else { return nil }
-            var detail = names.count == 1
-                ? String(localized: "Refills your \(last) limit now")
-                : String(localized: "Refills your \(names.dropLast().joined(separator: String(localized: ", "))) and \(last) limits now")
-            if givesBackWeekly, !clears.contains("seven_day") {
-                detail += String(localized: " and gives back what Fable used of your weekly limit")
-            }
-            return detail + String(localized: ". This can't be undone.")
+            return String(localized: message)
         }
     }
 

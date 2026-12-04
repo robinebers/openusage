@@ -163,7 +163,7 @@ enum DemoFactory {
         case .dollars: (Double.random(in: 1...250, using: &random) * 100).rounded() / 100
         case .count, .percent: Double.random(in: 10...20_000, using: &random).rounded()
         }
-        return [MetricValue(number: number, kind: kind, label: label)]
+        return [MetricValue(number: number, kind: kind, englishLabel: label)]
     }
 
     private static func period(of descriptor: WidgetDescriptor) -> TimeInterval {

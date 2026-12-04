@@ -54,8 +54,11 @@ struct RefreshFailure: Error, Hashable, Sendable {
         case refused
     }
 
+    /// Shown to the user, in the app's language.
     var message: String
     var kind: Kind
+    /// The same message in English, for the log.
+    var logMessage: String
 }
 
 extension RefreshFailure {
@@ -67,6 +70,10 @@ extension RefreshFailure {
         case is URLError, ProviderError.connectionFailed, ProviderError.unreachable: .unreachable
         default: .refused
         }
-        self.init(message: error.localizedDescription, kind: kind)
+        self.init(message: error.localizedDescription, kind: kind, logMessage: error.logDescription)
+    }
+
+    init(_ message: LocalizedStringResource, kind: Kind) {
+        self.init(message: String(localized: message), kind: kind, logMessage: message.english)
     }
 }

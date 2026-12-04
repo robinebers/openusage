@@ -65,7 +65,8 @@ enum ClaudeUsageMapper {
     /// An Enterprise organization (`organization_type` `claude_enterprise`) is billed by what it spends, so its
     /// Extra Usage is the whole monthly bill, not usage beyond a plan.
     static func lineTitles(plan: String?) -> [String: String] {
-        plan?.hasPrefix("Enterprise") == true ? ["Extra usage spent": "Spend"] : [:]
+        let spend: LocalizedStringResource = "Spend"
+        return plan?.hasPrefix("Enterprise") == true ? ["Extra usage spent": spend.key] : [:]
     }
 
     private static func appendUsageWindow(_ value: Any?, label: String, periodDurationMs: Int, to lines: inout [MetricLine]) {

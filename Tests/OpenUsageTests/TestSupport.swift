@@ -129,7 +129,7 @@ final class HangingProviderRuntime: ProviderRuntime {
         } catch {
             wasCancelled = true
         }
-        return .failure(RefreshFailure(message: "hung", kind: .refused))
+        return .failure(RefreshFailure("hung", kind: .refused))
     }
 }
 
