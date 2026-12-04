@@ -26,6 +26,8 @@ jobs:
     name: Build and Run Tests
     runs-on: macos-26
     timeout-minutes: 12
+    env:
+      STRINGS_DIR: ${{ github.workspace }}/.build/stringsdata
     steps:
       - uses: actions/checkout@v7
         with:
@@ -59,8 +61,15 @@ jobs:
       # `swift test` builds every target, the apps included, before it runs the tests. One invocation
       # instead of `swift build` then `swift test` saves SwiftPM's ~10s startup and lets the compiler
       # overlap the apps and the tests.
+      # The build also lists the strings the code localizes, so the translation check below needs no
+      # build of its own.
       - name: Build and run tests
-        run: swift test
+        run: |
+          mkdir -p "$STRINGS_DIR"
+          swift test -Xswiftc -emit-localized-strings -Xswiftc -emit-localized-strings-path -Xswiftc "$STRINGS_DIR"
+
+      - name: Check translations
+        run: script/sync_strings.sh --check --stringsdata "$STRINGS_DIR"
 
   development:
     name: Test Development Sample Data

@@ -18,7 +18,7 @@ final class CommandLineToolInstaller {
         case install(replacing: String?)
         case uninstall
     }
-    enum OperationResult { case success, cancelled, failure(String) }
+    enum OperationResult { case success, cancelled, failure(LocalizedStringResource) }
 
     private(set) var status: Status
     private(set) var errorMessage: String?
@@ -64,22 +64,26 @@ final class CommandLineToolInstaller {
         refreshStatus()
         guard status != .installed else { return }
         guard status != .conflict else {
-            errorMessage = "\(destinationPath) already exists and wasn't installed by OpenUsage."
+            errorMessage = String(localized: "\(destinationPath) already exists and wasn't installed by OpenUsage.")
             return
         }
         guard fileManager.isExecutableFile(atPath: sourcePath) else {
-            errorMessage = "The bundled terminal helper couldn't be found. Reinstall OpenUsage and try again."
+            errorMessage = String(localized: "The bundled terminal helper couldn't be found. Reinstall OpenUsage and try again.")
             return
         }
         var replacing: String?
         if case .linkedToAnotherCopy(let target) = status { replacing = target }
-        handle(performPrivileged(.install(replacing: replacing), sourcePath, destinationPath), action: "install")
+        handle(performPrivileged(.install(replacing: replacing), sourcePath, destinationPath)) {
+            "Couldn't install the terminal helper: \($0)"
+        }
     }
 
     func uninstall() {
         refreshStatus()
         guard status == .installed else { return }
-        handle(performPrivileged(.uninstall, sourcePath, destinationPath), action: "remove")
+        handle(performPrivileged(.uninstall, sourcePath, destinationPath)) {
+            "Couldn't remove the terminal helper: \($0)"
+        }
     }
 
     /// Every OpenUsage installer, main's included, links the command to `<OpenUsage….app>/Contents/Helpers/openusage`.
@@ -90,15 +94,16 @@ final class CommandLineToolInstaller {
         return bundle.hasPrefix("OpenUsage") && bundle.hasSuffix(".app")
     }
 
-    private func handle(_ result: OperationResult, action: String) {
+    private func handle(_ result: OperationResult, failure: (LocalizedStringResource) -> LocalizedStringResource) {
         switch result {
         case .success:
             errorMessage = nil
         case .cancelled:
             break
-        case .failure(let message):
-            errorMessage = "Couldn't \(action) the terminal helper: \(message)"
-            AppLog.error(.config, "Terminal helper \(action) failed: \(message)")
+        case .failure(let reason):
+            let message = failure(reason)
+            errorMessage = String(localized: message)
+            AppLog.error(.config, message.english)
         }
         refreshStatus()
     }
@@ -156,10 +161,11 @@ final class CommandLineToolInstaller {
         if let code = errorInfo[NSAppleScript.errorNumber] as? Int, code == -128 {
             return .cancelled
         }
-        return .failure(
-            (errorInfo[NSAppleScript.errorMessage] as? String)
-                ?? "macOS rejected the authorization request."
-        )
+        // macOS words its own reason, so it shows as macOS sent it.
+        guard let reason = errorInfo[NSAppleScript.errorMessage] as? String else {
+            return .failure("macOS rejected the authorization request.")
+        }
+        return .failure("\(reason)")
     }
 
     private static func shellQuote(_ value: String) -> String {

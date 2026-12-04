@@ -27,10 +27,10 @@ enum SettingsTab: Hashable, Sendable, CaseIterable {
 
     var title: String {
         switch self {
-        case .general: "General"
-        case .display: "Display"
-        case .alerts: "Alerts"
-        case .advanced: "Advanced"
+        case .general: String(localized: "General")
+        case .display: String(localized: "Display")
+        case .alerts: String(localized: "Alerts")
+        case .advanced: String(localized: "Advanced")
         }
     }
 

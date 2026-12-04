@@ -14,10 +14,10 @@ enum LogLevelSetting: String, Hashable, Sendable, CaseIterable {
 
     var label: String {
         switch self {
-        case .error: "Error"
-        case .warn: "Warning"
-        case .info: "Info"
-        case .debug: "Debug"
+        case .error: String(localized: "Error")
+        case .warn: String(localized: "Warning")
+        case .info: String(localized: "Info")
+        case .debug: String(localized: "Debug")
         }
     }
 

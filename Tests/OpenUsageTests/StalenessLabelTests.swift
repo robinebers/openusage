@@ -39,7 +39,7 @@ final class StalenessLabelTests: XCTestCase {
         let runtime = StubRuntime(
             provider: provider,
             descriptors: [descriptor],
-            failure: RefreshFailure(message: "Not logged in", kind: .refused)
+            failure: RefreshFailure("Not logged in", kind: .refused)
         )
         let store = WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults(), now: { self.now })
         store.snapshots["devin"] = snapshot(refreshedAt: now.addingTimeInterval(-3 * 60 * 60))

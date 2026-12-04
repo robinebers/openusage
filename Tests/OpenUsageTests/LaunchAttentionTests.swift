@@ -46,7 +46,7 @@ final class LaunchAttentionTests: XCTestCase {
     }
 
     func testAFailedRefreshIsFlaggedAtOnceBesideAPendingAccountAndClearsWhenItRecovers() async {
-        let failure = RefreshFailure(message: "Sign in to Claude again.", kind: .refused)
+        let failure = RefreshFailure("Sign in to Claude again.", kind: .refused)
         let store = launch(claude: [.failure(failure), .success(reading(claude, at: now))])
 
         await store.refresh(providerID: claude.id, force: true)

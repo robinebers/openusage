@@ -63,10 +63,10 @@ enum ResetKind: Int, Sendable {
 
     var title: String {
         switch self {
-        case .session: "Session Reset"
-        case .weekly: "Weekly Reset"
-        case .fable: "Fable Reset"
-        case .full: "Full Reset"
+        case .session: String(localized: "Session Reset")
+        case .weekly: String(localized: "Weekly Reset")
+        case .fable: String(localized: "Fable Reset")
+        case .full: String(localized: "Full Reset")
         }
     }
 }

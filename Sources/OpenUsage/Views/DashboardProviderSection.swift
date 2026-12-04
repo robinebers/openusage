@@ -51,7 +51,7 @@ struct DashboardProviderHeader: View {
             Spacer(minLength: DashboardGrid.columnGap)
             if let onCopyScreenshot {
                 CopyFeedbackButton(
-                    accessibilityLabel: "Copy \(provider.displayName) Screenshot",
+                    accessibilityLabel: String(localized: "Copy \(provider.displayName) Screenshot"),
                     isRevealed: isRevealed,
                     copied: $copied,
                     action: onCopyScreenshot

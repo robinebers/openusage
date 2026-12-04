@@ -82,14 +82,14 @@ struct PriorityItem: Identifiable {
         guard case .burningFast(let runway) = reason, let resetsAt = data.resetsAt,
               runway < resetsAt.timeIntervalSince(now), let duration = Formatters.duration(from: now, to: now.addingTimeInterval(runway))
         else { return nil }
-        return "Out in \(duration)"
+        return String(localized: "Out in \(duration)")
     }
 
     /// The line under the amount of a limit listed to use before it resets, in place of its reset.
     func resetsInText(now: Date) -> String? {
         guard case .useItOrLoseIt(let resetsAt) = reason, let duration = Formatters.duration(from: now, to: resetsAt)
         else { return nil }
-        return "Resets in \(duration)"
+        return String(localized: "Resets in \(duration)")
     }
 
     /// The trailing text of a Used Up row: the time until it resets, or for a balance, which has no reset, its amount.
@@ -224,7 +224,7 @@ extension WidgetDataStore {
         ) { account in
             if let message = self.problem(for: account.id) {
                 // A provider's notice can itself contain account details. Share only the status.
-                return .unavailable(hidingEmails ? "Current usage unavailable." : message)
+                return .unavailable(hidingEmails ? String(localized: "Current usage unavailable.") : message)
             }
             return self.snapshots[account.id] == nil ? .waiting : .current
         }

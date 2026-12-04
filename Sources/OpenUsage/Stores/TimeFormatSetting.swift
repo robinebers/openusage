@@ -11,9 +11,9 @@ enum TimeFormatSetting: String, Hashable, Sendable, CaseIterable {
 
     var label: String {
         switch self {
-        case .auto: return "Auto"
-        case .twelveHour: return "12-hour"
-        case .twentyFourHour: return "24-hour"
+        case .auto: return String(localized: "Auto")
+        case .twelveHour: return String(localized: "12-hour")
+        case .twentyFourHour: return String(localized: "24-hour")
         }
     }
 

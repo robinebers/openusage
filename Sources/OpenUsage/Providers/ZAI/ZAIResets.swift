@@ -14,8 +14,8 @@ enum ZAIResetWindow: String, CaseIterable, Sendable {
 
     var confirmDetail: String {
         switch self {
-        case .fiveHour: "Refills your session limit now. This can't be undone."
-        case .week: "Refills your weekly limit now. This can't be undone."
+        case .fiveHour: String(localized: "Refills your session limit now. This can't be undone.")
+        case .week: String(localized: "Refills your weekly limit now. This can't be undone.")
         }
     }
 

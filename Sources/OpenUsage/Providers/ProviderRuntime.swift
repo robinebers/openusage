@@ -22,7 +22,7 @@ struct ProviderUsage: Equatable, Sendable {
     var lines: [MetricLine]
     var notice: String?
     var history: UsageHistory?
-    /// Row titles this reading renames, keyed by line label.
+    /// Row titles this reading renames, keyed by line label. Each title is kept in English and shown in the app's language.
     var lineTitles: [String: String] = [:]
 }
 
