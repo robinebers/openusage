@@ -45,7 +45,7 @@ extension AccountProviderRuntime {
             [
                 .percent(key: "usage", provider: provider, title: "Total Usage", metricLabel: "Total usage")
                     .exportingLimit("totalUsage", unit: "percent"),
-                .percent(key: "auto", provider: provider, title: "Cursor Models")
+                .percent(key: "auto", provider: provider, title: "Build Models")
                     .exportingLimit("autoUsage", unit: "percent"),
                 .percent(key: "api", provider: provider, title: "Other Models")
                     .exportingLimit("apiUsage", unit: "percent"),

@@ -144,7 +144,7 @@ enum CursorUsageMapper {
         }
 
         if let autoPercentUsed = ProviderParse.number(planUsage["autoPercentUsed"]) {
-            lines.append(.percent("Cursor Models", autoPercentUsed, resetsAt: cycle.resetsAt, periodMs: cycle.periodDurationMs))
+            lines.append(.percent("Build Models", autoPercentUsed, resetsAt: cycle.resetsAt, periodMs: cycle.periodDurationMs))
         }
 
         if let apiPercentUsed = ProviderParse.number(planUsage["apiPercentUsed"]) {

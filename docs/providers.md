@@ -14,7 +14,7 @@ How each provider signs in and what its card shows.
 |---|---|---|
 | Claude | Browser (claude.ai OAuth) | Session, Weekly, Sonnet, Fable, Extra Usage, Limit Resets |
 | ChatGPT | Browser (OpenAI OAuth), with a device-code fallback | Session, Weekly, Spark, Spark Weekly, Extra Usage, Credit Limit, Limit Resets, Today, Yesterday, Last 30 Days |
-| Grok Build | Browser (cursor.com) | Total Usage, Cursor Models, Other Models, Extra Usage, Grok Bot, Requests, Credits, Today, Yesterday, Last 30 Days |
+| Grok Build | Browser (cursor.com) | Total Usage, Build Models, Other Models, Extra Usage, Grok Bot, Requests, Credits, Today, Yesterday, Last 30 Days |
 | Amp | Device code (Amp) | Agent Usage, Orb Hours, Amp Free, Credits |
 | Copilot | Device code (GitHub or GHE.com) | Credits, Extra Usage, Chat, Completions |
 | Copilot organization | Organization and token | Org Credits, Org Spend |
@@ -97,7 +97,7 @@ Grok Build is the app Cursor became on November 30, 2026.
   reads Team Spend.
 - Credits reads `$0 left` when Grok Build reports none.
 - A unified account (Grok Build, X and Grok merged) has one weekly included pool, so it shows Total Usage
-  for that pool and no Cursor Models, Other Models, or Grok Bot rows. Credits is the balance on the
+  for that pool and no Build Models, Other Models, or Grok Bot rows. Credits is the balance on the
   dashboard's Credits card. Extra Usage is the dashboard's Additional usage: what this month's usage
   past the pool cost, paid from credits. With no monthly limit it shows only that amount, even at $0;
   with a limit it shows against the limit and resets with the month. It hides when additional usage
