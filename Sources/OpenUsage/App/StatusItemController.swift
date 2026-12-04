@@ -63,7 +63,8 @@ class MenuBarPanel: NSPanel {
         super.sendEvent(event)
     }
 
-    /// Settings stays mounted offscreen after its first visit, where its shortcut recorder is disabled.
+    /// Settings stays mounted offscreen after its first visit until the panel closes, and there its
+    /// shortcut recorder is disabled.
     /// A disabled recorder still accepts focus, and then records the next key press as the global
     /// shortcut, so the panel refuses to focus it.
     override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
