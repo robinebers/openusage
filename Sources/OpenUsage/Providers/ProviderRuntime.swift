@@ -20,6 +20,7 @@ extension ProviderRuntime {
 struct ProviderUsage: Equatable, Sendable {
     var plan: String?
     var lines: [MetricLine]
+    /// Kept in English, as a provider's own notice is, and shown in the app's language when the catalog has it.
     var notice: String?
     var history: UsageHistory?
     /// Row titles this reading renames, keyed by line label. Each title is kept in English and shown in the app's language.

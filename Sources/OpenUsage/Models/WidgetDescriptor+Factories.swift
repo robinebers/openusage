@@ -54,4 +54,17 @@ extension WidgetDescriptor {
         sample.showsResetExpiries = showsResetExpiries
         return WidgetDescriptor(provider: provider, key: key, metricLabel: metricLabel ?? title.english, sample: sample)
     }
+
+    /// A row that shows a provider's text, followed by `valueWord` when given.
+    static func badge(
+        key: String,
+        provider: Provider,
+        title: LocalizedStringResource,
+        metricLabel: String? = nil,
+        valueWord: LocalizedStringResource? = nil
+    ) -> WidgetDescriptor {
+        WidgetDescriptor(provider: provider, key: key, metricLabel: metricLabel ?? title.english,
+                         sample: WidgetData(title: String(localized: title), kind: .count, used: 0, limit: nil,
+                                            unboundedValueWord: valueWord.map { String(localized: $0) }))
+    }
 }

@@ -184,7 +184,11 @@ enum HubRefusal: Equatable {
         case .noToken:
             .unavailable("The CLIProxyAPI hub at \(host) has no working sign-in for this login. Sign it in again on the hub.")
         case .upstreamUnreachable:
-            .unreachable("The CLIProxyAPI hub at \(host) couldn’t reach \(upstream ?? String(localized: "the provider")).")
+            if let upstream {
+                .unreachable("The CLIProxyAPI hub at \(host) couldn’t reach \(upstream).")
+            } else {
+                .unreachable("The CLIProxyAPI hub at \(host) couldn’t reach the provider.")
+            }
         case .failed(let status):
             .unavailable("The CLIProxyAPI hub at \(host) answered with an error (HTTP \(status)).")
         }

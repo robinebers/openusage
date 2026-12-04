@@ -3202,6 +3202,16 @@
         }
       }
     },
+    "The CLIProxyAPI hub at %@ couldn’t reach the provider." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "位于 %@ 的 CLIProxyAPI Hub 无法连接服务商。"
+          }
+        }
+      }
+    },
     "The CLIProxyAPI hub at %@ has its management API turned off. Set a management key in its config." : {
       "localizations" : {
         "zh-Hans" : {
@@ -4218,16 +4228,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已花费"
-          }
-        }
-      }
-    },
-    "the provider" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "服务商"
           }
         }
       }

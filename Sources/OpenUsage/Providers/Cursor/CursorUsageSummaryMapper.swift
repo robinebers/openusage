@@ -37,7 +37,8 @@ enum CursorUsageSummaryMapper {
         appendOnDemand(summary, cycle: cycle, to: &lines)
 
         guard !lines.isEmpty else {
-            throw ProviderError.unavailable(unavailableMessage ?? "Cursor request-based usage data unavailable. Try again later.")
+            if let unavailableMessage { throw ProviderError.unavailable(unavailableMessage) }
+            throw ProviderError.unavailable("Cursor request-based usage data unavailable. Try again later.")
         }
 
         return ProviderUsage(
