@@ -140,10 +140,11 @@ final class AccountProviderRuntime: ProviderRuntime {
         if let hub = account.hub {
             return HubRefusal.noToken.error(host: hub.host, upstream: nil)
         }
-        return switch account.authMethod {
-        case .oauth: .signInExpired(account.kind)
-        case .apiKey: .keyRejected("\(account.kind.displayName) rejected the API key.")
-        case .organizationToken: .keyRejected("GitHub rejected the token.")
+        // Each message is returned on its own: some compilers list only the first literal of a switch expression.
+        switch account.authMethod {
+        case .oauth: return .signInExpired(account.kind)
+        case .apiKey: return .keyRejected("\(account.kind.displayName) rejected the API key.")
+        case .organizationToken: return .keyRejected("GitHub rejected the token.")
         }
     }
 
