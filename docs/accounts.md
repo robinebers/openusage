@@ -13,7 +13,7 @@ on the dashboard.
 
 | Sign-in | Providers | What to do |
 |---|---|---|
-| Browser | Claude, ChatGPT, Cursor, Devin | Sign in in the browser that opens. If it shows a code, paste it and click **Continue**. |
+| Browser | Claude, ChatGPT, Grok Build, Devin | Sign in in the browser that opens. If it shows a code, paste it and click **Continue**. |
 | Device code | Amp, Copilot, Grok, Muse Code, OpenCode | Copy the code, click **Open Browser**, and enter it if the page doesn't fill it in. |
 | API key | Ollama, OpenRouter, Z.ai | Create a key on the linked page, paste it, and click **Add Account**. |
 | Organization billing | Copilot | Enter the organization and a token from an owner or billing manager, and click **Add Account**. |

@@ -32,7 +32,9 @@ final class AccountStore {
         let stored = Self.load(from: defaults)
         accounts = stored.accounts.map { account in
             var named = account
-            named.label = Self.name(account.label, for: account.kind)
+            if account.kind.formerName == nil || account.label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                named.label = Self.name(account.label, for: account.kind)
+            }
             return named
         }
         unreadableEntries = stored.unreadableEntries

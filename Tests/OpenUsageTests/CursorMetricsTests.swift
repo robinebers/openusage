@@ -102,7 +102,7 @@ final class CursorMetricsTests: XCTestCase {
         let account = Account(kind: .cursor, label: "Cursor")
         let runtime = AccountProviderRuntime(account: account, vault: InMemoryCredentialVault())
         XCTAssertEqual(runtime.widgetDescriptors.map(\.sample.title), [
-            "Total Usage", "Cursor Models", "Other Models", "Extra Usage", "Grok Bot", "Requests", "Credits",
+            "Total Usage", "Build Models", "Other Models", "Extra Usage", "Grok Bot", "Requests", "Credits",
             "Today", "Yesterday", "Last 30 Days"
         ])
     }
@@ -111,10 +111,10 @@ final class CursorMetricsTests: XCTestCase {
         let (plan, data, paths) = try await refresh(usage: Self.individualUsage, planName: "Ultra")
 
         XCTAssertEqual(plan, "Ultra")
-        XCTAssertEqual(Set(data.keys), ["Total Usage", "Cursor Models", "Other Models", "Extra Usage", "Grok Bot", "Credits",
+        XCTAssertEqual(Set(data.keys), ["Total Usage", "Build Models", "Other Models", "Extra Usage", "Grok Bot", "Credits",
                                         "Today", "Yesterday", "Last 30 Days"])
         XCTAssertEqual(data["Total Usage"]?.used, 25)
-        XCTAssertEqual(data["Cursor Models"]?.used, 20)
+        XCTAssertEqual(data["Build Models"]?.used, 20)
         XCTAssertEqual(data["Other Models"]?.used, 40)
         XCTAssertEqual(data["Extra Usage"]?.kind, .dollars)
         XCTAssertEqual(data["Extra Usage"]?.used, 120)
@@ -164,7 +164,7 @@ final class CursorMetricsTests: XCTestCase {
 
         XCTAssertEqual(plan, "Enterprise", "GetPlanInfo still says Pro for this Enterprise seat")
         XCTAssertEqual(data["Total Usage"]?.used, 76)
-        XCTAssertEqual(data["Cursor Models"]?.used, 75)
+        XCTAssertEqual(data["Build Models"]?.used, 75)
         XCTAssertEqual(data["Other Models"]?.used, 100)
         XCTAssertEqual(data["Extra Usage"]?.used, 25)
         XCTAssertEqual(data["Extra Usage"]?.limit, 100)

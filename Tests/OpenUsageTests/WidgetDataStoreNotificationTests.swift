@@ -166,7 +166,7 @@ final class WidgetDataStoreNotificationTests: XCTestCase {
         XCTAssertTrue(recorder.posts.contains { $0.1 == "Burning Fast" })
         XCTAssertEqual(PaceMilestone.burningFast.settingKey, "openusage.notifications.closeToRunningOut", "a saved switch keeps its key through the rename")
         XCTAssertTrue(recorder.posts.contains { $0.3 == "May run out before the limit resets." })
-        XCTAssertTrue(recorder.posts.contains { $0.2 == "Cursor Session" })
+        XCTAssertTrue(recorder.posts.contains { $0.2 == "Grok Build Session" })
     }
 
     func testResetJitterDoesNotRefireRunningOutThroughTheStore() async {

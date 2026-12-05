@@ -33,7 +33,7 @@ struct Provider: Identifiable, Hashable {
     /// The full name as stored, whatever the app's language, for the command line's JSON.
     var storedFullName: String {
         guard let label = storedLabelBesideName else { return displayName }
-        return "\(displayName) · \(label)"
+        return "\(displayName) · \(kind.accountNameResource(label).english)"
     }
 
     var labelBesideName: String? {

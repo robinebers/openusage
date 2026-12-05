@@ -142,7 +142,7 @@ final class CursorUnifiedAccountTests: XCTestCase {
         for plan in [#"{"planInfo":{"planName":"Ultra"}}"#, #"{"isMerged":false,"planInfo":{"planName":"Ultra"}}"#] {
             let (data, paths) = try await refresh(plan: plan)
 
-            XCTAssertNotNil(data["Cursor Models"], plan)
+            XCTAssertNotNil(data["Build Models"], plan)
             XCTAssertNotNil(data["Grok Bot"], plan)
             XCTAssertEqual(data["Credits"]?.values.first?.number, 0, "grants {} and Stripe 0, as before")
             XCTAssertFalse(paths.contains(CursorUsageClient.complatCreditBalanceURL.path), plan)

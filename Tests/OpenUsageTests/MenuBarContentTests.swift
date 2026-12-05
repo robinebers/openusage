@@ -224,7 +224,7 @@ final class MenuBarContentTests: XCTestCase {
 
     func testTheShortLabelDropsATrailingGenericWordWhenAWordRemains() {
         let cases = [
-            "Cursor Models": "Cursor", "Grok Bot": "Grok", "Extra USAGE": "Extra",
+            "Build Models": "Build", "Grok Bot": "Grok", "Extra USAGE": "Extra",
             "Usage": "Usage", "Usage Limit": "Usage Limit",
         ]
         for (label, short) in cases {
@@ -233,10 +233,10 @@ final class MenuBarContentTests: XCTestCase {
     }
 
     func testAccessibilityTextReadsEveryItemInFullAndTheOverflow() {
-        var models = limit("Cursor Models", used: 96)
+        var models = limit("Build Models", used: 96)
         models.displayMode = .used
         let strip = content(.upToOne, account(chatGPT, models), account(personal, limit("Session", used: 90)))
-        XCTAssertEqual(strip.accessibilityText, "\(chatGPT.fullName) Cursor Models 96%; 1 more")
+        XCTAssertEqual(strip.accessibilityText, "\(chatGPT.fullName) Build Models 96%; 1 more")
 
         XCTAssertEqual(content(.upToThree, account(personal, limit("Session", used: 96), limit("Weekly", used: 95))).accessibilityText,
                        "\(personal.fullName) Session 96%; \(personal.fullName) Weekly 95%")

@@ -66,13 +66,13 @@ final class DuplicateLoginTests: XCTestCase {
         let first = AddAccountFlow(store: store, openURL: { _ in }) { _, _, _, _ in CursorLogin(http: http) }
         first.choose(.cursor)
         try await waitUntil { first.isFinished }
-        XCTAssertEqual(store.accounts.map(\.label), ["Cursor Account"])
+        XCTAssertEqual(store.accounts.map(\.label), ["Grok Build Account"])
 
         let again = AddAccountFlow(store: store, openURL: { _ in }) { _, _, _, _ in CursorLogin(http: http) }
         again.choose(.cursor)
         try await waitUntil { again.errorMessage != nil }
 
-        XCTAssertEqual(again.errorMessage, "This account is already added as Cursor Account.")
+        XCTAssertEqual(again.errorMessage, "This account is already added as Grok Build Account.")
         XCTAssertEqual(store.accounts.count, 1)
     }
 

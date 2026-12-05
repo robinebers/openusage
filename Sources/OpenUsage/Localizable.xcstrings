@@ -590,6 +590,16 @@
         }
       }
     },
+    "Build Models" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Build 模型"
+          }
+        }
+      }
+    },
     "Burning Fast" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1040,46 +1050,6 @@
         }
       }
     },
-    "Cursor Models" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cursor 模型"
-          }
-        }
-      }
-    },
-    "Cursor request-based usage data unavailable. Try again later." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cursor 按请求计费的用量数据不可用。请稍后重试。"
-          }
-        }
-      }
-    },
-    "Cursor sign-in URL was invalid." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cursor 登录链接无效。"
-          }
-        }
-      }
-    },
-    "Cursor sign-in failed." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cursor 登录失败。"
-          }
-        }
-      }
-    },
     "Daily" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1435,6 +1405,36 @@
     },
     "Grok Bot" : {
       "shouldTranslate" : false
+    },
+    "Grok Build request-based usage data unavailable. Try again later." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grok Build 按请求计费的用量数据不可用。请稍后重试。"
+          }
+        }
+      }
+    },
+    "Grok Build sign-in URL was invalid." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grok Build 登录链接无效。"
+          }
+        }
+      }
+    },
+    "Grok Build sign-in failed." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grok Build 登录失败。"
+          }
+        }
+      }
     },
     "Grok team accounts have no personal quota." : {
       "localizations" : {
@@ -1896,22 +1896,22 @@
         }
       }
     },
-    "No active Cursor subscription." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "没有有效的 Cursor 订阅。"
-          }
-        }
-      }
-    },
     "No active GLM Coding Plan. Subscribe at z.ai/subscribe to see usage." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "没有有效的 GLM Coding Plan。请在 z.ai/subscribe 订阅以查看用量。"
+          }
+        }
+      }
+    },
+    "No active Grok Build subscription." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有有效的 Grok Build 订阅。"
           }
         }
       }

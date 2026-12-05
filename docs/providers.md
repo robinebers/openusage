@@ -14,7 +14,7 @@ How each provider signs in and what its card shows.
 |---|---|---|
 | Claude | Browser (claude.ai OAuth) | Session, Weekly, Sonnet, Fable, Extra Usage, Limit Resets |
 | ChatGPT | Browser (OpenAI OAuth), with a device-code fallback | Session, Weekly, Spark, Spark Weekly, Extra Usage, Credit Limit, Limit Resets, Today, Yesterday, Last 30 Days |
-| Cursor | Browser (cursor.com) | Total Usage, Cursor Models, Other Models, Extra Usage, Grok Bot, Requests, Credits, Today, Yesterday, Last 30 Days |
+| Grok Build | Browser (cursor.com) | Total Usage, Build Models, Other Models, Extra Usage, Grok Bot, Requests, Credits, Today, Yesterday, Last 30 Days |
 | Amp | Device code (Amp) | Agent Usage, Orb Hours, Amp Free, Credits |
 | Copilot | Device code (GitHub or GHE.com) | Credits, Extra Usage, Chat, Completions |
 | Copilot organization | Organization and token | Org Credits, Org Spend |
@@ -35,7 +35,7 @@ did, except Claude's: it asks for today's scopes and falls back to the old ones 
 |---|---|---|
 | Claude | `user:profile`, `user:inference` | Anthropic only lets a token with `user:inference` spend a reset, so OpenUsage asks for it. That scope also lets the token run Claude on your plan; OpenUsage never does. The token cannot create API keys or reach Claude Code sessions, MCP servers, or uploads. |
 | ChatGPT | `openid profile email offline_access` | Plain OpenID Connect. The email names the account. |
-| Cursor | none | Cursor's sign-in returns a dashboard session with no scopes. |
+| Grok Build | none | Grok Build's sign-in returns a dashboard session with no scopes. |
 | Amp | none | The same device sign-in the Amp CLI uses. The token lasts five minutes, so OpenUsage renews it before each read. |
 | Copilot | `read:user` (ignored by GitHub) | GitHub ignores the scopes a GitHub App asks for, so OpenUsage cannot narrow the token. It reads only your login and your quota with it. |
 | Copilot organization | none; you create the token | A fine-grained personal access token with Organization permissions, Administration, Read-only, from an organization owner or billing manager. |
@@ -87,22 +87,24 @@ The card reads these reports once an hour, at the start of a UTC day, and on ⌘
 yesterday's counts can't be read, that range reads 0, and Last 30 Days still includes the older
 days.
 
-## Cursor
+## Grok Build
+
+Grok Build is the app Cursor became on November 30, 2026.
 
 - Sign in through cursor.com in your browser.
 - Extra Usage is on-demand usage and resets with the billing cycle. It hides when on-demand usage is
   off (no spend limit, or a $0 one). When the limit is the team's shared pool and not yours, the row
   reads Team Spend.
-- Credits reads `$0 left` when Cursor reports none.
-- A unified account (Cursor, X and Grok merged) has one weekly included pool, so it shows Total Usage
-  for that pool and no Cursor Models, Other Models, or Grok Bot rows. Credits is the balance on the
+- Credits reads `$0 left` when Grok Build reports none.
+- A unified account (Grok Build, X and Grok merged) has one weekly included pool, so it shows Total Usage
+  for that pool and no Build Models, Other Models, or Grok Bot rows. Credits is the balance on the
   dashboard's Credits card. Extra Usage is the dashboard's Additional usage: what this month's usage
   past the pool cost, paid from credits. With no monthly limit it shows only that amount, even at $0;
   with a limit it shows against the limit and resets with the month. It hides when additional usage
   is off.
 
-Today, Yesterday, and Last 30 Days show what Cursor charged and the tokens it reported, from the
-usage history on Cursor's Usage page. The charge counts only on-demand usage. Included usage and
+Today, Yesterday, and Last 30 Days show what Grok Build charged and the tokens it reported, from the
+usage history on Grok Build's Usage page. The charge counts only on-demand usage. Included usage and
 errored or free requests count as $0. Tokens count every event.
 
 How the history is read:
@@ -111,7 +113,7 @@ How the history is read:
 - Today and yesterday on every refresh. An older day until one read of it succeeds.
 - Days are kept in memory, so the first refresh after a launch reads all 30 days again.
 - A failed day adds nothing to a range.
-- If Cursor rate-limits a read, the retry waits for its Retry-After, or an hour.
+- If Grok Build rate-limits a read, the retry waits for its Retry-After, or an hour.
 
 ## Amp
 

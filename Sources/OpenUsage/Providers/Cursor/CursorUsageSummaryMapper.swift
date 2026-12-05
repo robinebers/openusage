@@ -38,7 +38,7 @@ enum CursorUsageSummaryMapper {
 
         guard !lines.isEmpty else {
             if let unavailableMessage { throw ProviderError.unavailable(unavailableMessage) }
-            throw ProviderError.unavailable("Cursor request-based usage data unavailable. Try again later.")
+            throw ProviderError.unavailable("Grok Build request-based usage data unavailable. Try again later.")
         }
 
         return ProviderUsage(

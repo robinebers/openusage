@@ -25,7 +25,7 @@ enum ProviderKind: String, Codable, CaseIterable, Sendable {
         switch self {
         case .claude: "Claude"
         case .codex: "ChatGPT"
-        case .cursor: "Cursor"
+        case .cursor: "Grok Build"
         case .amp: "Amp"
         case .copilot: "Copilot"
         case .devin: "Devin"
@@ -38,6 +38,14 @@ enum ProviderKind: String, Codable, CaseIterable, Sendable {
         }
     }
 
+    /// The name 0.8.x showed, which a saved account name can still carry.
+    var formerName: String? {
+        switch self {
+        case .cursor: "Cursor"
+        default: nil
+        }
+    }
+
     /// Stored in English; `accountName(_:)` shows it in the app's language.
     var defaultAccountName: String { "\(displayName) Account" }
 
@@ -45,9 +53,10 @@ enum ProviderKind: String, Codable, CaseIterable, Sendable {
         String(localized: accountNameResource(label))
     }
 
-    /// For a message that also goes to the log, which then names the account in English.
+    /// For a message that also goes to the log, which then names the account in English. A default name saved
+    /// under the provider's former name reads as the current one.
     func accountNameResource(_ label: String) -> LocalizedStringResource {
-        label == defaultAccountName ? "\(displayName) Account" : "\(label)"
+        label == defaultAccountName || label == formerName.map { "\($0) Account" } ? "\(displayName) Account" : "\(label)"
     }
 
     var links: [ProviderLink] {
