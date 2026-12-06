@@ -37,12 +37,7 @@ final class SecondaryReadCadenceTests: XCTestCase {
                     return .json(#"{"rate_limit":{},"rate_limit_reset_credits":{"available_count":\#(live.value)}}"#)
                 }
             }
-            let clock = TestClock(start)
-            let runtime = try AccountProviderRuntime.forTesting(
-                .codex,
-                credential: .oauth(OAuthTokens(accessToken: "token")),
-                http: http, now: { clock.now }
-            )
+            let (runtime, clock) = try makeRuntime(.codex, credential: .oauth(OAuthTokens(accessToken: "token")), http: http)
             _ = await runtime.refresh()
             live.value = entry.live
             clock.set(start.addingTimeInterval(RefreshSetting.interval))
@@ -158,19 +153,15 @@ final class SecondaryReadCadenceTests: XCTestCase {
         handler: @escaping @Sendable (HTTPRequest) -> HTTPResponse
     ) async throws -> [[String: Int]] {
         let http = RoutingHTTPClient { handler($0) }
-        let clock = TestClock(start)
-        let runtime = try AccountProviderRuntime.forTesting(kind, label: kind.displayName, credential: credential, http: http, now: { clock.now })
+        let (runtime, clock) = try makeRuntime(kind, credential: credential, http: http)
         let store = WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults(), now: { clock.now })
-        func counts() -> [String: Int] {
-            http.requests.reduce(into: [:]) { $0[$1.url.path, default: 0] += 1 }
-        }
         await store.refreshAll()
         clock.set(start.addingTimeInterval(RefreshSetting.interval))
         await store.refreshAll()
-        let scheduled = counts()
+        let scheduled = byPath(http.requests)
         clock.set(start.addingTimeInterval(RefreshSetting.interval + 60))
         await store.refreshAll(force: true)
-        return [scheduled, counts()]
+        return [scheduled, byPath(http.requests)]
     }
 
     private struct Counts {
@@ -186,8 +177,7 @@ final class SecondaryReadCadenceTests: XCTestCase {
         handler: @escaping @Sendable (HTTPRequest) -> HTTPResponse
     ) async throws -> Counts {
         let http = RoutingHTTPClient { handler($0) }
-        let clock = TestClock(start)
-        let runtime = try AccountProviderRuntime.forTesting(kind, label: kind.displayName, credential: credential, http: http, now: { clock.now })
+        let (runtime, clock) = try makeRuntime(kind, credential: credential, http: http)
         var lastPlan: String?
         for pass in 0..<12 {
             clock.set(start.addingTimeInterval(TimeInterval(pass) * RefreshSetting.interval))
@@ -197,9 +187,18 @@ final class SecondaryReadCadenceTests: XCTestCase {
         clock.set(start.addingTimeInterval(RefreshSetting.secondaryReadInterval))
         _ = await runtime.refresh()
         let next = http.requests.dropFirst(hour.count)
-        func byPath(_ requests: some Sequence<HTTPRequest>) -> [String: Int] {
-            requests.reduce(into: [:]) { $0[$1.url.path, default: 0] += 1 }
-        }
         return Counts(perHour: byPath(hour), total: hour.count, nextHour: byPath(next), lastPlan: lastPlan)
+    }
+
+    /// A new account of `kind` on a clock set to `start`.
+    private func makeRuntime(
+        _ kind: ProviderKind, credential: AccountCredential, http: RoutingHTTPClient
+    ) throws -> (runtime: AccountProviderRuntime, clock: TestClock) {
+        let clock = TestClock(start)
+        return (try .forTesting(kind, label: kind.displayName, credential: credential, http: http, now: { clock.now }), clock)
+    }
+
+    private func byPath(_ requests: some Sequence<HTTPRequest>) -> [String: Int] {
+        requests.reduce(into: [:]) { $0[$1.url.path, default: 0] += 1 }
     }
 }
