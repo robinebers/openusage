@@ -24,7 +24,7 @@ struct DevinLogin: ProviderLogin {
             URLQueryItem(name: "cli_pkce_marker", value: "1")
         ]
         await prompt(.browser(components.url!, acceptsPastedCode: false))
-        let code = try await withTaskCancellationHandler { try await server.waitForCode() } onCancel: { server.cancel() }
+        let code = try await server.waitForCode()
 
         let exchange = try await http.post(Self.tokenURL, json: ["code": code, "code_verifier": pkce.verifier])
         guard exchange.isSuccess else {

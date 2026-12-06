@@ -74,8 +74,10 @@ struct GrokLogin: ProviderLogin {
             http: http,
             prompt: prompt
         )
-        let claims = ProviderParse.jwtPayloadData(token.accessToken).flatMap { try? JSONDecoder().decode(GrokIDClaims.self, from: $0) }
-        return (claims?.email ?? ProviderKind.grok.displayName, .oauth(token.tokens(extras: (claims?.sub ?? claims?.email).map { [OAuthTokens.identityKey: $0] } ?? [:])))
+        let claims = ProviderParse.jwtPayload(token.accessToken)
+        let email = claims?["email"] as? String
+        let identity = claims?["sub"] as? String ?? email
+        return (email ?? ProviderKind.grok.displayName, .oauth(token.tokens(extras: identity.map { [OAuthTokens.identityKey: $0] } ?? [:])))
     }
 }
 
@@ -174,23 +176,19 @@ struct CursorLogin: ProviderLogin {
     func login(prompt: @Sendable (LoginPrompt) async -> Void, pastedCode: AsyncStream<String>) async throws -> (label: String, credential: AccountCredential) {
         let pkce = PKCE.generate()
         let uuid = UUID().uuidString
-        var components = URLComponents(string: "https://cursor.com/loginDeepControl")!
-        components.queryItems = [
+        let authorizeURL = URL(string: "https://cursor.com/loginDeepControl")!.appending(queryItems: [
             URLQueryItem(name: "challenge", value: pkce.challenge),
             URLQueryItem(name: "uuid", value: uuid),
             URLQueryItem(name: "mode", value: "login"),
             URLQueryItem(name: "redirectTarget", value: "cli")
-        ]
-        guard let authorizeURL = components.url else { throw LoginError.invalidResponse }
+        ])
         await prompt(.browser(authorizeURL, acceptsPastedCode: false))
+        let pollURL = URL(string: "https://api2.cursor.sh/auth/poll")!.appending(queryItems: [
+            URLQueryItem(name: "uuid", value: uuid),
+            URLQueryItem(name: "verifier", value: pkce.verifier)
+        ])
         let token: CursorTokenResponse = try await DeviceCodePoller.poll(interval: 2, expiresIn: 300) { [http] in
-            var poll = URLComponents(string: "https://api2.cursor.sh/auth/poll")!
-            poll.queryItems = [
-                URLQueryItem(name: "uuid", value: uuid),
-                URLQueryItem(name: "verifier", value: pkce.verifier)
-            ]
-            guard let url = poll.url else { return .failed("Grok Build sign-in URL was invalid.") }
-            let response = try await http.get(url)
+            let response = try await http.get(pollURL)
             if response.isSuccess,
                let token = try? response.decoded(CursorTokenResponse.self),
                !token.accessToken.isEmpty, !token.refreshToken.isEmpty {
@@ -225,7 +223,7 @@ struct APIKeyLogin: ProviderLogin {
     var http: any HTTPClient = URLSessionHTTPClient()
 
     func login(prompt: @Sendable (LoginPrompt) async -> Void, pastedCode: AsyncStream<String>) async throws -> (label: String, credential: AccountCredential) {
-        let key = try await pastedSecret(pastedCode)
+        let key = try await pastedCode.firstPasted()
         let account = Account(kind: kind, label: kind.displayName)
         let runtime = await AccountProviderRuntime(account: account, vault: KeychainCredentialVault(), http: http)
         do {
@@ -249,7 +247,7 @@ struct CopilotOrganizationLogin: ProviderLogin {
     var http: any HTTPClient = URLSessionHTTPClient()
 
     func login(prompt: @Sendable (LoginPrompt) async -> Void, pastedCode: AsyncStream<String>) async throws -> (label: String, credential: AccountCredential) {
-        let token = try await pastedSecret(pastedCode)
+        let token = try await pastedCode.firstPasted()
         do {
             _ = try await CopilotUsageClient(http: http).organizationUsage(organization, token: token)
         } catch ProviderError.keyRejected(let message) {
@@ -257,15 +255,6 @@ struct CopilotOrganizationLogin: ProviderLogin {
         }
         return (organization, .apiKey(token))
     }
-}
-
-/// The key or token the user pastes, trimmed.
-private func pastedSecret(_ pastedCode: AsyncStream<String>) async throws -> String {
-    var iterator = pastedCode.makeAsyncIterator()
-    guard let value = await iterator.next() else { throw LoginError.cancelled }
-    let secret = value.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !secret.isEmpty else { throw LoginError.invalidCode }
-    return secret
 }
 
 enum ProviderLoginCatalog {
@@ -365,9 +354,4 @@ private struct CursorProfile: Decodable {
 private struct OpenCodeUser: Decodable {
     let id: String
     let email: String
-}
-
-private struct GrokIDClaims: Decodable {
-    let sub: String?
-    let email: String?
 }

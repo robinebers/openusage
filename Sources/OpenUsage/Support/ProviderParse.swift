@@ -64,7 +64,7 @@ enum ProviderParse {
         return try? JSONSerialization.jsonObject(with: data) as? [String: Any]
     }
 
-    static func jwtPayloadData(_ token: String) -> Data? {
+    private static func jwtPayloadData(_ token: String) -> Data? {
         let parts = token.split(separator: ".")
         guard parts.count >= 2 else { return nil }
         var payload = String(parts[1])

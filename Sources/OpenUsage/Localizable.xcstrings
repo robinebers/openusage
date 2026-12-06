@@ -1496,16 +1496,6 @@
         }
       }
     },
-    "Grok Build sign-in URL was invalid." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Grok Build 登录链接无效。"
-          }
-        }
-      }
-    },
     "Grok Build sign-in failed." : {
       "localizations" : {
         "zh-Hans" : {
