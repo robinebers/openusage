@@ -1195,7 +1195,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Devin 未返回此账户的配额信息。"
+            "value" : "Devin 显示此账户没有配额。"
           }
         }
       }
@@ -1991,7 +1991,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "服务商暂未提供限额信息"
+            "value" : "服务商未报告任何用量上限"
           }
         }
       }
