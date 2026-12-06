@@ -10,7 +10,7 @@ final class PopoverFooterTests: QuietWindowTestCase {
         useAccessibilityTree()
         let defaults = isolatedDefaults()
         let store = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
-        store.add(kind: .claude, label: "Personal", credential: .apiKey("key"))
+        try store.add(kind: .claude, label: "Personal", credential: .apiKey("key"))
         let container = AppContainer.forTesting(accounts: store, defaults: defaults)
         let footer = PopoverFooter(screen: .dashboard)
             .frame(width: PanelMetrics.width)

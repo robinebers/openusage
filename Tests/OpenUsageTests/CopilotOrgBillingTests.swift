@@ -93,8 +93,8 @@ final class CopilotOrgBillingTests: XCTestCase {
             request.headers["Authorization"] == "Bearer refused" ? .json("{}", status: 403) : .json(Self.orgBody)
         }
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: http)
-        let acme = accounts.add(kind: .copilot, label: "acme", organization: "acme", credential: .apiKey("old"))
-        let beta = accounts.add(kind: .copilot, label: "beta", organization: "beta", credential: .apiKey("classic"))
+        let acme = try accounts.add(kind: .copilot, label: "acme", organization: "acme", credential: .apiKey("old"))
+        let beta = try accounts.add(kind: .copilot, label: "beta", organization: "beta", credential: .apiKey("classic"))
 
         do {
             try await container.replaceKey("refused", for: acme.cardID)

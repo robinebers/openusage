@@ -9,7 +9,7 @@ final class AccountRemovalTests: XCTestCase {
         let defaults = isolatedDefaults()
         let vault = InMemoryCredentialVault()
         let accounts = AccountStore(defaults: defaults, vault: vault)
-        let account = accounts.add(
+        let account = try accounts.add(
             kind: .claude,
             label: "Personal",
             credential: .oauth(OAuthTokens(accessToken: "old-access", refreshToken: "old-refresh", expiresAt: .distantPast))
@@ -27,7 +27,7 @@ final class AccountRemovalTests: XCTestCase {
         XCTAssertEqual(dataStore.refreshingProviderIDs, [account.cardID])
         XCTAssertEqual(http.requests.map(\.url.absoluteString), ["https://platform.claude.com/v1/oauth/token"])
 
-        accounts.remove(account.id)
+        try accounts.remove(account.id)
 
         XCTAssertTrue(dataStore.refreshingProviderIDs.isEmpty, "removal cancels the refresh before remove returns")
         await network.release()
@@ -47,12 +47,13 @@ final class AccountRemovalTests: XCTestCase {
         let vault = HookedVault()
         vault.onDelete.value = { _ in throw KeychainVaultError.status(errSecInteractionNotAllowed) }
         let accounts = makeAccountStore(vault: vault)
-        let account = accounts.add(kind: .ollama, label: "Ollama", credential: .apiKey("key"))
+        let account = try accounts.add(kind: .ollama, label: "Ollama", credential: .apiKey("key"))
 
-        accounts.remove(account.id)
-
-        XCTAssertEqual(accounts.accounts.map(\.id), [account.id])
         let keychainReason = try XCTUnwrap(SecCopyErrorMessageString(errSecInteractionNotAllowed, nil) as String?)
-        XCTAssertEqual(accounts.lastError, "OpenUsage couldn't use its Keychain item for this account (\(keychainReason)).")
+
+        XCTAssertThrowsError(try accounts.remove(account.id)) {
+            XCTAssertEqual($0.localizedDescription, "OpenUsage couldn't use its Keychain item for this account (\(keychainReason)).")
+        }
+        XCTAssertEqual(accounts.accounts.map(\.id), [account.id])
     }
 }

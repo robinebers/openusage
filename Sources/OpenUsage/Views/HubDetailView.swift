@@ -59,11 +59,11 @@ struct HubDetailView: View {
     }
 
     private func removeHub() {
-        container.hubs.remove(hubID)
-        if container.accounts.hubs.contains(where: { $0.id == hubID }) {
-            removalError = container.accounts.lastError ?? String(localized: "The hub could not be removed.")
-        } else {
+        do {
+            try container.hubs.remove(hubID)
             popover.customizeHubID = nil
+        } catch {
+            removalError = error.localizedDescription
         }
     }
 }

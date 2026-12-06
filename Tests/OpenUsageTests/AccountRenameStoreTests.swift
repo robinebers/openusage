@@ -3,9 +3,9 @@ import XCTest
 
 @MainActor
 final class AccountRenameStoreTests: XCTestCase {
-    func testCommitSavesTheTrimmedDraft() {
+    func testCommitSavesTheTrimmedDraft() throws {
         let (accounts, renaming) = makeStores()
-        let account = accounts.add(kind: .claude, label: "AM1", credential: .apiKey("key"))
+        let account = try accounts.add(kind: .claude, label: "AM1", credential: .apiKey("key"))
 
         renaming.begin(account.cardID)
         renaming.draft = "  Personal \n"
@@ -15,9 +15,9 @@ final class AccountRenameStoreTests: XCTestCase {
         XCTAssertNil(renaming.edit)
     }
 
-    func testCommittingAnEmptyDraftKeepsTheName() {
+    func testCommittingAnEmptyDraftKeepsTheName() throws {
         let (accounts, renaming) = makeStores()
-        let account = accounts.add(kind: .codex, label: "rob@sunstory.com", credential: .apiKey("key"))
+        let account = try accounts.add(kind: .codex, label: "rob@sunstory.com", credential: .apiKey("key"))
 
         renaming.begin(account.cardID)
         renaming.draft = " \t "
@@ -27,9 +27,9 @@ final class AccountRenameStoreTests: XCTestCase {
         XCTAssertNil(renaming.edit)
     }
 
-    func testCancelDiscardsTheDraft() {
+    func testCancelDiscardsTheDraft() throws {
         let (accounts, renaming) = makeStores()
-        let account = accounts.add(kind: .claude, label: "AM1", credential: .apiKey("key"))
+        let account = try accounts.add(kind: .claude, label: "AM1", credential: .apiKey("key"))
 
         renaming.begin(account.cardID)
         renaming.draft = "AM2"
@@ -40,9 +40,9 @@ final class AccountRenameStoreTests: XCTestCase {
         XCTAssertNil(renaming.edit)
     }
 
-    func testAnUnchangedDraftDoesNotTouchTheAccounts() {
+    func testAnUnchangedDraftDoesNotTouchTheAccounts() throws {
         let (accounts, renaming) = makeStores()
-        let account = accounts.add(kind: .claude, label: "AM1", credential: .apiKey("key"))
+        let account = try accounts.add(kind: .claude, label: "AM1", credential: .apiKey("key"))
         renaming.begin(account.cardID)
         renaming.draft = " AM1 "
         accounts.didChange = { XCTFail("a no-op rename must not make AppContainer re-apply the layout") }
@@ -50,10 +50,10 @@ final class AccountRenameStoreTests: XCTestCase {
         renaming.commit()
     }
 
-    func testBeginningAnotherRenameSavesTheOpenOne() {
+    func testBeginningAnotherRenameSavesTheOpenOne() throws {
         let (accounts, renaming) = makeStores()
-        let first = accounts.add(kind: .claude, label: "AM1", credential: .apiKey("key"))
-        let second = accounts.add(kind: .claude, label: "AM2", credential: .apiKey("key"))
+        let first = try accounts.add(kind: .claude, label: "AM1", credential: .apiKey("key"))
+        let second = try accounts.add(kind: .claude, label: "AM2", credential: .apiKey("key"))
 
         renaming.begin(first.cardID)
         renaming.draft = "Work"
@@ -66,7 +66,7 @@ final class AccountRenameStoreTests: XCTestCase {
 
     func testAStaleEditCannotCloseTheNextOne() throws {
         let (accounts, renaming) = makeStores()
-        let account = accounts.add(kind: .claude, label: "AM1", credential: .apiKey("key"))
+        let account = try accounts.add(kind: .claude, label: "AM1", credential: .apiKey("key"))
 
         renaming.begin(account.cardID)
         let stale = try XCTUnwrap(renaming.edit)

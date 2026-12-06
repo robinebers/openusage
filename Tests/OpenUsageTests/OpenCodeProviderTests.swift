@@ -77,8 +77,8 @@ final class OpenCodeProviderTests: XCTestCase {
         let defaults = isolatedDefaults()
         let vault = InMemoryCredentialVault()
         let accounts = AccountStore(defaults: defaults, vault: vault)
-        let account = accounts.add(kind: .opencodeGo, label: "Work", credential: .apiKey("key"))
-        _ = accounts.add(kind: .opencodeGo, label: "Personal", credential: .apiKey("other-key"))
+        let account = try accounts.add(kind: .opencodeGo, label: "Work", credential: .apiKey("key"))
+        _ = try accounts.add(kind: .opencodeGo, label: "Personal", credential: .apiKey("other-key"))
         let http = RoutingHTTPClient { request in
             request.url == OpenCodeUsageClient.goStatusURL ? .json(#"{"product":"go"}"#) : .json(ProviderFixtures.openCodeUsage)
         }

@@ -86,7 +86,7 @@ final class CLIProxyHubTests: XCTestCase {
     func testTheMirrorFollowsLoginsAddedRemovedRenamedAndDisabledOnTheHub() throws {
         let (store, hub) = try makeHubStore()
         let vault = store.credentialVault
-        store.add(kind: .claude, label: "Direct", credential: .oauth(OAuthTokens(accessToken: "direct")))
+        try store.add(kind: .claude, label: "Direct", credential: .oauth(OAuthTokens(accessToken: "direct")))
         try store.mirror([HubFixtures.login("a", "claude"), HubFixtures.login("b", "codex"), HubFixtures.login("c", "claude")], from: hub.id)
         let a = try XCTUnwrap(store.accounts.first { $0.hub?.loginID == "a" })
         let b = try XCTUnwrap(store.accounts.first { $0.hub?.loginID == "b" })
@@ -108,12 +108,12 @@ final class CLIProxyHubTests: XCTestCase {
         let defaults = isolatedDefaults()
         let (store, hub) = try makeHubStore(defaults: defaults)
         let vault = store.credentialVault
-        let direct = store.add(kind: .codex, label: "Direct", credential: .oauth(OAuthTokens(accessToken: "direct")))
+        let direct = try store.add(kind: .codex, label: "Direct", credential: .oauth(OAuthTokens(accessToken: "direct")))
         try store.mirror([HubFixtures.login("a", "claude"), HubFixtures.login("b", "codex")], from: hub.id)
         let mirrored = store.accounts(onHub: hub.id)
         XCTAssertEqual(mirrored.count, 2)
 
-        store.removeHub(hub.id)
+        try store.removeHub(hub.id)
 
         XCTAssertEqual(store.accounts.map(\.id), [direct.id])
         XCTAssertTrue(store.hubs.isEmpty)
@@ -165,7 +165,7 @@ final class CLIProxyHubTests: XCTestCase {
         await sync.syncDue(maxAge: 0)
         XCTAssertEqual(store.accounts.count, 4, "reading both hubs again changes nothing")
 
-        sync.remove(mini.id)
+        try sync.remove(mini.id)
         XCTAssertEqual(store.hubs.map(\.id), [office.id])
         XCTAssertEqual(store.accounts.map(\.kind), [.claude, .devin], "only the removed hub's accounts go")
         XCTAssertNil(try store.hubKeys.load(mini.id))

@@ -42,7 +42,7 @@ final class HubRemovalTests: QuietWindowTestCase {
         let confirm = try XCTUnwrap(buttons(in: try XCTUnwrap(sheet.contentView)).first { $0.title.hasPrefix("Remove Hub and") })
         confirm.performClick(nil)
 
-        let reason = try XCTUnwrap(store.lastError)
+        let reason = KeychainVaultError.status(errSecInteractionNotAllowed).localizedDescription
         try await waitUntil { labelled(in: host).contains { $0.text.contains(reason) } }
         XCTAssertEqual(store.hubs.map(\.id), [hub.id], "the hub stays listed")
         XCTAssertEqual(container.popover.customizeHubID, hub.id, "the page stays open")

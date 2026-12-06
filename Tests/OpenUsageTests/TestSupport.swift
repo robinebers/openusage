@@ -324,7 +324,7 @@ extension QuietWindowTestCase {
     func hostPopover(accounts labels: [String]) async throws -> HostedPopover {
         let defaults = isolatedDefaults()
         let container = makeContainer(defaults: defaults)
-        let ids = labels.map { container.accounts.add(kind: .claude, label: $0, credential: .apiKey("key")).cardID }
+        let ids = try labels.map { try container.accounts.add(kind: .claude, label: $0, credential: .apiKey("key")).cardID }
         try await waitUntil { container.layout.displayGroups.count >= ids.count }
         XCTAssertEqual(container.layout.displayGroups.count, ids.count, "the accounts never reached the dashboard")
         for id in ids {

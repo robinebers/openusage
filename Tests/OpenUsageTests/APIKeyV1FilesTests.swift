@@ -22,7 +22,7 @@ final class APIKeyV1FilesTests: XCTestCase {
     func testSkipsAProviderThatAlreadyHasAnAccount() async throws {
         let home = try makeHome(openRouter: #"{"apiKey":"sk-or-saved"}"#)
         let store = makeAccountStore()
-        let existing = store.add(kind: .openrouter, label: "Work", credential: .apiKey("sk-or-work"))
+        let existing = try store.add(kind: .openrouter, label: "Work", credential: .apiKey("sk-or-work"))
         let http = acceptingHTTP()
 
         await APIKeyV1Files.importOnce(into: store, defaults: isolatedDefaults(), home: home, http: http)
@@ -92,7 +92,7 @@ final class APIKeyV1FilesTests: XCTestCase {
         let http = acceptingHTTP()
         await APIKeyV1Files.importOnce(into: store, defaults: defaults, home: home, http: http)
         let imported = try XCTUnwrap(store.accounts.first)
-        store.remove(imported.id)
+        try store.remove(imported.id)
         let checks = http.requests.count
 
         await APIKeyV1Files.importOnce(into: store, defaults: defaults, home: home, http: http)

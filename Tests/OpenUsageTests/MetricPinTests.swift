@@ -77,8 +77,8 @@ final class MetricPinTests: QuietWindowTestCase {
     func testRemovingAnAccountRemovesItsPins() async throws {
         let defaults = isolatedDefaults()
         let accounts = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
-        let personal = accounts.add(kind: .claude, label: "Personal", credential: .apiKey("key"))
-        let work = accounts.add(kind: .claude, label: "Work", credential: .apiKey("key"))
+        let personal = try accounts.add(kind: .claude, label: "Personal", credential: .apiKey("key"))
+        let work = try accounts.add(kind: .claude, label: "Work", credential: .apiKey("key"))
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: RoutingHTTPClient { _ in
             .status(401)
         })
@@ -87,7 +87,7 @@ final class MetricPinTests: QuietWindowTestCase {
         XCTAssertTrue(layout.setMetric("\(personal.cardID).session", pinned: true))
         XCTAssertTrue(layout.setMetric("\(work.cardID).session", pinned: true))
 
-        accounts.remove(personal.id)
+        try accounts.remove(personal.id)
         try await waitUntil { layout.provider(id: personal.cardID) == nil }
 
         XCTAssertEqual(layout.state.priorityPinIDs, ["\(work.cardID).session"])

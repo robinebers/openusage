@@ -10,7 +10,7 @@ final class CLIProxyHubNestingTests: QuietWindowTestCase {
     func testAccountsShowsEachHubAsARowAndItsAccountsOnlyOnItsPage() async throws {
         let defaults = isolatedDefaults()
         let store = AccountStore(defaults: defaults, vault: InMemoryCredentialVault(), hubKeys: InMemoryHubKeyVault())
-        _ = store.add(kind: .claude, label: "Personal", credential: .apiKey("key"))
+        _ = try store.add(kind: .claude, label: "Personal", credential: .apiKey("key"))
         func logins(_ prefix: String, _ providers: [String]) -> String {
             HubFixtures.listing(providers.enumerated().map { HubFixtures.login("\(prefix)-\($0)", $1, label: "\(prefix)\($0)@example.com") })
         }

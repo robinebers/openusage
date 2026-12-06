@@ -61,7 +61,7 @@ final class InlineRenameFocusTests: QuietWindowTestCase {
         let container = makeContainer(defaults: defaults)
         var accounts: [String: String] = [:]
         for label in ["Personal", "Work"] {
-            accounts[label] = container.accounts.add(kind: .claude, label: label, credential: .apiKey("key")).cardID
+            accounts[label] = try container.accounts.add(kind: .claude, label: label, credential: .apiKey("key")).cardID
         }
         for _ in 0..<200 where container.layout.displayGroups.count < accounts.count {
             try await Task.sleep(for: .milliseconds(5))

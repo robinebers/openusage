@@ -90,7 +90,7 @@ final class PanelContentHeightTests: QuietWindowTestCase {
         let log = HeightLog(hosted.panel)
         hosted.popover.toggle(.accounts)
         try await Task.sleep(for: .milliseconds(120))
-        _ = hosted.accounts.add(kind: .claude, label: "Team", credential: .apiKey("key"))
+        _ = try hosted.accounts.add(kind: .claude, label: "Team", credential: .apiKey("key"))
         try await settle(hosted)
 
         assertMovesOnce(log.heights, from: start, to: hosted.panel.frame.height)
@@ -108,7 +108,7 @@ final class PanelContentHeightTests: QuietWindowTestCase {
         hosted.popover.toggle(.accounts)
         try await Task.sleep(for: .milliseconds(60))
         let corrected = log.heights.count
-        _ = hosted.accounts.add(kind: .claude, label: "Team", credential: .apiKey("key"))
+        _ = try hosted.accounts.add(kind: .claude, label: "Team", credential: .apiKey("key"))
         XCTAssertLessThan(ContinuousClock.now - opened, .milliseconds(300))
         try await settle(hosted)
 
@@ -177,7 +177,7 @@ final class PanelContentHeightTests: QuietWindowTestCase {
     func testOpeningOnAnotherScreenTakesItsHeightInOneStep() async throws {
         let log = HeightLog(nil)
         let hosted = try await openWithController(accounts: ["Personal", "Work"], screen: .accounts, log: log)
-        _ = hosted.accounts.add(kind: .claude, label: "Team", credential: .apiKey("key"))
+        _ = try hosted.accounts.add(kind: .claude, label: "Team", credential: .apiKey("key"))
         try await settle(hosted)
 
         XCTAssertLessThanOrEqual(log.heights.count, 2, "the panel animated open: \(log.heights)")

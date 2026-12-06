@@ -145,11 +145,11 @@ struct AccountDetailView: View {
 
     private func removeAccount() {
         guard let account = container.accounts.account(cardID: providerID) else { return }
-        container.accounts.remove(account.id)
-        if container.accounts.account(cardID: providerID) != nil {
-            removalError = container.accounts.lastError ?? String(localized: "The account could not be removed.")
-        } else {
+        do {
+            try container.accounts.remove(account.id)
             popover.customizeProviderID = nil
+        } catch {
+            removalError = error.localizedDescription
         }
     }
 }

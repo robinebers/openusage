@@ -34,7 +34,7 @@ final class DashboardLiveLayoutTests: QuietWindowTestCase {
     func testCachedHistoryFigureOpensAndUpdatesItsPopoverWhenDetailsArrive() async throws {
         let defaults = isolatedDefaults()
         let accounts = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
-        let account = accounts.add(kind: .codex, label: "Personal", credential: .apiKey("unused"))
+        let account = try accounts.add(kind: .codex, label: "Personal", credential: .apiKey("unused"))
         let snapshot = ProviderSnapshot(
             providerID: account.cardID, displayName: "ChatGPT",
             lines: [.values(label: "Yesterday", values: [MetricValue(number: 766_600_000, kind: .count, label: "tokens")])]
@@ -74,8 +74,8 @@ final class DashboardLiveLayoutTests: QuietWindowTestCase {
     func testDefaultNamedSiblingAccountsCanBeReorderedByTheirCaptions() async throws {
         let defaults = isolatedDefaults()
         let accounts = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
-        let personal = accounts.add(kind: .claude, label: "Claude", credential: .apiKey("first"))
-        let work = accounts.add(kind: .claude, label: "Work", credential: .apiKey("second"))
+        let personal = try accounts.add(kind: .claude, label: "Claude", credential: .apiKey("first"))
+        let work = try accounts.add(kind: .claude, label: "Work", credential: .apiKey("second"))
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults)
         for account in [personal, work] {
             container.dataStore.snapshots[account.cardID] = ProviderSnapshot(
@@ -102,7 +102,7 @@ final class DashboardLiveLayoutTests: QuietWindowTestCase {
     func testTheProviderHeaderCopiesTheDashboardCardAsPNG() async throws {
         let defaults = isolatedDefaults()
         let accounts = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
-        let account = accounts.add(kind: .claude, label: "Personal", credential: .apiKey("unused"))
+        let account = try accounts.add(kind: .claude, label: "Personal", credential: .apiKey("unused"))
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults)
         container.dataStore.snapshots[account.cardID] = ProviderSnapshot(
             providerID: account.cardID, displayName: "Claude", lines: [.percent("Weekly", 30)]

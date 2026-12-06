@@ -27,7 +27,7 @@ final class AddAccountFlowTests: XCTestCase {
 
     func testSigningInAgainReplacesTheSignInAndAddsNoAccount() async throws {
         let store = makeAccountStore()
-        let account = store.add(kind: .claude, label: "Personal", credential: .oauth(OAuthTokens(accessToken: "old")))
+        let account = try store.add(kind: .claude, label: "Personal", credential: .oauth(OAuthTokens(accessToken: "old")))
         var replaced: [(AccountCredential, String)] = []
         let flow = AddAccountFlow(
             store: store,

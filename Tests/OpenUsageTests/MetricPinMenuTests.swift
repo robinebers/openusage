@@ -19,7 +19,7 @@ final class MetricPinMenuTests: QuietWindowTestCase {
     private func hostDashboard(tab: DashboardTab, pinning pinned: (Hosted) -> String? = { _ in nil }) throws -> Hosted {
         let defaults = isolatedDefaults()
         let store = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
-        let account = store.add(kind: .claude, label: "Personal", credential: .apiKey("key")).cardID
+        let account = try store.add(kind: .claude, label: "Personal", credential: .apiKey("key")).cardID
         let container = AppContainer.forTesting(accounts: store, defaults: defaults)
         container.popover.dashboardTab = tab
         container.dataStore.snapshots[account] = ProviderSnapshot(

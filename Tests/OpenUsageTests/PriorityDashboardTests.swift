@@ -19,7 +19,7 @@ final class PriorityDashboardTests: QuietWindowTestCase {
         let defaults = isolatedDefaults()
         let store = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
         let accounts = ["One", "Two", "Three", "Four", "Five", "Six"].map {
-            store.add(kind: .claude, label: $0, credential: .apiKey("key")).cardID
+            try! store.add(kind: .claude, label: $0, credential: .apiKey("key")).cardID
         }
         let container = AppContainer.forTesting(accounts: store, defaults: defaults)
         container.popover.dashboardTab = tab

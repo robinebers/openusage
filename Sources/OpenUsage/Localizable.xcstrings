@@ -3382,26 +3382,6 @@
         }
       }
     },
-    "The account could not be removed." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法移除此账户。"
-          }
-        }
-      }
-    },
-    "The account could not be saved." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法保存此账户。"
-          }
-        }
-      }
-    },
     "The authorization code was invalid." : {
       "localizations" : {
         "zh-Hans" : {
@@ -3428,16 +3408,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "位于 %@ 的 Hub 已连接。"
-          }
-        }
-      }
-    },
-    "The hub could not be removed." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法移除此 Hub。"
           }
         }
       }

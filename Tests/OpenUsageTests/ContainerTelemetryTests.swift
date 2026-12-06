@@ -7,8 +7,8 @@ final class ContainerTelemetryTests: XCTestCase {
     func testDailyTelemetryCountsDirectAndMirroredAccountsByProvider() throws {
         let defaults = isolatedDefaults()
         let (accounts, hub) = try makeHubStore(defaults: defaults)
-        accounts.add(kind: .claude, label: "Home", credential: .apiKey("key-home"))
-        accounts.add(kind: .claude, label: "Work", credential: .apiKey("key-work"))
+        try accounts.add(kind: .claude, label: "Home", credential: .apiKey("key-home"))
+        try accounts.add(kind: .claude, label: "Work", credential: .apiKey("key-work"))
         try accounts.mirror([HubFixtures.login("a", "claude"), HubFixtures.login("b", "codex")], from: hub.id)
         let sink = RecordingTelemetrySink()
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, telemetry: sink)

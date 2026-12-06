@@ -52,9 +52,9 @@ final class DemoSession {
     private func shuffle(seed: Int, now: Date) {
         self.seed = seed
         random = DemoRandom(seed: seed)
-        for account in accounts.accounts { accounts.remove(account.id) }
+        for account in accounts.accounts { try? accounts.remove(account.id) }
         for entry in DemoFactory.accounts(using: &random) {
-            accounts.add(kind: entry.kind, label: entry.label, organization: entry.organization, credential: .apiKey("sample"))
+            _ = try? accounts.add(kind: entry.kind, label: entry.label, organization: entry.organization, credential: .apiKey("sample"))
         }
         snapshots = DemoFactory.snapshots(for: accounts.accounts, now: now, using: &random)
     }

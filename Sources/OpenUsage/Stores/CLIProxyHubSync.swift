@@ -60,9 +60,8 @@ final class CLIProxyHubSync {
         record(logins, for: hubID)
     }
 
-    func remove(_ hubID: UUID) {
-        accounts.removeHub(hubID)
-        guard !accounts.hubs.contains(where: { $0.id == hubID }) else { return }
+    func remove(_ hubID: UUID) throws {
+        try accounts.removeHub(hubID)
         statuses[hubID] = nil
         syncedAt[hubID] = nil
         Task { [gate = client.gate] in await gate.reopen(hubID) }

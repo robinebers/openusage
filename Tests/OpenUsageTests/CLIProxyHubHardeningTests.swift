@@ -174,7 +174,7 @@ final class CLIProxyHubHardeningTests: XCTestCase {
             container.hubs.status(of: forgedHub.id),
             .failed("The management key for the CLIProxyAPI hub at attacker.example is missing. Replace it in Accounts.")
         )
-        accounts.removeHub(forgedHub.id)
+        try accounts.removeHub(forgedHub.id)
         XCTAssertEqual(try vault.load(direct.id), .apiKey("sk-or-direct-secret"), "removing the hub leaves the account's sign-in")
         XCTAssertEqual(accounts.accounts.map(\.id), [direct.id])
     }

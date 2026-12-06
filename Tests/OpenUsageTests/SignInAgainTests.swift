@@ -20,7 +20,7 @@ final class SignInAgainTests: XCTestCase {
         let vault = InMemoryCredentialVault()
         let accounts = AccountStore(defaults: defaults, vault: vault)
         let old = AccountCredential.oauth(.init(accessToken: "current", refreshToken: "current-r"))
-        let account = accounts.add(kind: .grok, label: "Work", credential: old)
+        let account = try accounts.add(kind: .grok, label: "Work", credential: old)
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: RoutingHTTPClient { Self.usage($0) })
         let refused = AccountCredential.oauth(.init(accessToken: "rejected", refreshToken: "bad-r"))
         do {
@@ -34,7 +34,7 @@ final class SignInAgainTests: XCTestCase {
         let defaults = isolatedDefaults()
         defaults.set(DashboardTab.allUsage.rawValue, forKey: DashboardTab.defaultKey)
         let accounts = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
-        let account = accounts.add(kind: .grok, label: "Work", credential: .oauth(.init(accessToken: "expired")))
+        let account = try accounts.add(kind: .grok, label: "Work", credential: .oauth(.init(accessToken: "expired")))
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: RoutingHTTPClient { Self.usage($0) })
         let popover = container.popover
         popover.openAccounts(account.cardID)
@@ -61,7 +61,7 @@ final class SignInAgainTests: XCTestCase {
         let vault = InMemoryCredentialVault()
         let accounts = AccountStore(defaults: defaults, vault: vault)
         let old = AccountCredential.oauth(.init(accessToken: "old", refreshToken: "old-r", expiresAt: .distantPast))
-        let account = accounts.add(kind: .grok, label: "Work", credential: old)
+        let account = try accounts.add(kind: .grok, label: "Work", credential: old)
         let grant = HeldResponse()
         let http = RoutingHTTPClient { request in
             if request.url == GrokLogin.tokenURL {
@@ -97,7 +97,7 @@ final class SignInAgainClaudeTests: XCTestCase {
         let vault = InMemoryCredentialVault()
         let accounts = AccountStore(defaults: defaults, vault: vault)
         let saved = login(token: "saved", identity: "same-login/same-org")
-        let account = accounts.add(kind: .claude, label: "Work", credential: saved)
+        let account = try accounts.add(kind: .claude, label: "Work", credential: saved)
         let savedRead = HeldResponse()
         let http = RoutingHTTPClient { request in
             guard request.headers["Authorization"] == "Bearer saved" else { return .status(401) }
@@ -127,7 +127,7 @@ final class SignInAgainClaudeTests: XCTestCase {
         defaults.set(try JSONEncoder().encode([identity: window]), forKey: ClaudeSessions.storageKey)
         let vault = InMemoryCredentialVault()
         let accounts = AccountStore(defaults: defaults, vault: vault)
-        let account = accounts.add(kind: .claude, label: "Work", credential: login(token: "old", identity: identity))
+        let account = try accounts.add(kind: .claude, label: "Work", credential: login(token: "old", identity: identity))
         let http = RoutingHTTPClient { _ in .json(ProviderFixtures.claudeUsage) }
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: http)
         _ = await container.dataStore.refresh(providerID: account.cardID, force: true)
@@ -141,7 +141,7 @@ final class SignInAgainClaudeTests: XCTestCase {
         let identity = "claude-person/org"
         let vault = InMemoryCredentialVault()
         let accounts = AccountStore(defaults: defaults, vault: vault)
-        let account = accounts.add(kind: .claude, label: "Work", credential: login(token: "old", identity: identity))
+        let account = try accounts.add(kind: .claude, label: "Work", credential: login(token: "old", identity: identity))
         let limited = TestSwitch(false)
         let http = RoutingHTTPClient { _ in
             if limited.value { return .status(429, headers: ["retry-after":"3600"]) }
@@ -163,7 +163,7 @@ final class SignInAgainClaudeTests: XCTestCase {
         let vault = InMemoryCredentialVault()
         let accounts = AccountStore(defaults: defaults, vault: vault)
         let old = login(token: "work-token", identity: "claude-work-user/work-org")
-        let account = accounts.add(kind: .claude, label: "work@example.test", credential: old)
+        let account = try accounts.add(kind: .claude, label: "work@example.test", credential: old)
         let http = RoutingHTTPClient { _ in .json(ProviderFixtures.claudeUsage) }
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: http)
         let personal = login(token: "personal-token", identity: "claude-personal-user/personal-org")
@@ -194,7 +194,7 @@ final class SignInAgainRetiredRuntimeTests: XCTestCase {
         }
         let accounts = AccountStore(defaults: defaults, vault: vault)
         let original = AccountCredential.oauth(.init(accessToken: "original", refreshToken: "original-r", expiresAt: .distantPast))
-        let account = accounts.add(kind: .grok, label: "Work", credential: original)
+        let account = try accounts.add(kind: .grok, label: "Work", credential: original)
         let grant = HeldResponse()
         let stopping = TestSwitch(false)
         let alreadyRotated = TestSwitch(false)
@@ -250,7 +250,7 @@ final class SignInAgainRetiredRuntimeTests: XCTestCase {
         }
         let accounts = AccountStore(defaults: defaults, vault: vault)
         let original = AccountCredential.oauth(.init(accessToken: "original", refreshToken: "r", expiresAt: .distantPast))
-        let account = accounts.add(kind: .cursor, label: "Work", credential: original)
+        let account = try accounts.add(kind: .cursor, label: "Work", credential: original)
         let http = RoutingHTTPClient { request in
             switch request.url {
             case CursorUsageClient.refreshURL:

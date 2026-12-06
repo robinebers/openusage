@@ -132,14 +132,14 @@ final class DevelopmentDemoTests: XCTestCase {
         XCTAssertEqual(container.layout.provider(id: saved.cardID)?.accountName, "Sample Rename")
         XCTAssertEqual(shown(in: container).first { $0.name == "Sample Rename" }?.rows, before.rows)
 
-        container.accounts.remove(saved.id)
+        try container.accounts.remove(saved.id)
         XCTAssertNil(container.layout.provider(id: saved.cardID))
         XCTAssertNil(store.snapshots[saved.cardID])
     }
 
     func testAnAccountAddedInTheDemoGetsASampleReading() async throws {
         let container = await makeContainer(seed: 13)
-        let added = container.accounts.add(kind: .openrouter, label: "Added Later", credential: .apiKey("sample"))
+        let added = try container.accounts.add(kind: .openrouter, label: "Added Later", credential: .apiKey("sample"))
 
         let outcome = await container.dataStore.refresh(providerID: added.cardID, force: true)
 

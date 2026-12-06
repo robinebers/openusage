@@ -187,7 +187,7 @@ final class AntigravityCLITests: XCTestCase {
         let saved = UUID()
         try cli.create(profile: saved)
         try cli.markPending(saved)
-        store.add(kind: .antigravity, label: "Saved", credential: .antigravity(.init(id: saved, email: nil)))
+        try store.add(kind: .antigravity, label: "Saved", credential: .antigravity(.init(id: saved, email: nil)))
         let unrelated = UUID()
         let fm = FileManager.default
         try fm.createDirectory(at: cli.root.appending(path: unrelated.uuidString), withIntermediateDirectories: false)

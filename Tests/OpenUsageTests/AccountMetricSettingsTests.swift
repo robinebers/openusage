@@ -28,7 +28,7 @@ final class AccountMetricSettingsTests: QuietWindowTestCase {
 
     func testTheAccountPageSwitchHidesItsMetric() async throws {
         let container = makeContainer()
-        let id = container.accounts.add(kind: .claude, label: "Work", credential: .apiKey("key")).cardID
+        let id = try container.accounts.add(kind: .claude, label: "Work", credential: .apiKey("key")).cardID
         try await waitUntil { container.layout.provider(id: id) != nil }
         let metrics = container.layout.orderedSupportedMetrics(for: id).map(\.id)
 

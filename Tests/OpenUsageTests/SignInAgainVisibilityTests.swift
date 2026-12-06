@@ -72,7 +72,7 @@ final class SignInAgainVisibilityTests: QuietWindowTestCase {
     ) async throws -> Page {
         let defaults = isolatedDefaults()
         let store = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
-        let id = store.add(kind: kind, label: "Personal", credential: credential).cardID
+        let id = try store.add(kind: kind, label: "Personal", credential: credential).cardID
         let http = RoutingHTTPClient(handler: handler)
         let container = AppContainer.forTesting(accounts: store, defaults: defaults, http: http)
         try await waitUntil { container.layout.provider(id: id) != nil }

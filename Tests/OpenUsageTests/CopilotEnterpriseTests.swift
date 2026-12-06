@@ -153,7 +153,7 @@ final class CopilotEnterpriseTests: XCTestCase {
     func testTheSameEnterpriseUserIsNotAddedTwice() async throws {
         let store = makeAccountStore()
         let http = Self.gitHub(usage: .json(Self.usage))
-        store.add(kind: .copilot, label: "robin", domain: "octocorp.ghe.com", credential: .oauth(OAuthTokens(
+        try store.add(kind: .copilot, label: "robin", domain: "octocorp.ghe.com", credential: .oauth(OAuthTokens(
             accessToken: "old", extras: [OAuthTokens.identityKey: "github:octocorp.ghe.com:42"]
         )))
 
@@ -170,7 +170,7 @@ final class CopilotEnterpriseTests: XCTestCase {
 
     func testSigningInAgainReusesTheSavedDomainAndSkipsTheDomainStep() async throws {
         let store = makeAccountStore()
-        let account = store.add(kind: .copilot, label: "robin", domain: "octocorp.ghe.com", credential: .oauth(OAuthTokens(accessToken: "old")))
+        let account = try store.add(kind: .copilot, label: "robin", domain: "octocorp.ghe.com", credential: .oauth(OAuthTokens(accessToken: "old")))
         var domains: [GitHubDomain] = []
         let flow = AddAccountFlow(
             store: store,
