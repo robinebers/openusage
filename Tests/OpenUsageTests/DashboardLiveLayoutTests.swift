@@ -122,7 +122,7 @@ final class DashboardLiveLayoutTests: QuietWindowTestCase {
         }
 
         click(button, window, host)
-        try await waitUntil { container.popover.shareNotice.value }
+        try await waitUntil { container.popover.shareNotice.id != nil }
         let data = try XCTUnwrap(pasteboard.data(forType: .png))
         let image = try XCTUnwrap(NSBitmapImageRep(data: data))
         XCTAssertGreaterThan(image.pixelsWide, 0)

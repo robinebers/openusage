@@ -1,10 +1,11 @@
+import Foundation
 import Observation
 
 @MainActor
 @Observable
 final class TransientNotice {
-    private(set) var value = false
-    private(set) var trigger = 0
+    /// Set while it shows, and new with every `present()`, so a repeat shows as a new confirmation.
+    private(set) var id: UUID?
 
     private let timeout: Duration
     @ObservationIgnored private var clearTask: Task<Void, Never>?
@@ -14,19 +15,18 @@ final class TransientNotice {
     }
 
     func present() {
-        value = true
-        trigger += 1
+        id = UUID()
         clearTask?.cancel()
         let timeout = self.timeout
         clearTask = Task { [weak self] in
             try? await Task.sleep(for: timeout)
             guard let self, !Task.isCancelled else { return }
-            value = false
+            id = nil
         }
     }
 
     func clear() {
-        value = false
+        id = nil
         clearTask?.cancel()
         clearTask = nil
     }
