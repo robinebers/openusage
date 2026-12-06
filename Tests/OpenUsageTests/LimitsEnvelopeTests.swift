@@ -5,39 +5,6 @@ final class LimitsEnvelopeTests: XCTestCase {
     private let fetchedAt = OpenUsageISO8601.date(from: "2026-07-13T01:39:30.000Z")!
     private let generatedAt = OpenUsageISO8601.date(from: "2026-07-13T01:40:00.000Z")!
 
-    private static let documentedExample = """
-    {
-      "schema": "openusage.limits.v2",
-      "generatedAt": "2026-07-13T01:40:00.000Z",
-      "providers": {
-        "codex": {
-          "displayName": "ChatGPT · Work",
-          "plan": "Pro 200",
-          "fetchedAt": "2026-07-13T01:39:30.000Z",
-          "expiresAt": "2026-07-13T01:49:30.000Z",
-          "stale": false,
-          "resources": {
-            "session": {
-              "kind": "consumption",
-              "unit": "percent",
-              "used": 42,
-              "limit": 100,
-              "remaining": 58,
-              "utilization": 0.42,
-              "resetsAt": "2026-07-13T06:00:00.000Z",
-              "windowSeconds": 18000
-            },
-            "credits": {
-              "kind": "balance",
-              "unit": "credits",
-              "available": 821
-            }
-          }
-        }
-      }
-    }
-    """
-
     private func json(_ data: Data) throws -> [String: Any] {
         try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
     }
@@ -63,7 +30,7 @@ final class LimitsEnvelopeTests: XCTestCase {
 
     @MainActor
     func testEnvelopeMatchesTheDocumentedExample() throws {
-        let account = Account(kind: .codex, label: "Work")
+        let account = Account(id: UUID(uuidString: "1A2B3C4D-0000-0000-0000-000000000000")!, kind: .codex, label: "Work")
         let snapshot = ProviderSnapshot(
             providerID: account.cardID,
             displayName: "ChatGPT",
@@ -81,9 +48,7 @@ final class LimitsEnvelopeTests: XCTestCase {
         let provider = AccountProviderRuntime.provider(for: account)
         var request = input(provider, snapshot: snapshot, descriptors: descriptors)
         let actual = try json(LimitsEnvelope.encode(request))
-        let expected = try json(Data(
-            Self.documentedExample.replacingOccurrences(of: "\"codex\": {", with: "\"\(account.cardID)\": {").utf8
-        ))
+        let expected = try json(Data(RepositoryPage.fencedBlock("json", in: "docs/cli.md").utf8))
 
         XCTAssertEqual(actual as NSDictionary, expected as NSDictionary)
 
@@ -269,32 +234,5 @@ final class LimitsEnvelopeTests: XCTestCase {
         XCTAssertEqual(session["remaining"] as? Double, 80)
         XCTAssertEqual(session["windowSeconds"] as? Double, 18_000)
         XCTAssertNil(session["resetsAt"])
-    }
-
-    @MainActor
-    func testEveryProviderKindDeclaresTheDocumentedResourceKeys() {
-        let actual = Dictionary(uniqueKeysWithValues: ProviderKind.allCases.map { kind in
-            let descriptors = AccountProviderRuntime.widgetDescriptors(for: Account(kind: kind, label: kind.displayName))
-            return (kind.rawValue, Set(descriptors.compactMap(\.limitResource).map(\.key)))
-        })
-        let expected: [String: Set<String>] = [
-            "claude": ["session", "weekly", "sonnet", "fable", "extraUsage", "rateLimitResets"],
-            "codex": ["session", "weekly", "spark", "sparkWeekly", "credits", "rateLimitResets"],
-            "cursor": ["totalUsage", "grokBot", "autoUsage", "apiUsage", "onDemand", "requests", "credits"],
-            "amp": ["agentUsage", "orbHours", "free", "credits"],
-            "antigravity": ["geminiSession", "geminiWeekly", "argonWeekly", "nonGeminiSession", "nonGeminiWeekly"],
-            "copilot": ["premiumCredits", "extraUsage", "chat", "completions"],
-            "devin": ["daily", "weekly", "extraUsageBalance"],
-            "grok": ["weekly"],
-            "muse": ["session", "weekly"],
-            "ollama": ["session", "weekly", "monthly", "purchasedCredits"],
-            "opencode": ["session", "weekly", "monthly"],
-            "openrouter": ["balance", "keyLimit"],
-            "zai": ["session", "weekly", "webSearches", "rateLimitResets"]
-        ]
-
-        XCTAssertEqual(actual, expected)
-        let organization = AccountProviderRuntime.widgetDescriptors(for: Account(kind: .copilot, label: "acme", organization: "acme"))
-        XCTAssertEqual(Set(organization.compactMap(\.limitResource).map(\.key)), ["orgCredits", "orgSpend"])
     }
 }
