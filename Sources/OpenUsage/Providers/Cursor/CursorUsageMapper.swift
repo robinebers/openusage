@@ -262,11 +262,15 @@ enum CursorUsageMapper {
         else { return }
         let limitCents = ProviderParse.number(monthly["limitCents"])
         guard limitCents != 0 else { return }
+        let usedCents = max(0, ProviderParse.number(monthly["usedCents"]) ?? 0)
+        guard let limitCents, limitCents > 0 else {
+            lines.append(dollarsLine("On-demand", cents: usedCents))
+            return
+        }
         let resetsAt = ProviderParse.date(monthly["resetsAt"])
         let month = CursorBillingCycle(start: ProviderParse.date(monthly["periodStart"]), end: resetsAt)
             ?? CursorBillingCycle(resetsAt: resetsAt, periodMs: MetricPeriod.monthMs)
-        let usedCents = max(0, ProviderParse.number(monthly["usedCents"]) ?? 0)
-        lines.append(month.onDemandLine(spentCents: usedCents, limitCents: limitCents ?? 0) ?? dollarsLine("On-demand", cents: 0))
+        lines.append(month.dollars("On-demand", usedCents: usedCents, limitCents: limitCents))
     }
 
     private static func billingCycle(from usage: [String: Any]) -> CursorBillingCycle {
