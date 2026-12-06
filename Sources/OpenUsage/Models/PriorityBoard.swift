@@ -107,7 +107,6 @@ struct PinnedMetric: Identifiable {
     var item: PriorityItem?
 
     var id: String { line.id }
-    var data: WidgetData { line.data }
 }
 
 /// The limits that need the user, most urgent first, for the menu bar and the Priority tab.
