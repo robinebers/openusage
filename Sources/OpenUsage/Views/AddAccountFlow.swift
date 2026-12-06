@@ -212,6 +212,7 @@ final class AddAccountFlow {
                     prompt: { prompt in await self.show(prompt) },
                     pastedCode: input
                 )
+                defer { store.discardUnusedProfile(result.credential) }
                 guard !Task.isCancelled else { return }
                 if let accountSignedInAgain {
                     try await replaceCredential(result.credential, accountSignedInAgain.cardID)

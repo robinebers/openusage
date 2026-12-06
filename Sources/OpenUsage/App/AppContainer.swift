@@ -119,9 +119,8 @@ final class AppContainer {
     func replaceCredential(_ credential: AccountCredential, for providerID: String) async throws {
         guard let runtime = providers.first(where: { $0.provider.id == providerID }) as? AccountProviderRuntime else { return }
         let account = runtime.account
-        if case .oauth = credential, let signedIn = credential.identity,
-           let saved = try? accounts.credential(for: account.id), case .oauth = saved,
-           let savedIdentity = saved.identity, savedIdentity != signedIn {
+        if let signedIn = credential.signInIdentity,
+           let savedIdentity = try? accounts.credential(for: account.id)?.signInIdentity, savedIdentity != signedIn {
             throw ProviderError.unavailable("That's a different account. Sign in to this one, or use Add New Account.")
         }
         try accounts.checkForDuplicate(credential, kind: account.kind, organization: account.organization, excluding: account.id)
@@ -129,6 +128,7 @@ final class AppContainer {
         // can't be reused, and a refused token can't fall back on the stored one.
         let provisional = ProvisionalCredentialVault(credential)
         let replacement = AccountProviderRuntime(account: account, vault: provisional, http: runtime.http, claudeSessions: claudeSessions)
+        replacement.antigravityUsage = runtime.antigravityUsage
         replacement.isCheckingNewSignIn = true
         let snapshot: ProviderSnapshot
         do {

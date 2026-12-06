@@ -19,12 +19,12 @@ final class CLIProxyHubTests: XCTestCase {
     ]}
     """#
 
-    func testEveryHubProviderWithARuntimeIsMirroredAndCursorAndAntigravityAreNot() throws {
+    func testAntigravityAndCursorNeedDirectSignIn() throws {
         let providers = ["antigravity", "devin", "xai", "cursor", "gemini"]
         let body = #"{"files":["# + providers.map { #"{"id":"\#($0)","auth_index":"\#($0)-index","provider":"\#($0)","account_type":"oauth"}"# }
             .joined(separator: ",") + "]}"
         let logins = try HubLogin.listing(from: Data(body.utf8))
-        XCTAssertEqual(logins.map(\.kind), [nil, .devin, .grok, nil, nil], "Antigravity is no longer supported; Cursor's hub login holds an API key, not a session")
+        XCTAssertEqual(logins.map(\.kind), [nil, .devin, .grok, nil, nil], "Antigravity requires a private CLI profile and Cursor requires a session")
     }
 
     func testAnAPIKeyEntryOrAnUncallableEntryIsNotMirrored() throws {
