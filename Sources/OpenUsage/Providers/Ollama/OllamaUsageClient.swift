@@ -9,26 +9,19 @@ struct OllamaUsageClient: Sendable {
     var http: any HTTPClient
 
     func fetchBalance(apiKey: String) async throws -> HTTPResponse {
-        try await send(method: "GET", path: Self.balancePath, apiKey: apiKey)
+        try await http.get(Self.url(Self.balancePath), bearer: apiKey, headers: Self.accept)
     }
 
     /// `range` is 7d or 30d: whole UTC days back from today, plus today so far.
     func fetchUsage(apiKey: String, range: String) async throws -> HTTPResponse {
-        try await send(method: "GET", path: Self.usagePath + "?range=\(range)&group_by=model", apiKey: apiKey)
+        try await http.get(Self.url(Self.usagePath + "?range=\(range)&group_by=model"), bearer: apiKey, headers: Self.accept)
     }
 
     func fetchAccount(apiKey: String) async throws -> HTTPResponse {
-        try await send(method: "POST", path: Self.accountPath, apiKey: apiKey)
+        try await http.post(Self.url(Self.accountPath), bearer: apiKey, headers: Self.accept)
     }
 
-    private func send(method: String, path: String, apiKey: String) async throws -> HTTPResponse {
-        try await http.send(HTTPRequest(
-            method: method,
-            url: URL(string: Self.host + path)!,
-            headers: [
-                "Authorization": "Bearer \(apiKey)",
-                "Accept": "application/json"
-            ]
-        ))
-    }
+    private static let accept = ["Accept": "application/json"]
+
+    private static func url(_ path: String) -> URL { URL(string: host + path)! }
 }

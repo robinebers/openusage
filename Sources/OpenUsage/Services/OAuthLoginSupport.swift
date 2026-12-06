@@ -109,9 +109,8 @@ extension AsyncStream<String> {
     func firstPasted() async throws -> String {
         var iterator = makeAsyncIterator()
         guard let value = await iterator.next() else { throw LoginError.cancelled }
-        let trimmed = value.trimmed
-        guard !trimmed.isEmpty else { throw LoginError.invalidCode }
-        return trimmed
+        guard let pasted = value.trimmed.nilIfEmpty else { throw LoginError.invalidCode }
+        return pasted
     }
 }
 
