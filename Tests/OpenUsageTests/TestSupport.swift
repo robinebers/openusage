@@ -270,9 +270,8 @@ extension QuietWindowTestCase {
     /// height bridge on `MenuBarPopover`, cleared when the test ends, and then calls `open()`.
     func hostPopover(accounts labels: [String]) async throws -> HostedPopover {
         let defaults = isolatedDefaults()
-        let store = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
-        let container = AppContainer.forTesting(accounts: store, defaults: defaults)
-        let ids = labels.map { store.add(kind: .claude, label: $0, credential: .apiKey("key")).cardID }
+        let container = makeContainer(defaults: defaults)
+        let ids = labels.map { container.accounts.add(kind: .claude, label: $0, credential: .apiKey("key")).cardID }
         for _ in 0..<400 where container.layout.displayGroups.count < ids.count { try await Task.sleep(for: .milliseconds(5)) }
         XCTAssertEqual(container.layout.displayGroups.count, ids.count, "the accounts never reached the dashboard")
         for id in ids {
@@ -299,7 +298,7 @@ extension QuietWindowTestCase {
             MenuBarPopover.clampHeight = nil
         }
         QuietTestProcess.show(panel, in: self)
-        return HostedPopover(panel: panel, host: hosting, popover: container.popover, defaults: defaults, dataStore: container.dataStore, accounts: store)
+        return HostedPopover(panel: panel, host: hosting, popover: container.popover, defaults: defaults, dataStore: container.dataStore, accounts: container.accounts)
     }
 }
 
@@ -327,6 +326,20 @@ extension XCTestCase {
         defaults.removePersistentDomain(forName: suite)
         addTeardownBlock { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite) }
         return defaults
+    }
+
+    /// An account store on its own defaults suite, with in-memory vaults.
+    @MainActor
+    func makeAccountStore(vault: any CredentialVault = InMemoryCredentialVault()) -> AccountStore {
+        AccountStore(defaults: isolatedDefaults(), vault: vault, hubKeys: InMemoryHubKeyVault())
+    }
+
+    /// An app container over an empty account store, both on one defaults suite.
+    @MainActor
+    func makeContainer(defaults: UserDefaults? = nil) -> AppContainer {
+        let defaults = defaults ?? isolatedDefaults()
+        let accounts = AccountStore(defaults: defaults, vault: InMemoryCredentialVault(), hubKeys: InMemoryHubKeyVault())
+        return .forTesting(accounts: accounts, defaults: defaults)
     }
 }
 

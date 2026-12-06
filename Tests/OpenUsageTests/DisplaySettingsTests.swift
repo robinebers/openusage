@@ -157,7 +157,7 @@ final class DisplaySettingsTests: QuietWindowTestCase {
         _ tab: SettingsTab, defaults: UserDefaults? = nil, notifications: AppNotifications = .shared
     ) -> (AppContainer, NSWindow, NSView) {
         let defaults = defaults ?? isolatedDefaults()
-        let container = AppContainer.forTesting(accounts: AccountStore(defaults: defaults, vault: InMemoryCredentialVault()), defaults: defaults)
+        let container = makeContainer(defaults: defaults)
         container.popover.screen = .settings
         container.popover.settingsTab = tab
         let settings = SettingsScreen(notifications: notifications)

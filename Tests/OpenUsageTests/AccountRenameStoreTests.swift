@@ -105,8 +105,7 @@ final class AccountRenameStoreTests: XCTestCase {
     }
 
     private func makeStores() -> (AccountStore, AccountRenameStore) {
-        let defaults = isolatedDefaults()
-        let accounts = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
+        let accounts = makeAccountStore()
         return (accounts, AccountRenameStore(accounts: accounts))
     }
 }

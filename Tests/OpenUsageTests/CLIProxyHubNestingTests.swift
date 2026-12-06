@@ -25,7 +25,7 @@ final class CLIProxyHubNestingTests: QuietWindowTestCase {
     }
 
     func testTwoHubsConnectSyncAndRemoveIndependently() async throws {
-        let store = AccountStore(defaults: isolatedDefaults(), vault: InMemoryCredentialVault(), hubKeys: InMemoryHubKeyVault())
+        let store = makeAccountStore()
         let http = hubs(["mac-mini.local": listing("mini", ["claude", "codex", "cursor"]), "hub.example.com": listing("office", ["claude", "devin"])])
         let sync = CLIProxyHubSync(accounts: store, client: CLIProxyHubClient(http: http, gate: CLIProxyHubGate()))
 

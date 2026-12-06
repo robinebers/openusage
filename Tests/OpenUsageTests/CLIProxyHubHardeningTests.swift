@@ -38,7 +38,7 @@ final class CLIProxyHubHardeningTests: XCTestCase {
 
     func testTheKeyGoesOverHttpOnlyWhenTypedAndOnlyToThisMacOrTheLocalNetwork() async throws {
         let http = RoutingHTTPClient { _ in .json(#"{"files":[]}"#) }
-        let store = AccountStore(defaults: isolatedDefaults(), vault: InMemoryCredentialVault(), hubKeys: InMemoryHubKeyVault())
+        let store = makeAccountStore()
         let sync = CLIProxyHubSync(accounts: store, client: CLIProxyHubClient(http: http, gate: gate))
 
         do {
@@ -82,7 +82,7 @@ final class CLIProxyHubHardeningTests: XCTestCase {
             let status = request.url.host() == "10.0.0.9" ? 400 : 200
             return .json("CLIProxyAPI Server", status: status)
         }
-        let store = AccountStore(defaults: isolatedDefaults(), vault: InMemoryCredentialVault(), hubKeys: InMemoryHubKeyVault())
+        let store = makeAccountStore()
         let sync = CLIProxyHubSync(accounts: store, client: CLIProxyHubClient(http: http, gate: gate))
 
         for (input, message) in [
@@ -109,7 +109,7 @@ final class CLIProxyHubHardeningTests: XCTestCase {
     }
 
     func testALoginMissingFromAListingIsRemovedAtOnce() throws {
-        let store = AccountStore(defaults: isolatedDefaults(), vault: InMemoryCredentialVault(), hubKeys: InMemoryHubKeyVault())
+        let store = makeAccountStore()
         let hub = CLIProxyHub(url: hubURL)
         try store.addHub(hub, key: "mgmt-key")
         try store.mirror([Self.login("a", "claude"), Self.login("b", "codex")], from: hub.id)
@@ -128,7 +128,7 @@ final class CLIProxyHubHardeningTests: XCTestCase {
     func testAFailedKeychainWriteLeavesTheHubUnreadSoTheNextSyncRetries() async throws {
         let vault = FailingVault()
         vault.saveError.value = CredentialVaultError.missingCredential
-        let store = AccountStore(defaults: isolatedDefaults(), vault: vault, hubKeys: InMemoryHubKeyVault())
+        let store = makeAccountStore(vault: vault)
         let listing = #"{"files":[{"id":"a","auth_index":"index-a","provider":"claude","account_type":"oauth"}]}"#
         let http = RoutingHTTPClient { _ in .json(listing) }
         let sync = CLIProxyHubSync(accounts: store, client: CLIProxyHubClient(http: http, gate: gate))
@@ -149,7 +149,7 @@ final class CLIProxyHubHardeningTests: XCTestCase {
 
     func testAFailedRemovalIsTriedAgainAtTheNextRead() throws {
         let vault = FailingVault()
-        let store = AccountStore(defaults: isolatedDefaults(), vault: vault, hubKeys: InMemoryHubKeyVault())
+        let store = makeAccountStore(vault: vault)
         let hub = CLIProxyHub(url: hubURL)
         try store.addHub(hub, key: "mgmt-key")
         try store.mirror([Self.login("a", "claude")], from: hub.id)

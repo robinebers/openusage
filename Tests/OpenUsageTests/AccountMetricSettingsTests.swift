@@ -27,10 +27,8 @@ final class AccountMetricSettingsTests: QuietWindowTestCase {
     }
 
     func testTheAccountPageSwitchHidesItsMetric() async throws {
-        let defaults = isolatedDefaults()
-        let store = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
-        let container = AppContainer.forTesting(accounts: store, defaults: defaults)
-        let id = store.add(kind: .claude, label: "Work", credential: .apiKey("key")).cardID
+        let container = makeContainer()
+        let id = container.accounts.add(kind: .claude, label: "Work", credential: .apiKey("key")).cardID
         try await waitUntil { container.layout.provider(id: id) != nil }
         let metrics = container.layout.orderedSupportedMetrics(for: id).map(\.id)
 

@@ -38,7 +38,7 @@ final class UpdateControlsTests: QuietWindowTestCase {
     /// Clicks the footer's round Options button and reads the menu AppKit tracks. The click blocks in the
     /// menu's tracking loop, so the menu closes itself on that loop's next pass.
     private func optionsMenuItems(updater: UpdaterController) async throws -> [NSMenuItem] {
-        let container = testContainer()
+        let container = makeContainer()
         let footer = PopoverFooter(screen: .dashboard)
             .frame(width: PanelMetrics.width)
             .openUsageEnvironment(container, updater: updater)
@@ -73,7 +73,7 @@ final class UpdateControlsTests: QuietWindowTestCase {
 
     /// The General tab's switches, in order.
     private func settingsSwitches(updaterActive: Bool) async throws -> [NSControl] {
-        let container = testContainer()
+        let container = makeContainer()
         let updater = UpdaterController()
         updater.isActive = updaterActive
         container.popover.screen = .settings
@@ -94,7 +94,7 @@ final class UpdateControlsTests: QuietWindowTestCase {
     }
 
     private func dashboardHeight(availableUpdate: String?) async throws -> CGFloat {
-        let container = testContainer()
+        let container = makeContainer()
         let updater = UpdaterController()
         updater.availableUpdateVersion = availableUpdate
         let dashboard = DashboardView()
@@ -115,10 +115,5 @@ final class UpdateControlsTests: QuietWindowTestCase {
         try await Task.sleep(for: .milliseconds(200))
         host.layoutSubtreeIfNeeded()
         return scrollViews(in: host).first?.documentView?.frame.height ?? height
-    }
-
-    private func testContainer() -> AppContainer {
-        let defaults = isolatedDefaults()
-        return AppContainer.forTesting(accounts: AccountStore(defaults: defaults, vault: InMemoryCredentialVault()), defaults: defaults)
     }
 }

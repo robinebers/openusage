@@ -58,10 +58,8 @@ final class ResetClaimServiceTests: XCTestCase {
     }
 
     func testContainerServesTheCardsClaimAndForcesItsRefreshPastTheBackoff() async throws {
-        let defaults = isolatedDefaults()
-        let accounts = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
-        let container = AppContainer.forTesting(accounts: accounts, defaults: defaults)
-        let codex = accounts.add(kind: .codex, label: "Work", credential: .apiKey("key"))
+        let container = makeContainer()
+        let codex = container.accounts.add(kind: .codex, label: "Work", credential: .apiKey("key"))
         var backedOff = false
         for _ in 0..<200 where !backedOff {
             backedOff = await container.dataStore.refresh(providerID: codex.cardID) == .backedOff

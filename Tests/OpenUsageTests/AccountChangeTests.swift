@@ -5,9 +5,8 @@ import XCTest
 @MainActor
 final class AccountChangeTests: XCTestCase {
     func testAccountChangesUpdateTheDashboardInPlace() async throws {
-        let defaults = isolatedDefaults()
-        let accounts = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
-        let container = AppContainer.forTesting(accounts: accounts, defaults: defaults)
+        let container = makeContainer()
+        let accounts = container.accounts
         let layout = container.layout
         let dataStore = container.dataStore
         XCTAssertTrue(layout.displayGroups.isEmpty)

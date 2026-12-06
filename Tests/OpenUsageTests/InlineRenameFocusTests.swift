@@ -62,11 +62,10 @@ final class InlineRenameFocusTests: QuietWindowTestCase {
     private func host(accountsTitle: String? = nil) async throws -> Hosted {
         try QuietTestProcess.requireFocus()
         let defaults = isolatedDefaults()
-        let store = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
-        let container = AppContainer.forTesting(accounts: store, defaults: defaults)
+        let container = makeContainer(defaults: defaults)
         var accounts: [String: String] = [:]
         for label in ["Personal", "Work"] {
-            accounts[label] = store.add(kind: .claude, label: label, credential: .apiKey("key")).cardID
+            accounts[label] = container.accounts.add(kind: .claude, label: label, credential: .apiKey("key")).cardID
         }
         for _ in 0..<200 where container.layout.displayGroups.count < accounts.count {
             try await Task.sleep(for: .milliseconds(5))

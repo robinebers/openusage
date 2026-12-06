@@ -329,7 +329,7 @@ final class CLIProxyHubTunnelTests: XCTestCase {
 
     func testConnectingSavesNothingUntilTheHubAcceptsTheKey() async throws {
         let http = Self.hub(key: "right-key") { _, _ in (200, "{}", [:]) }
-        let store = AccountStore(defaults: isolatedDefaults(), vault: InMemoryCredentialVault(), hubKeys: InMemoryHubKeyVault())
+        let store = makeAccountStore()
         let sync = CLIProxyHubSync(accounts: store, client: CLIProxyHubClient(http: http, gate: gate))
 
         do {
@@ -360,7 +360,7 @@ final class CLIProxyHubTunnelTests: XCTestCase {
         http: any HTTPClient, logins: [HubLogin], key: String = "mgmt-key"
     ) throws -> ([AccountProviderRuntime], AccountStore, CLIProxyHub) {
         let vault = InMemoryCredentialVault()
-        let store = AccountStore(defaults: isolatedDefaults(), vault: vault, hubKeys: InMemoryHubKeyVault())
+        let store = makeAccountStore(vault: vault)
         let hub = CLIProxyHub(url: Self.hubURL)
         try store.addHub(hub, key: key)
         try store.mirror(logins, from: hub.id)

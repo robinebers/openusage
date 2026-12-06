@@ -5,7 +5,7 @@ import XCTest
 @MainActor
 final class DuplicateLoginTests: XCTestCase {
     func testSigningInToAnAddedClaudeAccountAgainNamesTheExistingOne() async throws {
-        let store = makeStore()
+        let store = makeAccountStore()
         store.add(kind: .claude, label: "Work", credential: Self.claude(identity: "acct/org"))
 
         let flow = flow(store) { Self.claude(identity: "acct/org") }
@@ -18,7 +18,7 @@ final class DuplicateLoginTests: XCTestCase {
     }
 
     func testAnotherAccountOrOrganizationOfTheSameProviderIsAdded() async throws {
-        let store = makeStore()
+        let store = makeAccountStore()
         store.add(kind: .claude, label: "Work", credential: Self.claude(identity: "acct/org"))
 
         let flow = flow(store) { Self.claude(identity: "acct/other-org") }
@@ -30,7 +30,7 @@ final class DuplicateLoginTests: XCTestCase {
     func testAnUnreadableStoredSignInDoesNotAllowADuplicateAccount() async throws {
         let vault = FailingVault()
         vault.loadError.value = CocoaError(.fileReadNoPermission)
-        let store = AccountStore(defaults: isolatedDefaults(), vault: vault)
+        let store = makeAccountStore(vault: vault)
         store.add(kind: .claude, label: "Work", credential: Self.claude(identity: "acct/org"))
 
         let flow = flow(store) { Self.claude(identity: "acct/org") }
@@ -42,7 +42,7 @@ final class DuplicateLoginTests: XCTestCase {
     }
 
     func testTheSameOrganizationIsNotAddedTwice() async throws {
-        let store = makeStore()
+        let store = makeAccountStore()
         store.add(kind: .copilot, label: "acme", organization: "acme", credential: .apiKey("first"))
 
         let flow = flow(store) { .apiKey("second") }
@@ -62,7 +62,7 @@ final class DuplicateLoginTests: XCTestCase {
         let http = RoutingHTTPClient { _ in
             .json(#"{"accessToken":"\#(token)","refreshToken":"r","authId":"auth0|user_abc"}"#)
         }
-        let store = makeStore()
+        let store = makeAccountStore()
         let first = AddAccountFlow(store: store, openURL: { _ in }) { _, _, _, _ in CursorLogin(http: http) }
         first.choose(.cursor)
         try await waitUntil { first.isFinished }
@@ -77,7 +77,7 @@ final class DuplicateLoginTests: XCTestCase {
     }
 
     func testSigningInToAnAddedDevinAccountAgainNamesTheExistingOne() async throws {
-        let store = makeStore()
+        let store = makeAccountStore()
         let first = try await signInToDevin(store, team: "devin-team$account-1")
         XCTAssertTrue(first.isFinished)
 
@@ -88,7 +88,7 @@ final class DuplicateLoginTests: XCTestCase {
     }
 
     func testTheSameDevinEmailInAnotherOrganizationIsAdded() async throws {
-        let store = makeStore()
+        let store = makeAccountStore()
         _ = try await signInToDevin(store, team: "devin-team$account-1")
 
         let other = try await signInToDevin(store, team: "devin-team$account-2")
@@ -98,7 +98,7 @@ final class DuplicateLoginTests: XCTestCase {
     }
 
     func testTheSameAPIKeyIsNotAddedTwice() async throws {
-        let store = makeStore()
+        let store = makeAccountStore()
         store.add(kind: .openrouter, label: "Personal", credential: .apiKey("sk-or-1"))
 
         let http = RoutingHTTPClient { _ in .json(OpenRouterFixtures.standardKey) }
@@ -112,7 +112,7 @@ final class DuplicateLoginTests: XCTestCase {
     }
 
     func testASignInWithoutAnIdentityIsAlwaysAdded() async throws {
-        let store = makeStore()
+        let store = makeAccountStore()
         store.add(kind: .claude, label: "Old", credential: .oauth(OAuthTokens(accessToken: "a")))
 
         let flow = flow(store) { .oauth(OAuthTokens(accessToken: "b")) }
@@ -143,11 +143,6 @@ final class DuplicateLoginTests: XCTestCase {
         flow.choose(.devin)
         try await waitUntil { flow.isFinished || flow.errorMessage != nil }
         return flow
-    }
-
-    private func makeStore() -> AccountStore {
-        let defaults = isolatedDefaults()
-        return AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
     }
 }
 

@@ -70,7 +70,7 @@ final class CopilotEnterpriseTests: XCTestCase {
     }
 
     func testAnEnterpriseAccountWithoutASeatIsNeverAdded() async throws {
-        let store = AccountStore(defaults: isolatedDefaults(), vault: InMemoryCredentialVault())
+        let store = makeAccountStore()
         let http = Self.gitHub(usage: .json(#"{"message":"Not Found"}"#, status: 404))
         let flow = Self.flow(store) { CopilotLogin(domain: $0, http: http) }
 
@@ -93,7 +93,7 @@ final class CopilotEnterpriseTests: XCTestCase {
     }
 
     func testAnUnreachableDomainSaysSo() async throws {
-        let store = AccountStore(defaults: isolatedDefaults(), vault: InMemoryCredentialVault())
+        let store = makeAccountStore()
         let http = RoutingHTTPClient { _ in throw URLError(.cannotFindHost) }
         let flow = Self.flow(store) { CopilotLogin(domain: $0, http: http) }
 
@@ -109,7 +109,7 @@ final class CopilotEnterpriseTests: XCTestCase {
 
     func testAnInvalidDomainStaysOnTheDomainStep() async throws {
         var logins = 0
-        let flow = Self.flow(AccountStore(defaults: isolatedDefaults(), vault: InMemoryCredentialVault())) { _ in
+        let flow = Self.flow(makeAccountStore()) { _ in
             logins += 1
             return CopilotLogin(http: RoutingHTTPClient { _ in .json("{}", status: 500) })
         }
@@ -130,7 +130,7 @@ final class CopilotEnterpriseTests: XCTestCase {
 
     func testTheDomainIsSavedOnTheAccountAndGitHubComSavesNone() async throws {
         let vault = InMemoryCredentialVault()
-        let store = AccountStore(defaults: isolatedDefaults(), vault: vault)
+        let store = makeAccountStore(vault: vault)
         let http = Self.gitHub(usage: .json(Self.usage))
 
         for typed in ["", "octocorp.ghe.com"] {
@@ -151,7 +151,7 @@ final class CopilotEnterpriseTests: XCTestCase {
     }
 
     func testTheSameEnterpriseUserIsNotAddedTwice() async throws {
-        let store = AccountStore(defaults: isolatedDefaults(), vault: InMemoryCredentialVault())
+        let store = makeAccountStore()
         let http = Self.gitHub(usage: .json(Self.usage))
         store.add(kind: .copilot, label: "robin", domain: "octocorp.ghe.com", credential: .oauth(OAuthTokens(
             accessToken: "old", extras: [OAuthTokens.identityKey: "github:octocorp.ghe.com:42"]
@@ -169,7 +169,7 @@ final class CopilotEnterpriseTests: XCTestCase {
     }
 
     func testSigningInAgainReusesTheSavedDomainAndSkipsTheDomainStep() async throws {
-        let store = AccountStore(defaults: isolatedDefaults(), vault: InMemoryCredentialVault())
+        let store = makeAccountStore()
         let account = store.add(kind: .copilot, label: "robin", domain: "octocorp.ghe.com", credential: .oauth(OAuthTokens(accessToken: "old")))
         var domains: [GitHubDomain] = []
         let flow = AddAccountFlow(

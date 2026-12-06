@@ -232,8 +232,7 @@ final class UnifiedAccountsTests: QuietWindowTestCase {
     }
 
     func testTheBadgeShowsTheSharedPlanOrMultiple() {
-        let defaults = isolatedDefaults()
-        let dataStore = AppContainer.forTesting(accounts: AccountStore(defaults: defaults, vault: InMemoryCredentialVault()), defaults: defaults).dataStore
+        let dataStore = makeContainer().dataStore
         let unified = robins.accounts[0]
         func plans(_ plans: [String?]) -> String? {
             for (index, plan) in plans.enumerated() {

@@ -9,11 +9,7 @@ final class PopoverTopBarTests: QuietWindowTestCase {
     /// that a mouse-up sent after `sendEvent` returns never reaches, so there the test presses it with
     /// `performClick`.
     func testTheAddNewAccountButtonOpensAddAccount() async throws {
-        let defaults = isolatedDefaults()
-        let container = AppContainer.forTesting(
-            accounts: AccountStore(defaults: defaults, vault: InMemoryCredentialVault()),
-            defaults: defaults
-        )
+        let container = makeContainer()
         let popover = container.popover
 
         popover.screen = .accounts
