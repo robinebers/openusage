@@ -167,11 +167,7 @@ final class CodexResetClaimTests: XCTestCase {
 
         let snapshot = try await runtime.refresh().get()
 
-        guard case .values(_, let values, let expiries) = snapshot.line(label: "Rate Limit Resets") else {
-            return XCTFail("expected the Rate Limit Resets row")
-        }
-        XCTAssertEqual(values, [MetricValue(number: 2, kind: .count, label: "available")])
-        XCTAssertEqual(expiries, [Self.expiry, Self.expiry.addingTimeInterval(999_999)])
+        XCTAssertEqual(snapshot.line(label: "Rate Limit Resets"), resetsRow(2, expiring: [Self.expiry, Self.expiry.addingTimeInterval(999_999)]))
         let creditsRequest = try XCTUnwrap(http.requests.first { $0.url == CodexUsageClient.resetCreditsURL })
         XCTAssertEqual(creditsRequest.headers["Authorization"], "Bearer token-123")
         XCTAssertEqual(creditsRequest.headers["ChatGPT-Account-Id"], "acct-456")
@@ -201,11 +197,7 @@ final class CodexResetClaimTests: XCTestCase {
         XCTAssertEqual(outcome, .noCredit)
         XCTAssertFalse(http.requests.contains { $0.url == CodexUsageClient.consumeResetCreditURL }, "no consume POST is ever sent")
         XCTAssertEqual(http.requests.count { $0.url == CodexUsageClient.resetCreditsURL }, 3, "the pass, the claim, and the claim's refresh")
-        guard case .values(_, let values, let expiries) = snapshot.line(label: "Rate Limit Resets") else {
-            return XCTFail("expected the Rate Limit Resets row")
-        }
-        XCTAssertEqual(values, [MetricValue(number: 0, kind: .count, label: "available")])
-        XCTAssertTrue(expiries.isEmpty)
+        XCTAssertEqual(snapshot.line(label: "Rate Limit Resets"), resetsRow(0, expiring: []))
     }
 
     func testRefreshFallsBackToTheUsageCountWhenTheCreditListFails() async throws {
@@ -223,11 +215,81 @@ final class CodexResetClaimTests: XCTestCase {
 
         let snapshot = try await runtime.refresh().get()
 
-        guard case .values(_, let values, let expiries) = snapshot.line(label: "Rate Limit Resets") else {
-            return XCTFail("expected the Rate Limit Resets row")
+        XCTAssertEqual(snapshot.line(label: "Rate Limit Resets"), resetsRow(1, expiring: []))
+    }
+
+    func testCodexClaimRereadsTheUsageAndTheResetCountAtOnce() async throws {
+        let http = Self.oneCreditHTTP()
+        let runtime = try makeRuntime(http: http)
+        let store = WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults())
+        let descriptor = try XCTUnwrap(runtime.widgetDescriptors.first { $0.sample.showsResetExpiries })
+        await store.refreshAll()
+        XCTAssertEqual(store.data(for: descriptor).unboundedDetail, "1 available")
+        XCTAssertEqual(store.data(for: descriptor).expiriesAt, [Self.expiry])
+
+        let refreshed = expectation(description: "the post-claim refresh")
+        let service = try XCTUnwrap(runtime.resetClaimService {
+            defer { refreshed.fulfill() }
+            return await store.refresh(providerID: runtime.provider.id, force: true)
+        })
+        let sentBefore = http.requests.count
+        let outcome = await service.claim(Self.credit, requestID: "redeem-1")
+        await fulfillment(of: [refreshed], timeout: 1)
+
+        XCTAssertEqual(outcome, .success)
+        XCTAssertEqual(
+            http.requests.dropFirst(sentBefore).map(\.url),
+            [CodexUsageClient.resetCreditsURL, CodexUsageClient.consumeResetCreditURL, CodexUsageClient.usageURL, CodexUsageClient.resetCreditsURL]
+        )
+        XCTAssertEqual(store.data(for: descriptor).unboundedDetail, "0 available")
+        XCTAssertEqual(store.data(for: descriptor).expiriesAt, [])
+    }
+
+    func testACodexClaimReturnsBeforeItsRefreshRuns() async throws {
+        let runtime = try makeRuntime(http: Self.oneCreditHTTP())
+        let refreshes = TestSwitch(0)
+        let gate = HeldResponse()
+        let refreshed = expectation(description: "the post-claim refresh")
+        let service = try XCTUnwrap(runtime.resetClaimService {
+            await gate.hold()
+            refreshes.value += 1
+            refreshed.fulfill()
+            return .refreshed
+        })
+
+        let outcome = await service.claim(Self.credit, requestID: "redeem-1")
+
+        XCTAssertEqual(outcome, .success)
+        XCTAssertEqual(refreshes.value, 0, "the claim's result shows before the refresh drops the spent row")
+        await gate.release()
+        await fulfillment(of: [refreshed], timeout: 5)
+        XCTAssertEqual(refreshes.value, 1)
+    }
+
+    private nonisolated static let credit = ResetItem(kind: .full, expiresAt: expiry, claim: .codexCredit(expiry))
+
+    /// An account holding one credit, which a claim spends.
+    private nonisolated static func oneCreditHTTP() -> RoutingHTTPClient {
+        let claimed = TestSwitch(false)
+        return RoutingHTTPClient { request in
+            let available = claimed.value ? 0 : 1
+            switch request.url {
+            case CodexUsageClient.usageURL:
+                return .json(#"{"rate_limit_reset_credits":{"available_count":\#(available)}}"#)
+            case CodexUsageClient.resetCreditsURL:
+                let credit = #"{"id":"RateLimitResetCredit_1","status":"available","expires_at":"\#(OpenUsageISO8601.string(from: expiry))"}"#
+                return .json(#"{"available_count":\#(available),"credits":[\#(available == 1 ? credit : "")]}"#)
+            case CodexUsageClient.consumeResetCreditURL:
+                claimed.value = true
+                return .json(#"{"code":"reset"}"#)
+            default:
+                return .status(404)
+            }
         }
-        XCTAssertEqual(values, [MetricValue(number: 1, kind: .count, label: "available")])
-        XCTAssertTrue(expiries.isEmpty)
+    }
+
+    private func resetsRow(_ count: Double, expiring expiries: [Date]) -> MetricLine {
+        .values(label: "Rate Limit Resets", values: [MetricValue(number: count, kind: .count, label: "available")], expiriesAt: expiries)
     }
 
     private func makeHTTP(
