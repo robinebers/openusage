@@ -4,11 +4,7 @@ How each provider signs in and what its card shows.
 
 - Every value comes from the provider. The one estimate is ChatGPT's credits, at 4¢ each.
 - OpenUsage computes no spend from logs and applies no model pricing. A metric the provider does not
-  report stays hidden.
-- Time ranges (Today, Yesterday, This Week, and the like) always show, at 0 when the provider
-  reports nothing.
-- Balances show even at `$0 left`.
-- Extra Usage shows while the provider has it on, even at `$0`, and hides while it is off.
+  report stays hidden. [All Usage](dashboard.md#all-usage) lists the ones that show at zero.
 
 | Provider | Sign-in | Card shows |
 |---|---|---|

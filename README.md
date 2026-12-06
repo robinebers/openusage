@@ -70,18 +70,7 @@ files, or logs. See [Accounts](docs/accounts.md). Coming from 0.7.x? See
 
 ## Documentation
 
-How everything works, in [docs/](docs/README.md):
-
-- [Dashboard](docs/dashboard.md)
-- [Accounts](docs/accounts.md) and [CLIProxyAPI hubs](docs/cliproxyapi.md)
-- [Providers](docs/providers.md)
-- [Menu bar](docs/menu-bar.md)
-- [Settings](docs/settings.md)
-- [Refreshing](docs/refreshing.md)
-- [Command line](docs/cli.md)
-- [Updates](docs/updates.md)
-- [Proxy](docs/proxy.md)
-- [Privacy](docs/privacy.md), including optional daily provider account counts
+How everything works is in [docs/](docs/README.md).
 
 ## License
 
@@ -93,16 +82,14 @@ How everything works, in [docs/](docs/README.md):
 <summary><strong>Build from source</strong></summary>
 
 ```sh
-swift build                 # debug build
-script/test_quiet.sh        # run the tests without them taking the keyboard or the screen
 ./script/build_and_run.sh   # build and launch the dev app from dist/
 ```
 
-`script/test_quiet.sh` takes `swift test` arguments such as `--filter`. The dev app has its own
-bundle identifier, so it runs beside an installed OpenUsage. See [debugging](docs/debugging.md).
+The dev app has its own bundle identifier, so it runs beside an installed OpenUsage. See
+[debugging](docs/debugging.md).
 
-To learn the code, read the [architecture overview](docs/architecture.md),
-[adding a provider](docs/adding-a-provider.md), and [AGENTS.md](AGENTS.md).
+[AGENTS.md](AGENTS.md) has the build and test commands and the conventions. To learn the code, read
+the [architecture overview](docs/architecture.md) and [adding a provider](docs/adding-a-provider.md).
 
 </details>
 
