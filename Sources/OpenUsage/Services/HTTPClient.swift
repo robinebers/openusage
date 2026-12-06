@@ -21,7 +21,7 @@ struct HTTPResponse: Sendable {
         header("Date").flatMap { Self.httpDateFormatter.date(from: $0.trimmingCharacters(in: .whitespacesAndNewlines)) }
     }
 
-    func retryAfter(now: Date = Date()) -> TimeInterval? {
+    func retryAfter(now: Date) -> TimeInterval? {
         guard let value = header("Retry-After")?.trimmingCharacters(in: .whitespaces) else { return nil }
         let seconds = TimeInterval(value) ?? Self.httpDateFormatter.date(from: value).map { $0.timeIntervalSince(now) }
         guard let seconds, seconds.isFinite, seconds > 0 else { return nil }

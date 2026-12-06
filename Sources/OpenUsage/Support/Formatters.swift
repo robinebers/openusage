@@ -6,7 +6,7 @@ enum Formatters {
     }
 
     /// The countdown to `date`, or `imminent` within five minutes of it and after it.
-    static func whenLabel(at date: Date, now: Date = Date()) -> String? {
+    static func whenLabel(at date: Date, now: Date) -> String? {
         if date.timeIntervalSince(now) <= 5 * 60 { return imminent }
         return duration(from: now, to: date)
     }
@@ -17,7 +17,7 @@ enum Formatters {
 
     static let imminent = String(localized: "soon")
 
-    static func compactClock(_ date: Date, now: Date = Date()) -> String {
+    static func compactClock(_ date: Date, now: Date) -> String {
         let calendar = Calendar.current
         let days = calendar.dateComponents(
             [.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date)
