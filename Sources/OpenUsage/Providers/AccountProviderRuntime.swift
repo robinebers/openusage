@@ -292,7 +292,7 @@ final class AccountProviderRuntime: ProviderRuntime {
     }
 
     private func refreshGrok(_ credential: AccountCredential) async throws -> ProviderUsage {
-        let client = GrokUsageClient(httpClient: http)
+        let client = GrokUsageClient(http: http)
         let (tokens, usage) = try await authorizedRead(credential, grant: GrokLogin.refresh) { tokens in
             try await client.fetchCreditsConfig(accessToken: tokens.accessToken)
         }
@@ -330,10 +330,10 @@ final class AccountProviderRuntime: ProviderRuntime {
     private func refreshCursor(_ credential: AccountCredential) async throws -> ProviderUsage {
         var tokens = try await cursorTokens(credential)
         let client = CursorUsageClient(http: http)
-        var usageResponse = try await client.fetchUsage(accessToken: tokens.accessToken)
+        var usageResponse = try await client.connectPost(CursorUsageClient.usageURL, accessToken: tokens.accessToken)
         if ProviderError.isAuthFailure(usageResponse) {
             tokens = try await refreshCursorTokens(tokens)
-            usageResponse = try await client.fetchUsage(accessToken: tokens.accessToken)
+            usageResponse = try await client.connectPost(CursorUsageClient.usageURL, accessToken: tokens.accessToken)
         }
         let usage = try ProviderError.requireSuccessJSON(usageResponse, kind: .cursor)
         return try await cursorUsage(usage, client: client, accessToken: tokens.accessToken)

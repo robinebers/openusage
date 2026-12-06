@@ -212,7 +212,7 @@ struct CursorLogin: ProviderLogin {
 
     private func profileName(accessToken: String) async -> String? {
         do {
-            guard let response = try await CursorUsageClient(http: http).fetchProfile(accessToken: accessToken) else {
+            guard let response = try await CursorUsageClient(http: http).sessionGet(CursorUsageClient.profileURL, accessToken: accessToken) else {
                 throw LoginError.invalidResponse
             }
             let profile = try LoginHTTP.decode(CursorProfile.self, from: response)

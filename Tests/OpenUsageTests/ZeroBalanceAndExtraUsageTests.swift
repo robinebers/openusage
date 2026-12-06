@@ -56,7 +56,7 @@ final class ZeroBalanceAndExtraUsageTests: XCTestCase {
 
     func testCopilotExtraUsageHidesWhenNotPermittedAndShowsZeroWhenPermitted() async throws {
         func lines(permitted: Bool) throws -> [MetricLine] {
-            try CopilotUsageMapper.map(body: json(#"""
+            try CopilotUsageMapper.map(.json(#"""
             {"copilot_plan":"individual","quota_reset_date":"2026-12-01","quota_snapshots":{"premium_interactions":
              {"entitlement":300,"remaining":300,"percent_remaining":100,"overage_permitted":\#(permitted),"overage_count":0}}}
             """#)).lines

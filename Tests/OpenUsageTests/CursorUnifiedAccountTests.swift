@@ -5,9 +5,6 @@ import XCTest
 /// from prepaid credits, and keeps those credits in `GetComplatCreditBalance`. Shapes from SCO-181.
 @MainActor
 final class CursorUnifiedAccountTests: XCTestCase {
-    nonisolated private static let accessToken = "e30." + Data(#"{"sub":"auth0|user_fake"}"#.utf8).base64EncodedString()
-        .replacingOccurrences(of: "=", with: "") + ".sig"
-
     nonisolated private static let weeklyUsage = #"""
     {"autoBucketModels":["fake-model"],"billingCycleEnd":"1795333076119","billingCycleStart":"1794728276119",
      "displayMessage":"fake","displayThreshold":200,"enabled":true,
@@ -62,35 +59,18 @@ final class CursorUnifiedAccountTests: XCTestCase {
         usageStatus: String? = uncappedStatus,
         complat: String? = complatBalance
     ) async throws -> (data: [String: WidgetData], paths: [String]) {
-        let account = Account(kind: .cursor, label: "Cursor")
-        let vault = InMemoryCredentialVault()
-        try vault.save(.oauth(OAuthTokens(accessToken: Self.accessToken, refreshToken: "refresh")), for: account.id)
-        let http = RoutingHTTPClient { request in
-            let body: String? = switch request.url.path {
-            case CursorUsageClient.usageURL.path: Self.weeklyUsage
-            case CursorUsageClient.planURL.path: plan
-            case CursorUsageClient.creditsURL.path: "{}"
-            case CursorUsageClient.stripeURL.path: Self.stripe
-            case CursorUsageClient.grokBotUsageURL.path: Self.sand
-            case CursorUsageClient.usageSummaryURL.path: Self.summary
-            case CursorUsageClient.complatCreditBalanceURL.path: complat
-            case CursorUsageClient.usageStatusURL.path: usageStatus
-            case CursorUsageClient.usageEventsURL.path: #"{"totalUsageEventsCount":0}"#
-            default: nil
-            }
-            guard let body else { return HTTPResponse(statusCode: 404, headers: [:], body: Data()) }
-            return HTTPResponse(statusCode: 200, headers: [:], body: Data(body.utf8))
-        }
-        let runtime = AccountProviderRuntime(account: account, vault: vault, http: http)
-        let store = WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults())
-        _ = await store.refresh(providerID: runtime.provider.id, force: true)
-        XCTAssertNil(store.errorMessage(for: runtime.provider.id))
-        var data: [String: WidgetData] = [:]
-        for descriptor in runtime.widgetDescriptors {
-            let widget = store.data(for: descriptor)
-            if widget.hasData { data[widget.title] = widget }
-        }
-        return (data, http.requests.map(\.url.path))
+        let read = try await refreshCursor(routes: [
+            CursorUsageClient.usageURL: Self.weeklyUsage,
+            CursorUsageClient.planURL: plan,
+            CursorUsageClient.creditsURL: "{}",
+            CursorUsageClient.stripeURL: Self.stripe,
+            CursorUsageClient.grokBotUsageURL: Self.sand,
+            CursorUsageClient.usageSummaryURL: Self.summary,
+            CursorUsageClient.complatCreditBalanceURL: complat,
+            CursorUsageClient.usageStatusURL: usageStatus,
+            CursorUsageClient.usageEventsURL: #"{"totalUsageEventsCount":0}"#
+        ])
+        return (read.data, read.paths)
     }
 
     func testAUnifiedAccountShowsOneWeeklyPoolAdditionalUsageAndItsCreditBalance() async throws {

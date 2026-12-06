@@ -7,10 +7,6 @@ enum CopilotUsageMapper {
         guard let body = ProviderParse.jsonObject(response.body) else {
             throw ProviderError.invalidResponse
         }
-        return try map(body: body)
-    }
-
-    static func map(body: [String: Any]) throws -> ProviderUsage {
         let plan = planLabel(body["copilot_plan"])
         let resetsAt = parseResetDate(body["quota_reset_date"])
             ?? parseResetDate(body["limited_user_reset_date"])

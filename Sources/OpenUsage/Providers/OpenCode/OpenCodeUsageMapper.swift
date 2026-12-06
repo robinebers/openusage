@@ -8,17 +8,12 @@ enum OpenCodeUsageMapper {
     /// until the next refresh; widening this tolerance would lengthen that unavoidable stale state.
     static let placeholderResetTolerance: TimeInterval = 2
 
+    /// The reading was taken at the response's `Date` header, or at `capturedAt` when it has none.
     static func meterLines(_ response: HTTPResponse, capturedAt: Date = Date()) throws -> [MetricLine] {
-        guard let body = ProviderParse.jsonObject(response.body) else {
+        guard let usage = ProviderParse.jsonObject(response.body)?["usage"] as? [String: Any] else {
             throw ProviderError.invalidResponse
         }
-        return try meterLines(body: body, capturedAt: response.date ?? capturedAt)
-    }
-
-    static func meterLines(body: [String: Any], capturedAt: Date = Date()) throws -> [MetricLine] {
-        guard let usage = body["usage"] as? [String: Any] else {
-            throw ProviderError.invalidResponse
-        }
+        let capturedAt = response.date ?? capturedAt
         return [
             try window(usage["rolling"], label: "Session", periodMs: MetricPeriod.sessionMs,
                        capturedAt: capturedAt, dropsPlaceholderReset: true),
@@ -67,8 +62,7 @@ enum OpenCodeUsageMapper {
     ) throws -> MetricLine {
         guard let object = raw as? [String: Any],
               let percent = ProviderParse.number(object["percent"]),
-              let resetString = object["resetsAt"] as? String,
-              let reportedReset = OpenUsageISO8601.date(from: resetString)
+              let reportedReset = ProviderParse.date(object["resetsAt"])
         else {
             throw ProviderError.invalidResponse
         }

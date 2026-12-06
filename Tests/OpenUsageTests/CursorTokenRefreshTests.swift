@@ -11,11 +11,6 @@ final class CursorTokenRefreshTests: XCTestCase {
     nonisolated private static let oldToken = fakeJWT(exp: expiry, user: "old")
     nonisolated private static let newToken = fakeJWT(exp: newExpiry, user: "new")
 
-    nonisolated private static let usageBody = #"""
-    {"billingCycleEnd":"1764547200000","billingCycleStart":"1761955200000","enabled":true,
-     "planUsage":{"limit":2000,"remaining":1500,"totalPercentUsed":25}}
-    """#
-
     nonisolated private static func fakeJWT(exp: Date, user: String) -> String {
         let payload = #"{"sub":"auth0|user_\#(user)","exp":\#(Int(exp.timeIntervalSince1970)),"type":"session"}"#
         let encoded = Data(payload.utf8).base64EncodedString()
@@ -59,7 +54,7 @@ final class CursorTokenRefreshTests: XCTestCase {
             case CursorUsageClient.refreshURL: return refresh
             case CursorUsageClient.usageURL:
                 let token = request.headers["Authorization"]?.replacingOccurrences(of: "Bearer ", with: "") ?? ""
-                return acceptedTokens.contains(token) ? Self.json(Self.usageBody) : Self.json("{}", status: 401)
+                return acceptedTokens.contains(token) ? Self.json(CursorFixtures.individualUsage) : Self.json("{}", status: 401)
             case CursorUsageClient.planURL: return Self.json(#"{"planInfo":{"planName":"Pro"}}"#)
             default: return Self.json("{}", status: 404)
             }
@@ -118,6 +113,21 @@ final class CursorTokenRefreshTests: XCTestCase {
 
         XCTAssertEqual(harness.usageTokens, [Self.oldToken, Self.newToken])
         try assertRefreshedAndSaved(harness)
+    }
+
+    func testRejectedTokenReadsAsExpiredSignIn() async throws {
+        let harness = try harness(
+            stored: OAuthTokens(accessToken: Self.oldToken, refreshToken: Self.oldToken, expiresAt: Self.expiry),
+            now: Self.expiry.addingTimeInterval(-30 * 86_400),
+            refresh: Self.refreshed,
+            acceptedTokens: []
+        )
+
+        let snapshot = await harness.runtime.refresh()
+
+        guard let text = snapshot.failure?.message else { return XCTFail("Expected an error snapshot") }
+        XCTAssertEqual(text, ProviderError.signInExpired(.cursor).localizedDescription)
+        XCTAssertEqual(harness.usageTokens, [Self.oldToken, Self.newToken], "the renewed token is rejected too")
     }
 
     func testFailedRefreshOfExpiredTokenReadsAsExpiredSignIn() async throws {

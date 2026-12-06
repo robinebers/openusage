@@ -32,8 +32,7 @@ struct AmpUsageClient: Sendable {
                 "Content-Type": "application/json",
                 "Accept": "application/json"
             ],
-            body: Data(#"{"method":"userDisplayBalanceInfo","params":{}}"#.utf8),
-            timeout: 15
+            body: Data(#"{"method":"userDisplayBalanceInfo","params":{}}"#.utf8)
         ))
     }
 }

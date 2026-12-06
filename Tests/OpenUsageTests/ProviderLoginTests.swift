@@ -348,7 +348,7 @@ final class ProviderLoginTests: XCTestCase {
     }
 
     func testOllamaKeyLoginAddsAFreePlanAccount() async throws {
-        let http = RoutingHTTPClient(handler: OllamaFreePlanTests.route(balance: OllamaFreePlanTests.balance))
+        let http = RoutingHTTPClient(handler: OllamaFixtures.route(balance: OllamaFixtures.freeBalance))
 
         let result = try await APIKeyLogin(kind: .ollama, http: http).login(prompt: { _ in }, pastedCode: pastedInput("ollama-key"))
 
