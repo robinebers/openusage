@@ -7,7 +7,6 @@ struct HubDetailView: View {
     @Environment(AppContainer.self) private var container
     @Environment(LayoutStore.self) private var layout
     @Environment(PopoverState.self) private var popover
-    @State private var isConfirmingRemoval = false
     @State private var removalError: String?
 
     var body: some View {
@@ -42,7 +41,13 @@ struct HubDetailView: View {
                 }
                 VStack(spacing: 0) {
                     ReplaceKeyRow(field: String(localized: "Management Key")) { try await container.replaceHubKey($0, for: hubID) }
-                    removeRow(hub, accountCount: mirrored.count)
+                    RemovalRow(
+                        title: "Remove Hub…",
+                        question: String(localized: "Remove the Hub at \(hub.host)?"),
+                        confirmation: "Remove Hub and ^[\(mirrored.count) Account](inflect: true)",
+                        message: "Its ^[\(mirrored.count) account](inflect: true) and its management key are deleted from this Mac. Nothing changes on the hub.",
+                        remove: removeHub
+                    )
                 }
                 .cardSurface()
                 if let removalError {
@@ -50,29 +55,6 @@ struct HubDetailView: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-
-    private func removeRow(_ hub: CLIProxyHub, accountCount: Int) -> some View {
-        Button(role: .destructive) {
-            isConfirmingRemoval = true
-        } label: {
-            Text("Remove Hub…")
-                .foregroundStyle(Color(nsColor: .systemRed))
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 12)
-                .padding(.vertical, PanelMetrics.controlRowPadding)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .confirmationDialog(
-            String(localized: "Remove the Hub at \(hub.host)?"),
-            isPresented: $isConfirmingRemoval,
-            titleVisibility: .visible
-        ) {
-            Button("Remove Hub and ^[\(accountCount) Account](inflect: true)", role: .destructive) { removeHub() }
-        } message: {
-            Text("Its ^[\(accountCount) account](inflect: true) and its management key are deleted from this Mac. Nothing changes on the hub.")
         }
     }
 

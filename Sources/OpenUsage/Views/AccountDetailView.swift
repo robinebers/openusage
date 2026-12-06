@@ -9,7 +9,6 @@ struct AccountDetailView: View {
     @Binding var reorderLift: ReorderLift?
     let frameStore: ReorderFrameStore
 
-    @State private var isConfirmingRemoval = false
     @State private var removalError: String?
     @State private var signsInWithKey = false
 
@@ -38,7 +37,13 @@ struct AccountDetailView: View {
                         if let field = container.accounts.account(cardID: providerID).flatMap(Self.replacedField) {
                             ReplaceKeyRow(field: field) { try await container.replaceKey($0, for: providerID) }
                         }
-                        removeAccountRow(provider)
+                        RemovalRow(
+                            title: "Remove Account…",
+                            question: String(localized: "Remove \(provider.fullName)?"),
+                            confirmation: "Remove Account",
+                            message: "Its sign-in is deleted from this Mac. You can add the account again at any time.",
+                            remove: removeAccount
+                        )
                     }
                     .cardSurface()
                     if let removalError {
@@ -132,36 +137,10 @@ struct AccountDetailView: View {
         } label: {
             Text("Sign In Again…")
                 .foregroundStyle(.tint)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 12)
-                .padding(.vertical, PanelMetrics.controlRowPadding)
-                .contentShape(Rectangle())
+                .actionRowLabel()
         }
         .buttonStyle(.plain)
         .cardSurface()
-    }
-
-    private func removeAccountRow(_ provider: Provider) -> some View {
-        Button(role: .destructive) {
-            isConfirmingRemoval = true
-        } label: {
-            Text("Remove Account…")
-                .foregroundStyle(Color(nsColor: .systemRed))
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 12)
-                .padding(.vertical, PanelMetrics.controlRowPadding)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .confirmationDialog(
-            String(localized: "Remove \(provider.fullName)?"),
-            isPresented: $isConfirmingRemoval,
-            titleVisibility: .visible
-        ) {
-            Button("Remove Account", role: .destructive) { removeAccount() }
-        } message: {
-            Text("Its sign-in is deleted from this Mac. You can add the account again at any time.")
-        }
     }
 
     private func removeAccount() {
@@ -171,6 +150,43 @@ struct AccountDetailView: View {
             removalError = container.accounts.lastError ?? String(localized: "The account could not be removed.")
         } else {
             popover.customizeProviderID = nil
+        }
+    }
+}
+
+extension View {
+    /// A text row of an Accounts card that acts when clicked anywhere along it.
+    func actionRowLabel() -> some View {
+        frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 12)
+            .padding(.vertical, PanelMetrics.controlRowPadding)
+            .contentShape(Rectangle())
+    }
+}
+
+/// Removes an account or a hub from its page, once the user confirms.
+struct RemovalRow: View {
+    let title: LocalizedStringKey
+    let question: String
+    let confirmation: LocalizedStringKey
+    let message: LocalizedStringKey
+    let remove: () -> Void
+
+    @State private var isConfirming = false
+
+    var body: some View {
+        Button(role: .destructive) {
+            isConfirming = true
+        } label: {
+            Text(title)
+                .foregroundStyle(Color(nsColor: .systemRed))
+                .actionRowLabel()
+        }
+        .buttonStyle(.plain)
+        .confirmationDialog(question, isPresented: $isConfirming, titleVisibility: .visible) {
+            Button(confirmation, role: .destructive, action: remove)
+        } message: {
+            Text(message)
         }
     }
 }
@@ -245,10 +261,7 @@ struct ReplaceKeyRow: View {
         } label: {
             Text("Replace \(field)…")
                 .foregroundStyle(.tint)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 12)
-                .padding(.vertical, PanelMetrics.controlRowPadding)
-                .contentShape(Rectangle())
+                .actionRowLabel()
         }
         .buttonStyle(.plain)
     }
