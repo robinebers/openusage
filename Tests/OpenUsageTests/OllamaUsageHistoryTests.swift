@@ -1,60 +1,87 @@
 import XCTest
 @testable import OpenUsage
 
-@MainActor
-final class OllamaUsageHistoryTests: XCTestCase {
+enum OllamaFixtures {
     /// 20:30 UTC on 30 October, already 31 October in Dubai, so rows read on the local clock would miss.
-    nonisolated private static let now = Date(timeIntervalSince1970: 1_793_392_200)
-    nonisolated private static let utcToday = 1_793_318_400
-    nonisolated private static let balance = #"{"included":{"balance_usd":72.5,"allowance_usd":100}}"#
-    private static let historyKeys = ["today", "yesterday", "last30", "requests"]
+    static let now = Date(timeIntervalSince1970: 1_793_392_200)
+    static let utcToday = 1_793_318_400
+    /// A free ollama.com account: no allowance, no session or weekly limits, no purchased credits, no usage.
+    static let freeAccount = #"{"ID":"u1","Email":"free@example.com","Name":"free","Plan":"free"}"#
+    static let freeBalance = #"{"included":{"balance_usd":0,"allowance_usd":0,"period":{"from":"2026-10-14T00:00:00Z","until":"2026-11-14T00:00:00Z"}},"purchased":{"balance_usd":0}}"#
+    private static let zeros = #""request_count":0,"usage_usd":0,"input_tokens":0,"cached_input_tokens":0,"output_tokens":0"#
 
-    /// A day of 4 requests worth $0.25 over two models, today twice that so far, a quiet yesterday, and a
-    /// costly day 30 days back that Last 30 Days leaves out. A legacy plan reports request counts only.
-    nonisolated private static func usage(_ request: HTTPRequest, legacy: Bool) -> HTTPResponse {
+    /// `/api/usage` for the range the request asks for: a bucket per UTC day up to `now`, each with the
+    /// fields `bucket` gives the day that many days back.
+    static func usage(_ request: HTTPRequest, totals: String, bucket: (_ daysAgo: Int) -> String) -> HTTPResponse {
         let query = URLComponents(url: request.url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         let range = query.first { $0.name == "range" }?.value ?? "7d"
         let days = range == "30d" ? 30 : 7
         let iso = ISO8601DateFormatter()
+        let buckets = (0...days).reversed().map { daysAgo in
+            let from = Date(timeIntervalSince1970: TimeInterval(utcToday - daysAgo * 86_400))
+            let until = daysAgo == 0 ? now : from.addingTimeInterval(86_400)
+            return #"{"from":"\#(iso.string(from: from))","until":"\#(iso.string(from: until))",\#(bucket(daysAgo))}"#
+        }
+        let start = iso.string(from: Date(timeIntervalSince1970: TimeInterval(utcToday - days * 86_400)))
+        let body = #"{"range":"\#(range)","scope":"self","granularity":"day","group_by":"model","from":"\#(start)","#
+            + #""until":"\#(iso.string(from: now))","totals":{\#(totals)},"buckets":[\#(buckets.joined(separator: ","))]}"#
+        return .json(body)
+    }
+
+    /// A day of 4 requests worth $0.25 over two models, today twice that so far, a quiet yesterday, and a
+    /// costly day 30 days back that Last 30 Days leaves out. A legacy plan reports request counts only.
+    static func usage(_ request: HTTPRequest, legacy: Bool) -> HTTPResponse {
         func metrics(_ scale: Int, _ parts: (requests: Int, usd: Double, input: Int, cached: Int, output: Int)) -> String {
             let requests = #""request_count":\#(parts.requests * scale)"#
             guard !legacy else { return requests }
             return requests + #","usage_usd":\#(parts.usd * Double(scale)),"input_tokens":\#(parts.input * scale),"#
                 + #""cached_input_tokens":\#(parts.cached * scale),"output_tokens":\#(parts.output * scale)"#
         }
-        let buckets = (0...days).reversed().map { daysAgo in
+        return usage(request, totals: #""request_count":0"#) { daysAgo in
             let scale = [0: 2, 1: 0, 30: 400][daysAgo] ?? 1
-            let from = Date(timeIntervalSince1970: TimeInterval(utcToday - daysAgo * 86_400))
-            let until = daysAgo == 0 ? now : from.addingTimeInterval(86_400)
             let groups = scale == 0 ? "" : #"{"model":"glm-5.3-flash",\#(metrics(scale, (3, 0.2, 2_500, 1_000, 200)))},"#
                 + #"{"model":"gpt-oss:120b",\#(metrics(scale, (1, 0.05, 500, 0, 100)))}"#
-            return #"{"from":"\#(iso.string(from: from))","until":"\#(iso.string(from: until))",\#(daysAgo == 0 ? #""partial":true,"# : "")"#
-                + #"\#(metrics(scale, (4, 0.25, 3_000, 1_000, 300))),"groups":[\#(groups)]}"#
+            return #"\#(daysAgo == 0 ? #""partial":true,"# : "")\#(metrics(scale, (4, 0.25, 3_000, 1_000, 300))),"groups":[\#(groups)]"#
         }
-        let start = iso.string(from: Date(timeIntervalSince1970: TimeInterval(utcToday - days * 86_400)))
-        let body = #"{"range":"\#(range)","scope":"self","granularity":"day","group_by":"model","from":"\#(start)","#
-            + #""until":"\#(iso.string(from: now))","totals":{"request_count":0},"buckets":[\#(buckets.joined(separator: ","))]}"#
-        return HTTPResponse(statusCode: 200, headers: [:], body: Data(body.utf8))
     }
+
+    /// An account's three endpoints. Without `usage`, every day answers with zeros and no model groups, as
+    /// ollama.com does for an unused key.
+    static func route(
+        balance: String, account: String = freeAccount, usage: (@Sendable (HTTPRequest) -> HTTPResponse)? = nil
+    ) -> @Sendable (HTTPRequest) async throws -> HTTPResponse {
+        { request in
+            switch request.url.path {
+            case OllamaUsageClient.balancePath: .json(balance)
+            case OllamaUsageClient.usagePath: usage?(request) ?? Self.usage(request, totals: zeros) { _ in #"\#(zeros),"groups":[]"# }
+            default: .json(account)
+            }
+        }
+    }
+}
+
+@MainActor
+final class OllamaUsageHistoryTests: XCTestCase {
+    nonisolated private static let now = OllamaFixtures.now
+    nonisolated private static let balance = #"{"included":{"balance_usd":72.5,"allowance_usd":100}}"#
+    private static let historyKeys = ["today", "yesterday", "last30", "requests"]
 
     private func makeAccount(
         usage status: TestSwitch<Int?> = TestSwitch(nil), legacy: Bool = false
+    ) throws -> (WidgetDataStore, AccountProviderRuntime, RoutingHTTPClient, TestClock) {
+        try makeAccount(OllamaFixtures.route(balance: Self.balance, account: #"{"Plan":"pro"}"#) { request in
+            status.value.map { HTTPResponse(statusCode: $0, headers: [:], body: Data()) } ?? OllamaFixtures.usage(request, legacy: legacy)
+        })
+    }
+
+    private func makeAccount(
+        _ route: @escaping @Sendable (HTTPRequest) async throws -> HTTPResponse
     ) throws -> (WidgetDataStore, AccountProviderRuntime, RoutingHTTPClient, TestClock) {
         let account = Account(kind: .ollama, label: "Ollama")
         let vault = InMemoryCredentialVault()
         try vault.save(.apiKey("ollama-key"), for: account.id)
         let clock = TestClock(Self.now)
-        let http = RoutingHTTPClient { request in
-            switch request.url.path {
-            case OllamaUsageClient.balancePath:
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data(Self.balance.utf8))
-            case OllamaUsageClient.usagePath:
-                if let status = status.value { return HTTPResponse(statusCode: status, headers: [:], body: Data()) }
-                return Self.usage(request, legacy: legacy)
-            default:
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"Plan":"pro"}"#.utf8))
-            }
-        }
+        let http = RoutingHTTPClient(handler: route)
         let runtime = AccountProviderRuntime(account: account, vault: vault, http: http, now: { clock.now })
         return (WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults(), now: { clock.now }), runtime, http, clock)
     }
@@ -220,5 +247,33 @@ final class OllamaUsageHistoryTests: XCTestCase {
             XCTAssertNil(days(bucket), bucket)
         }
         XCTAssertNil(days(#"{\#(day),"request_count":1}"#, granularity: "hour"))
+    }
+
+    func testAFreeAccountRefreshesWithAZeroBalanceZeroUsageAndNoMonthlyRow() async throws {
+        let (store, runtime, _, _) = try makeAccount(OllamaFixtures.route(balance: OllamaFixtures.freeBalance))
+        _ = await store.refresh(providerID: runtime.provider.id, force: true)
+
+        XCTAssertNil(store.errorMessage(for: runtime.provider.id))
+        XCTAssertEqual(store.plan(for: runtime.provider.id), "Free")
+        var shown: [String: String] = [:]
+        for descriptor in runtime.widgetDescriptors {
+            let data = store.data(for: descriptor)
+            if data.hasData { shown[descriptor.key] = data.unboundedDetail }
+        }
+        XCTAssertEqual(shown, [
+            "purchasedCredits": "$0 left",
+            "today": "$0 · 0 tokens",
+            "yesterday": "$0 · 0 tokens",
+            "last30": "$0 · 0 tokens",
+            "requests": "0 in 30 days"
+        ], "a $0 allowance is no monthly allowance; the balance and the usage rows show at 0")
+    }
+
+    func testABalanceBodyWithoutAnIncludedObjectIsStillInvalid() async throws {
+        for body in [#"{"purchased":{"balance_usd":0}}"#, #"{"ok":true}"#, "[]"] {
+            let (store, runtime, _, _) = try makeAccount(OllamaFixtures.route(balance: body))
+            _ = await store.refresh(providerID: runtime.provider.id, force: true)
+            XCTAssertEqual(store.errorMessage(for: runtime.provider.id), ProviderError.invalidResponse.localizedDescription, body)
+        }
     }
 }
