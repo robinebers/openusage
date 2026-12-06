@@ -10,6 +10,11 @@ final class OpenCodeUsageMapperTests: XCTestCase {
         ]
     ]
 
+    private func meterLines(body: [String: Any], capturedAt: Date = Date()) throws -> [MetricLine] {
+        let response = HTTPResponse(statusCode: 200, headers: [:], body: try JSONSerialization.data(withJSONObject: body))
+        return try OpenCodeUsageMapper.meterLines(response, capturedAt: capturedAt)
+    }
+
     func testThePlanTakesTheNameOpenCodeGivesTheProduct() throws {
         for (product, plan) in [("go", "Go"), ("go-plus", "Go Plus"), ("go-teams", "Go Teams")] {
             XCTAssertEqual(try OpenCodeUsageMapper.plan(goStatus: Data(#"{"product":"\#(product)"}"#.utf8)), plan)
@@ -18,7 +23,7 @@ final class OpenCodeUsageMapperTests: XCTestCase {
     }
 
     func testMeterLinesMatchDashboardPercentsAndResets() throws {
-        let lines = try OpenCodeUsageMapper.meterLines(body: sampleBody)
+        let lines = try meterLines(body: sampleBody)
         XCTAssertEqual(lines.map(\.label), ["Session", "Weekly", "Monthly"])
 
         guard case let .progress(_, sessionUsed, sessionLimit, sessionFormat, sessionReset, sessionPeriod) = lines[0] else {
@@ -54,7 +59,7 @@ final class OpenCodeUsageMapperTests: XCTestCase {
                 "monthly": ["percent": 0, "resetsAt": "2026-08-04T00:00:00.000Z"]
             ]
         ]
-        let lines = try OpenCodeUsageMapper.meterLines(body: body)
+        let lines = try meterLines(body: body)
         guard case let .progress(_, used, limit, format, _, _) = lines[0] else {
             return XCTFail("session is not a progress line")
         }
@@ -76,7 +81,7 @@ final class OpenCodeUsageMapperTests: XCTestCase {
                 "monthly": ["percent": 0, "resetsAt": OpenUsageISO8601.string(from: capturedAt.addingTimeInterval(20 * 86_400))]
             ]
         ]
-        let lines = try OpenCodeUsageMapper.meterLines(body: body, capturedAt: capturedAt)
+        let lines = try meterLines(body: body, capturedAt: capturedAt)
         guard case let .progress(_, used, _, _, resetsAt, _) = lines[0] else {
             return XCTFail("session is not a progress line")
         }
@@ -96,7 +101,7 @@ final class OpenCodeUsageMapperTests: XCTestCase {
                     "monthly": ["percent": 0, "resetsAt": OpenUsageISO8601.string(from: capturedAt.addingTimeInterval(20 * 86_400))]
                 ]
             ]
-            let lines = try OpenCodeUsageMapper.meterLines(body: body, capturedAt: capturedAt)
+            let lines = try meterLines(body: body, capturedAt: capturedAt)
             guard case let .progress(_, used, _, _, resetsAt, _) = lines[0] else {
                 return XCTFail("session is not a progress line")
             }
@@ -118,7 +123,7 @@ final class OpenCodeUsageMapperTests: XCTestCase {
                     "monthly": ["percent": 0, "resetsAt": OpenUsageISO8601.string(from: capturedAt.addingTimeInterval(20 * 86_400))]
                 ]
             ]
-            let lines = try OpenCodeUsageMapper.meterLines(body: body, capturedAt: capturedAt)
+            let lines = try meterLines(body: body, capturedAt: capturedAt)
             guard case let .progress(_, _, _, _, resetsAt, _) = lines[0] else {
                 XCTFail("session is not a progress line")
                 return nil
@@ -190,7 +195,7 @@ final class OpenCodeUsageMapperTests: XCTestCase {
                 "monthly": ["percent": 0, "resetsAt": OpenUsageISO8601.string(from: monthlyReset)]
             ]
         ]
-        let lines = try OpenCodeUsageMapper.meterLines(body: body, capturedAt: capturedAt)
+        let lines = try meterLines(body: body, capturedAt: capturedAt)
         guard case let .progress(_, _, _, _, weekly, _) = lines[1],
               case let .progress(_, _, _, _, monthly, _) = lines[2] else {
             return XCTFail("expected progress lines")
@@ -215,7 +220,7 @@ final class OpenCodeUsageMapperTests: XCTestCase {
             ]
         ]
         for body in [missingWeekly, malformedRolling] {
-            XCTAssertThrowsError(try OpenCodeUsageMapper.meterLines(body: body)) { error in
+            XCTAssertThrowsError(try meterLines(body: body)) { error in
                 XCTAssertEqual(error as? ProviderError, .invalidResponse)
             }
         }
@@ -229,7 +234,7 @@ final class OpenCodeUsageMapperTests: XCTestCase {
                 "monthly": ["percent": 35, "resetsAt": "2026-08-04T11:18:32.662Z"]
             ]
         ]
-        let lines = try OpenCodeUsageMapper.meterLines(body: body)
+        let lines = try meterLines(body: body)
         guard case let .progress(_, rolling, _, _, _, _) = lines[0],
               case let .progress(_, weekly, _, _, _, _) = lines[1] else {
             return XCTFail("expected progress lines")
@@ -239,10 +244,10 @@ final class OpenCodeUsageMapperTests: XCTestCase {
     }
 
     func testMissingUsageOrWindowIsInvalid() {
-        XCTAssertThrowsError(try OpenCodeUsageMapper.meterLines(body: [:])) { error in
+        XCTAssertThrowsError(try meterLines(body: [:])) { error in
             XCTAssertEqual(error as? ProviderError, .invalidResponse)
         }
-        XCTAssertThrowsError(try OpenCodeUsageMapper.meterLines(body: ["usage": ["weekly": ["percent": 1]]])) { error in
+        XCTAssertThrowsError(try meterLines(body: ["usage": ["weekly": ["percent": 1]]])) { error in
             XCTAssertEqual(error as? ProviderError, .invalidResponse)
         }
     }

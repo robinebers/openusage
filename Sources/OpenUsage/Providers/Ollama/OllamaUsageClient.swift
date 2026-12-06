@@ -22,17 +22,13 @@ struct OllamaUsageClient: Sendable {
     }
 
     private func send(method: String, path: String, apiKey: String) async throws -> HTTPResponse {
-        guard let url = URL(string: Self.host + path) else {
-            throw ProviderError.invalidResponse
-        }
-        return try await http.send(HTTPRequest(
+        try await http.send(HTTPRequest(
             method: method,
-            url: url,
+            url: URL(string: Self.host + path)!,
             headers: [
                 "Authorization": "Bearer \(apiKey)",
                 "Accept": "application/json"
-            ],
-            timeout: 15
+            ]
         ))
     }
 }

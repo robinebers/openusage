@@ -17,8 +17,7 @@ struct CopilotUsageClient: Sendable {
                 "Editor-Plugin-Version": "copilot-chat/0.26.7",
                 "User-Agent": "GitHubCopilotChat/0.26.7",
                 "X-Github-Api-Version": "2025-04-01"
-            ],
-            timeout: 15
+            ]
         ))
     }
 

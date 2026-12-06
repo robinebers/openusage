@@ -49,9 +49,6 @@ struct OpenRouterUsageClient: Sendable {
     }
 
     private func send(_ urlString: String, apiKey: String) async throws -> HTTPResponse {
-        guard let url = URL(string: urlString) else {
-            throw ProviderError.invalidResponse
-        }
-        return try await LoginHTTP.get(url, bearerToken: apiKey, using: http, headers: ["Accept": "application/json"])
+        try await LoginHTTP.get(URL(string: urlString)!, bearerToken: apiKey, using: http, headers: ["Accept": "application/json"])
     }
 }

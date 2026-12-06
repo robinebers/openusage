@@ -26,8 +26,7 @@ struct DevinUsageClient: Sendable {
                 "Content-Type": "application/json",
                 "Connect-Protocol-Version": "1"
             ],
-            body: try JSONSerialization.data(withJSONObject: body),
-            timeout: 15
+            body: try JSONSerialization.data(withJSONObject: body)
         ))
     }
 }
