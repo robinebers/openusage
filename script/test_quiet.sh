@@ -4,7 +4,7 @@
 # app throughout the run and fails when a test process ever came to the front. It also notes when the
 # frontmost app at the end is not the one at the start, which is the owner switching apps as often as
 # not, so that alone fails nothing. It is the only way to run tests on a Mac someone is using.
-# Arguments go to `swift test` (for example --filter DashboardSectionTests).
+# Arguments go to `swift test` (for example --filter DashboardLiveLayoutTests).
 #
 # Usage: script/test_quiet.sh [swift test arguments]
 set -uo pipefail
