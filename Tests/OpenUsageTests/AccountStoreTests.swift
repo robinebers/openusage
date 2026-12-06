@@ -86,14 +86,12 @@ final class AccountStoreTests: XCTestCase {
         let store = AccountStore(
             defaults: isolatedDefaults(), vault: InMemoryCredentialVault(), hubKeys: InMemoryHubKeyVault(), makeID: { ids.removeFirst() }
         )
-        let hub = CLIProxyHub(url: URL(string: "http://mini.local:8317")!)
+        let hub = CLIProxyHub(url: HubFixtures.url)
         try store.addHub(hub, key: "mgmt-key")
 
         store.add(kind: .claude, label: "Work", credential: .apiKey("work"))
         store.add(kind: .claude, label: "Home", credential: .apiKey("home"))
-        try store.mirror([
-            HubLogin(id: "a", authIndex: "index-a", provider: "claude", label: "Hub", isOAuth: true, isDisabled: false, chatGPTAccountID: nil)
-        ], from: hub.id)
+        try store.mirror([HubFixtures.login("a", "claude")], from: hub.id)
 
         XCTAssertEqual(
             store.accounts.map(\.cardID), ["claude@1a2b3c4d", "claude@5e6f7a8b", "claude@9c0d1e2f"],

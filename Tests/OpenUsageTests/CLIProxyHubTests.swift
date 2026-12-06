@@ -6,19 +6,6 @@ import XCTest
 /// mirror follows the hub.
 @MainActor
 final class CLIProxyHubTests: XCTestCase {
-    /// `GET /v0/management/auth-files` as CLIProxyAPI v8.0.47 (90c447d) answered it, with dummy logins and
-    /// the per-entry counters, timestamps, and file paths left out.
-    nonisolated static let recordedListing = #"""
-    {"files":[
-    {"account":"alice@example.com","account_type":"oauth","auth_index":"b799da203df01af5","disabled":false,"email":"alice@example.com","id":"claude-alice@example.com.json","label":"alice@example.com","name":"claude-alice@example.com.json","provider":"claude","status":"active","status_message":"","type":"claude","unavailable":false},
-    {"account_type":"oauth","auth_index":"b9e9b8780e7ae25b","disabled":false,"id":"claude-apikey-file.json","label":"claude","name":"claude-apikey-file.json","provider":"claude","status":"active","status_message":"","type":"claude","unavailable":false},
-    {"account":"disabled@example.com","account_type":"oauth","auth_index":"c62b935696257364","disabled":true,"email":"disabled@example.com","id":"claude-disabled@example.com.json","label":"disabled@example.com","name":"claude-disabled@example.com.json","provider":"claude","status":"disabled","status_message":"","type":"claude","unavailable":false},
-    {"account":"notoken@example.com","account_type":"oauth","auth_index":"4af9debc50b6ca56","disabled":false,"email":"notoken@example.com","id":"claude-notoken@example.com.json","label":"notoken@example.com","name":"claude-notoken@example.com.json","provider":"claude","status":"active","status_message":"","type":"claude","unavailable":false},
-    {"account":"codex-user@example.com","account_type":"oauth","auth_index":"2eff6fcd14d4e964","disabled":false,"email":"codex-user@example.com","id":"codex-codex-user@example.com-plus.json","id_token":{"chatgpt_account_id":"acct-dummy-0001","plan_type":"plus"},"label":"codex-user@example.com","name":"codex-codex-user@example.com-plus.json","provider":"codex","status":"active","status_message":"","type":"codex","unavailable":false},
-    {"account":"kim@example.com","account_type":"oauth","auth_index":"e1c935aa6b063328","disabled":false,"email":"kim@example.com","id":"kimi-kim@example.com.json","label":"kim@example.com","name":"kimi-kim@example.com.json","provider":"kimi","status":"active","status_message":"","type":"kimi","unavailable":false}
-    ]}
-    """#
-
     func testAntigravityAndCursorNeedDirectSignIn() throws {
         let providers = ["antigravity", "devin", "xai", "cursor", "gemini"]
         let body = #"{"files":["# + providers.map { #"{"id":"\#($0)","auth_index":"\#($0)-index","provider":"\#($0)","account_type":"oauth"}"# }
@@ -32,8 +19,7 @@ final class CLIProxyHubTests: XCTestCase {
         let logins = try HubLogin.listing(from: Data(body.utf8))
         XCTAssertEqual(logins.map(\.kind), [nil, .codex, .codex])
         XCTAssertNil(logins[1].authIndex)
-        let (store, _, hub) = try makeHub()
-        try store.mirror(logins, from: hub.id)
+        let (store, _) = try makeHubStore(logins: logins)
         XCTAssertEqual(store.accounts.map(\.hub?.loginID), ["c"], "an entry without an auth index can't be called")
         XCTAssertThrowsError(try HubLogin.listing(from: Data("<html>".utf8)))
     }
@@ -60,8 +46,8 @@ final class CLIProxyHubTests: XCTestCase {
     }
 
     func testConnectingMirrorsEverySupportedLoginAsAnOrdinaryAccount() throws {
-        let (store, vault, hub) = try makeHub()
-        try store.mirror(try HubLogin.listing(from: Data(Self.recordedListing.utf8)), from: hub.id)
+        let (store, hub) = try makeHubStore(logins: HubLogin.listing(from: Data(HubFixtures.recordedListing.utf8)))
+        let vault = store.credentialVault
 
         XCTAssertEqual(store.accounts.map(\.kind), [.claude, .claude, .claude, .codex])
         XCTAssertEqual(
@@ -81,9 +67,9 @@ final class CLIProxyHubTests: XCTestCase {
     }
 
     func testMirroringTheSameListingTwiceChangesNothing() throws {
-        let (store, vault, hub) = try makeHub()
-        let logins = try HubLogin.listing(from: Data(Self.recordedListing.utf8))
-        try store.mirror(logins, from: hub.id)
+        let logins = try HubLogin.listing(from: Data(HubFixtures.recordedListing.utf8))
+        let (store, hub) = try makeHubStore(logins: logins)
+        let vault = store.credentialVault
         let accounts = store.accounts
         let credentials = try accounts.map { try vault.load($0.id) }
         var changes = 0
@@ -98,29 +84,32 @@ final class CLIProxyHubTests: XCTestCase {
     }
 
     func testTheMirrorFollowsLoginsAddedRemovedRenamedAndDisabledOnTheHub() throws {
-        let (store, vault, hub) = try makeHub()
+        let (store, hub) = try makeHubStore()
+        let vault = store.credentialVault
         store.add(kind: .claude, label: "Direct", credential: .oauth(OAuthTokens(accessToken: "direct")))
-        try store.mirror([login("a", "claude"), login("b", "codex"), login("c", "claude")], from: hub.id)
+        try store.mirror([HubFixtures.login("a", "claude"), HubFixtures.login("b", "codex"), HubFixtures.login("c", "claude")], from: hub.id)
         let a = try XCTUnwrap(store.accounts.first { $0.hub?.loginID == "a" })
         let b = try XCTUnwrap(store.accounts.first { $0.hub?.loginID == "b" })
         let c = try XCTUnwrap(store.accounts.first { $0.hub?.loginID == "c" })
         store.rename(c.id, to: "Renamed Here")
 
-        let next = [login("b", "codex", index: "moved"), login("c", "claude", disabled: true), login("d", "claude")]
+        let next = [HubFixtures.login("b", "codex", index: "moved"), HubFixtures.login("c", "claude", disabled: true), HubFixtures.login("d", "claude")]
         try store.mirror(next, from: hub.id)
         XCTAssertEqual(store.accounts.map(\.label), ["Direct", "b", "d"], "gone and disabled logins disappear, and a new one is added last")
         XCTAssertEqual(store.accounts.first { $0.id == b.id }?.hub?.authIndex, "moved", "a renamed hub file is relinked, not re-added")
         XCTAssertEqual(try [a, c].map { try vault.load($0.id) }, [nil, nil], "the gone and disabled logins' credentials are deleted")
 
-        try store.mirror([login("b", "codex", index: "moved"), login("c", "claude"), login("d", "claude")], from: hub.id)
+        try store.mirror([HubFixtures.login("b", "codex", index: "moved"), HubFixtures.login("c", "claude"), HubFixtures.login("d", "claude")], from: hub.id)
         XCTAssertEqual(store.accounts.map(\.label), ["Direct", "b", "d", "c"], "a login enabled again comes back as a new account, last")
         XCTAssertNotEqual(store.accounts.last?.id, c.id)
     }
 
     func testRemovingTheHubRemovesItsAccountsAndKeyOnly() throws {
-        let (store, vault, hub) = try makeHub()
+        let defaults = isolatedDefaults()
+        let (store, hub) = try makeHubStore(defaults: defaults)
+        let vault = store.credentialVault
         let direct = store.add(kind: .codex, label: "Direct", credential: .oauth(OAuthTokens(accessToken: "direct")))
-        try store.mirror([login("a", "claude"), login("b", "codex")], from: hub.id)
+        try store.mirror([HubFixtures.login("a", "claude"), HubFixtures.login("b", "codex")], from: hub.id)
         let mirrored = store.accounts(onHub: hub.id)
         XCTAssertEqual(mirrored.count, 2)
 
@@ -134,40 +123,52 @@ final class CLIProxyHubTests: XCTestCase {
     }
 
     func testAHubAndItsAccountsSurviveARelaunch() throws {
-        let (store, vault, hub) = try makeHub()
-        try store.mirror([login("a", "claude")], from: hub.id)
+        let defaults = isolatedDefaults()
+        let (store, hub) = try makeHubStore(defaults: defaults, logins: [HubFixtures.login("a", "claude")])
 
-        let relaunched = AccountStore(defaults: defaults, vault: vault)
+        let relaunched = AccountStore(defaults: defaults, vault: store.credentialVault)
 
         XCTAssertEqual(relaunched.hubs, [hub])
         XCTAssertEqual(relaunched.accounts.map(\.hub), store.accounts.map(\.hub))
     }
 
     func testALoginOnAHubIsNeverADuplicateOfADirectSignIn() throws {
-        let (store, vault, hub) = try makeHub()
-        try store.mirror([login("a", "claude")], from: hub.id)
+        let (store, _) = try makeHubStore(logins: [HubFixtures.login("a", "claude")])
         let mirrored = try XCTUnwrap(store.accounts.first)
-        try vault.update(.oauth(OAuthTokens(accessToken: "$TOKEN$", extras: [OAuthTokens.identityKey: "acct/org"])), for: mirrored.id)
+        try store.credentialVault.update(.oauth(OAuthTokens(accessToken: "$TOKEN$", extras: [OAuthTokens.identityKey: "acct/org"])), for: mirrored.id)
 
         let direct = AccountCredential.oauth(OAuthTokens(accessToken: "real", extras: [OAuthTokens.identityKey: "acct/org"]))
         XCTAssertNoThrow(try store.checkForDuplicate(direct, kind: .claude, organization: nil), "the same login signed in directly shows twice")
     }
 
-    private var defaults: UserDefaults!
+    func testTwoHubsConnectSyncAndRemoveIndependently() async throws {
+        let store = makeAccountStore()
+        let listings = [
+            "mac-mini.local": HubFixtures.listing([HubFixtures.login("mini-0", "claude"), HubFixtures.login("mini-1", "codex"), HubFixtures.login("mini-2", "cursor")]),
+            "hub.example.com": HubFixtures.listing([HubFixtures.login("office-0", "claude"), HubFixtures.login("office-1", "devin")])
+        ]
+        let http = RoutingHTTPClient { request in .json(listings[request.url.host() ?? ""] ?? #"{"files":[]}"#) }
+        let sync = CLIProxyHubSync(accounts: store, http: http)
 
-    private func makeHub() throws -> (AccountStore, InMemoryCredentialVault, CLIProxyHub) {
-        let vault = InMemoryCredentialVault()
-        defaults = isolatedDefaults()
-        let store = AccountStore(defaults: defaults, vault: vault, hubKeys: InMemoryHubKeyVault())
-        let hub = CLIProxyHub(url: URL(string: "http://mini.local:8317")!)
-        try store.addHub(hub, key: "mgmt-key")
-        return (store, vault, hub)
-    }
+        try await sync.connect(url: "http://mac-mini.local:8317", key: "key-a")
+        try await sync.connect(url: "https://hub.example.com", key: "key-b")
 
-    private func login(_ id: String, _ provider: String, index: String? = nil, disabled: Bool = false) -> HubLogin {
-        HubLogin(
-            id: id, authIndex: index ?? "index-\(id)", provider: provider, label: id, isOAuth: true, isDisabled: disabled,
-            chatGPTAccountID: provider == "codex" ? "acct-\(id)" : nil
-        )
+        XCTAssertEqual(store.hubs.count, 2)
+        let (mini, office) = (store.hubs[0], store.hubs[1])
+        XCTAssertEqual(store.accounts(onHub: mini.id).map(\.kind), [.claude, .codex])
+        XCTAssertEqual(store.accounts(onHub: office.id).map(\.kind), [.claude, .devin])
+        XCTAssertEqual(sync.status(of: mini.id), .synced(unsupported: 1))
+        XCTAssertEqual(sync.status(of: office.id), .synced(unsupported: 0))
+        XCTAssertEqual(try store.hubKeys.load(mini.id)?.key, "key-a")
+        XCTAssertEqual(try store.hubKeys.load(office.id)?.key, "key-b")
+
+        await sync.syncDue(maxAge: 0)
+        XCTAssertEqual(store.accounts.count, 4, "reading both hubs again changes nothing")
+
+        sync.remove(mini.id)
+        XCTAssertEqual(store.hubs.map(\.id), [office.id])
+        XCTAssertEqual(store.accounts.map(\.kind), [.claude, .devin], "only the removed hub's accounts go")
+        XCTAssertNil(try store.hubKeys.load(mini.id))
+        XCTAssertEqual(try store.hubKeys.load(office.id)?.key, "key-b")
     }
 }
