@@ -19,7 +19,7 @@ extension AccountProviderRuntime {
         let forced = claude.forcedReadsPending
         claude.forcedReadsPending = false
         if let wait = session.wait(at: now()) { throw ProviderError.rateLimited(retryAfter: wait) }
-        let client = ClaudeUsageClient(httpClient: http)
+        let client = ClaudeUsageClient(http: http)
         let (tokens, response) = try await authorizedRead(credential, grant: ClaudeLogin.refresh) { tokens in
             let request: @MainActor () async throws -> HTTPResponse = { try await client.fetchUsage(accessToken: tokens.accessToken) }
             // Cards on one login share a request to save its budget, but a new sign-in must prove itself.
@@ -71,7 +71,7 @@ extension AccountProviderRuntime {
 
     func readClaudeProfile(_ session: ClaudeSession, tokens: OAuthTokens) async throws {
         do {
-            let client = ClaudeUsageClient(httpClient: http)
+            let client = ClaudeUsageClient(http: http)
             let response = try await session.send(at: now()) { try await client.fetchProfile(accessToken: tokens.accessToken) }
             if ProviderError.isAuthFailure(response) { throw ProviderError.signInExpired(.claude) }
             let profile = try ClaudeUsageClient.decodeProfile(response)

@@ -180,7 +180,7 @@ final class ClaudeResetGrantsTests: XCTestCase {
         // Anthropic gates reset grants by client surface: an unrecognized User-Agent comes back
         // `eligible: false, ineligible_reason: "surface"` with no grants.
         let http = RoutingHTTPClient { _ in .json("{}") }
-        _ = try await ClaudeUsageClient(httpClient: http)
+        _ = try await ClaudeUsageClient(http: http)
             .fetchResetGrants(accessToken: "token")
         let request = try XCTUnwrap(http.requests.first)
         XCTAssertEqual(request.url.absoluteString, "https://api.anthropic.com/api/oauth/usage?cedar_ember=1&skip_spend=1")
