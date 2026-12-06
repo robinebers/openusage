@@ -122,7 +122,7 @@ final class ClaudeResetClaimTests: XCTestCase {
                 ? .status(401)
                 : .json(#"{"result":"reset","resets_left":0}"#)
         })
-        let (runtime, vault, account) = try makeRuntimeWithVault(http: http)
+        let runtime = try makeRuntime(http: http)
         await prime(runtime)
 
         let outcome = await runtime.claimReset(.claudeGrant(Self.grantID), requestID: Self.requestID)
@@ -132,7 +132,7 @@ final class ClaudeResetClaimTests: XCTestCase {
         XCTAssertEqual(claims.map { $0.headers["Authorization"] }, ["Bearer token-a", "Bearer token-b"])
         XCTAssertEqual(try claims.map(requestID), [Self.requestID, Self.requestID])
         XCTAssertEqual(http.requests.filter { $0.url.path == "/v1/oauth/token" }.count, 1)
-        guard case .oauth(let saved)? = try vault.load(account.id) else { return XCTFail("expected saved tokens") }
+        guard case .oauth(let saved)? = try runtime.vault.load(runtime.account.id) else { return XCTFail("expected saved tokens") }
         XCTAssertEqual(saved.accessToken, "token-b")
     }
 
@@ -170,9 +170,9 @@ final class ClaudeResetClaimTests: XCTestCase {
             XCTFail("must not claim")
             return .status(500)
         })
-        let (runtime, vault, account) = try makeRuntimeWithVault(http: http)
+        let runtime = try makeRuntime(http: http)
         await prime(runtime)
-        try vault.delete(account.id)
+        try runtime.vault.delete(runtime.account.id)
 
         let outcome = await runtime.claimReset(.claudeGrant(Self.grantID), requestID: Self.requestID)
 
@@ -347,16 +347,7 @@ final class ClaudeResetClaimTests: XCTestCase {
     }
 
     private func makeRuntime(http: RoutingHTTPClient) throws -> AccountProviderRuntime {
-        try makeRuntimeWithVault(http: http).runtime
-    }
-
-    private func makeRuntimeWithVault(
-        http: RoutingHTTPClient
-    ) throws -> (runtime: AccountProviderRuntime, vault: InMemoryCredentialVault, account: Account) {
-        let account = Account(kind: .claude, label: "Work")
-        let vault = InMemoryCredentialVault()
-        try vault.save(.oauth(OAuthTokens(accessToken: "token-a", refreshToken: "refresh-a")), for: account.id)
-        return (AccountProviderRuntime(account: account, vault: vault, http: http), vault, account)
+        try .forTesting(.claude, credential: .oauth(OAuthTokens(accessToken: "token-a", refreshToken: "refresh-a")), http: http)
     }
 
     private func requestID(_ request: HTTPRequest) throws -> String? {

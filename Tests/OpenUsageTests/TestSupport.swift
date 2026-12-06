@@ -165,6 +165,22 @@ extension AppContainer {
     }
 }
 
+extension AccountProviderRuntime {
+    /// A runtime for a new account whose credential sits in its own in-memory vault.
+    static func forTesting(
+        _ kind: ProviderKind,
+        label: String = "Work",
+        credential: AccountCredential,
+        http: any HTTPClient,
+        now: @escaping () -> Date = Date.init
+    ) throws -> AccountProviderRuntime {
+        let account = Account(kind: kind, label: label)
+        let vault = InMemoryCredentialVault()
+        try vault.save(credential, for: account.id)
+        return AccountProviderRuntime(account: account, vault: vault, http: http, now: now)
+    }
+}
+
 extension WidgetDataStore {
     static func forTesting(
         _ runtimes: [ProviderRuntime],

@@ -13,11 +13,8 @@ final class OpenCodeProviderTests: XCTestCase {
         now: @escaping () -> Date = Date.init,
         handler: @escaping @Sendable (HTTPRequest) async throws -> HTTPResponse
     ) throws -> (AccountProviderRuntime, RoutingHTTPClient) {
-        let account = Account(kind: .opencodeGo, label: "OpenCode")
-        let vault = InMemoryCredentialVault()
-        try vault.save(credential, for: account.id)
         let http = RoutingHTTPClient(handler: handler)
-        return (AccountProviderRuntime(account: account, vault: vault, http: http, now: now), http)
+        return (try AccountProviderRuntime.forTesting(.opencodeGo, label: "OpenCode", credential: credential, http: http, now: now), http)
     }
 
     func testAccountSavedUnderTheOldRawValueStillLoads() throws {

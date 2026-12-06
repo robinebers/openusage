@@ -80,15 +80,13 @@ final class DevinLoginTests: XCTestCase {
 
     @MainActor
     func testARefreshReadsUsageFromTheAccountsOwnServer() async throws {
-        let account = Account(kind: .devin, label: "rob@example.com")
-        let vault = InMemoryCredentialVault()
-        try vault.save(.oauth(OAuthTokens(
-            accessToken: "devin-session-token$abc",
-            extras: [DevinUsageClient.apiServerURLKey: "https://server.self-serve.windsurf.com"]
-        )), for: account.id)
         let http = RoutingHTTPClient { _ in .json(userStatus) }
 
-        let snapshot = try await AccountProviderRuntime(account: account, vault: vault, http: http).refresh().get()
+        let snapshot = try await AccountProviderRuntime.forTesting(
+            .devin, label: "rob@example.com",
+            credential: .oauth(OAuthTokens(accessToken: "devin-session-token$abc", extras: [DevinUsageClient.apiServerURLKey: "https://server.self-serve.windsurf.com"])),
+            http: http
+        ).refresh().get()
 
         XCTAssertEqual(snapshot.plan, "Max")
         XCTAssertEqual(snapshot.lines, [

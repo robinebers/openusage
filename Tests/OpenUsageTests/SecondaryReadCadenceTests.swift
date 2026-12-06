@@ -27,9 +27,6 @@ final class SecondaryReadCadenceTests: XCTestCase {
             ("unchanged", 1, 1, 1)
         ]
         for entry in cases {
-            let account = Account(kind: .codex, label: "Work")
-            let vault = InMemoryCredentialVault()
-            try vault.save(.oauth(OAuthTokens(accessToken: "token")), for: account.id)
             let live = TestSwitch(entry.dedicated)
             let http = RoutingHTTPClient { request in
                 switch request.url {
@@ -41,7 +38,11 @@ final class SecondaryReadCadenceTests: XCTestCase {
                 }
             }
             let clock = TestClock(start)
-            let runtime = AccountProviderRuntime(account: account, vault: vault, http: http, now: { clock.now })
+            let runtime = try AccountProviderRuntime.forTesting(
+                .codex,
+                credential: .oauth(OAuthTokens(accessToken: "token")),
+                http: http, now: { clock.now }
+            )
             _ = await runtime.refresh()
             live.value = entry.live
             clock.set(start.addingTimeInterval(RefreshSetting.interval))
@@ -157,12 +158,9 @@ final class SecondaryReadCadenceTests: XCTestCase {
         credential: AccountCredential = .oauth(OAuthTokens(accessToken: "token")),
         handler: @escaping @Sendable (HTTPRequest) -> HTTPResponse
     ) async throws -> [[String: Int]] {
-        let account = Account(kind: kind, label: kind.displayName)
-        let vault = InMemoryCredentialVault()
-        try vault.save(credential, for: account.id)
         let http = RoutingHTTPClient { handler($0) }
         let clock = TestClock(start)
-        let runtime = AccountProviderRuntime(account: account, vault: vault, http: http, now: { clock.now })
+        let runtime = try AccountProviderRuntime.forTesting(kind, label: kind.displayName, credential: credential, http: http, now: { clock.now })
         let store = WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults(), now: { clock.now })
         func counts() -> [String: Int] {
             http.requests.reduce(into: [:]) { $0[$1.url.path, default: 0] += 1 }
@@ -188,12 +186,9 @@ final class SecondaryReadCadenceTests: XCTestCase {
         credential: AccountCredential,
         handler: @escaping @Sendable (HTTPRequest) -> HTTPResponse
     ) async throws -> Counts {
-        let account = Account(kind: kind, label: kind.displayName)
-        let vault = InMemoryCredentialVault()
-        try vault.save(credential, for: account.id)
         let http = RoutingHTTPClient { handler($0) }
         let clock = TestClock(start)
-        let runtime = AccountProviderRuntime(account: account, vault: vault, http: http, now: { clock.now })
+        let runtime = try AccountProviderRuntime.forTesting(kind, label: kind.displayName, credential: credential, http: http, now: { clock.now })
         var lastPlan: String?
         for pass in 0..<12 {
             clock.set(start.addingTimeInterval(TimeInterval(pass) * RefreshSetting.interval))

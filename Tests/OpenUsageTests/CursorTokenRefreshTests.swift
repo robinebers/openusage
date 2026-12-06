@@ -24,12 +24,10 @@ final class CursorTokenRefreshTests: XCTestCase {
 
     private struct Harness {
         let runtime: AccountProviderRuntime
-        let vault: InMemoryCredentialVault
         let http: RoutingHTTPClient
-        let account: Account
 
-        var stored: OAuthTokens? {
-            guard case .oauth(let tokens)? = try? vault.load(account.id) else { return nil }
+        @MainActor var stored: OAuthTokens? {
+            guard case .oauth(let tokens)? = try? runtime.vault.load(runtime.account.id) else { return nil }
             return tokens
         }
 
@@ -42,9 +40,6 @@ final class CursorTokenRefreshTests: XCTestCase {
     }
 
     private func harness(stored: OAuthTokens, now: Date, refresh: HTTPResponse, acceptedTokens: Set<String>) throws -> Harness {
-        let account = Account(kind: .cursor, label: "Cursor Account")
-        let vault = InMemoryCredentialVault()
-        try vault.save(.oauth(stored), for: account.id)
         let http = RoutingHTTPClient { request in
             switch request.url {
             case CursorUsageClient.refreshURL: return refresh
@@ -55,8 +50,8 @@ final class CursorTokenRefreshTests: XCTestCase {
             default: return .json("{}", status: 404)
             }
         }
-        let runtime = AccountProviderRuntime(account: account, vault: vault, http: http, now: { now })
-        return Harness(runtime: runtime, vault: vault, http: http, account: account)
+        let runtime = try AccountProviderRuntime.forTesting(.cursor, label: "Cursor Account", credential: .oauth(stored), http: http, now: { now })
+        return Harness(runtime: runtime, http: http)
     }
 
     private func assertRefreshedAndSaved(_ harness: Harness, file: StaticString = #filePath, line: UInt = #line) throws {

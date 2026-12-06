@@ -25,14 +25,11 @@ final class OpenRouterUsageHistoryTests: XCTestCase {
     }
 
     private func makeAccount(activity: TestSwitch<Int?>, clock: TestClock) throws -> (WidgetDataStore, AccountProviderRuntime, RoutingHTTPClient) {
-        let account = Account(kind: .openrouter, label: "Work")
-        let vault = InMemoryCredentialVault()
-        try vault.save(.apiKey("key"), for: account.id)
         let http = RoutingHTTPClient { request in
             guard request.url.path() == "/api/v1/activity" else { return OpenRouterFixtures.managementAccount(request) }
             return activity.value.map { .status($0) } ?? Self.activity(request)
         }
-        let runtime = AccountProviderRuntime(account: account, vault: vault, http: http, now: { clock.now })
+        let runtime = try AccountProviderRuntime.forTesting(.openrouter, credential: .apiKey("key"), http: http, now: { clock.now })
         return (WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults(), now: { clock.now }), runtime, http)
     }
 

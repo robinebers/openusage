@@ -76,9 +76,6 @@ final class UnauthorizedUsageReadTests: XCTestCase {
     private static func refresh(
         _ provider: OAuthProvider, expiresAt: Date?, usage: @escaping @Sendable (Int) -> HTTPResponse
     ) async throws -> (result: Result<ProviderSnapshot, RefreshFailure>, http: RoutingHTTPClient, saved: OAuthTokens?) {
-        let account = Account(kind: provider.kind, label: "Personal")
-        let vault = InMemoryCredentialVault()
-        try vault.save(.oauth(OAuthTokens(accessToken: "old-access", refreshToken: "old-refresh", expiresAt: expiresAt)), for: account.id)
         let attempts = OSAllocatedUnfairLock(initialState: 0)
         let http = RoutingHTTPClient { request in
             switch request.url {
@@ -87,8 +84,12 @@ final class UnauthorizedUsageReadTests: XCTestCase {
             default: .status(404)
             }
         }
-        let result = await AccountProviderRuntime(account: account, vault: vault, http: http).refresh()
-        guard case .oauth(let saved)? = try vault.load(account.id) else { return (result, http, nil) }
+        let runtime = try AccountProviderRuntime.forTesting(
+            provider.kind, label: "Personal",
+            credential: .oauth(OAuthTokens(accessToken: "old-access", refreshToken: "old-refresh", expiresAt: expiresAt)), http: http
+        )
+        let result = await runtime.refresh()
+        guard case .oauth(let saved)? = try runtime.vault.load(runtime.account.id) else { return (result, http, nil) }
         return (result, http, saved)
     }
 }

@@ -54,11 +54,8 @@ final class OpenRouterProviderTests: XCTestCase {
 
     private func runtime(_ handler: @escaping @Sendable (HTTPRequest) async throws -> HTTPResponse) throws
         -> (AccountProviderRuntime, RoutingHTTPClient) {
-        let account = Account(kind: .openrouter, label: "Work")
-        let vault = InMemoryCredentialVault()
-        try vault.save(.apiKey("key"), for: account.id)
         let http = RoutingHTTPClient(handler: handler)
-        return (AccountProviderRuntime(account: account, vault: vault, http: http, now: { Self.now }), http)
+        return (try AccountProviderRuntime.forTesting(.openrouter, credential: .apiKey("key"), http: http, now: { Self.now }), http)
     }
 
     private func shownRows(_ snapshot: ProviderSnapshot, _ runtime: AccountProviderRuntime) -> [String] {

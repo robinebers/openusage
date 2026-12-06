@@ -15,11 +15,6 @@ final class TokenRefreshMarginTests: XCTestCase {
     }
 
     private func refreshClaude(expiringIn seconds: TimeInterval) async throws -> (RoutingHTTPClient, OAuthTokens) {
-        let account = Account(kind: .claude, label: "Claude")
-        let vault = InMemoryCredentialVault()
-        try vault.save(.oauth(OAuthTokens(
-            accessToken: "old-access", refreshToken: "refresh", expiresAt: now.addingTimeInterval(seconds)
-        )), for: account.id)
         let http = RoutingHTTPClient { request in
             switch request.url.path {
             case "/v1/oauth/token":
@@ -30,8 +25,13 @@ final class TokenRefreshMarginTests: XCTestCase {
                 .status(404)
             }
         }
-        _ = try await AccountProviderRuntime(account: account, vault: vault, http: http, now: { [now] in now }).refresh().get()
-        guard case .oauth(let saved)? = try vault.load(account.id) else { throw XCTSkip("no credential") }
+        let runtime = try AccountProviderRuntime.forTesting(
+            .claude, label: "Claude",
+            credential: .oauth(OAuthTokens(accessToken: "old-access", refreshToken: "refresh", expiresAt: now.addingTimeInterval(seconds))),
+            http: http, now: { [now] in now }
+        )
+        _ = try await runtime.refresh().get()
+        guard case .oauth(let saved)? = try runtime.vault.load(runtime.account.id) else { throw XCTSkip("no credential") }
         return (http, saved)
     }
 }

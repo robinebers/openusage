@@ -77,12 +77,13 @@ final class OllamaUsageHistoryTests: XCTestCase {
     private func makeAccount(
         _ route: @escaping @Sendable (HTTPRequest) async throws -> HTTPResponse
     ) throws -> (WidgetDataStore, AccountProviderRuntime, RoutingHTTPClient, TestClock) {
-        let account = Account(kind: .ollama, label: "Ollama")
-        let vault = InMemoryCredentialVault()
-        try vault.save(.apiKey("ollama-key"), for: account.id)
         let clock = TestClock(Self.now)
         let http = RoutingHTTPClient(handler: route)
-        let runtime = AccountProviderRuntime(account: account, vault: vault, http: http, now: { clock.now })
+        let runtime = try AccountProviderRuntime.forTesting(
+            .ollama, label: "Ollama",
+            credential: .apiKey("ollama-key"),
+            http: http, now: { clock.now }
+        )
         return (WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults(), now: { clock.now }), runtime, http, clock)
     }
 

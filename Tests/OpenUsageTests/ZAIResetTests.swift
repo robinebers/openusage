@@ -176,10 +176,7 @@ final class ZAIResetTests: XCTestCase {
     }
 
     private func makeRuntime(_ http: RoutingHTTPClient) throws -> AccountProviderRuntime {
-        let account = Account(kind: .zai, label: "Personal")
-        let vault = InMemoryCredentialVault()
-        try vault.save(.apiKey("key"), for: account.id)
-        return AccountProviderRuntime(account: account, vault: vault, http: http, now: { Self.now })
+        return try AccountProviderRuntime.forTesting(.zai, label: "Personal", credential: .apiKey("key"), http: http, now: { Self.now })
     }
 
     private nonisolated static func route(_ request: HTTPRequest) -> HTTPResponse {

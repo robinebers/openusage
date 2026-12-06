@@ -5,9 +5,6 @@ import os
 @MainActor
 final class WidgetDataStoreTests: XCTestCase {
     func testForcedRefreshesWaitingOnOneReadTakeTurns() async throws {
-        let account = Account(kind: .openrouter, label: "Work")
-        let vault = InMemoryCredentialVault()
-        try vault.save(.apiKey("key"), for: account.id)
         let firstRead = HeldResponse()
         let active = OSAllocatedUnfairLock(initialState: (now: 0, most: 0))
         let http = RoutingHTTPClient { _ in
@@ -17,7 +14,7 @@ final class WidgetDataStoreTests: XCTestCase {
             active.withLock { $0.now -= 1 }
             return .status(401)
         }
-        let runtime = AccountProviderRuntime(account: account, vault: vault, http: http)
+        let runtime = try AccountProviderRuntime.forTesting(.openrouter, credential: .apiKey("key"), http: http)
         let store = WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults())
         let id = runtime.provider.id
 
@@ -40,15 +37,12 @@ final class WidgetDataStoreTests: XCTestCase {
     }
 
     func testAForcedRefreshWaitingOnARead429HoldsUntilRetryAfter() async throws {
-        let account = Account(kind: .openrouter, label: "Work")
-        let vault = InMemoryCredentialVault()
-        try vault.save(.apiKey("key"), for: account.id)
         let firstRead = HeldResponse()
         let http = RoutingHTTPClient { _ in
             await firstRead.hold()
             return .status(429, headers: ["retry-after": "600"])
         }
-        let runtime = AccountProviderRuntime(account: account, vault: vault, http: http)
+        let runtime = try AccountProviderRuntime.forTesting(.openrouter, credential: .apiKey("key"), http: http)
         let store = WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults())
         let id = runtime.provider.id
 

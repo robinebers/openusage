@@ -94,9 +94,6 @@ final class CursorUsageHistoryTests: XCTestCase {
     private func makeAccount(
         events: TestSwitch<Int?>, retryAfter: String? = nil, clock: TestClock? = nil
     ) throws -> (WidgetDataStore, AccountProviderRuntime, RoutingHTTPClient) {
-        let account = Account(kind: .cursor, label: "Cursor")
-        let vault = InMemoryCredentialVault()
-        try vault.save(.oauth(OAuthTokens(accessToken: Self.accessToken, refreshToken: "refresh")), for: account.id)
         let clock = clock ?? TestClock(now)
         let http = RoutingHTTPClient { request in
             switch request.url.path {
@@ -114,7 +111,11 @@ final class CursorUsageHistoryTests: XCTestCase {
                 return .status(404)
             }
         }
-        let runtime = AccountProviderRuntime(account: account, vault: vault, http: http, now: { clock.now })
+        let runtime = try AccountProviderRuntime.forTesting(
+            .cursor, label: "Cursor",
+            credential: .oauth(OAuthTokens(accessToken: Self.accessToken, refreshToken: "refresh")),
+            http: http, now: { clock.now }
+        )
         return (WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults(), now: { clock.now }), runtime, http)
     }
 

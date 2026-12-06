@@ -186,10 +186,7 @@ final class ResetClaimServiceTests: XCTestCase {
     }
 
     private func makeCodexRuntime(http: RoutingHTTPClient) throws -> AccountProviderRuntime {
-        let account = Account(kind: .codex, label: "Work")
-        let vault = InMemoryCredentialVault()
-        try vault.save(.oauth(OAuthTokens(accessToken: "token")), for: account.id)
-        return AccountProviderRuntime(account: account, vault: vault, http: http)
+        return try AccountProviderRuntime.forTesting(.codex, credential: .oauth(OAuthTokens(accessToken: "token")), http: http)
     }
 
     private static func codexHTTP(expiry: Date, claimed: TestSwitch<Bool>) -> RoutingHTTPClient {

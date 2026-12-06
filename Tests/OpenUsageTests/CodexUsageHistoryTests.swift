@@ -75,10 +75,6 @@ final class CodexUsageHistoryTests: XCTestCase {
         reports: TestSwitch<Int?> = TestSwitch(nil), creditStatus: TestSwitch<Int?> = TestSwitch(nil),
         reportsToday: TestSwitch<Bool> = TestSwitch(true), clock: TestClock? = nil, defaults: UserDefaults? = nil
     ) throws -> (WidgetDataStore, AccountProviderRuntime, RoutingHTTPClient, TestClock) {
-        let account = Account(kind: .codex, label: "ChatGPT")
-        let vault = InMemoryCredentialVault()
-        try vault.save(.oauth(OAuthTokens(accessToken: "access", refreshToken: "refresh", extras: ["chatgpt_account_id": "acct-fake"])),
-                       for: account.id)
         let clock = clock ?? TestClock(now)
         let usage = CodexUsageFixtures.usage(planType: planType, individualLimit: individualLimit)
         let http = RoutingHTTPClient { request in
@@ -98,7 +94,11 @@ final class CodexUsageHistoryTests: XCTestCase {
             }
             return .json(body)
         }
-        let runtime = AccountProviderRuntime(account: account, vault: vault, http: http, now: { clock.now })
+        let runtime = try AccountProviderRuntime.forTesting(
+            .codex, label: "ChatGPT",
+            credential: .oauth(OAuthTokens(accessToken: "access", refreshToken: "refresh", extras: ["chatgpt_account_id": "acct-fake"])),
+            http: http, now: { clock.now }
+        )
         return (WidgetDataStore.forTesting([runtime], defaults: defaults ?? isolatedDefaults(), now: { clock.now }), runtime, http, clock)
     }
 

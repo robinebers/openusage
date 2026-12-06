@@ -17,16 +17,13 @@ final class AmpProviderTests: XCTestCase {
     private func runtime(
         _ tokens: OAuthTokens = OAuthTokens(accessToken: "amp-access"),
         answer: @escaping @Sendable (HTTPRequest) -> HTTPResponse
-    ) throws -> (AccountProviderRuntime, InMemoryCredentialVault, RoutingHTTPClient, Account) {
-        let account = Account(kind: .amp, label: "amp@example.com")
-        let vault = InMemoryCredentialVault()
-        try vault.save(.oauth(tokens), for: account.id)
+    ) throws -> (AccountProviderRuntime, RoutingHTTPClient) {
         let http = RoutingHTTPClient { answer($0) }
-        return (AccountProviderRuntime(account: account, vault: vault, http: http, now: { Self.now }), vault, http, account)
+        return (try .forTesting(.amp, label: "amp@example.com", credential: .oauth(tokens), http: http, now: { Self.now }), http)
     }
 
     func testATierAccountShowsAgentUsageOrbHoursAndCreditsAsAmpReportsThem() async throws {
-        let (runtime, _, http, _) = try runtime { _ in .json(Self.megawatt) }
+        let (runtime, http) = try runtime { _ in .json(Self.megawatt) }
 
         let snapshot = try await runtime.refresh().get()
 
@@ -47,7 +44,7 @@ final class AmpProviderTests: XCTestCase {
     }
 
     func testAFreeAccountShowsItsDailyAllowanceAndAnEmptyCreditBalance() async throws {
-        let (runtime, _, _, _) = try runtime { _ in
+        let (runtime, _) = try runtime { _ in
             Self.balance(#"Amp Free: 61% remaining today (resets daily) - https://ampcode.com/settings#amp-free\nIndividual credits: $0 remaining - https://ampcode.com/settings"#)
         }
 
@@ -61,7 +58,7 @@ final class AmpProviderTests: XCTestCase {
     }
 
     func testAmpFreeInDollarsReadsAsTheShareSpent() async throws {
-        let (runtime, _, _, _) = try runtime { _ in
+        let (runtime, _) = try runtime { _ in
             Self.balance(#"Amp Free: $7.50/$10.00 remaining (replenishes +$0.42/hour) - https://ampcode.com/settings#amp-free"#)
         }
 
@@ -71,7 +68,7 @@ final class AmpProviderTests: XCTestCase {
     }
 
     func testTextWithNoAllowanceIsAnInvalidResponse() async throws {
-        let (runtime, _, _, _) = try runtime { _ in Self.balance("Amp is down for maintenance") }
+        let (runtime, _) = try runtime { _ in Self.balance("Amp is down for maintenance") }
 
         let failure = await runtime.refresh()
 
@@ -81,7 +78,7 @@ final class AmpProviderTests: XCTestCase {
     func testAnExpiringTokenIsRenewedBeforeTheReadAndTheRotatedRefreshTokenIsKept() async throws {
         let renewed = Self.jwt(#"{"sub":"user_1","exp":\#(Int(Self.now.timeIntervalSince1970) + 300)}"#)
         let expiring = OAuthTokens(accessToken: "amp-old", refreshToken: "refresh-1", expiresAt: Self.now.addingTimeInterval(60))
-        let (runtime, vault, http, account) = try runtime(expiring) { request in
+        let (runtime, http) = try runtime(expiring) { request in
             request.url == AmpLogin.authenticateURL
                 ? .json(#"{"user":{"id":"user_1"},"access_token":"\#(renewed)","refresh_token":"refresh-2"}"#)
                 : .json(Self.megawatt)
@@ -94,14 +91,14 @@ final class AmpProviderTests: XCTestCase {
         XCTAssertEqual(renewal.url, AmpLogin.authenticateURL)
         XCTAssertEqual(fields, ["client_id": AmpLogin.clientID, "grant_type": "refresh_token", "refresh_token": "refresh-1"])
         XCTAssertEqual(http.requests.last?.headers["Authorization"], "Bearer \(renewed)")
-        guard case .oauth(let stored)? = try vault.load(account.id) else { return XCTFail("no stored sign-in") }
+        guard case .oauth(let stored)? = try runtime.vault.load(runtime.account.id) else { return XCTFail("no stored sign-in") }
         XCTAssertEqual(stored.refreshToken, "refresh-2", "WorkOS rotates the refresh token on every renewal")
         XCTAssertEqual(stored.expiresAt, Self.now.addingTimeInterval(300))
     }
 
     func testARefusedRenewalAsksToSignInAgain() async throws {
         let expiring = OAuthTokens(accessToken: "amp-old", refreshToken: "refresh-1", expiresAt: Self.now.addingTimeInterval(-1))
-        let (runtime, _, _, _) = try runtime(expiring) { _ in
+        let (runtime, _) = try runtime(expiring) { _ in
             .json(#"{"error":"invalid_grant","error_description":"Invalid refresh token."}"#, status: 400)
         }
 

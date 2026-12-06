@@ -20,10 +20,7 @@ final class ProviderErrorBoundaryTests: XCTestCase {
         _ kind: ProviderKind, credential: AccountCredential = .apiKey("key"),
         handler: @escaping @Sendable (HTTPRequest) async throws -> HTTPResponse
     ) async throws -> Result<ProviderSnapshot, RefreshFailure> {
-        let account = Account(kind: kind, label: "Work")
-        let vault = InMemoryCredentialVault()
-        try vault.save(credential, for: account.id)
-        return await AccountProviderRuntime(account: account, vault: vault, http: RoutingHTTPClient(handler: handler)).refresh()
+        return try await AccountProviderRuntime.forTesting(kind, credential: credential, http: RoutingHTTPClient(handler: handler)).refresh()
     }
 
     func testAnUnauthorizedResponseIsARefusedCredentialWhateverTheBodySays() async throws {

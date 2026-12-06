@@ -20,21 +20,19 @@ final class MuseProviderTests: XCTestCase {
 
     private struct Harness {
         let runtime: AccountProviderRuntime
-        let vault: InMemoryCredentialVault
         let http: RoutingHTTPClient
         let clock: TestClock
         let answer: TestSwitch<HTTPResponse>
     }
 
     private func harness(_ first: HTTPResponse) throws -> Harness {
-        let account = Account(kind: .muse, label: "muse@example.com")
-        let vault = InMemoryCredentialVault()
-        try vault.save(.oauth(OAuthTokens(accessToken: "dca:token")), for: account.id)
         let answer = TestSwitch(first)
         let http = RoutingHTTPClient { _ in answer.value }
         let clock = TestClock(Self.start)
-        let runtime = AccountProviderRuntime(account: account, vault: vault, http: http, now: { clock.now })
-        return Harness(runtime: runtime, vault: vault, http: http, clock: clock, answer: answer)
+        let runtime = try AccountProviderRuntime.forTesting(
+            .muse, label: "muse@example.com", credential: .oauth(OAuthTokens(accessToken: "dca:token")), http: http, now: { clock.now }
+        )
+        return Harness(runtime: runtime, http: http, clock: clock, answer: answer)
     }
 
     func testReadsThePlanSessionAndWeeklyWithOneKeyRead() async throws {
@@ -138,7 +136,7 @@ final class MuseProviderTests: XCTestCase {
 
         let saved = try XCTUnwrap(String(data: JSONEncoder().encode(snapshot), encoding: .utf8))
         XCTAssertFalse(saved.contains("SYNTHETIC-inference-key"), "the cached snapshot")
-        XCTAssertEqual(try harness.vault.load(harness.runtime.account.id), .oauth(OAuthTokens(accessToken: "dca:token")))
+        XCTAssertEqual(try harness.runtime.vault.load(harness.runtime.account.id), .oauth(OAuthTokens(accessToken: "dca:token")))
         let decoded = try await MuseUsageClient(http: harness.http).account(token: "dca:token")
         XCTAssertFalse(String(reflecting: decoded).contains("SYNTHETIC-inference-key"), "the decoded response")
 
