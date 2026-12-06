@@ -6,9 +6,7 @@ extension AccountProviderRuntime {
     static let cursorRefreshLead: TimeInterval = 7 * 86_400
 
     func cursorTokens(_ credential: AccountCredential) async throws -> OAuthTokens {
-        guard case .oauth(var tokens) = credential else { throw ProviderError.invalidResponse }
-        let hadExpiry = tokens.expiresAt != nil
-        tokens.expiresAt = tokens.expiresAt ?? ProviderParse.jwtExpiry(tokens.accessToken)
+        guard case .oauth(let tokens) = credential else { throw ProviderError.invalidResponse }
         guard let expiresAt = tokens.expiresAt else { return tokens }
         if expiresAt.addingTimeInterval(-Self.cursorRefreshLead) <= now(), !earlyRenewalIsHeld(expiresAt: expiresAt) {
             do {
@@ -21,7 +19,6 @@ extension AccountProviderRuntime {
                 )
             }
         }
-        if !hadExpiry { try await replaceCredential(.oauth(tokens)) }
         return tokens
     }
 

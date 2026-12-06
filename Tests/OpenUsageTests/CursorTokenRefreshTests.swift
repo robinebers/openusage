@@ -92,21 +92,6 @@ final class CursorTokenRefreshTests: XCTestCase {
         XCTAssertEqual(tokens.expiresAt, Self.expiry)
     }
 
-    func testCredentialWithoutExpiryGetsOneFromItsJWT() async throws {
-        let harness = try harness(
-            stored: OAuthTokens(accessToken: Self.oldToken, refreshToken: Self.oldToken),
-            now: Self.expiry.addingTimeInterval(-30 * 86_400),
-            refresh: Self.refreshed,
-            acceptedTokens: [Self.oldToken]
-        )
-
-        _ = try await harness.runtime.refresh().get()
-
-        XCTAssertEqual(harness.stored?.expiresAt, Self.expiry)
-        XCTAssertEqual(harness.stored?.accessToken, Self.oldToken)
-        XCTAssertTrue(harness.refreshRequests.isEmpty)
-    }
-
     func testTokenNearExpiryIsRefreshedFirstAndSaved() async throws {
         let harness = try harness(
             stored: OAuthTokens(accessToken: Self.oldToken, refreshToken: Self.oldToken, expiresAt: Self.expiry),
@@ -137,7 +122,7 @@ final class CursorTokenRefreshTests: XCTestCase {
 
     func testFailedRefreshOfExpiredTokenReadsAsExpiredSignIn() async throws {
         let harness = try harness(
-            stored: OAuthTokens(accessToken: Self.oldToken, refreshToken: Self.oldToken),
+            stored: OAuthTokens(accessToken: Self.oldToken, refreshToken: Self.oldToken, expiresAt: Self.expiry),
             now: Self.expiry.addingTimeInterval(3_600),
             refresh: Self.json(#"{"access_token":"","id_token":"","shouldLogout":true}"#),
             acceptedTokens: []
