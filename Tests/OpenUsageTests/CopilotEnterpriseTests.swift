@@ -34,7 +34,7 @@ final class CopilotEnterpriseTests: XCTestCase {
             "https://github.com/login/oauth/access_token",
             "https://api.github.com/user"
         ])
-        XCTAssertEqual(Self.clientID(http.requests[0]), CopilotLogin.clientID)
+        XCTAssertEqual(http.requests[0].formFields["client_id"], CopilotLogin.clientID)
     }
 
     func testEnterpriseSignInUsesTheDomainsHostsAndChecksTheSeatOnce() async throws {
@@ -51,7 +51,7 @@ final class CopilotEnterpriseTests: XCTestCase {
             "https://api.octocorp.ghe.com/user",
             "https://api.octocorp.ghe.com/copilot_internal/user"
         ])
-        XCTAssertEqual(Self.clientID(http.requests[0]), CopilotLogin.clientID, "the same client id as github.com")
+        XCTAssertEqual(http.requests[0].formFields["client_id"], CopilotLogin.clientID, "the same client id as github.com")
         XCTAssertEqual(prompt.value?.deviceCode?.verificationURL.host(), "octocorp.ghe.com")
     }
 
@@ -223,10 +223,5 @@ final class CopilotEnterpriseTests: XCTestCase {
             default: .json("{}", status: 404)
             }
         }
-    }
-
-    private static func clientID(_ request: HTTPRequest) -> String? {
-        let body = request.body.flatMap { String(data: $0, encoding: .utf8) } ?? ""
-        return URLComponents(string: "https://example.invalid/?\(body)")?.queryItems?.first { $0.name == "client_id" }?.value
     }
 }

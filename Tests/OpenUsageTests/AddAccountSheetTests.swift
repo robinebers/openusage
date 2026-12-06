@@ -7,10 +7,9 @@ import XCTest
 @MainActor
 final class AddAccountSheetTests: QuietWindowTestCase {
     func testKeyboardSelectionOpensSignInAndEscapeReturnsToTheListThenCloses() async throws {
-        let defaults = isolatedDefaults()
         let url = try XCTUnwrap(URL(string: "https://example.com/authorize"))
         var opened: [URL] = []
-        let flow = AddAccountFlow(store: AccountStore(defaults: defaults, vault: InMemoryCredentialVault()), openURL: { opened.append($0) }) { _, _, _, _ in
+        let flow = AddAccountFlow(store: makeAccountStore(), openURL: { opened.append($0) }) { _, _, _, _ in
             StubLogin(prompt: .browser(url, acceptsPastedCode: false)) { _ in
                 try await Task.sleep(for: .seconds(30))
                 return ("late", .oauth(OAuthTokens(accessToken: "access")))

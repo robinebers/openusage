@@ -32,32 +32,27 @@ final class APIKeyV1FilesTests: XCTestCase {
         XCTAssertTrue(http.requests.isEmpty, "a provider with an account sends no key check")
     }
 
-    func testSkipsAKeyTheProviderRejects() async throws {
-        let home = try makeHome(openRouter: #"{"apiKey":"sk-or-revoked"}"#)
-        let store = makeAccountStore()
-        let defaults = isolatedDefaults()
-        let http = RoutingHTTPClient { _ in .status(401) }
+    func testAKeyTheProviderRefusesIsCheckedOnceAndNotImported() async throws {
+        let cases: [(name: String, home: URL, key: String, answer: HTTPResponse, isKeyCheck: @Sendable (HTTPRequest) -> Bool)] = [
+            ("OpenRouter rejects the key", try makeHome(openRouter: #"{"apiKey":"sk-or-revoked"}"#), "sk-or-revoked",
+             .status(401), { _ in true }),
+            ("Z.ai refuses the key inside an OK response", try makeHome(zai: #"{"apiKey":"zai-expired"}"#), "zai-expired",
+             .json(#"{"code":401,"msg":"token expired or incorrect","success":false}"#), { $0.url == ZAIUsageClient.quotaURL })
+        ]
+        for entry in cases {
+            let store = makeAccountStore()
+            let defaults = isolatedDefaults()
+            let http = RoutingHTTPClient { _ in entry.answer }
 
-        await APIKeyV1Files.importOnce(into: store, defaults: defaults, home: home, http: http)
-        await APIKeyV1Files.importOnce(into: store, defaults: defaults, home: home, http: http)
+            await APIKeyV1Files.importOnce(into: store, defaults: defaults, home: entry.home, http: http)
+            await APIKeyV1Files.importOnce(into: store, defaults: defaults, home: entry.home, http: http)
 
-        XCTAssertTrue(store.accounts.isEmpty)
-        XCTAssertEqual(http.requests.map { $0.headers["Authorization"] }, ["Bearer sk-or-revoked"], "a rejected key is checked once")
-    }
-
-    func testSkipsAZaiKeyZaiRefusesInsideAnOKResponse() async throws {
-        let home = try makeHome(zai: #"{"apiKey":"zai-expired"}"#)
-        let store = makeAccountStore()
-        let defaults = isolatedDefaults()
-        let http = RoutingHTTPClient { _ in
-            .json(#"{"code":401,"msg":"token expired or incorrect","success":false}"#)
+            XCTAssertTrue(store.accounts.isEmpty, entry.name)
+            XCTAssertEqual(
+                http.requests.filter(entry.isKeyCheck).map { $0.headers["Authorization"] }, ["Bearer \(entry.key)"],
+                "\(entry.name): a refused key is checked once"
+            )
         }
-
-        await APIKeyV1Files.importOnce(into: store, defaults: defaults, home: home, http: http)
-        await APIKeyV1Files.importOnce(into: store, defaults: defaults, home: home, http: http)
-
-        XCTAssertTrue(store.accounts.isEmpty)
-        XCTAssertEqual(http.requests.filter { $0.url == ZAIUsageClient.quotaURL }.count, 1, "a refused key is checked once")
     }
 
     func testLeavesAProviderTheUserTurnedOffIn0716Off() async throws {
@@ -90,24 +85,6 @@ final class APIKeyV1FilesTests: XCTestCase {
         XCTAssertTrue(http.requests.isEmpty, "a provider the user turned off sends no key check")
     }
 
-    func testAKeyCheckThatCouldNotReachTheProviderIsTriedAgainOnTheNextLaunch() async throws {
-        let home = try makeHome(openRouter: #"{"apiKey":"sk-or-saved"}"#)
-        let store = makeAccountStore()
-        let defaults = isolatedDefaults()
-        let status = TestSwitch(503)
-        let http = RoutingHTTPClient { _ in .json(OpenRouterFixtures.standardKey, status: status.value) }
-
-        await APIKeyV1Files.importOnce(into: store, defaults: defaults, home: home, http: http)
-        XCTAssertTrue(store.accounts.isEmpty)
-
-        status.value = 200
-        await APIKeyV1Files.importOnce(into: store, defaults: defaults, home: home, http: http)
-
-        let account = try XCTUnwrap(store.accounts.first)
-        XCTAssertEqual(store.accounts.map(\.kind), [.openrouter])
-        XCTAssertEqual(try store.credentialVault.load(account.id), .apiKey("sk-or-saved"))
-    }
-
     func testARemovedImportedAccountDoesNotComeBack() async throws {
         let home = try makeHome(openRouter: #"{"apiKey":"sk-or-saved"}"#)
         let store = makeAccountStore()
@@ -124,43 +101,34 @@ final class APIKeyV1FilesTests: XCTestCase {
         XCTAssertEqual(http.requests.count, checks, "a later launch reads no key and sends no check")
     }
 
-    func testAKeyTheKeychainRefusedIsAddedOnTheNextLaunch() async throws {
-        let home = try makeHome(openRouter: #"{"apiKey":"sk-or-saved"}"#)
-        let vault = HookedVault()
-        vault.onSave.value = { _ in throw KeychainVaultError.status(errSecInteractionNotAllowed) }
-        let store = makeAccountStore(vault: vault)
-        let defaults = isolatedDefaults()
-        let http = acceptingHTTP()
+    func testAKeyThatCouldNotBeImportedIsAddedOnTheNextLaunch() async throws {
+        let cases: [(name: String, kind: ProviderKind, key: String, keychainRefuses: Bool, answer: @Sendable (_ blocked: Bool) -> HTTPResponse)] = [
+            ("the key check could not reach the provider", .openrouter, "sk-or-saved", false,
+             { .json(OpenRouterFixtures.standardKey, status: $0 ? 503 : 200) }),
+            ("the Keychain refused the key", .openrouter, "sk-or-saved", true, { _ in .json(OpenRouterFixtures.standardKey) }),
+            ("the Z.ai key had no active plan", .zai, "zai-saved", false, { .json($0 ? Self.zaiNoPlan : Self.zaiQuota) })
+        ]
+        for entry in cases {
+            let file = #"{"apiKey":"\#(entry.key)"}"#
+            let home = try makeHome(openRouter: entry.kind == .openrouter ? file : nil, zai: entry.kind == .zai ? file : nil)
+            let blocked = TestSwitch(true)
+            let vault = HookedVault()
+            vault.onSave.value = { _ in
+                if entry.keychainRefuses, blocked.value { throw KeychainVaultError.status(errSecInteractionNotAllowed) }
+            }
+            let store = makeAccountStore(vault: vault)
+            let defaults = isolatedDefaults()
+            let http = RoutingHTTPClient { _ in entry.answer(blocked.value) }
 
-        await APIKeyV1Files.importOnce(into: store, defaults: defaults, home: home, http: http)
-        XCTAssertTrue(store.accounts.isEmpty)
+            await APIKeyV1Files.importOnce(into: store, defaults: defaults, home: home, http: http)
+            XCTAssertTrue(store.accounts.isEmpty, entry.name)
 
-        vault.onSave.value = nil
-        await APIKeyV1Files.importOnce(into: store, defaults: defaults, home: home, http: http)
+            blocked.value = false
+            await APIKeyV1Files.importOnce(into: store, defaults: defaults, home: home, http: http)
 
-        let account = try XCTUnwrap(store.accounts.first)
-        XCTAssertEqual(store.accounts.map(\.kind), [.openrouter])
-        XCTAssertEqual(try vault.load(account.id), .apiKey("sk-or-saved"))
-    }
-
-    func testAZaiKeyWithNoActivePlanIsAddedOnTheLaunchAfterAPlanStarts() async throws {
-        let home = try makeHome(zai: #"{"apiKey":"zai-saved"}"#)
-        let store = makeAccountStore()
-        let defaults = isolatedDefaults()
-        let subscribed = TestSwitch(false)
-        let http = RoutingHTTPClient { _ in
-            .json(subscribed.value ? Self.zaiQuota : Self.zaiNoPlan)
+            XCTAssertEqual(store.accounts.map(\.kind), [entry.kind], entry.name)
+            XCTAssertEqual(try store.accounts.map { try vault.load($0.id) }, [.apiKey(entry.key)], entry.name)
         }
-
-        await APIKeyV1Files.importOnce(into: store, defaults: defaults, home: home, http: http)
-        XCTAssertTrue(store.accounts.isEmpty)
-
-        subscribed.value = true
-        await APIKeyV1Files.importOnce(into: store, defaults: defaults, home: home, http: http)
-
-        let account = try XCTUnwrap(store.accounts.first)
-        XCTAssertEqual(store.accounts.map(\.kind), [.zai])
-        XCTAssertEqual(try store.credentialVault.load(account.id), .apiKey("zai-saved"))
     }
 
     func testTheDevelopmentBuildLeavesTheSavedKeysAlone() async throws {
