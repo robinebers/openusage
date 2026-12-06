@@ -12,7 +12,8 @@ final class AccountProviderRuntime: ProviderRuntime {
     var codexResetCreditsRead = SecondaryRead<HTTPResponse>()
     var zaiResetsRead = SecondaryRead<[ZAIReset]>()
     var cursorMembershipRead = SecondaryRead<String>()
-    var cursorMergedRead = SecondaryRead<Bool>()
+    /// Whether the account's Cursor, X and Grok plans are merged, as of the last plan read Cursor answered.
+    var cursorPlansMerged = false
     let usageLedger = UsageLedger()
     let codexCreditsLedger = UsageLedger()
     var claude: ClaudeAccountState
@@ -63,7 +64,6 @@ final class AccountProviderRuntime: ProviderRuntime {
         codexResetCreditsRead.forget()
         zaiResetsRead.forget()
         cursorMembershipRead.forget()
-        cursorMergedRead.forget()
         usageLedger.forgetLastRead()
         codexCreditsLedger.forgetLastRead()
         claude.forcedReadsPending = true

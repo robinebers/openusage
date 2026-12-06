@@ -1,49 +1,48 @@
 import Foundation
 
+/// What `GetCurrentPeriodUsage` reports, read once for which reading fills the card and for its rows.
 struct CursorPlanUsageFacts {
+    let usage: [String: Any]
     let isEnabled: Bool
-    let hasPlanUsage: Bool
+    let plan: [String: Any]?
     let limit: Double?
     let totalPercentUsed: Double?
     let hasModelPools: Bool
-    let spendLimitType: String?
+    let spendLimitUsage: [String: Any]?
     let pooledLimit: Double
 
     init(usage: [String: Any]) {
+        self.usage = usage
         isEnabled = usage["enabled"] as? Bool != false
-        let planUsage = usage["planUsage"] as? [String: Any]
-        hasPlanUsage = planUsage != nil
-        limit = planUsage.flatMap { ProviderParse.number($0["limit"]) }
-        totalPercentUsed = planUsage.flatMap { ProviderParse.number($0["totalPercentUsed"]) }
-        let auto = planUsage.flatMap { ProviderParse.number($0["autoPercentUsed"]) }
-        let api = planUsage.flatMap { ProviderParse.number($0["apiPercentUsed"]) }
-        let spent = planUsage.flatMap { ProviderParse.number($0["totalSpend"]) }
-            ?? ((limit ?? 0) - (planUsage.flatMap { ProviderParse.number($0["remaining"]) } ?? limit ?? 0))
+        plan = usage["planUsage"] as? [String: Any]
+        limit = ProviderParse.number(plan?["limit"])
+        totalPercentUsed = ProviderParse.number(plan?["totalPercentUsed"])
+        let auto = ProviderParse.number(plan?["autoPercentUsed"])
+        let api = ProviderParse.number(plan?["apiPercentUsed"])
+        // Two zero pools are pools only on a seat that spent nothing. An unreported remainder counts as
+        // nothing spent here, and as everything spent in the Total usage row.
+        let spent = ProviderParse.number(plan?["totalSpend"])
+            ?? ((limit ?? 0) - (ProviderParse.number(plan?["remaining"]) ?? limit ?? 0))
         if let auto, let api, auto >= 0, api >= 0 {
             hasModelPools = auto > 0 || api > 0 || spent == 0
         } else {
             hasModelPools = false
         }
-        let spendLimitUsage = usage["spendLimitUsage"] as? [String: Any]
-        spendLimitType = (spendLimitUsage?["limitType"] as? String)?.lowercased()
+        spendLimitUsage = usage["spendLimitUsage"] as? [String: Any]
         pooledLimit = ProviderParse.number(spendLimitUsage?["pooledLimit"]) ?? 0
     }
 
-    var hasLimit: Bool { limit != nil }
-    var hasTotalUsagePercent: Bool { totalPercentUsed != nil }
-    var planUsageLimitMissing: Bool { hasPlanUsage && !hasLimit }
-    var planUsageUnusable: Bool { !hasPlanUsage || (planUsageLimitMissing && !hasModelPools) }
-    var isTeamByShape: Bool { spendLimitType == "team" || pooledLimit > 0 }
-    var shouldTryGenericRequestFallback: Bool {
-        isEnabled && hasPlanUsage && !hasLimit && !hasTotalUsagePercent && !hasModelPools
-    }
+    var isTeamByShape: Bool { (spendLimitUsage?["limitType"] as? String)?.lowercased() == "team" || pooledLimit > 0 }
+    /// Whether the plan reports anything Total usage can be read from.
+    var hasMeter: Bool { limit != nil || totalPercentUsed != nil || hasModelPools }
+    var shouldTryGenericRequestFallback: Bool { isEnabled && plan != nil && !hasMeter }
 }
 
-/// What an account whose Cursor, X and Grok plans are merged reports in place of credit grants, the
-/// Stripe balance and the on-demand spend limit.
-struct CursorUnifiedBilling {
-    var creditBalance: [String: Any]?
-    var usageStatus: [String: Any]?
+/// Where an account's credits and extra usage are read from. An account whose Cursor, X and Grok plans
+/// are merged reports `unified` in place of credit grants, the Stripe balance and the on-demand spend limit.
+enum CursorBilling {
+    case separate(creditGrants: [String: Any]?, stripeBalanceCents: Double)
+    case unified(creditBalance: [String: Any]?, usageStatus: [String: Any]?)
 }
 
 /// When a period ends and how long it runs, with the rows that reset with it.
@@ -110,63 +109,45 @@ enum CursorUsageMapper {
     }
 
     /// The plan badge is the caller's to set: `planName` only tells a team seat from a personal one here.
-    static func mapUsage(
-        usage: [String: Any],
-        planName: String?,
-        creditGrants: [String: Any]?,
-        stripeBalanceCents: Double,
-        unified: CursorUnifiedBilling? = nil
-    ) throws -> ProviderUsage {
-        let facts = CursorPlanUsageFacts(usage: usage)
-        guard facts.isEnabled,
-              let planUsage = usage["planUsage"] as? [String: Any]
-        else {
+    static func mapUsage(_ facts: CursorPlanUsageFacts, planName: String?, billing: CursorBilling) throws -> ProviderUsage {
+        guard facts.isEnabled, let plan = facts.plan else {
             throw ProviderError.unavailable("No active Grok Build subscription.")
         }
-        guard facts.hasLimit || facts.hasTotalUsagePercent || facts.hasModelPools else {
+        guard facts.hasMeter else {
             throw ProviderError.unavailable("Total usage limit missing from API response.")
         }
 
         var lines: [MetricLine] = []
-        if let unified {
-            appendUnifiedCredits(unified.creditBalance, to: &lines)
-        } else {
+        switch billing {
+        case .separate(let creditGrants, let stripeBalanceCents):
             appendCredits(creditGrants: creditGrants, stripeBalanceCents: stripeBalanceCents, to: &lines)
+        case .unified(let creditBalance, _):
+            appendUnifiedCredits(creditBalance, to: &lines)
         }
 
-        let planUsedCents = ProviderParse.number(planUsage["totalSpend"])
-            ?? ((facts.limit ?? 0) - (ProviderParse.number(planUsage["remaining"]) ?? 0))
-        let cycle = billingCycle(from: usage)
+        let usedCents = ProviderParse.number(plan["totalSpend"])
+            ?? ((facts.limit ?? 0) - (ProviderParse.number(plan["remaining"]) ?? 0))
+        let cycle = billingCycle(from: facts.usage)
         let isTeamAccount = planName?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "team" || facts.isTeamByShape
-
-        if isTeamAccount && facts.hasModelPools {
-            // Modern Teams seats still report the old $20 allowance. Structured pool data wins;
-            // never synthesize a total from stale dollars when Cursor omits totalPercentUsed.
-            if let percent = facts.totalPercentUsed {
-                lines.append(cycle.percent("Total usage", percent))
-            }
-        } else if isTeamAccount {
-            if let limitCents = facts.limit {
-                lines.append(cycle.dollars("Total usage", usedCents: planUsedCents, limitCents: limitCents))
-            } else if let percent = facts.totalPercentUsed {
-                lines.append(cycle.percent("Total usage", percent))
-            } else {
-                throw ProviderError.unavailable("Grok Build request-based usage data unavailable. Try again later.")
-            }
-        } else {
-            let computedPercentUsed = facts.limit.flatMap { $0 > 0 ? planUsedCents / $0 * 100 : nil } ?? 0
-            lines.append(cycle.percent("Total usage", facts.totalPercentUsed ?? computedPercentUsed))
+        // Modern Teams seats still report the old $20 allowance. Structured pool data wins, and a team's
+        // total is never synthesized from stale dollars when Cursor omits totalPercentUsed.
+        if isTeamAccount, !facts.hasModelPools, let limit = facts.limit {
+            lines.append(cycle.dollars("Total usage", usedCents: usedCents, limitCents: limit))
+        } else if let percent = facts.totalPercentUsed {
+            lines.append(cycle.percent("Total usage", percent))
+        } else if !isTeamAccount {
+            lines.append(cycle.percent("Total usage", facts.limit.flatMap { $0 > 0 ? usedCents / $0 * 100 : nil } ?? 0))
         }
 
-        if let unified {
-            appendAdditionalUsage(unified.usageStatus, to: &lines)
+        if case .unified(_, let usageStatus) = billing {
+            appendAdditionalUsage(usageStatus, to: &lines)
             return ProviderUsage(lines: lines)
         }
 
-        lines += cycle.poolLines(planUsage)
+        lines += cycle.poolLines(plan)
 
         var lineTitles: [String: String] = [:]
-        if let spendLimitUsage = usage["spendLimitUsage"] as? [String: Any] {
+        if let spendLimitUsage = facts.spendLimitUsage {
             let individualLimit = ProviderParse.number(spendLimitUsage["individualLimit"])
             let hasTeamSpend = facts.isTeamByShape || ProviderParse.number(spendLimitUsage["pooledUsed"]) ?? 0 > 0
             let budget: (limit: Double, spent: [String], remaining: String?) = if let individualLimit {
@@ -205,8 +186,8 @@ enum CursorUsageMapper {
     /// Set when the current-period usage cannot fill the card and the request-based reading must: the
     /// message to show if that reading has nothing either.
     static func requestFallbackMessage(facts: CursorPlanUsageFacts, planName: String?) -> LocalizedStringResource? {
-        guard facts.isEnabled else { return nil }
-        if facts.planUsageUnusable && !facts.hasTotalUsagePercent {
+        guard facts.isEnabled, facts.limit == nil, !facts.hasModelPools else { return nil }
+        if facts.totalPercentUsed == nil {
             switch planName?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
             case "enterprise": return "Enterprise usage data unavailable. Try again later."
             case "team": return "Team request-based usage data unavailable. Try again later."
@@ -214,7 +195,7 @@ enum CursorUsageMapper {
             default: break
             }
         }
-        if facts.isTeamByShape && facts.planUsageLimitMissing && !facts.hasModelPools {
+        if facts.isTeamByShape && facts.plan != nil {
             return "Grok Build request-based usage data unavailable. Try again later."
         }
         return nil

@@ -22,8 +22,9 @@ final class ZeroBalanceAndExtraUsageTests: XCTestCase {
         {"billingCycleEnd":"1764547200000","billingCycleStart":"1761955200000","enabled":true,
          "planUsage":{"apiPercentUsed":0,"autoPercentUsed":0,"limit":40000,"remaining":40000,"totalPercentUsed":0}\#(extra)}
         """#)
-        return try CursorUsageMapper.mapUsage(usage: usage, planName: "Pro", creditGrants: creditGrants.map(json),
-                                              stripeBalanceCents: 0).lines
+        return try CursorUsageMapper.mapUsage(
+            CursorPlanUsageFacts(usage: usage), planName: "Pro", billing: .separate(creditGrants: creditGrants.map(json), stripeBalanceCents: 0)
+        ).lines
     }
 
     func testClaudeExtraUsageHidesWhenOffAndShowsZeroSpentWhenOn() async throws {

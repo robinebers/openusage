@@ -29,13 +29,13 @@ extension AccountProviderRuntime {
                 .flatMap { ($0["planInfo"] as? [String: Any])?["planName"] as? String }
                 .flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty }
             planRead.record(fresh, at: now())
-            cursorMergedRead.record(plan.map { $0["isMerged"] as? Bool == true }, at: now())
+            if let plan { cursorPlansMerged = plan["isMerged"] as? Bool == true }
         }
         if cursorMembershipRead.isDue(at: now()) {
             cursorMembershipRead.record(CursorUsageMapper.membershipType(in: await readSummary()), at: now())
         }
         let planName = planRead.value
-        let isMerged = cursorMergedRead.value == true
+        let isMerged = cursorPlansMerged
         let membership = cursorMembershipRead.value
         let isOrgSeat = membership.map(CursorUsageMapper.orgMembershipTypes.contains) ?? false
         let displayPlanName = CursorUsageMapper.resolvedPlanName(planInfoName: planName, membershipType: membership)
@@ -53,24 +53,16 @@ extension AccountProviderRuntime {
         } else {
             var planMembership = membership
             if isMerged {
-                mapped = try CursorUsageMapper.mapUsage(
-                    usage: usage,
-                    planName: planName,
-                    creditGrants: nil,
-                    stripeBalanceCents: 0,
-                    unified: CursorUnifiedBilling(
-                        creditBalance: await rpc("credit balance", CursorUsageClient.complatCreditBalanceURL),
-                        usageStatus: await page("usage status", CursorUsageClient.usageStatusURL)
-                    )
-                )
+                mapped = try CursorUsageMapper.mapUsage(facts, planName: planName, billing: .unified(
+                    creditBalance: await rpc("credit balance", CursorUsageClient.complatCreditBalanceURL),
+                    usageStatus: await page("usage status", CursorUsageClient.usageStatusURL)
+                ))
             } else {
                 let stripe = await page("prepaid-balance", CursorUsageClient.stripeURL)
-                mapped = try CursorUsageMapper.mapUsage(
-                    usage: usage,
-                    planName: planName,
+                mapped = try CursorUsageMapper.mapUsage(facts, planName: planName, billing: .separate(
                     creditGrants: await rpc("credit-grants", CursorUsageClient.creditsURL),
                     stripeBalanceCents: CursorUsageMapper.stripeBalanceCents(from: stripe)
-                )
+                ))
                 let needsOnDemand = !mapped.lines.contains { $0.label == "On-demand" }
                 if isOrgSeat ? needsOnDemand : facts.isTeamByShape,
                    let summary = await readSummary(),
