@@ -2,11 +2,11 @@ import Foundation
 
 extension AccountProviderRuntime {
     func codexResetCredits(after usage: HTTPResponse, accessToken: String, accountID: String?) async -> HTTPResponse? {
-        guard (200..<300).contains(usage.statusCode) else { return nil }
+        guard usage.isSuccess else { return nil }
         guard codexResetCreditsRead.isDue(at: now()) else { return codexResetCreditsRead.value }
         do {
             let response = try await CodexUsageClient(http: http).fetchResetCredits(accessToken: accessToken, accountID: accountID)
-            codexResetCreditsRead.record((200..<300).contains(response.statusCode) ? response : nil, at: now())
+            codexResetCreditsRead.record(response.isSuccess ? response : nil, at: now())
         } catch {
             AppLog.warn(
                 LogTag.plugin("codex"),

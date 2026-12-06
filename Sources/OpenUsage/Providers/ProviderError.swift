@@ -52,7 +52,7 @@ enum ProviderError: Error, UserFacingError, Equatable {
 
     static func requireSuccess(_ response: HTTPResponse, kind: ProviderKind) throws {
         if isAuthFailure(response) { throw ProviderError.signInExpired(kind) }
-        guard (200..<300).contains(response.statusCode) else { throw ProviderError.failed(response) }
+        guard response.isSuccess else { throw ProviderError.failed(response) }
     }
 
     static func requireSuccessJSON(_ response: HTTPResponse, kind: ProviderKind) throws -> [String: Any] {

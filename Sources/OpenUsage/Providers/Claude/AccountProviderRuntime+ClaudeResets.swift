@@ -110,7 +110,7 @@ extension AccountProviderRuntime {
             session.resetGrants.unsettledClaims[grantID] = requestID
             throw error
         }
-        let succeeded = (200..<300).contains(response.statusCode)
+        let succeeded = response.isSuccess
         let body = succeeded ? ProviderParse.jsonObject(response.body) : nil
         if body?["result"] != nil {
             session.resetGrants.unsettledClaims[grantID] = nil

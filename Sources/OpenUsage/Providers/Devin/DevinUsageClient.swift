@@ -19,14 +19,9 @@ struct DevinUsageClient: Sendable {
                 "locale": "en"
             ]
         ]
-        return try await http.send(HTTPRequest(
-            method: "POST",
-            url: apiServerURL.appending(path: "exa.seat_management_pb.SeatManagementService/GetUserStatus"),
-            headers: [
-                "Content-Type": "application/json",
-                "Connect-Protocol-Version": "1"
-            ],
-            body: try JSONSerialization.data(withJSONObject: body)
-        ))
+        return try await http.post(
+            apiServerURL.appending(path: "exa.seat_management_pb.SeatManagementService/GetUserStatus"),
+            json: body, headers: ["Connect-Protocol-Version": "1"]
+        )
     }
 }

@@ -26,21 +26,21 @@ struct DevinLogin: ProviderLogin {
         await prompt(.browser(components.url!, acceptsPastedCode: false))
         let code = try await withTaskCancellationHandler { try await server.waitForCode() } onCancel: { server.cancel() }
 
-        let exchange = try await LoginHTTP.postJSON(Self.tokenURL, fields: ["code": code, "code_verifier": pkce.verifier], using: http)
-        guard (200..<300).contains(exchange.statusCode) else {
+        let exchange = try await http.post(Self.tokenURL, json: ["code": code, "code_verifier": pkce.verifier])
+        guard exchange.isSuccess else {
             AppLog.error(LogTag.auth("devin"), "code exchange failed with HTTP \(exchange.statusCode)")
             throw LoginError.failed("Devin didn’t accept the sign-in. Click Try Again to sign in again.")
         }
-        let token = try LoginHTTP.decode(CLITokenResponse.self, from: exchange).token
+        let token = try exchange.decoded(CLITokenResponse.self).token
         guard !token.isEmpty else { throw LoginError.invalidResponse }
         var tokens = OAuthTokens(accessToken: token.hasPrefix(Self.sessionTokenPrefix) ? token : Self.sessionTokenPrefix + token)
 
         let status = try await DevinUsageClient(http: http).fetchUserStatus(tokens)
-        guard (200..<300).contains(status.statusCode) else {
+        guard status.isSuccess else {
             AppLog.error(LogTag.auth("devin"), "user status read failed with HTTP \(status.statusCode) after sign-in")
             throw LoginError.failed("Devin signed you in but didn’t return your account. Click Try Again to sign in again.")
         }
-        let user = try LoginHTTP.decode(UserStatusResponse.self, from: status).userStatus
+        let user = try status.decoded(UserStatusResponse.self).userStatus
         if let email = user.email {
             tokens.extras[OAuthTokens.identityKey] = user.teamId.map { "devin:\(email)/\($0)" } ?? "devin:\(email)"
         }

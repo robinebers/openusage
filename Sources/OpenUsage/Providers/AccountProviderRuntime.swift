@@ -402,7 +402,7 @@ final class AccountProviderRuntime: ProviderRuntime {
     }
 
     private func successBody(_ response: HTTPResponse?) -> Data? {
-        guard let response, (200..<300).contains(response.statusCode) else { return nil }
+        guard let response, response.isSuccess else { return nil }
         return response.body
     }
 

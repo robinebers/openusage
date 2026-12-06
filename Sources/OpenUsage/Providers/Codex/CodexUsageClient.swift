@@ -2,7 +2,7 @@ import Foundation
 
 extension CodexLogin {
     static func refresh(_ refreshToken: String, http: any HTTPClient, now: Date) async throws -> OAuthGrant {
-        let token = try await LoginHTTP.refresh(refreshToken, clientID: clientID, at: tokenURL, kind: .codex, using: http)
+        let token = try await OAuthTokenResponse.renewed(refreshToken, clientID: clientID, at: tokenURL, kind: .codex, http: http)
         return OAuthGrant(
             accessToken: token.accessToken,
             refreshToken: token.refreshToken,
@@ -20,33 +20,21 @@ struct CodexUsageClient: Sendable {
     var http: any HTTPClient
 
     func fetchUsage(accessToken: String, accountID: String?) async throws -> HTTPResponse {
-        try await http.send(HTTPRequest(
-            method: "GET",
-            url: Self.usageURL,
-            headers: Self.usageHeaders(accessToken: accessToken, accountID: accountID),
-            timeout: 10
-        ))
+        try await http.get(Self.usageURL, headers: Self.usageHeaders(accessToken: accessToken, accountID: accountID), timeout: 10)
     }
 
     /// One of the daily usage reports the Codex client's Analytics view reads, at `path` under `wham/`.
     func fetchReport(_ path: String, query: [URLQueryItem], accessToken: String, accountID: String?) async throws -> HTTPResponse {
         var url = Self.reportsURL.appending(path: path)
         if !query.isEmpty { url.append(queryItems: query) }
-        return try await http.send(HTTPRequest(
-            method: "GET", url: url, headers: Self.usageHeaders(accessToken: accessToken, accountID: accountID), timeout: 15
-        ))
+        return try await http.get(url, headers: Self.usageHeaders(accessToken: accessToken, accountID: accountID))
     }
 
     /// On-demand rate-limit reset credits, including each credit's expiry. A separate endpoint from
     /// `usage`, whose `rate_limit_reset_credits` carries only the count. The extra headers mirror the Codex
     /// desktop client, which the endpoint expects.
     func fetchResetCredits(accessToken: String, accountID: String?) async throws -> HTTPResponse {
-        try await http.send(HTTPRequest(
-            method: "GET",
-            url: Self.resetCreditsURL,
-            headers: Self.resetCreditHeaders(accessToken: accessToken, accountID: accountID),
-            timeout: 10
-        ))
+        try await http.get(Self.resetCreditsURL, headers: Self.resetCreditHeaders(accessToken: accessToken, accountID: accountID), timeout: 10)
     }
 
     func consumeResetCredit(
@@ -55,16 +43,10 @@ struct CodexUsageClient: Sendable {
         creditID: String,
         redeemRequestID: String
     ) async throws -> HTTPResponse {
-        var headers = Self.resetCreditHeaders(accessToken: accessToken, accountID: accountID)
-        headers["Content-Type"] = "application/json"
-        let payload = ["redeem_request_id": redeemRequestID, "credit_id": creditID]
-        return try await http.send(HTTPRequest(
-            method: "POST",
-            url: Self.consumeResetCreditURL,
-            headers: headers,
-            body: try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]),
-            timeout: 15
-        ))
+        try await http.post(
+            Self.consumeResetCreditURL, json: ["redeem_request_id": redeemRequestID, "credit_id": creditID],
+            headers: Self.resetCreditHeaders(accessToken: accessToken, accountID: accountID)
+        )
     }
 
     private static func resetCreditHeaders(accessToken: String, accountID: String?) -> [String: String] {
@@ -82,5 +64,4 @@ struct CodexUsageClient: Sendable {
         }
         return headers
     }
-
 }

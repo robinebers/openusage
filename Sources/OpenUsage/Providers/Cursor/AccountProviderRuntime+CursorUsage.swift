@@ -95,7 +95,7 @@ extension AccountProviderRuntime {
             AppLog.warn(tag, "\(account.cardID) optional \(label) request could not be prepared from the current session")
             return nil
         }
-        guard (200..<300).contains(response.statusCode) else {
+        guard response.isSuccess else {
             AppLog.warn(tag, "\(account.cardID) optional \(label) request returned HTTP \(response.statusCode)")
             return nil
         }

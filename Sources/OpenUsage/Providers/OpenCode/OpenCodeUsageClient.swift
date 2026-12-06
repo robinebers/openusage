@@ -2,11 +2,11 @@ import Foundation
 
 extension OpenCodeLogin {
     static func refresh(_ refreshToken: String, http: any HTTPClient, now: Date) async throws -> OAuthGrant {
-        let response = try await LoginHTTP.postForm(tokenURL, fields: [
+        let response = try await http.postForm(tokenURL, [
             "client_id": clientID,
             "grant_type": "refresh_token",
             "refresh_token": refreshToken
-        ], using: http)
+        ])
         return try OAuthTokenResponse(renewal: response, kind: .opencodeGo).grant(now: now)
     }
 }
@@ -23,12 +23,12 @@ struct OpenCodeUsageClient: Sendable {
     func fetchUsage(token: String, orgID: String?) async throws -> HTTPResponse {
         var headers = ["Accept": "application/json"]
         headers["x-opencode-org-id"] = orgID
-        return try await LoginHTTP.get(Self.usageURL, bearerToken: token, using: http, headers: headers)
+        return try await http.get(Self.usageURL, bearer: token, headers: headers)
     }
 
     func fetchGoStatus(accessToken: String, orgID: String?) async throws -> HTTPResponse {
         var headers = ["Accept": "application/json"]
         headers["x-org-id"] = orgID
-        return try await LoginHTTP.get(Self.goStatusURL, bearerToken: accessToken, using: http, headers: headers)
+        return try await http.get(Self.goStatusURL, bearer: accessToken, headers: headers)
     }
 }

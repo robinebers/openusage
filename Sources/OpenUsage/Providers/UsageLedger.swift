@@ -37,7 +37,7 @@ extension UsageHistorySource {
             AppLog.warn(tag, "\(label): rate limited; next read in \(Int(wait))s")
             return ([:], wait)
         }
-        guard (200..<300).contains(response.statusCode) else {
+        guard response.isSuccess else {
             AppLog.warn(tag, "\(label): HTTP \(response.statusCode)")
             return ([:], nil)
         }

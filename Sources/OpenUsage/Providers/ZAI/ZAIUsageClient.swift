@@ -28,26 +28,10 @@ struct ZAIUsageClient: Sendable {
             "requestId": requestID,
             "grantType": reset.grantType
         ]
-        return try await http.send(HTTPRequest(
-            method: "POST",
-            url: Self.useResetURL,
-            headers: [
-                "Authorization": "Bearer \(apiKey)",
-                "Accept": "application/json",
-                "Content-Type": "application/json"
-            ],
-            body: try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])
-        ))
+        return try await http.post(Self.useResetURL, json: payload, bearer: apiKey, headers: ["Accept": "application/json"])
     }
 
     private func get(_ url: URL, apiKey: String) async throws -> HTTPResponse {
-        try await http.send(HTTPRequest(
-            method: "GET",
-            url: url,
-            headers: [
-                "Authorization": "Bearer \(apiKey)",
-                "Accept": "application/json"
-            ]
-        ))
+        try await http.get(url, bearer: apiKey, headers: ["Accept": "application/json"])
     }
 }

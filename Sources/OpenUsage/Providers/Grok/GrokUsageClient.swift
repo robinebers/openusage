@@ -2,7 +2,7 @@ import Foundation
 
 extension GrokLogin {
     static func refresh(_ refreshToken: String, http: any HTTPClient, now: Date) async throws -> OAuthGrant {
-        try await LoginHTTP.refresh(refreshToken, clientID: clientID, at: tokenURL, kind: .grok, using: http).grant(now: now)
+        try await OAuthTokenResponse.renewed(refreshToken, clientID: clientID, at: tokenURL, kind: .grok, http: http).grant(now: now)
     }
 }
 
@@ -23,16 +23,10 @@ struct GrokUsageClient: Sendable {
     }
 
     private func get(_ url: URL, accessToken: String) async throws -> HTTPResponse {
-        try await http.send(HTTPRequest(
-            method: "GET",
-            url: url,
-            headers: [
-                "Authorization": "Bearer \(accessToken.trimmingCharacters(in: .whitespacesAndNewlines))",
-                "X-XAI-Token-Auth": Self.tokenAuthHeader,
-                "Accept": "application/json",
-                "User-Agent": "OpenUsage"
-            ],
-            timeout: 10
-        ))
+        try await http.get(url, bearer: accessToken.trimmingCharacters(in: .whitespacesAndNewlines), headers: [
+            "X-XAI-Token-Auth": Self.tokenAuthHeader,
+            "Accept": "application/json",
+            "User-Agent": "OpenUsage"
+        ], timeout: 10)
     }
 }

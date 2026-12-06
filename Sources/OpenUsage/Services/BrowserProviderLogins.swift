@@ -21,19 +21,18 @@ struct ClaudeLogin: ProviderLogin {
             extraQuery: [URLQueryItem(name: "code", value: "true")],
             prompt: prompt, pastedCode: pastedCode
         )
-        let response = try await LoginHTTP.postJSON(Self.tokenURL, fields: [
+        let response = try await http.post(Self.tokenURL, json: [
             "grant_type": "authorization_code",
             "client_id": Self.clientID,
             "code": code,
             "state": state,
             "redirect_uri": server.redirectURI,
             "code_verifier": pkce.verifier
-        ], using: http)
-        let token = try LoginHTTP.decode(OAuthTokenResponse.self, from: response)
+        ])
+        let token = try response.decoded(OAuthTokenResponse.self)
         let info: ClaudeProfileResponse
         do {
-            let profile = try await LoginHTTP.get(ClaudeUsageClient.profileURL, bearerToken: token.accessToken, using: http)
-            info = try LoginHTTP.decode(ClaudeProfileResponse.self, from: profile)
+            info = try await http.get(ClaudeUsageClient.profileURL, bearer: token.accessToken).decoded(ClaudeProfileResponse.self)
         } catch {
             AppLog.error(LogTag.auth("claude"), "profile read failed after the token exchange: \(error.logDescription)")
             throw LoginError.failed("Claude didn’t return your profile. Click Try Again to sign in again.")
@@ -70,20 +69,18 @@ struct CodexLogin: ProviderLogin {
 
     private func deviceLogin(prompt: @Sendable (LoginPrompt) async -> Void) async throws -> (label: String, credential: AccountCredential) {
         let deviceURL = URL(string: "https://auth.openai.com/api/accounts/deviceauth/usercode")!
-        let start = try await LoginHTTP.postJSON(deviceURL, fields: ["client_id": Self.clientID], using: http)
-        let device = try LoginHTTP.decode(CodexDeviceStart.self, from: start)
+        let start = try await http.post(deviceURL, json: ["client_id": Self.clientID])
+        let device = try start.decoded(CodexDeviceStart.self)
         let verifyURL = URL(string: "https://auth.openai.com/codex/device")!
         await prompt(.deviceCode(userCode: device.userCode, verificationURL: verifyURL))
         let interval = ProviderParse.number(ProviderParse.jsonObject(start.body)?["interval"]) ?? 5
         let deviceToken: CodexDeviceToken = try await DeviceCodePoller.poll(interval: interval, expiresIn: 900) { [http] in
             let url = URL(string: "https://auth.openai.com/api/accounts/deviceauth/token")!
-            let response = try await LoginHTTP.postJSON(url, fields: [
+            let response = try await http.post(url, json: [
                 "device_auth_id": device.deviceAuthID,
                 "user_code": device.userCode
-            ], using: http)
-            if (200..<300).contains(response.statusCode) {
-                return .complete(try LoginHTTP.decode(CodexDeviceToken.self, from: response))
-            }
+            ])
+            if response.isSuccess { return .complete(try response.decoded(CodexDeviceToken.self)) }
             if response.statusCode == 403 || response.statusCode == 404 { return .pending }
             let error = ProviderParse.jsonObject(response.body)?["error"] as? String ?? ""
             if error == "deviceauth_authorization_pending" { return .pending }
@@ -99,14 +96,14 @@ struct CodexLogin: ProviderLogin {
     }
 
     private func exchange(code: String, verifier: String, redirectURI: String) async throws -> (label: String, credential: AccountCredential) {
-        let response = try await LoginHTTP.postForm(Self.tokenURL, fields: [
+        let response = try await http.postForm(Self.tokenURL, [
             "grant_type": "authorization_code",
             "client_id": Self.clientID,
             "code": code,
             "code_verifier": verifier,
             "redirect_uri": redirectURI
-        ], using: http)
-        let token = try LoginHTTP.decode(OAuthTokenResponse.self, from: response)
+        ])
+        let token = try response.decoded(OAuthTokenResponse.self)
         let auth = ProviderParse.jwtPayload(token.accessToken)?["https://api.openai.com/auth"] as? [String: Any]
         let accountID = auth?["chatgpt_account_id"] as? String
         let email = token.idToken.flatMap(ProviderParse.jwtPayload)?["email"] as? String

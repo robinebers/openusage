@@ -28,7 +28,7 @@ struct CLIProxyHubClient: Sendable {
         var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
         components?.scheme = "http"
         guard url.scheme == "https", let plain = components?.url, CLIProxyHub.allowsKey(at: plain),
-              (try? await http.send(HTTPRequest(method: "GET", url: plain, timeout: 5)))?.statusCode == 200
+              (try? await http.get(plain, timeout: 5))?.statusCode == 200
         else { return nil }
         return plain
     }
@@ -152,7 +152,7 @@ enum HubRefusal: Equatable {
     case failed(Int)
 
     init?(_ response: HTTPResponse) {
-        guard !(200..<300).contains(response.statusCode) else { return nil }
+        guard !response.isSuccess else { return nil }
         let message = (ProviderParse.jsonObject(response.body)?["error"] as? String ?? "").lowercased()
         switch response.statusCode {
         case 401: self = .keyRejected

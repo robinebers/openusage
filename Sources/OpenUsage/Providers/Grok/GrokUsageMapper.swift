@@ -47,7 +47,7 @@ enum GrokUsageMapper {
     }
 
     static func planName(from response: HTTPResponse) -> String? {
-        guard (200..<300).contains(response.statusCode),
+        guard response.isSuccess,
               let body = ProviderParse.jsonObject(response.body),
               let plan = body["subscription_tier_display"] as? String
         else {

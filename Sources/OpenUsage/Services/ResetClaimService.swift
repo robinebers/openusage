@@ -16,7 +16,7 @@ extension ResetClaimOutcome {
     /// a successful JSON object `outcome` recognizes is a refusal.
     static func reading(_ response: HTTPResponse, _ outcome: ([String: Any]) -> ResetClaimOutcome?) -> ResetClaimOutcome {
         if ProviderError.isAuthFailure(response) { return .failed(.signInExpired) }
-        guard (200..<300).contains(response.statusCode), let body = ProviderParse.jsonObject(response.body) else {
+        guard response.isSuccess, let body = ProviderParse.jsonObject(response.body) else {
             return .failed(.refused)
         }
         return outcome(body) ?? .failed(.refused)

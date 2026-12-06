@@ -30,12 +30,11 @@ struct CopilotLogin: ProviderLogin {
             http: http,
             prompt: prompt
         )
-        let profile = try await LoginHTTP.get(domain.apiURL("/user"), bearerToken: token.accessToken, using: http, headers: [
+        let user = try await http.get(domain.apiURL("/user"), bearer: token.accessToken, headers: [
             "Accept": "application/vnd.github+json",
             "User-Agent": "OpenUsage",
             "X-GitHub-Api-Version": "2022-11-28"
-        ])
-        let user = try LoginHTTP.decode(GitHubUser.self, from: profile)
+        ]).decoded(GitHubUser.self)
         let userID = user.id.map(String.init) ?? user.login
         var identity = "github:\(userID)"
         if case .enterprise(let host) = domain {
@@ -49,7 +48,7 @@ struct CopilotLogin: ProviderLogin {
     /// An enterprise sign-in reads usage once, so an account without a Copilot seat is never added.
     private func requireSeat(token: String, login: String) async throws {
         let usage = try await CopilotUsageClient(http: http).fetchUsage(token: token, domain: domain)
-        guard !(200..<300).contains(usage.statusCode) else { return }
+        guard !usage.isSuccess else { return }
         AppLog.warn(LogTag.auth("copilot"), "seat check on \(domain.host) failed with HTTP \(usage.statusCode)")
         if ProviderError.isAuthFailure(usage) || usage.statusCode == 404 {
             throw ProviderError.unavailable("\(login) has no Copilot seat on \(domain.host). Ask your GitHub admin for one, then try again.")
@@ -161,10 +160,9 @@ struct OpenCodeLogin: ProviderLogin {
             prompt: prompt
         )
         guard let orgID = token.orgID else { throw LoginError.invalidResponse }
-        let response = try await LoginHTTP.get(
-            URL(string: "https://opencode.ai/console/api/user")!, bearerToken: token.accessToken, using: http, headers: ["x-org-id": orgID]
-        )
-        let user = try LoginHTTP.decode(OpenCodeUser.self, from: response)
+        let user = try await http.get(
+            URL(string: "https://opencode.ai/console/api/user")!, bearer: token.accessToken, headers: ["x-org-id": orgID]
+        ).decoded(OpenCodeUser.self)
         let extras = [OAuthTokens.identityKey: "opencode:\(user.id):\(orgID)", Self.orgKey: orgID]
         return (user.email, .oauth(token.tokens(extras: extras)))
     }
@@ -192,9 +190,9 @@ struct CursorLogin: ProviderLogin {
                 URLQueryItem(name: "verifier", value: pkce.verifier)
             ]
             guard let url = poll.url else { return .failed("Grok Build sign-in URL was invalid.") }
-            let response = try await LoginHTTP.get(url, using: http)
-            if (200..<300).contains(response.statusCode),
-               let token = try? LoginHTTP.decode(CursorTokenResponse.self, from: response),
+            let response = try await http.get(url)
+            if response.isSuccess,
+               let token = try? response.decoded(CursorTokenResponse.self),
                !token.accessToken.isEmpty, !token.refreshToken.isEmpty {
                 return .complete(token)
             }
@@ -213,7 +211,7 @@ struct CursorLogin: ProviderLogin {
     private func profileName(_ client: CursorUsageClient) async -> String? {
         do {
             guard let response = try await client.sessionGet(CursorUsageClient.profileURL) else { throw LoginError.invalidResponse }
-            let profile = try LoginHTTP.decode(CursorProfile.self, from: response)
+            let profile = try response.decoded(CursorProfile.self)
             return [profile.email, profile.name].compactMap { $0 }.first { !$0.isEmpty }
         } catch {
             AppLog.warn(LogTag.auth("cursor"), "profile read failed, naming the account Grok Build Account: \(error.logDescription)")
@@ -305,8 +303,7 @@ private func deviceAuthorization(
     var fields = startFields
     fields["client_id"] = clientID
     fields["scope"] = scopes
-    let start = try await LoginHTTP.postForm(startURL, fields: fields, using: http, headers: headers)
-    let device = try LoginHTTP.decode(DeviceCode.self, from: start)
+    let device = try await http.postForm(startURL, fields, headers: headers).decoded(DeviceCode.self)
     let page = verificationPage?.appending(queryItems: [URLQueryItem(name: "user_code", value: device.userCode)])
     let candidates = [page] + [device.verificationURIComplete, device.verificationURI].map { $0.flatMap { URL(string: $0, relativeTo: startURL)?.absoluteURL } }
     guard let verificationURL = candidates.compactMap({ $0 }).first(where: { $0.scheme == "https" && $0.host?.isEmpty == false }) else {
@@ -314,11 +311,11 @@ private func deviceAuthorization(
     }
     await prompt(.deviceCode(userCode: device.userCode, verificationURL: verificationURL))
     return try await DeviceCodePoller.poll(interval: device.interval ?? 5, expiresIn: TimeInterval(device.expiresIn)) {
-        let response = try await LoginHTTP.postForm(tokenURL, fields: [
+        let response = try await http.postForm(tokenURL, [
             "client_id": clientID,
             "device_code": device.deviceCode,
             "grant_type": "urn:ietf:params:oauth:grant-type:device_code"
-        ], using: http, headers: headers)
+        ], headers: headers)
         if let token = try? JSONDecoder().decode(OAuthTokenResponse.self, from: response.body) {
             return .complete(token)
         }

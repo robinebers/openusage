@@ -13,6 +13,8 @@ struct HTTPResponse: Sendable {
     var headers: [String: String]
     var body: Data
 
+    var isSuccess: Bool { (200..<300).contains(statusCode) }
+
     func header(_ name: String) -> String? {
         headers[name.lowercased()]
     }
@@ -39,6 +41,40 @@ struct HTTPResponse: Sendable {
 
 protocol HTTPClient: Sendable {
     func send(_ request: HTTPRequest) async throws -> HTTPResponse
+}
+
+/// The requests every provider and sign-in sends. `bearer` adds `Authorization: Bearer …`.
+extension HTTPClient {
+    func get(_ url: URL, bearer: String? = nil, headers: [String: String] = [:], timeout: TimeInterval = 15) async throws -> HTTPResponse {
+        try await send(HTTPRequest(method: "GET", url: url, headers: Self.headers(headers, bearer: bearer), timeout: timeout))
+    }
+
+    /// A POST of `json`: a JSON object, written with sorted keys, or JSON already encoded as `Data`. No body
+    /// when nil.
+    func post(
+        _ url: URL, json: Any? = nil, bearer: String? = nil, headers: [String: String] = [:], timeout: TimeInterval = 15
+    ) async throws -> HTTPResponse {
+        var headers = Self.headers(headers, bearer: bearer)
+        var body: Data?
+        if let json {
+            body = try json as? Data ?? JSONSerialization.data(withJSONObject: json, options: [.sortedKeys])
+            headers["Content-Type"] = "application/json"
+        }
+        return try await send(HTTPRequest(method: "POST", url: url, headers: headers, body: body, timeout: timeout))
+    }
+
+    /// A POST of form fields, sorted by name, that asks for JSON back.
+    func postForm(_ url: URL, _ fields: [String: String], headers: [String: String] = [:]) async throws -> HTTPResponse {
+        let body = fields.map { "\($0.key)=\($0.value.urlFormEncoded)" }.sorted().joined(separator: "&")
+        let formHeaders = ["Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"]
+        return try await send(HTTPRequest(method: "POST", url: url, headers: formHeaders.merging(headers) { $1 }, body: Data(body.utf8)))
+    }
+
+    private static func headers(_ headers: [String: String], bearer: String?) -> [String: String] {
+        var headers = headers
+        if let bearer { headers["Authorization"] = "Bearer \(bearer)" }
+        return headers
+    }
 }
 
 struct URLSessionHTTPClient: HTTPClient {

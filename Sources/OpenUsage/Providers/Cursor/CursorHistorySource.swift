@@ -84,7 +84,7 @@ struct CursorHistorySource: UsageHistorySource {
                 return .failed("request failed")
             }
             if response.statusCode == 429 { return .rateLimited(response.retryAfter(now: asOf)) }
-            guard (200..<300).contains(response.statusCode) else { return .failed("HTTP \(response.statusCode)") }
+            guard response.isSuccess else { return .failed("HTTP \(response.statusCode)") }
             guard let added = events.add(page: response.body, of: start, calendar: calendar) else { return .failed("invalid response") }
             guard expectedTotal ?? added.total == added.total else { return .failed("incomplete pages") }
             expectedTotal = added.total

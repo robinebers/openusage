@@ -30,23 +30,13 @@ struct CursorUsageClient: Sendable {
 
     /// A dashboard RPC, signed with the access token.
     func connectPost(_ url: URL) async throws -> HTTPResponse {
-        try await http.send(HTTPRequest(
-            method: "POST",
-            url: url,
-            headers: [
-                "Authorization": "Bearer \(accessToken)",
-                "Content-Type": "application/json",
-                "Connect-Protocol-Version": "1"
-            ],
-            body: Data("{}".utf8),
-            timeout: 10
-        ))
+        try await http.post(url, json: Data("{}".utf8), bearer: accessToken, headers: ["Connect-Protocol-Version": "1"], timeout: 10)
     }
 
     /// A cursor.com page's own read, signed with the session cookie. Nil when the access token names no user.
     func sessionGet(_ url: URL) async throws -> HTTPResponse? {
         guard let session else { return nil }
-        return try await http.send(HTTPRequest(method: "GET", url: url, headers: ["Cookie": session.cookie], timeout: 10))
+        return try await http.get(url, headers: ["Cookie": session.cookie], timeout: 10)
     }
 
     func requestBasedUsage() async throws -> HTTPResponse? {
@@ -63,12 +53,7 @@ struct CursorUsageClient: Sendable {
             "page": page,
             "pageSize": pageSize
         ]
-        return try await http.send(HTTPRequest(
-            method: "POST",
-            url: Self.usageEventsURL,
-            headers: ["Cookie": session.cookie, "Content-Type": "application/json", "Origin": "https://cursor.com"],
-            body: try JSONSerialization.data(withJSONObject: body)
-        ))
+        return try await http.post(Self.usageEventsURL, json: body, headers: ["Cookie": session.cookie, "Origin": "https://cursor.com"])
     }
 
     private static func session(from accessToken: String) -> (userID: String, cookie: String)? {

@@ -1,74 +1,10 @@
 import Foundation
 
-enum LoginHTTP {
-    static func postForm(
-        _ url: URL,
-        fields: [String: String],
-        using client: any HTTPClient,
-        headers: [String: String] = [:]
-    ) async throws -> HTTPResponse {
-        var requestHeaders = [
-            "Content-Type": "application/x-www-form-urlencoded",
-            "Accept": "application/json"
-        ]
-        requestHeaders.merge(headers) { _, new in new }
-        let body = fields
-            .map { "\($0.key)=\($0.value.urlFormEncoded)" }
-            .sorted()
-            .joined(separator: "&")
-            .data(using: .utf8)
-        return try await client.send(HTTPRequest(method: "POST", url: url, headers: requestHeaders, body: body))
-    }
-
-    static func postJSON(
-        _ url: URL,
-        fields: [String: String],
-        using client: any HTTPClient
-    ) async throws -> HTTPResponse {
-        let request = HTTPRequest(
-            method: "POST",
-            url: url,
-            headers: ["Content-Type": "application/json"],
-            body: try JSONSerialization.data(withJSONObject: fields)
-        )
-        return try await client.send(request)
-    }
-
-    /// The refresh grant as the Codex and Grok clients send it: these three fields in this order, and no
-    /// `Accept` header.
-    static func refresh(
-        _ refreshToken: String, clientID: String, at tokenURL: URL, kind: ProviderKind, using client: any HTTPClient
-    ) async throws -> OAuthTokenResponse {
-        let body =
-            "grant_type=refresh_token" +
-            "&client_id=\(clientID.urlFormEncoded)" +
-            "&refresh_token=\(refreshToken.urlFormEncoded)"
-        let response = try await client.send(HTTPRequest(
-            method: "POST",
-            url: tokenURL,
-            headers: ["Content-Type": "application/x-www-form-urlencoded"],
-            body: Data(body.utf8),
-            timeout: 15
-        ))
-        return try OAuthTokenResponse(renewal: response, kind: kind)
-    }
-
-    static func get(
-        _ url: URL,
-        bearerToken: String? = nil,
-        using client: any HTTPClient,
-        headers: [String: String] = [:]
-    ) async throws -> HTTPResponse {
-        var requestHeaders = headers
-        if let bearerToken { requestHeaders["Authorization"] = "Bearer \(bearerToken)" }
-        return try await client.send(HTTPRequest(method: "GET", url: url, headers: requestHeaders))
-    }
-
-    static func decode<T: Decodable>(_ type: T.Type, from response: HTTPResponse) throws -> T {
-        guard (200..<300).contains(response.statusCode) else {
-            throw LoginError.requestFailed(response.statusCode)
-        }
-        return try JSONDecoder().decode(type, from: response.body)
+extension HTTPResponse {
+    /// A sign-in step's answer: a non-2xx status fails the sign-in with its status.
+    func decoded<T: Decodable>(_ type: T.Type) throws -> T {
+        guard isSuccess else { throw LoginError.requestFailed(statusCode) }
+        return try JSONDecoder().decode(type, from: body)
     }
 }
 
@@ -105,11 +41,26 @@ extension OAuthTokenResponse {
             AppLog.warn(.auth, "\(kind.rawValue) sign-in renewal refused: \(code)")
             throw ProviderError.signInExpired(kind)
         }
-        guard (200..<300).contains(response.statusCode) else { throw ProviderError.failed(response) }
+        guard response.isSuccess else { throw ProviderError.failed(response) }
         guard let token = try? JSONDecoder().decode(Self.self, from: response.body), !token.accessToken.isEmpty else {
             throw ProviderError.invalidResponse
         }
         self = token
+    }
+
+    /// The refresh grant as the Codex and Grok clients send it: these three fields in this order, and no
+    /// `Accept` header.
+    static func renewed(
+        _ refreshToken: String, clientID: String, at tokenURL: URL, kind: ProviderKind, http: any HTTPClient
+    ) async throws -> OAuthTokenResponse {
+        let body =
+            "grant_type=refresh_token" +
+            "&client_id=\(clientID.urlFormEncoded)" +
+            "&refresh_token=\(refreshToken.urlFormEncoded)"
+        let response = try await http.send(HTTPRequest(
+            method: "POST", url: tokenURL, headers: ["Content-Type": "application/x-www-form-urlencoded"], body: Data(body.utf8)
+        ))
+        return try OAuthTokenResponse(renewal: response, kind: kind)
     }
 
     /// RFC 6749 sends `error` as a string; OpenAI also sends `error.code` or a top-level `code`.
