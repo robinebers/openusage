@@ -1,0 +1,170 @@
+import Foundation
+import XCTest
+@testable import OpenUsage
+
+final class AntigravityCLITests: XCTestCase {
+    private static let authorization = "https://accounts.google.com/o/oauth2/auth?redirect_uri=https%3A%2F%2Fantigravity.google%2Foauth-callback&state=example"
+
+    private func fixture(_ body: String, version: String = "1.5.22") throws -> AntigravityCLI {
+        let directory = FileManager.default.temporaryDirectory.appending(path: "Antigravity Test \(UUID())")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        addTeardownBlock { try FileManager.default.removeItem(at: directory) }
+        let executable = directory.appending(path: "agy")
+        let script = """
+        #!/bin/sh
+        set -eu
+        [ "$PWD" -ef "$HOME" ]
+        [ "$PATH" = /usr/bin:/bin ]
+        [ "$AGY_CLI_FORCE_FILE_TOKEN_STORAGE" = 1 ]
+        [ "$AGY_CLI_DISABLE_AUTO_UPDATE" = true ]
+        if [ "$*" = --version ]; then echo '\(version)'; exit 0; fi
+        \(body)
+        """
+        try script.write(to: executable, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: executable.path)
+        return AntigravityCLI(root: directory.appending(path: "Profiles"), executable: executable, loginTimeout: .seconds(3))
+    }
+
+    func testLoginAndUsageShareOnlyTheirOwnPrivateHome() async throws {
+        let cli = try fixture("""
+        case "$*" in
+          'acp --login --disable-telemetry')
+            printf 'Open this link in a browser to log in with Google:\\n\\n  https://accounts.google.com'
+            printf '%s\\n' '/o/oauth2/auth?redirect_uri=https%3A%2F%2Fantigravity.google%2Foauth-callback&state=example'
+            IFS= read -r code
+            [ "$code" = 'https://antigravity.google/oauth-callback?code=example&state=example' ]
+            touch signed-in
+            echo 'Logged in as Test.User@example.org.'
+            ;;
+          'usage --json')
+            [ -e signed-in ]
+            echo warning >&2
+            printf '{"profile":"%s"}' "${HOME##*/}"
+            ;;
+          *) exit 1 ;;
+        esac
+        """)
+        var profiles = Set<UUID>()
+        for _ in 0..<2 {
+            let (codes, input) = AsyncStream.makeStream(of: String.self)
+            let result = try await AntigravityLogin(cli: cli).login(prompt: { prompt in
+                defer { input.finish() }
+                guard case .browser(let url, acceptsPastedCode: true) = prompt else { return XCTFail("Expected browser sign-in") }
+                XCTAssertEqual(url.absoluteString, AntigravityCLITests.authorization)
+                input.yield(" https://antigravity.google/oauth-callback?code=example&state=example\n")
+            }, pastedCode: codes)
+            guard case .antigravity(let profile) = result.credential else { return XCTFail("Expected an Antigravity profile") }
+            XCTAssertEqual(result.label, "Test.User@example.org")
+            XCTAssertEqual(profile.email, result.label)
+            XCTAssertTrue(profiles.insert(profile.id).inserted)
+            let home = cli.root.appending(path: profile.id.uuidString)
+            let attributes = try FileManager.default.attributesOfItem(atPath: home.path)
+            XCTAssertEqual(attributes[.posixPermissions] as? Int, 0o700)
+            let usage = try await cli.usage(profile: profile.id)
+            XCTAssertEqual(String(decoding: usage, as: UTF8.self), #"{"profile":"\#(profile.id.uuidString)"}"#)
+        }
+    }
+
+    func testGenericSuccessHasNoInventedIdentity() async throws {
+        let cli = try fixture("echo '\(Self.authorization)'; read code; echo 'Logged in.'")
+        let result = try await AntigravityLogin(cli: cli).login(prompt: { _ in }, pastedCode: AsyncStream {
+            $0.yield("code")
+            $0.finish()
+        })
+        XCTAssertEqual(result.label, "Antigravity Account")
+        XCTAssertNil(result.credential.signInIdentity)
+    }
+
+    func testRejectsOldCLIWithoutStartingLogin() async throws {
+        let cli = try fixture("exit 1", version: "1.5.21")
+        do {
+            _ = try await AntigravityLogin(cli: cli).login(prompt: { _ in XCTFail() }, pastedCode: AsyncStream { $0.finish() })
+            XCTFail("Accepted an old CLI")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("1.5.22"))
+        }
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: cli.root.path), [])
+    }
+
+    func testOnlyOpensCompleteGoogleAuthorizationLinksWithTheExpectedCallback() throws {
+        XCTAssertNil(try AntigravityLogin.authorizationURL(in: Data(Self.authorization.utf8)))
+        for invalid in [
+            Self.authorization.replacingOccurrences(of: "https://", with: "http://"),
+            Self.authorization.replacingOccurrences(of: "accounts.google.com", with: "accounts.google.com.attacker.test"),
+            Self.authorization.replacingOccurrences(of: "antigravity.google", with: "attacker.test"),
+            Self.authorization + "&redirect_uri=https://attacker.test"
+        ] {
+            XCTAssertThrowsError(try AntigravityLogin.authorizationURL(in: Data((invalid + "\n").utf8)))
+        }
+    }
+
+    func testRejectedCodeDiscardsProfileAndDoesNotSurfaceOutput() async throws {
+        let cli = try fixture("echo '\(Self.authorization)'; read code; echo \"$code\" >&2; exit 1")
+        do {
+            _ = try await AntigravityLogin(cli: cli).login(prompt: { _ in }, pastedCode: AsyncStream {
+                $0.yield("private-code")
+                $0.finish()
+            })
+            XCTFail("Accepted a failed login")
+        } catch {
+            XCTAssertFalse(error.localizedDescription.contains("private-code"))
+        }
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: cli.root.path), [])
+    }
+
+    func testCancellationWhileWaitingForPasteStopsCLIAndDiscardsProfile() async throws {
+        let cli = try fixture("echo '\(Self.authorization)'; read code")
+        let (prompts, ready) = AsyncStream.makeStream(of: Void.self)
+        let (codes, input) = AsyncStream.makeStream(of: String.self)
+        defer { input.finish() }
+        let task = Task {
+            defer { ready.finish() }
+            return try await AntigravityLogin(cli: cli).login(prompt: { _ in ready.yield(()) }, pastedCode: codes)
+        }
+        var iterator = prompts.makeAsyncIterator()
+        _ = await iterator.next()
+        task.cancel()
+        do {
+            _ = try await task.value
+            XCTFail("Accepted cancelled login")
+        } catch is CancellationError {}
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: cli.root.path), [])
+    }
+
+    func testLoginTimeoutDiscardsProfile() async throws {
+        var cli = try fixture("exec sleep 30")
+        cli.loginTimeout = .milliseconds(100)
+        do {
+            _ = try await AntigravityLogin(cli: cli).login(prompt: { _ in XCTFail() }, pastedCode: AsyncStream { $0.finish() })
+            XCTFail("Expected timeout")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("timed out"))
+        }
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: cli.root.path), [])
+    }
+
+    func testRemovalStopsAnActiveReadAndLaterReadsCannotRecreateTheProfile() async throws {
+        let cli = try fixture("touch running; exec sleep 30")
+        let profile = UUID()
+        try cli.create(profile: profile)
+        let home = cli.root.appending(path: profile.uuidString)
+        let marker = home.appending(path: "running")
+        let read = Task { try await cli.usage(profile: profile) }
+        defer { read.cancel() }
+        let deadline = ContinuousClock.now + .seconds(3)
+        while !FileManager.default.fileExists(atPath: marker.path), ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: marker.path))
+        try cli.remove(profile: profile)
+        if case .success = await read.result { XCTFail("Removed profile returned usage") }
+        try cli.remove(profile: profile)
+        do {
+            _ = try await cli.usage(profile: profile)
+            XCTFail("Read a removed profile")
+        } catch let error as ProviderError {
+            XCTAssertEqual(error, .signInExpired(.antigravity))
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: home.path))
+    }
+}
