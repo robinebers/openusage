@@ -39,7 +39,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 请在账户页面中替换。"
+            "value" : "%@请在账户页面中替换。"
           }
         }
       }
@@ -59,7 +59,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ 要求 OpenUsage 稍候，将于 %2$@ 重试。"
+            "value" : "%1$@ 限制了请求频率，将于 %2$@ 自动重试。"
           }
         }
       }
@@ -189,7 +189,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "截至 %2$@ 的 %1$lld 天"
+            "value" : "截至 %2$@，共 %1$lld 天"
           }
         }
       }
@@ -229,7 +229,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此周期剩余 %lld%% 或更少。"
+            "value" : "当前周期剩余额度不超过 %lld%%。"
           }
         }
       }
@@ -705,7 +705,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法连接位于 %@ 的 CLIProxyAPI Hub。"
+            "value" : "无法连接 CLIProxyAPI Hub（%@）。"
           }
         }
       }
@@ -775,7 +775,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Claude 未返回你的个人资料。请点击“重试”重新登录。"
+            "value" : "Claude 未返回账户信息。请点击“重试”重新登录。"
           }
         }
       }
@@ -785,7 +785,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Claude 要求先使用另一次重置。未消耗任何重置。"
+            "value" : "请先使用其他重置机会。本次未扣除重置次数。"
           }
         }
       }
@@ -795,7 +795,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Claude 要求先使用你的 %@。未消耗任何重置。"
+            "value" : "请先使用“%@”。本次未扣除重置次数。"
           }
         }
       }
@@ -945,7 +945,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "复制 %@ 用量"
+            "value" : "复制“%@”用量"
           }
         }
       }
@@ -975,7 +975,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "复制优先截图"
+            "value" : "复制“优先”页截图"
           }
         }
       }
@@ -1195,7 +1195,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Devin 报告此账户没有配额。"
+            "value" : "Devin 显示此账户没有配额。"
           }
         }
       }
@@ -1205,7 +1205,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Devin 已登录但未返回你的账户。请点击“重试”重新登录。"
+            "value" : "Devin 已完成登录，但未返回账户信息。请点击“重试”重新登录。"
           }
         }
       }
@@ -1255,7 +1255,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "输入你 %@ 账户的 API 密钥。它会存储在你的钥匙串中。"
+            "value" : "输入 %@ 账户的 API 密钥。密钥会保存在钥匙串中。"
           }
         }
       }
@@ -1285,7 +1285,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "输入 CLIProxyAPI 服务器的地址和管理密钥。其中的 Claude、ChatGPT、Devin 和 Grok 登录会显示为账户。密钥存储在你的钥匙串中。"
+            "value" : "输入 CLIProxyAPI 服务器的地址和管理密钥。其中的 Claude、ChatGPT、Devin 和 Grok 登录项会自动显示为账户。密钥会保存在钥匙串中。"
           }
         }
       }
@@ -1295,7 +1295,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "输入你的组织和可读取其账单的令牌。它会存储在你的钥匙串中。"
+            "value" : "输入组织名称和有权查看账单的令牌。令牌会保存在钥匙串中。"
           }
         }
       }
@@ -1468,7 +1468,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "GitHub 上没有此令牌可读取的组织“%@”。"
+            "value" : "找不到组织“%@”，或令牌无权查看该组织的账单。"
           }
         }
       }
@@ -1651,7 +1651,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "其 %lld 个账户和管理密钥将从这台 Mac 上删除，Hub 上不会有任何变化。"
+            "value" : "移除时也会从本机清除关联的 %lld 个账户和管理密钥，不会影响 Hub 本身。"
           }
         }
       }
@@ -1661,7 +1661,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "它的登录信息将从这台 Mac 上删除。你可以随时重新添加该账户。"
+            "value" : "移除账户时也会清除本机的登录信息。你可以随时重新添加。"
           }
         }
       }
@@ -1711,7 +1711,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "使用 GitHub.com 请留空域名，或输入你公司的 GitHub Enterprise 地址。"
+            "value" : "使用 GitHub.com 时域名留空即可，或输入公司的 GitHub Enterprise 地址。"
           }
         }
       }
@@ -1761,7 +1761,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在载入明细…"
+            "value" : "正在加载明细…"
           }
         }
       }
@@ -1831,7 +1831,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "菜单栏最多项目数"
+            "value" : "菜单栏最多显示的项目数"
           }
         }
       }
@@ -1901,7 +1901,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "多个"
+            "value" : "多种套餐"
           }
         }
       }
@@ -1941,7 +1941,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld 分钟后更新"
+            "value" : "%lld 分钟后刷新"
           }
         }
       }
@@ -1951,7 +1951,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld 秒后更新"
+            "value" : "%lld 秒后刷新"
           }
         }
       }
@@ -1991,7 +1991,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "未报告限额"
+            "value" : "服务商未报告任何用量上限"
           }
         }
       }
@@ -2051,7 +2051,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "目前没有可重置的内容"
+            "value" : "当前无需重置"
           }
         }
       }
@@ -2081,7 +2081,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "通知“%@”"
+            "value" : "“%@”通知"
           }
         }
       }
@@ -2101,7 +2101,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "仅 GHE.com 上的 GitHub Enterprise 需要。"
+            "value" : "仅使用 GHE.com 上的 GitHub Enterprise 时需要填写。"
           }
         }
       }
@@ -2151,7 +2151,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开位于 %@ 的 CLIProxyAPI Hub"
+            "value" : "打开 CLIProxyAPI Hub（%@）"
           }
         }
       }
@@ -2211,7 +2211,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenUsage 无法检查 %@ 的已保存登录。请检查钥匙串访问权限后重试。"
+            "value" : "OpenUsage 无法读取 %@ 已保存的登录信息。请检查钥匙串访问权限后重试。"
           }
         }
       }
@@ -2251,7 +2251,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenUsage 无法将此 Hub 的登录保存到钥匙串。打开账户时会重试。"
+            "value" : "OpenUsage 无法将此 Hub 的登录凭据保存到钥匙串，下次打开“账户”时会自动重试。"
           }
         }
       }
@@ -2261,7 +2261,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenUsage 不再自动读取你的本地账户。请重新添加你想跟踪的账户，同一服务商的多个账户也可以！"
+            "value" : "OpenUsage 不再自动读取本地账户。请重新添加要监控的账户，同一服务商也支持添加多个！"
           }
         }
       }
@@ -2271,7 +2271,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenUsage 可以跟踪任意数量的账户。添加后立即显示，同一服务商的多个账户也可以！"
+            "value" : "OpenUsage 支持监控任意数量的账户。添加后即可查看用量，同一服务商也支持添加多个！"
           }
         }
       }
@@ -2371,7 +2371,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@后用完"
+            "value" : "预计 %@ 后用完"
           }
         }
       }
@@ -2391,7 +2391,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "重置前一天仍剩余超过 50%"
+            "value" : "24 小时内重置，剩余额度超过 50%"
           }
         }
       }
@@ -2401,7 +2401,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "剩余超过 50%，不到 24 小时后重置。"
+            "value" : "额度将在 24 小时内重置，剩余额度超过 50%。"
           }
         }
       }
@@ -2451,7 +2451,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "置顶 %@"
+            "value" : "置顶“%@”"
           }
         }
       }
@@ -2481,7 +2481,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "之前 %lld 天"
+            "value" : "截至昨天的 %lld 天"
           }
         }
       }
@@ -2671,7 +2671,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "刷新以载入此时间范围的明细。"
+            "value" : "刷新以加载此时间范围的明细。"
           }
         }
       }
@@ -2841,7 +2841,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已领取重置。尽情使用吧！"
+            "value" : "额度已重置，继续使用吧！"
           }
         }
       }
@@ -2911,7 +2911,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "存储"
+            "value" : "保存"
           }
         }
       }
@@ -2931,7 +2931,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已保存的总计"
+            "value" : "已保存的总用量"
           }
         }
       }
@@ -2991,7 +2991,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "分享更多匿名使用统计，帮助团队了解需要改进之处。"
+            "value" : "共享额外匿名使用统计数据，帮助团队持续改进产品。"
           }
         }
       }
@@ -3041,7 +3041,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "将所有账户的用量限额合并显示"
+            "value" : "合并显示同一服务商下多个账户的用量限额"
           }
         }
       }
@@ -3081,7 +3081,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "使用 GitHub 登录"
+            "value" : "使用 GitHub 账户登录"
           }
         }
       }
@@ -3101,7 +3101,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "登录你自己的席位，或使用令牌添加组织账单。"
+            "value" : "使用 GitHub 账户登录可查看个人用量，使用令牌可查看组织账单。"
           }
         }
       }
@@ -3297,7 +3297,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "该重置已不可用"
+            "value" : "这次重置机会已不可用"
           }
         }
       }
@@ -3307,7 +3307,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这是另一个账户。请登录此账户，或使用“添加新账户”。"
+            "value" : "你登录的是另一个账户。请登录当前账户，或选择“添加新账户”。"
           }
         }
       }
@@ -3317,7 +3317,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "位于 %1$@ 的 CLIProxyAPI Hub 返回了错误（HTTP %2$lld）。"
+            "value" : "CLIProxyAPI Hub（%1$@）返回了错误（HTTP %2$lld）。"
           }
         }
       }
@@ -3327,7 +3327,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "位于 %@ 的 CLIProxyAPI Hub 因密钥错误次数过多已阻止此 Mac。请等待 30 分钟，然后在账户中替换管理密钥。"
+            "value" : "因密钥错误次数过多，CLIProxyAPI Hub（%@）已阻止本机访问。请等待 30 分钟后在“账户”中替换管理密钥。"
           }
         }
       }
@@ -3337,7 +3337,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "位于 %1$@ 的 CLIProxyAPI Hub 无法连接 %2$@。"
+            "value" : "CLIProxyAPI Hub（%1$@）无法连接 %2$@。"
           }
         }
       }
@@ -3347,7 +3347,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "位于 %@ 的 CLIProxyAPI Hub 无法连接服务商。"
+            "value" : "CLIProxyAPI Hub（%@）无法连接服务商。"
           }
         }
       }
@@ -3357,7 +3357,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "位于 %@ 的 CLIProxyAPI Hub 已关闭管理 API。请在其配置中设置管理密钥。"
+            "value" : "CLIProxyAPI Hub（%@）已关闭管理 API，请在其配置中设置管理密钥。"
           }
         }
       }
@@ -3367,7 +3367,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "位于 %@ 的 CLIProxyAPI Hub 没有此登录的有效凭据。请在 Hub 上重新登录。"
+            "value" : "此账户在 CLIProxyAPI Hub（%@）上的登录凭据不可用，请在 Hub 上重新登录。"
           }
         }
       }
@@ -3377,7 +3377,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "位于 %@ 的 CLIProxyAPI Hub 与保存管理密钥时的地址不符。请移除该 Hub 后重新连接。"
+            "value" : "CLIProxyAPI Hub（%@）与保存管理密钥时的地址不符，请移除该 Hub 后重新连接。"
           }
         }
       }
@@ -3387,7 +3387,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "位于 %@ 的 CLIProxyAPI Hub 仅允许从本机管理。请在其配置中开启 allow-remote。"
+            "value" : "CLIProxyAPI Hub（%@）仅允许本机管理，请在其配置中开启 allow-remote。"
           }
         }
       }
@@ -3397,7 +3397,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "位于 %@ 的 CLIProxyAPI Hub 拒绝了管理密钥。请在账户中替换。"
+            "value" : "CLIProxyAPI Hub（%@）拒绝了管理密钥，请在“账户”中替换。"
           }
         }
       }
@@ -3407,7 +3407,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "位于 %@ 的 CLIProxyAPI Hub 发送的登录列表 OpenUsage 无法读取。"
+            "value" : "OpenUsage 无法解析 CLIProxyAPI Hub（%@）返回的登录列表。"
           }
         }
       }
@@ -3477,7 +3477,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hub 需要开启远程管理。除非你输入 http://，否则 OpenUsage 使用 https；http:// 仅适用于这台 Mac、本地网络或 Tailscale。"
+            "value" : "Hub 需开启远程管理。OpenUsage 默认使用 https；手动输入 http:// 时仅支持本机、局域网或 Tailscale。"
           }
         }
       }
@@ -3487,7 +3487,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "缺少位于 %@ 的 CLIProxyAPI Hub 的管理密钥。请在账户中替换。"
+            "value" : "缺少 CLIProxyAPI Hub（%@）的管理密钥，请在“账户”中替换。"
           }
         }
       }
@@ -3507,7 +3507,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "服务商要求 OpenUsage 稍候再请求。"
+            "value" : "服务商限制了请求频率，请稍后再试。"
           }
         }
       }
@@ -3617,7 +3617,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenUsage 检查时此账户的登录发生了变化。请重试。"
+            "value" : "检查期间该账户的登录状态发生了变化，请重试。"
           }
         }
       }
@@ -3637,7 +3637,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此登录已不在位于 %@ 的 CLIProxyAPI Hub 上。"
+            "value" : "CLIProxyAPI Hub（%@）上已无此账户的登录凭据。"
           }
         }
       }
@@ -3647,7 +3647,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此登录无法使用重置。请移除账户后重新添加。"
+            "value" : "当前登录方式无法使用重置功能。请移除该账户后重新添加。"
           }
         }
       }
@@ -3707,7 +3707,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "热门模型"
+            "value" : "模型用量排行"
           }
         }
       }
@@ -3767,7 +3767,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "合并账户"
+            "value" : "合并显示用量"
           }
         }
       }
@@ -3777,7 +3777,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "合并多个账户"
+            "value" : "合并显示账户用量"
           }
         }
       }
@@ -3807,7 +3807,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "取消置顶 %@"
+            "value" : "取消置顶“%@”"
           }
         }
       }
@@ -3857,7 +3857,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在更新…"
+            "value" : "正在刷新…"
           }
         }
       }
@@ -3967,7 +3967,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在等待浏览器…"
+            "value" : "等待你在浏览器中完成登录…"
           }
         }
       }
@@ -4047,7 +4047,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "当限额严重不足时"
+            "value" : "剩余额度降至严重阈值时"
           }
         }
       }
@@ -4057,7 +4057,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "当限额需要优先关注时"
+            "value" : "剩余额度降至警告阈值时"
           }
         }
       }
@@ -4067,7 +4067,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "按均匀速度使用时应达到的位置"
+            "value" : "标出匀速使用时当前应达到的位置"
           }
         }
       }
@@ -4097,7 +4097,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你没有可用的限额重置"
+            "value" : "暂无可用的限额重置"
           }
         }
       }
@@ -4117,7 +4117,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你的重置可能仍在处理中。请一分钟后再查看。"
+            "value" : "重置请求可能仍在处理中，请一分钟后再查看。"
           }
         }
       }
@@ -4137,7 +4137,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你的用量暂时不需要重置"
+            "value" : "当前用量还无需重置"
           }
         }
       }
@@ -4167,7 +4167,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld 个 OpenUsage 尚不支持的登录"
+            "value" : "另有 %lld 个 OpenUsage 暂不支持的登录项"
           }
         }
       }
@@ -4277,7 +4277,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "（%lld 天内）"
+            "value" : "（近 %lld 天）"
           }
         }
       }
@@ -4287,7 +4287,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "（之前 %lld 天内）"
+            "value" : "（截至昨天的 %lld 天）"
           }
         }
       }
@@ -4317,7 +4317,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "macOS 阻止了 OpenUsage 访问位于 %@ 的 CLIProxyAPI Hub。请在“系统设置”→“隐私与安全性”→“本地网络”中允许 OpenUsage。"
+            "value" : "macOS 阻止了 OpenUsage 访问 CLIProxyAPI Hub（%@）。请在“系统设置”→“隐私与安全性”→“本地网络”中允许 OpenUsage。"
           }
         }
       }
