@@ -61,8 +61,8 @@ enum ProviderError: Error, UserFacingError, Equatable {
         return body
     }
 
-    static func failed(_ response: HTTPResponse, now: Date = Date()) -> ProviderError {
-        isRateLimit(response) ? .rateLimited(retryAfter: response.retryAfter(now: now)) : .requestFailed(response.statusCode)
+    static func failed(_ response: HTTPResponse) -> ProviderError {
+        isRateLimit(response) ? .rateLimited(retryAfter: response.retryAfter(now: Date())) : .requestFailed(response.statusCode)
     }
 }
 

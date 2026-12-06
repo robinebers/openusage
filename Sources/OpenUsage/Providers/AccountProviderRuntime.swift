@@ -3,7 +3,6 @@ import Foundation
 @MainActor
 final class AccountProviderRuntime: ProviderRuntime {
     private(set) var account: Account
-    private(set) var provider: Provider
     private(set) var vault: any CredentialVault
     let http: any HTTPClient
     var antigravityUsage: @Sendable (UUID) async throws -> Data = { try await AntigravityCLI().usage(profile: $0) }
@@ -50,12 +49,12 @@ final class AccountProviderRuntime: ProviderRuntime {
         self.vault = vault
         self.http = http
         self.now = now
-        provider = Self.provider(for: account)
     }
+
+    var provider: Provider { Self.provider(for: account) }
 
     func update(_ account: Account) {
         self.account = account
-        provider = Self.provider(for: account)
     }
 
     func forgetHourlyReads() {
