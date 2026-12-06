@@ -67,8 +67,7 @@ enum OpenCodeUsageMapper {
     ) throws -> MetricLine {
         guard let object = raw as? [String: Any],
               let percent = ProviderParse.number(object["percent"]),
-              let resetString = object["resetsAt"] as? String,
-              let reportedReset = OpenUsageISO8601.date(from: resetString)
+              let reportedReset = ProviderParse.date(object["resetsAt"])
         else {
             throw ProviderError.invalidResponse
         }

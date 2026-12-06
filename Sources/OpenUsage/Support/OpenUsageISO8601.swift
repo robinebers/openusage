@@ -2,7 +2,7 @@ import Foundation
 
 enum OpenUsageISO8601 {
     static func string(from date: Date) -> String {
-        formatter(fractionalSeconds: true).string(from: date)
+        fractionalFormatter.string(from: date)
     }
 
     static func date(from value: String) -> Date? {
@@ -17,25 +17,19 @@ enum OpenUsageISO8601 {
                 s = "\(day)T\(s[time.startIndex...])"
             }
         }
-        return formatter(fractionalSeconds: true).date(from: s) ?? formatter(fractionalSeconds: false).date(from: s)
+        return fractionalFormatter.date(from: s) ?? plainFormatter.date(from: s)
     }
 
     // ISO8601DateFormatter is expensive to construct, so the two fixed configurations are built once.
     // `ISO8601DateFormatter` is thread-safe for parsing/formatting, and parsing here runs on the
     // main-actor refresh path; `nonisolated(unsafe)` shares the immutable instances without per-call
     // allocation.
-    private nonisolated(unsafe) static let fractionalFormatter = makeFormatter(fractionalSeconds: true)
-    private nonisolated(unsafe) static let plainFormatter = makeFormatter(fractionalSeconds: false)
+    private nonisolated(unsafe) static let fractionalFormatter = formatter([.withInternetDateTime, .withFractionalSeconds])
+    private nonisolated(unsafe) static let plainFormatter = formatter([.withInternetDateTime])
 
-    private static func formatter(fractionalSeconds: Bool) -> ISO8601DateFormatter {
-        fractionalSeconds ? fractionalFormatter : plainFormatter
-    }
-
-    private static func makeFormatter(fractionalSeconds: Bool) -> ISO8601DateFormatter {
+    private static func formatter(_ options: ISO8601DateFormatter.Options) -> ISO8601DateFormatter {
         let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = fractionalSeconds
-            ? [.withInternetDateTime, .withFractionalSeconds]
-            : [.withInternetDateTime]
+        formatter.formatOptions = options
         return formatter
     }
 }
