@@ -2,14 +2,11 @@ import AppKit
 import SwiftUI
 
 extension View {
-    /// Shows `hover`'s detail from this view, and keeps it open while the pointer is over it.
-    /// SwiftUI does not expose the backing `NSPopover.animates` flag, so reduced motion crosses the
-    /// AppKit boundary only for presentation. The normal path stays on SwiftUI's standard popover.
-    func motionAwareHoverPopover<Detail: View>(
-        _ hover: HoverPopoverState,
-        @ViewBuilder detail: @escaping () -> Detail
-    ) -> some View {
-        modifier(MotionAwareHoverPopoverModifier(hover: hover, detail: detail))
+    /// Shows `hover`'s detail from this view once the pointer rests on it or `hover.openDetails()` asks, and
+    /// keeps it open while the pointer is over either. The view keeps its own click, highlight and accessibility.
+    func hoverDetail<Detail: View>(_ hover: HoverPopoverState, @ViewBuilder detail: @escaping () -> Detail) -> some View {
+        onContinuousHover { hover.inlineHover($0.isActive) }
+            .modifier(MotionAwareHoverPopoverModifier(hover: hover, detail: detail))
     }
 }
 
@@ -19,6 +16,8 @@ extension HoverPhase {
     }
 }
 
+/// SwiftUI does not expose the backing `NSPopover.animates` flag, so reduced motion crosses the
+/// AppKit boundary only for presentation. The normal path stays on SwiftUI's standard popover.
 private struct MotionAwareHoverPopoverModifier<Detail: View>: ViewModifier {
     let hover: HoverPopoverState
     @ViewBuilder let detail: () -> Detail
@@ -59,7 +58,9 @@ private struct ReducedMotionPopoverPresenter<PopoverContent: View>: NSViewRepres
 
     func updateNSView(_ nsView: PopoverAnchorView, context: Context) {
         context.coordinator.isPresented = $isPresented
-        context.coordinator.update(content: AnyView(popoverContent()), anchor: nsView)
+        // AppKit hosts the detail, which starts from an empty environment: it still blurs names in Privacy Mode.
+        let detail = popoverContent().environment(\.concealsAccountNames, context.environment.concealsAccountNames)
+        context.coordinator.update(content: AnyView(detail), anchor: nsView)
     }
 
     static func dismantleNSView(_ nsView: PopoverAnchorView, coordinator: ReducedMotionPopoverController) {

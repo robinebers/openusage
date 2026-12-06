@@ -23,15 +23,11 @@ struct DashboardUnifiedRow: View {
         .contentShape(Rectangle())
         .onTapGesture { hover.openDetails() }
         .hoverHighlight(hover.overInline || hover.isPresented)
-        .onContinuousHover { hover.inlineHover($0.isActive) }
         .accessibilityAddTraits(.isButton)
         .accessibilityHint("Show each account")
-        .motionAwareHoverPopover(hover) {
+        .hoverDetail(hover) {
             if line.data.showsResetExpiries {
-                UnifiedResetsDetail(
-                    line: line, resetClaim: resetClaim, showsActions: hover.openedExplicitly,
-                    onPinChange: { hover.setPinned($0) }
-                )
+                UnifiedResetsDetail(line: line, resetClaim: resetClaim, hover: hover)
             } else {
                 UnifiedLimitDetail(line: line)
             }
@@ -76,13 +72,11 @@ struct UnifiedLimitDetail: View {
 struct UnifiedResetsDetail: View {
     let line: DashboardLine
     let resetClaim: (String) -> ResetClaimService?
-    let showsActions: Bool
-    let onPinChange: (Bool) -> Void
+    let hover: HoverPopoverState
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(line.members) { member in
-                let service = resetClaim(member.provider.id)
                 Text(member.provider.accountName)
                     .font(DashboardGrid.captionFont)
                     .foregroundStyle(.secondary)
@@ -91,16 +85,7 @@ struct UnifiedResetsDetail: View {
                     .padding(.horizontal, 14)
                     .padding(.top, 12)
                     .padding(.bottom, 8)
-                RateLimitResetsDetail(
-                    count: member.line.data.resetCreditCount,
-                    expiries: member.line.data.expiriesAt,
-                    items: service?.items ?? [],
-                    showsActions: showsActions,
-                    onPinChange: onPinChange,
-                    claim: service.map { service in
-                        { item, requestID in await service.claim(item, requestID: requestID) }
-                    }
-                )
+                RateLimitResetsDetail(data: member.line.data, service: resetClaim(member.provider.id), hover: hover)
             }
         }
         .padding(.bottom, 14)

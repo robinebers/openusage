@@ -10,7 +10,6 @@ struct DashboardLiveRow: View {
     var onToggleMeterStyle: (() -> Void)?
     var onToggleResetDisplay: (() -> Void)?
 
-    @Environment(\.reduceAnimations) private var reduceAnimations
     @Environment(\.colorScheme) private var colorScheme
     @State private var hover = HoverPopoverState()
 
@@ -48,7 +47,6 @@ struct DashboardLiveRow: View {
                         content: breakdown.map(UsageBreakdownDetail.Content.reported)
                             ?? .saved(window, figures: line.data.unboundedFigures, status: accountStatus, date: snapshotDate),
                         provider: provider,
-                        animates: !reduceAnimations,
                         onCopy: copy
                     )
                 })
@@ -67,28 +65,16 @@ struct DashboardLiveRow: View {
     }
 
     private func hoverTrigger<Detail: View>(_ figure: AnyView, @ViewBuilder detail: @escaping () -> Detail) -> some View {
-        let lit = hover.overInline || hover.isPresented
-        return Button(action: hover.openDetails) { figure }
+        Button(action: hover.openDetails) { figure }
             .buttonStyle(.plain)
             .accessibilityHint("Show details")
-            .hoverHighlight(lit)
+            .hoverHighlight(hover.overInline || hover.isPresented)
             .contentShape(Rectangle())
-            .onContinuousHover { hover.inlineHover($0.isActive) }
-            .motionAwareHoverPopover(hover, detail: detail)
+            .hoverDetail(hover, detail: detail)
     }
 
     private var resetsDetail: some View {
-        let service = resetClaim()
-        return RateLimitResetsDetail(
-            count: line.data.resetCreditCount,
-            expiries: line.data.expiriesAt,
-            items: service?.items ?? [],
-            showsActions: hover.openedExplicitly,
-            onPinChange: { pinned in hover.setPinned(pinned) },
-            claim: service.map { service in
-                { item, requestID in await service.claim(item, requestID: requestID) }
-            }
-        )
-        .padding(.vertical, 14)
+        RateLimitResetsDetail(data: line.data, service: resetClaim(), hover: hover)
+            .padding(.vertical, 14)
     }
 }

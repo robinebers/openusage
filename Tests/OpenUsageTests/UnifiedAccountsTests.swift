@@ -177,7 +177,7 @@ final class UnifiedAccountsTests: QuietWindowTestCase {
         }
         let resets = line("resets", in: robins)
         XCTAssertEqual(resets.members.map(\.provider.accountName), ["Personal", "AM1", "AM2"])
-        let (window, host) = show(UnifiedResetsDetail(line: resets, resetClaim: { _ in nil }, showsActions: false, onPinChange: { _ in }))
+        let (window, host) = show(UnifiedResetsDetail(line: resets, resetClaim: { _ in nil }, hover: HoverPopoverState()))
         defer { window.close() }
         try await waitUntil { frames(in: host).contains { $0.text == "AM2" } }
         let shown = frames(in: host)

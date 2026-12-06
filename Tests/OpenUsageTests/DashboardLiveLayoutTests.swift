@@ -158,6 +158,40 @@ final class DashboardLiveLayoutTests: QuietWindowTestCase {
         try await waitUntil { opened.frame.height < oldHeight }
         XCTAssertTrue(opened.isVisible, "A refresh after a claim dismissed the reset list")
     }
+
+    /// A row's detail blurs account names in Privacy Mode like the row does, also with Reduce Motion on, where
+    /// AppKit hosts the detail.
+    func testARowsDetailKeepsPrivacyModeWithAndWithoutReduceMotion() async throws {
+        for reduceMotion in [false, true] {
+            let hover = HoverPopoverState()
+            let probe = PrivacyProbe()
+            let row = Color.clear.frame(width: 40, height: 20)
+                .hoverDetail(hover) { ProbedDetail(probe: probe) }
+                .environment(\.concealsAccountNames, true)
+                .animationReduction(reduceMotion)
+            let window = show(row).window
+            hover.openDetails()
+            try await waitUntil { probe.concealsAccountNames != nil }
+            XCTAssertEqual(probe.concealsAccountNames, true, "Reduce Motion \(reduceMotion ? "on" : "off")")
+            hover.dismiss()
+            ReducedMotionPopoverController.dismissAll()
+            window.close()
+        }
+    }
+}
+
+@MainActor private final class PrivacyProbe {
+    var concealsAccountNames: Bool?
+}
+
+private struct ProbedDetail: View {
+    let probe: PrivacyProbe
+    @Environment(\.concealsAccountNames) private var concealsAccountNames
+
+    var body: some View {
+        let _ = probe.concealsAccountNames = concealsAccountNames
+        Color.clear.frame(width: 20, height: 20)
+    }
 }
 
 @MainActor @Observable private final class LiveLine {
