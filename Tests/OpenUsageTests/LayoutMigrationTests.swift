@@ -191,6 +191,6 @@ private final class MigrationApp {
     }
 
     private static func registry(_ accounts: AccountStore) -> WidgetRegistry {
-        WidgetRegistry.from(ProviderCatalog.make(accounts: accounts.accounts, vault: accounts.credentialVault))
+        WidgetRegistry.from(ProviderCatalog.make(accounts: accounts.accounts, vault: accounts.credentialVault, hubKeys: InMemoryHubKeyVault()))
     }
 }

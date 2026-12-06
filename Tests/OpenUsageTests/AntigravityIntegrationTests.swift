@@ -17,7 +17,8 @@ final class AntigravityIntegrationTests: XCTestCase {
             accounts: accounts, defaults: defaults, telemetry: RecordingTelemetrySink(), telemetryDefaults: defaults
         ) { current, existing in
             let runtimes = ProviderCatalog.make(
-                accounts: current, vault: accounts.credentialVault, reusing: existing.compactMap { $0 as? AccountProviderRuntime }
+                accounts: current, vault: accounts.credentialVault, hubKeys: InMemoryHubKeyVault(),
+                reusing: existing.compactMap { $0 as? AccountProviderRuntime }
             )
             for runtime in runtimes { runtime.antigravityUsage = usage }
             return runtimes

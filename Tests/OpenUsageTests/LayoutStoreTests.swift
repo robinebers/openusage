@@ -57,7 +57,7 @@ final class LayoutStoreTests: XCTestCase {
         let accounts = ProviderKind.allCases.enumerated().map { index, kind in
             Account(kind: kind, label: kind.displayName, addedAt: Date(timeIntervalSince1970: TimeInterval(index)))
         }
-        let providers = ProviderCatalog.make(accounts: accounts, vault: InMemoryCredentialVault())
+        let providers = ProviderCatalog.make(accounts: accounts, vault: InMemoryCredentialVault(), hubKeys: InMemoryHubKeyVault())
         let store = makeStore(registry: .from(providers))
 
         for provider in providers {
