@@ -29,7 +29,7 @@ final class HideFromScreenShareSetting {
     @ObservationIgnored private var pollTask: Task<Void, Never>?
 
     init(
-        defaults: UserDefaults = .standard,
+        defaults: UserDefaults,
         isScreenCaptured: @escaping @MainActor () -> Bool = ScreenCaptureProbe.isScreenCaptured,
         installChangeNotifications: @escaping @MainActor (@escaping @Sendable () -> Void) -> Void = ScreenCaptureProbe.installChangeNotifications
     ) {

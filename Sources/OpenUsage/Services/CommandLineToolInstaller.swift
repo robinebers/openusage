@@ -20,44 +20,32 @@ final class CommandLineToolInstaller {
     }
     enum OperationResult { case success, cancelled, failure(LocalizedStringResource) }
 
-    private(set) var status: Status
+    private(set) var status = Status.notInstalled
     private(set) var errorMessage: String?
 
     let destinationPath: String
     private let sourcePath: String
-    private let fileManager: FileManager
     private let performPrivileged: @MainActor (Operation, String, String) -> OperationResult
 
     init(
         sourcePath: String = Bundle.main.bundleURL
             .appendingPathComponent("Contents/Helpers/openusage").path,
         destinationPath: String = "/usr/local/bin/openusage",
-        fileManager: FileManager = .default,
-        performPrivileged: (@MainActor (Operation, String, String) -> OperationResult)? = nil
+        performPrivileged: @escaping @MainActor (Operation, String, String) -> OperationResult = CommandLineToolInstaller.runPrivileged
     ) {
         self.sourcePath = sourcePath
         self.destinationPath = destinationPath
-        self.fileManager = fileManager
-        self.performPrivileged = performPrivileged ?? { operation, source, destination in
-            CommandLineToolInstaller.runPrivileged(
-                operation: operation,
-                sourcePath: source,
-                destinationPath: destination
-            )
-        }
-        self.status = Self.currentStatus(
-            sourcePath: sourcePath,
-            destinationPath: destinationPath,
-            fileManager: fileManager
-        )
+        self.performPrivileged = performPrivileged
+        refreshStatus()
     }
 
     func refreshStatus() {
-        status = Self.currentStatus(
-            sourcePath: sourcePath,
-            destinationPath: destinationPath,
-            fileManager: fileManager
-        )
+        let files = FileManager.default
+        if let target = try? files.destinationOfSymbolicLink(atPath: destinationPath) {
+            status = target == sourcePath ? .installed : Self.isOpenUsageHelper(target) ? .linkedToAnotherCopy(target) : .conflict
+        } else {
+            status = files.fileExists(atPath: destinationPath) ? .conflict : .notInstalled
+        }
     }
 
     func install() {
@@ -67,7 +55,7 @@ final class CommandLineToolInstaller {
             errorMessage = String(localized: "\(destinationPath) already exists and wasn't installed by OpenUsage.")
             return
         }
-        guard fileManager.isExecutableFile(atPath: sourcePath) else {
+        guard FileManager.default.isExecutableFile(atPath: sourcePath) else {
             errorMessage = String(localized: "The bundled terminal helper couldn't be found. Reinstall OpenUsage and try again.")
             return
         }
@@ -86,7 +74,7 @@ final class CommandLineToolInstaller {
         }
     }
 
-    /// Every OpenUsage installer, main's included, links the command to `<OpenUsage….app>/Contents/Helpers/openusage`.
+    /// Every OpenUsage installer links the command to `<OpenUsage….app>/Contents/Helpers/openusage`.
     static func isOpenUsageHelper(_ path: String) -> Bool {
         let components = (path as NSString).pathComponents
         guard components.count >= 4, Array(components.suffix(3)) == ["Contents", "Helpers", "openusage"] else { return false }
@@ -106,18 +94,6 @@ final class CommandLineToolInstaller {
             AppLog.error(.config, message.english)
         }
         refreshStatus()
-    }
-
-    private static func currentStatus(
-        sourcePath: String,
-        destinationPath: String,
-        fileManager: FileManager
-    ) -> Status {
-        guard let target = try? fileManager.destinationOfSymbolicLink(atPath: destinationPath) else {
-            return fileManager.fileExists(atPath: destinationPath) ? .conflict : .notInstalled
-        }
-        if target == sourcePath { return .installed }
-        return isOpenUsageHelper(target) ? .linkedToAnotherCopy(target) : .conflict
     }
 
     /// The script that runs as root. `ln -h` never follows a link planted at the destination between the
@@ -145,11 +121,7 @@ final class CommandLineToolInstaller {
         }
     }
 
-    private static func runPrivileged(
-        operation: Operation,
-        sourcePath: String,
-        destinationPath: String
-    ) -> OperationResult {
+    private static func runPrivileged(operation: Operation, sourcePath: String, destinationPath: String) -> OperationResult {
         let command = shellCommand(for: operation, source: sourcePath, destination: destinationPath)
         let source = "do shell script \(appleScriptStringLiteral(command)) with administrator privileges"
         guard let script = NSAppleScript(source: source) else {

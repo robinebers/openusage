@@ -65,7 +65,7 @@ struct PopoverFooter: View {
             guard ShareCardRenderer.copy(PriorityShareCard(
                 board: liveBoard, now: Date(), appearance: colorScheme, blursAccountNames: container.hideFromScreenShare.isEnabled
             ), named: "priority") else { return }
-            popover.shareNotice.present(true)
+            popover.shareNotice.present()
         } label: {
             Image(systemName: "doc.on.doc")
                 .font(.system(size: 12, weight: .semibold))

@@ -13,7 +13,7 @@ final class LayoutStore {
     private let defaults: UserDefaults
     private let persistence: LayoutPersistence
 
-    init(registry: WidgetRegistry, defaults: UserDefaults = .standard) {
+    init(registry: WidgetRegistry, defaults: UserDefaults) {
         self.registry = registry
         self.defaults = defaults
         self.persistence = LayoutPersistence(defaults: defaults)

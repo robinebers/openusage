@@ -169,7 +169,7 @@ struct WidgetGroupedListView: View {
         guard ShareCardRenderer.share(
             family: family, plans: plans(for: family), appearance: colorScheme, blursAccountNames: container.hideFromScreenShare.isEnabled
         ) else { return false }
-        popover.shareNotice.present(true)
+        popover.shareNotice.present()
         return true
     }
 

@@ -6,12 +6,12 @@ import XCTest
 final class TransientNoticeTests: XCTestCase {
     func testCopyingAgainRestartsTheConfirmation() async throws {
         let timeout = Duration.milliseconds(80)
-        let notice = TransientNotice(clearedValue: false, timeout: timeout)
-        notice.present(true)
+        let notice = TransientNotice(timeout: timeout)
+        notice.present()
         try await Task.sleep(for: .milliseconds(40))
 
         let copiedAgain = ContinuousClock.now
-        notice.present(true)
+        notice.present()
         XCTAssertTrue(notice.value)
         XCTAssertEqual(notice.trigger, 2)
 
@@ -28,7 +28,7 @@ final class TransientNoticeTests: XCTestCase {
 
     func testClosingDismissesTheConfirmationImmediately() {
         let popover = PopoverState()
-        popover.shareNotice.present(true)
+        popover.shareNotice.present()
         popover.reset()
         XCTAssertFalse(popover.shareNotice.value)
     }
