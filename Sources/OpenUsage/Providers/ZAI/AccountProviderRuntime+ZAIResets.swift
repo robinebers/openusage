@@ -24,15 +24,19 @@ extension AccountProviderRuntime {
 
     /// Spends exactly the record the user confirmed, and only while it is still its window's earliest.
     /// Anything else answers `noCredit`, and the refresh after it shows the list to confirm again. A
-    /// request whose answer never arrives is not retried. The post-claim refresh rereads the list.
+    /// request whose answer never arrives is not retried. The post-claim refresh rereads the list, and so
+    /// does the next refresh when that one is turned away, since the claim marks the list as out of date.
     func claimZAIReset(_ reset: ZAIReset, requestID: String) async throws -> ResetClaimOutcome {
         guard case .apiKey(let apiKey) = try await loadCredential() else { throw ProviderError.invalidResponse }
         guard try await readZAIResets(apiKey: apiKey).first(where: { $0.window == reset.window }) == reset else {
             AppLog.warn(LogTag.plugin("zai"), "\(account.cardID) reset claim: the confirmed reset is no longer its window's earliest")
+            zaiResetsRead.forget()
             return .noCredit
         }
         let response = try await ZAIUsageClient(http: http).useReset(reset, requestID: requestID, apiKey: apiKey)
-        return logged(ZAIResetsMapper.claimOutcome(from: response), answering: response)
+        let outcome = logged(ZAIResetsMapper.claimOutcome(from: response), answering: response)
+        if outcome == .success { zaiResetsRead.forget() }
+        return outcome
     }
 
     private func readZAIResets(apiKey: String) async throws -> [ZAIReset] {

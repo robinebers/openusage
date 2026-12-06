@@ -140,6 +140,53 @@ final class ZAIResetTests: XCTestCase {
         XCTAssertEqual(http.requests.filter { $0.url == ZAIUsageClient.useResetURL }.count, 1)
     }
 
+    /// A rate-limited account turns away the refresh behind a claim. The list is still read again by the
+    /// next refresh that runs, so the row doesn't offer the spent reset for another hour.
+    func testASpentResetLeavesTheRowWhenTheRefreshBehindTheClaimIsTurnedAway() async throws {
+        for spentElsewhere in [false, true] {
+            let expiry = Self.zaiTime(Date().addingTimeInterval(2 * 86_400))
+            let spent = TestSwitch(false)
+            let rateLimited = TestSwitch(false)
+            let http = RoutingHTTPClient { request in
+                switch request.url {
+                case ZAIUsageClient.quotaURL where rateLimited.value:
+                    return .status(429, headers: ["retry-after": "0.2"])
+                case ZAIUsageClient.resetListURL:
+                    let record = #"{"recordId":7,"available":\#(!spent.value),"expireTime":"\#(expiry)","grantType":"GLOBAL"}"#
+                    return .json(#"{"success":true,"data":{"weekResets":[\#(record)]}}"#)
+                case ZAIUsageClient.useResetURL:
+                    spent.value = true
+                    return .json(#"{"success":true}"#)
+                default:
+                    return Self.route(request)
+                }
+            }
+            let defaults = isolatedDefaults()
+            let accounts = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
+            let account = try accounts.add(kind: .zai, label: "Personal", credential: .apiKey("key"))
+            let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: http)
+            let row = try XCTUnwrap(account.provider.widgetDescriptors.last)
+            await container.dataStore.refresh(providerID: account.cardID)
+            let service = try XCTUnwrap(container.resetClaim(for: account.cardID))
+            rateLimited.value = true
+            let limited = await container.dataStore.refresh(providerID: account.cardID, force: true)
+            XCTAssertEqual(limited, .failed)
+            rateLimited.value = false
+            spent.value = spentElsewhere
+
+            let outcome = await service.claim(try XCTUnwrap(service.items.first), requestID: "request-1")
+
+            XCTAssertEqual(outcome, spentElsewhere ? .noCredit : .success)
+            var next = WidgetDataStore.RefreshOutcome.backedOff
+            for _ in 0..<500 where next == .backedOff {
+                try await Task.sleep(for: .milliseconds(10))
+                next = await container.dataStore.refresh(providerID: account.cardID, force: true)
+            }
+            XCTAssertEqual(next, .refreshed)
+            XCTAssertEqual(container.dataStore.data(for: row).unboundedDetail, "0 available", "spent elsewhere: \(spentElsewhere)")
+        }
+    }
+
     private nonisolated static func zaiTime(_ date: Date) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
