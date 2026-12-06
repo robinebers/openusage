@@ -20,9 +20,8 @@ final class SignInAgainVisibilityTests: QuietWindowTestCase {
     }
 
     func testAWorkingOpenCodeKeyAccountsPageOffersSignInAgain() async throws {
-        let usage = #"{"usage":{"rolling":{"percent":12,"resetsAt":"2026-07-12T13:30:00Z"},"weekly":{"percent":8,"resetsAt":"2026-07-13T00:00:00Z"},"monthly":{"percent":40,"resetsAt":"2026-08-04T11:18:32Z"}}}"#
         let page = try await hostPage(kind: .opencodeGo, credential: .apiKey("key")) { _ in
-            .json(usage)
+            .json(ProviderFixtures.openCodeUsage)
         }
         XCTAssertEqual(page.needsAttention, [])
         let signedInWithKey = await page.container.signsInWithKey(page.id)

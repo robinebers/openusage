@@ -18,7 +18,7 @@ final class UnauthorizedUsageReadTests: XCTestCase {
     private static let providers = [
         OAuthProvider(
             kind: .claude, tokenURL: ClaudeLogin.tokenURL, usageURL: ClaudeUsageClient.usageURL,
-            usage: #"{"five_hour":{"utilization":42,"resets_at":"2099-01-01T00:00:00.000Z"}}"#
+            usage: ProviderFixtures.claudeUsage
         ),
         OAuthProvider(kind: .codex, tokenURL: CodexLogin.tokenURL, usageURL: CodexUsageClient.usageURL, usage: #"{"rate_limit":{}}"#),
         OAuthProvider(

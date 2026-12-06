@@ -266,6 +266,12 @@ final class HookedVault: CredentialVault, @unchecked Sendable {
     }
 }
 
+/// The smallest usage answers, for tests that need a read to succeed and care about nothing in it.
+enum ProviderFixtures {
+    static let claudeUsage = #"{"five_hour":{"utilization":42,"resets_at":"2099-01-01T00:00:00.000Z"}}"#
+    static let openCodeUsage = #"{"usage":{"rolling":{"percent":12,"resetsAt":"2026-07-12T13:30:00Z"},"weekly":{"percent":8,"resetsAt":"2026-07-13T00:00:00Z"},"monthly":{"percent":40,"resetsAt":"2026-08-04T11:18:32Z"}}}"#
+}
+
 /// A stored account list with a Claude account and an entry of a kind this build does not have, with a
 /// field this build does not know, as a build with another provider would save it.
 enum StoredAccountList {

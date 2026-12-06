@@ -470,7 +470,7 @@ final class ClaudeRequestCadenceTests: XCTestCase {
     }
 
     private nonisolated static func usage() -> HTTPResponse {
-        .json(#"{"five_hour":{"utilization":42,"resets_at":"2099-01-01T00:00:00.000Z"}}"#)
+        .json(ProviderFixtures.claudeUsage)
     }
 
     private nonisolated static func grants(resetsLeft: Int, endsAt: Date? = nil) -> HTTPResponse {

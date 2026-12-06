@@ -2,7 +2,6 @@ import Foundation
 import XCTest
 @testable import OpenUsage
 
-private let openCodeUsage = #"{"usage":{"rolling":{"percent":12,"resetsAt":"2026-07-12T13:30:00Z"},"weekly":{"percent":8,"resetsAt":"2026-07-13T00:00:00Z"},"monthly":{"percent":40,"resetsAt":"2026-08-04T11:18:32Z"}}}"#
 private let ollamaBalance = #"{"included":{"balance_usd":72.5,"allowance_usd":100,"period":{"from":"2026-09-15T09:30:00Z","until":"2026-10-15T09:30:00Z"}},"purchased":{"balance_usd":25}}"#
 
 @MainActor
@@ -25,7 +24,7 @@ final class ProviderErrorBoundaryTests: XCTestCase {
 
     func testAnUnauthorizedResponseIsARefusedCredentialWhateverTheBodySays() async throws {
         for (kind, credential) in Self.keyedKinds {
-            let snapshot = try await refresh(kind, credential: credential) { _ in .json(openCodeUsage, status: 401) }
+            let snapshot = try await refresh(kind, credential: credential) { _ in .json(ProviderFixtures.openCodeUsage, status: 401) }
             let expected = if case .oauth = credential {
                 "\(kind.displayName) sign-in expired. Sign in again to keep reading usage."
             } else {

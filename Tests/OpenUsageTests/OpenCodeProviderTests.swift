@@ -4,8 +4,6 @@ import XCTest
 
 @MainActor
 final class OpenCodeProviderTests: XCTestCase {
-    private nonisolated static let usage = #"{"usage":{"rolling":{"percent":12,"resetsAt":"2026-07-12T13:30:00Z"},"weekly":{"percent":8,"resetsAt":"2026-07-13T00:00:00Z"},"monthly":{"percent":40,"resetsAt":"2026-08-04T11:18:32Z"}}}"#
-
     private static let signIn = AccountCredential.oauth(OAuthTokens(accessToken: "console", extras: [OpenCodeLogin.orgKey: "wrk_01"]))
 
     private func runtime(
@@ -31,7 +29,7 @@ final class OpenCodeProviderTests: XCTestCase {
     }
 
     func testAnAPIKeyAccountShowsItsUsageAndNoPlan() async throws {
-        let (runtime, http) = try runtime(.apiKey("key")) { _ in .json(Self.usage) }
+        let (runtime, http) = try runtime(.apiKey("key")) { _ in .json(ProviderFixtures.openCodeUsage) }
 
         let snapshot = try await runtime.refresh().get()
 
@@ -44,7 +42,7 @@ final class OpenCodeProviderTests: XCTestCase {
 
     func testASignedInAccountShowsThePlanGoStatusNames() async throws {
         let (runtime, http) = try runtime(Self.signIn) { request in
-            request.url == OpenCodeUsageClient.goStatusURL ? .json(#"{"product":"go-plus","access":{}}"#) : .json(Self.usage)
+            request.url == OpenCodeUsageClient.goStatusURL ? .json(#"{"product":"go-plus","access":{}}"#) : .json(ProviderFixtures.openCodeUsage)
         }
 
         let snapshot = try await runtime.refresh().get()
@@ -61,7 +59,7 @@ final class OpenCodeProviderTests: XCTestCase {
         let clock = TestClock(Date(timeIntervalSince1970: 1_800_000_000))
         let planReads = TestSwitch(0)
         let (runtime, _) = try runtime(Self.signIn, now: { clock.now }) { request in
-            guard request.url == OpenCodeUsageClient.goStatusURL else { return .json(Self.usage) }
+            guard request.url == OpenCodeUsageClient.goStatusURL else { return .json(ProviderFixtures.openCodeUsage) }
             return planReads.value == 0 ? .json(#"{"product":"go"}"#) : .json("{}", status: 500)
         }
         let first = try await runtime.refresh().get()
@@ -82,7 +80,7 @@ final class OpenCodeProviderTests: XCTestCase {
         let account = accounts.add(kind: .opencodeGo, label: "Work", credential: .apiKey("key"))
         _ = accounts.add(kind: .opencodeGo, label: "Personal", credential: .apiKey("other-key"))
         let http = RoutingHTTPClient { request in
-            request.url == OpenCodeUsageClient.goStatusURL ? .json(#"{"product":"go"}"#) : .json(Self.usage)
+            request.url == OpenCodeUsageClient.goStatusURL ? .json(#"{"product":"go"}"#) : .json(ProviderFixtures.openCodeUsage)
         }
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: http)
         let session = "\(account.cardID).session"
