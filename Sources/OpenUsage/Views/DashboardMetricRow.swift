@@ -67,6 +67,8 @@ struct DashboardMetricRow: View {
         } else {
             Text(model.label)
                 .lineLimit(1)
+                .allowsTightening(true)
+                .minimumScaleFactor(0.75)
         }
     }
 

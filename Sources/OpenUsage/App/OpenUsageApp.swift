@@ -41,6 +41,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         #endif
         AppearanceSetting.applyCurrent()
+        if singleInstanceLock != nil { AntigravityCLI().recoverInterruptedSignIns(defaults: .standard) }
         let container = AppContainer(telemetry: PostHogTelemetrySink(), telemetryDefaults: TelemetryRecorder.suite)
         self.container = container
         container.startRefreshing()

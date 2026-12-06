@@ -185,6 +185,7 @@ final class AntigravityCLITests: XCTestCase {
         let store = AccountStore(defaults: defaults, vault: InMemoryCredentialVault(), removeProfile: cli.remove(profile:))
         let saved = UUID()
         try cli.create(profile: saved)
+        try cli.markPending(saved)
         store.add(kind: .antigravity, label: "Saved", credential: .antigravity(.init(id: saved, email: nil)))
         let unrelated = UUID()
         try FileManager.default.createDirectory(at: cli.root.appending(path: unrelated.uuidString), withIntermediateDirectories: false)
@@ -192,7 +193,14 @@ final class AntigravityCLITests: XCTestCase {
             $0.yield("code")
             $0.finish()
         })
-        _ = AccountStore(defaults: defaults, vault: InMemoryCredentialVault(), removeProfile: cli.remove(profile:))
+        let stored = defaults.data(forKey: AccountStore.storageKey)
+        defaults.set(Data("corrupt".utf8), forKey: AccountStore.storageKey)
+        cli.recoverInterruptedSignIns(defaults: defaults)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: cli.root.path).count, 3)
+        defaults.set(stored, forKey: AccountStore.storageKey)
+        cli.recoverInterruptedSignIns(defaults: defaults)
+        defaults.removeObject(forKey: AccountStore.storageKey)
+        cli.recoverInterruptedSignIns(defaults: defaults)
         XCTAssertEqual(Set(try FileManager.default.contentsOfDirectory(atPath: cli.root.path)), [saved.uuidString, unrelated.uuidString])
     }
 

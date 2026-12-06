@@ -37,25 +37,32 @@ enum AntigravityUsageMapper {
               response.status == "SUCCESS", response.command.name == "usage" else {
             throw ProviderError.invalidResponse
         }
-        let buckets = response.command.data.groups.flatMap(\.buckets)
+        let buckets = response.command.data.groups.flatMap(\.buckets).compactMap(\.quota)
         let lines = try AntigravityMetric.all.compactMap { metric -> MetricLine? in
-            let matches = buckets.filter { $0.id == metric.id && $0.disabled != true }
+            let matches = buckets.filter { $0.id == metric.id }
             guard let bucket = matches.first else { return nil }
             guard matches.count == 1, bucket.window == metric.window.rawValue,
-                  let remaining = bucket.remainingFraction, (0...1).contains(remaining) else {
+                  (0...1).contains(bucket.remainingFraction) else {
                 throw ProviderError.invalidResponse
             }
             var reset: Date?
             if let time = bucket.resetTime {
-                guard let date = OpenUsageISO8601.date(from: time) else { throw ProviderError.invalidResponse }
+                guard let date = resetDate(time) else { throw ProviderError.invalidResponse }
                 // agy reports the Unix epoch for an unused window.
                 if date.timeIntervalSince1970 > 0 { reset = date }
             }
-            return .percent(metric.label, 100 - remaining * 100, resetsAt: reset,
+            return .percent(metric.label, 100 - bucket.remainingFraction * 100, resetsAt: reset,
                             periodMs: metric.window.periodMs)
         }
         guard !lines.isEmpty else { throw ProviderError.invalidResponse }
         return ProviderUsage(lines: lines)
+    }
+
+    private static func resetDate(_ text: String) -> Date? {
+        guard let match = text.wholeMatch(of: /([0-9]{4})-([0-9]{2})-([0-9]{2})T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\.[0-9]+)?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])/),
+              DateComponents(year: Int(match.1), month: Int(match.2), day: Int(match.3))
+                .isValidDate(in: Calendar(identifier: .gregorian)) else { return nil }
+        return OpenUsageISO8601.date(from: text)
     }
 
     private struct Response: Decodable {
@@ -76,11 +83,27 @@ enum AntigravityUsageMapper {
         }
 
         struct Bucket: Decodable {
+            let quota: Quota?
+
+            private enum Key: CodingKey { case id, disabled }
+
+            init(from decoder: Decoder) throws {
+                let fields = try decoder.container(keyedBy: Key.self)
+                let id = try fields.decode(String.self, forKey: .id)
+                guard AntigravityMetric.all.contains(where: { $0.id == id }),
+                      try fields.decodeIfPresent(Bool.self, forKey: .disabled) != true else {
+                    quota = nil
+                    return
+                }
+                quota = try Quota(from: decoder)
+            }
+        }
+
+        struct Quota: Decodable {
             let id: String
-            let window: String?
-            let remainingFraction: Double?
+            let window: String
+            let remainingFraction: Double
             let resetTime: String?
-            let disabled: Bool?
         }
     }
 }

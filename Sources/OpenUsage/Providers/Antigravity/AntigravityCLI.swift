@@ -28,7 +28,7 @@ struct AntigravityCLI: Sendable {
 
     func create(profile: UUID) throws {
         do {
-            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            try checkRoot(create: true)
             try FileManager.default.createDirectory(
                 at: home(profile), withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700]
             )
@@ -43,18 +43,15 @@ struct AntigravityCLI: Sendable {
             let directory = home(profile)
             for process in running.removeValue(forKey: directory) ?? [] { Self.stop(process) }
             do {
+                try checkRoot()
                 try FileManager.default.removeItem(at: directory)
-            } catch CocoaError.fileNoSuchFile {
+            } catch CocoaError.fileNoSuchFile, CocoaError.fileReadNoSuchFile {
                 return
             } catch {
                 AppLog.error(LogTag.auth("antigravity"), "could not remove the private sign-in folder")
                 throw ProviderError.unavailable("OpenUsage couldn’t remove the private Antigravity sign-in folder.")
             }
         }
-    }
-
-    private func home(_ profile: UUID) -> URL {
-        root.appending(path: profile.uuidString, directoryHint: .isDirectory)
     }
 
     func usage(profile: UUID) async throws -> Data {
@@ -93,7 +90,7 @@ struct AntigravityCLI: Sendable {
         process.currentDirectoryURL = directory
         // Both agy commands use HOME/.gemini/antigravity-cli. File storage keeps them out of the shared Keychain.
         process.environment = [
-            "HOME": directory.path, "PATH": "/usr/bin:/bin", "BROWSER": "/usr/bin/false",
+            "HOME": directory.path, "PATH": "/usr/bin:/bin",
             "AGY_CLI_FORCE_FILE_TOKEN_STORAGE": "1", "AGY_CLI_DISABLE_AUTO_UPDATE": "true"
         ]
         let input = Pipe()
@@ -109,9 +106,7 @@ struct AntigravityCLI: Sendable {
         guard fcntl(input.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1) == 0 else { throw Self.failed }
 
         try Self.running.withLock { running in
-            guard let attributes = try? FileManager.default.attributesOfItem(atPath: directory.path),
-                  attributes[.type] as? FileAttributeType == .typeDirectory,
-                  attributes[.posixPermissions] as? Int == 0o700 else {
+            do { try checkHome(directory) } catch {
                 throw ProviderError.signInExpired(.antigravity)
             }
             do { try process.run() } catch { throw Self.install }
@@ -158,10 +153,12 @@ struct AntigravityCLI: Sendable {
     }
 
     private static func stop(_ process: Process) {
-        if process.isRunning {
-            kill(process.processIdentifier, SIGKILL)
-            process.waitUntilExit()
-        }
+        guard process.isRunning else { return }
+        let pid = process.processIdentifier
+        guard kill(pid, SIGKILL) == 0 else { return }
+        // Process.waitUntilExit can stall a worker's run loop. Leave reaping to Foundation.
+        var info = siginfo_t()
+        while waitid(P_PID, id_t(pid), &info, WEXITED | WNOWAIT) == -1 && errno == EINTR {}
     }
 
     private static func drain(_ handle: FileHandle, into data: inout Data) throws {

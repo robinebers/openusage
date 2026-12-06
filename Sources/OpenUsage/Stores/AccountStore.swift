@@ -72,7 +72,8 @@ final class AccountStore {
         for (index, entry) in entries.enumerated() {
             do {
                 let entryData = try JSONSerialization.data(withJSONObject: entry, options: .fragmentsAllowed)
-                let account = try JSONDecoder().decode(Account.self, from: entryData)
+                var account = try JSONDecoder().decode(Account.self, from: entryData)
+                if account.kind != .antigravity { account.antigravityProfile = nil }
                 if account.kind == .antigravity, account.hub != nil {
                     hiddenEntries.append(entry)
                 } else {
@@ -82,6 +83,13 @@ final class AccountStore {
                 AppLog.error(LogTag.auth("accounts"), "cannot read stored account entry \(index), keeping it unchanged: \(error)")
                 hiddenEntries.append(entry)
             }
+        }
+        let profiles = accounts.compactMap { $0.antigravityProfile?.id }
+        let shared = Dictionary(grouping: profiles, by: { $0 }).filter { $0.value.count > 1 }
+        for index in accounts.indices {
+            guard let id = accounts[index].antigravityProfile?.id, shared[id] != nil else { continue }
+            AppLog.error(LogTag.auth("antigravity"), "shared profile for \(accounts[index].cardID), please sign in again")
+            accounts[index].antigravityProfile = nil
         }
         return (accounts.sorted { $0.addedAt < $1.addedAt }, hiddenEntries)
     }
@@ -150,14 +158,17 @@ final class AccountStore {
         }
     }
 
-    func discardUnusedProfile(_ credential: AccountCredential) {
-        guard case .antigravity(let profile) = credential,
-              !accounts.contains(where: { $0.antigravityProfile?.id == profile.id }) else { return }
+    func finishSignIn(_ credential: AccountCredential, cli: AntigravityCLI?) {
+        guard case .antigravity(let profile) = credential else { return }
         do {
-            try removeProfile(profile.id)
+            if accounts.contains(where: { $0.antigravityProfile?.id == profile.id }) {
+                try cli?.accept(profile.id)
+            } else {
+                try removeProfile(profile.id)
+            }
         } catch {
             lastError = error.localizedDescription
-            AppLog.error(LogTag.auth("antigravity"), "could not remove unused sign-in: \(error.logDescription)")
+            AppLog.error(LogTag.auth("antigravity"), "could not finish sign-in")
         }
     }
 

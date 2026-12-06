@@ -131,13 +131,16 @@ How the history is read:
 
 ## Antigravity
 
-- Install Google's Antigravity CLI (`agy` 1.5.22 or later). OpenUsage looks in `~/.local/bin`,
+- [Install Google's Antigravity CLI](https://antigravity.google/docs/cli/getting-started)
+  (`agy` 1.5.22 or later). OpenUsage looks in `~/.local/bin`,
   `/opt/homebrew/bin`, and `/usr/local/bin`.
 - Choose **Antigravity** in Accounts, sign in with Google, and paste the code into OpenUsage. Each
-  account gets a private CLI profile, separate from your usual CLI sign-in.
+  account gets a private CLI profile, separate from your usual CLI sign-in. If the browser stays
+  closed, choose **Open Browser** or **Copy Link**.
   [Older accounts need to sign in again](accounts.md#sign-in-again).
 - OpenUsage runs `agy usage --json` at sign-in and when you refresh manually. Press **⌘R** or choose
-  **Refresh** on the account. The last reading stays visible between refreshes.
+  **Refresh** on the account. The last reading stays visible between refreshes. See
+  [Google’s guidance on polling](https://github.com/google-antigravity/antigravity-cli/issues/2053#issuecomment-7276575602).
 - Gemini and Claude/GPT each have five-hour and weekly limits when reported. Argon Weekly appears
   only when Google reports a separate allowance. An unused window can have no reset time.
 

@@ -14,8 +14,12 @@ struct ProviderSnapshotCache {
     }
 
     func load(for providers: [Provider]) -> [String: ProviderSnapshot] {
-        let ids = Set(providers.filter { !$0.needsAntigravitySignIn }.map(\.id))
-        return load().filter { ids.contains($0.key) }
+        let snapshots = load()
+        return providers.reduce(into: [:]) { result, provider in
+            guard !provider.needsAntigravitySignIn, let snapshot = snapshots[provider.id],
+                  snapshot.antigravityProfileID == provider.antigravityProfileID else { return }
+            result[provider.id] = snapshot
+        }
     }
 
     func load() -> [String: ProviderSnapshot] {

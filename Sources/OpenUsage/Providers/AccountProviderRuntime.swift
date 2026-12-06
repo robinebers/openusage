@@ -74,7 +74,7 @@ final class AccountProviderRuntime: ProviderRuntime {
         Provider(
             id: account.cardID, kind: account.kind, accountLabel: account.label, organization: account.organization,
             domain: account.domain, hubHost: account.hub?.host,
-            needsAntigravitySignIn: account.kind == .antigravity && account.antigravityProfile == nil
+            antigravityProfileID: account.antigravityProfile?.id
         )
     }
 
@@ -443,6 +443,7 @@ final class AccountProviderRuntime: ProviderRuntime {
     func readSnapshot(using credential: AccountCredential) async throws -> ProviderSnapshot {
         let usage = try await refresh(credential)
         var snapshot = ProviderSnapshot(provider: provider, plan: usage.plan, lines: usage.lines, notice: usage.notice)
+        if case .antigravity(let profile) = credential { snapshot.antigravityProfileID = profile.id }
         snapshot.lineTitles = usage.lineTitles.isEmpty ? nil : usage.lineTitles
         if account.kind == .claude { snapshot.resetGrants = claudeResetGrants(claude.session) }
         HistoryRow.append(to: &snapshot, for: widgetDescriptors, in: usage.history)

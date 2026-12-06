@@ -41,7 +41,7 @@ which swaps the runtimes in place and refreshes new ones. The status item and pa
   `Services/DeviceProviderLogins.swift`, and Devin's in `Providers/Devin/DevinLogin.swift`.
 - `CredentialVault` (`Services/AccountCredentialVault.swift`) keeps credentials in the app's Keychain
   service. Antigravity stores a profile ID on the account. Google's CLI manages the sign-in in
-  that account's private profile.
+  that account's private profile. The dashboard and CLI use only snapshots from the current profile.
 
 A CLIProxyAPI hub (`Models/CLIProxyHub.swift`) is not a provider. Each supported login on a hub is an
 ordinary account of its provider. Its `HTTPClient` is a `HubTunnel`

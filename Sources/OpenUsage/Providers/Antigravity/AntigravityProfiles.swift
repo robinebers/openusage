@@ -1,0 +1,81 @@
+import Foundation
+
+extension AntigravityCLI {
+    func home(_ profile: UUID) -> URL {
+        root.appending(path: profile.uuidString, directoryHint: .isDirectory)
+    }
+
+    func checkRoot(create: Bool = false) throws {
+        let fm = FileManager.default
+        for directory in [root.deletingLastPathComponent(), root] {
+            if create {
+                try fm.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            }
+            let attributes = try fm.attributesOfItem(atPath: directory.path)
+            guard attributes[.type] as? FileAttributeType == .typeDirectory,
+                  attributes[.ownerAccountID] as? UInt32 == getuid(),
+                  let mode = attributes[.posixPermissions] as? Int, mode & 0o022 == 0 else {
+                throw ProviderError.signInExpired(.antigravity)
+            }
+        }
+    }
+
+    func checkHome(_ directory: URL) throws {
+        try checkRoot()
+        let fm = FileManager.default
+        let attributes = try fm.attributesOfItem(atPath: directory.path)
+        guard attributes[.type] as? FileAttributeType == .typeDirectory,
+              attributes[.posixPermissions] as? Int == 0o700,
+              attributes[.ownerAccountID] as? UInt32 == getuid() else {
+            throw ProviderError.signInExpired(.antigravity)
+        }
+        var directories = [directory]
+        while let parent = directories.popLast() {
+            for entry in try fm.contentsOfDirectory(at: parent, includingPropertiesForKeys: nil) {
+                let info = try fm.attributesOfItem(atPath: entry.path)
+                switch info[.type] as? FileAttributeType {
+                case .typeDirectory: directories.append(entry)
+                case .typeRegular where info[.referenceCount] as? Int == 1: break
+                default: throw ProviderError.signInExpired(.antigravity)
+                }
+            }
+        }
+    }
+
+    private func pending(_ id: UUID) -> URL {
+        home(id).appending(path: ".openusage-pending")
+    }
+
+    func markPending(_ id: UUID) throws {
+        try checkHome(home(id))
+        try Data().write(to: pending(id), options: .withoutOverwriting)
+    }
+
+    func accept(_ id: UUID) throws {
+        try checkHome(home(id))
+        try FileManager.default.removeItem(at: pending(id))
+    }
+
+    @MainActor
+    func recoverInterruptedSignIns(defaults: UserDefaults) {
+        struct Saved: Decodable { let antigravityProfile: AntigravityProfile? }
+        let fm = FileManager.default
+        do {
+            try checkRoot()
+            let stored = defaults.object(forKey: AccountStore.storageKey) ?? Data("[]".utf8)
+            guard let data = stored as? Data else { throw ProviderError.invalidResponse }
+            let saved = try JSONDecoder().decode([Saved].self, from: data)
+            let ids = Set(saved.compactMap { $0.antigravityProfile?.id })
+            for name in try fm.contentsOfDirectory(atPath: root.path) {
+                guard let id = UUID(uuidString: name), name == id.uuidString,
+                      (try? fm.attributesOfItem(atPath: home(id).path)[.type] as? FileAttributeType) == .typeDirectory,
+                      (try? fm.attributesOfItem(atPath: pending(id).path)[.type] as? FileAttributeType) == .typeRegular else { continue }
+                if ids.contains(id) { try accept(id) } else { try remove(profile: id) }
+            }
+        } catch CocoaError.fileReadNoSuchFile {
+            return
+        } catch {
+            AppLog.error(LogTag.auth("antigravity"), "could not recover interrupted sign-ins")
+        }
+    }
+}

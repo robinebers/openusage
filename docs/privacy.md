@@ -10,7 +10,7 @@ Keychain items, auth files, logs, databases, or environment variables.
 - For [Antigravity](providers.md#antigravity), Google's CLI stores credentials in a private folder
   for each account under Application Support. OpenUsage saves the profile ID and any reported
   email with the account. Removing the account deletes its private folder. Your usual CLI sign-in
-  stays separate.
+  stays separate. If sign-in is interrupted, the app removes the unfinished profile on its next launch.
 - A [CLIProxyAPI hub](cliproxyapi.md)'s management key lives in `com.robinebers.openusage.cliproxy-hubs`
   and is deleted with the hub. Hub accounts hold no token.
 - Account names, the layout, settings, and the last fetched usage live in the app's preferences.

@@ -9,6 +9,7 @@ struct AntigravityLogin: ProviderLogin {
         let id = UUID()
         try cli.create(profile: id)
         do {
+            try cli.markPending(id)
             let output = try await cli.signIn(profile: id, prompt: prompt, pastedCode: pastedCode)
             try Task.checkCancellation()
             let email = Self.email(in: output)

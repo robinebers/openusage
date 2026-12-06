@@ -77,7 +77,7 @@ extension AccountProviderRuntime {
         case .antigravity:
             AntigravityMetric.all.map { metric in
                 .percent(key: metric.key, provider: provider, title: metric.title, metricLabel: metric.label,
-                         sessionStartSignal: metric.window == .session ? .missingResetDate : nil)
+                         periodDurationMs: metric.window.periodMs, sessionStartSignal: metric.window == .session ? .missingResetDate : nil)
                     .exportingLimit(metric.exportKey, unit: "percent")
             }
         case .copilot where account.organization != nil:
