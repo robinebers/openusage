@@ -216,7 +216,7 @@ final class LimitsEnvelopeTests: XCTestCase {
         let provider = AccountProviderRuntime.provider(for: account)
         let usage = try CodexUsageMapper.mapUsageResponse(
             HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"credits":{"balance":"0"}}"#.utf8))
-        )
+        ).usage
         let resource = try limitResource(
             "credits", of: provider, snapshot: ProviderSnapshot(provider: provider, plan: usage.plan, lines: usage.lines),
             descriptors: AccountProviderRuntime.widgetDescriptors(for: account)

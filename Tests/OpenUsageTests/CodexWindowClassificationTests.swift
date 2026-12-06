@@ -46,7 +46,7 @@ final class CodexWindowClassificationTests: XCTestCase {
             headers: ["x-codex-primary-used-percent": "55"],
             body: Data(#"{"rate_limit":{}}"#.utf8)
         )
-        let meters = Self.meters(try CodexUsageMapper.mapUsageResponse(response, now: now).lines)
+        let meters = Self.meters(try CodexUsageMapper.mapUsageResponse(response, now: now).usage.lines)
 
         XCTAssertEqual(meters.map(\.label), ["Session"])
         XCTAssertEqual(meters.first?.used, 55)
@@ -56,7 +56,7 @@ final class CodexWindowClassificationTests: XCTestCase {
 
     private func windows(_ rateLimit: String) throws -> [(label: String, used: Double, resetsAt: Date?, periodMs: Int?)] {
         let response = HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"rate_limit":\#(rateLimit)}"#.utf8))
-        return Self.meters(try CodexUsageMapper.mapUsageResponse(response, now: now).lines)
+        return Self.meters(try CodexUsageMapper.mapUsageResponse(response, now: now).usage.lines)
     }
 
     private static func meters(_ lines: [MetricLine]) -> [(label: String, used: Double, resetsAt: Date?, periodMs: Int?)] {

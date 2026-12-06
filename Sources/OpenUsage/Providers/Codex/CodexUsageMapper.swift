@@ -5,11 +5,12 @@ enum CodexUsageMapper {
     /// OpenAI sells ChatGPT credits at 4¢ each; the usage API reports only the count.
     private static let creditUSDRate = 0.04
 
+    /// `planType` is ChatGPT's own name for the plan, which picks the workspace's credits report.
     static func mapUsageResponse(
         _ response: HTTPResponse,
         resetCredits: HTTPResponse? = nil,
         now: Date = Date()
-    ) throws -> ProviderUsage {
+    ) throws -> (usage: ProviderUsage, planType: String?) {
         let body = try ProviderError.requireSuccessJSON(response, kind: .codex)
 
         var lines: [MetricLine] = []
@@ -38,7 +39,8 @@ enum CodexUsageMapper {
             lines.append(creditLimit)
         }
 
-        return ProviderUsage(plan: formatCodexPlan(body["plan_type"]), lines: lines)
+        let planType = body["plan_type"] as? String
+        return (ProviderUsage(plan: formatCodexPlan(planType), lines: lines), planType)
     }
 
     /// Codex normally returns the five-hour window as `primary_window` and the weekly window as
@@ -220,8 +222,8 @@ enum CodexUsageMapper {
         return ProviderParse.number(credits?["balance"]) ?? ProviderParse.number(response.header("x-codex-credits-balance"))
     }
 
-    static func formatCodexPlan(_ value: Any?) -> String? {
-        guard let raw = (value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+    static func formatCodexPlan(_ planType: String?) -> String? {
+        guard let raw = planType?.trimmingCharacters(in: .whitespacesAndNewlines),
               !raw.isEmpty
         else {
             return nil

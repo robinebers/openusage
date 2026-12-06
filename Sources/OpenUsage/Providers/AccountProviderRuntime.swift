@@ -256,13 +256,13 @@ final class AccountProviderRuntime: ProviderRuntime {
         }
         let accountID = tokens.extras["chatgpt_account_id"]
         let resetCredits = await codexResetCredits(after: response, accessToken: tokens.accessToken, accountID: accountID)
-        var usage = try CodexUsageMapper.mapUsageResponse(response, resetCredits: resetCredits, now: now())
+        let mapped = try CodexUsageMapper.mapUsageResponse(response, resetCredits: resetCredits, now: now())
+        var usage = mapped.usage
         let countsSource = CodexHistorySource(
             client: CodexUsageClient(http: http), accessToken: tokens.accessToken, chatGPTAccountID: accountID,
             cardID: account.cardID, report: .counts
         )
-        let planType = ProviderParse.jsonObject(response.body)?["plan_type"] as? String
-        if let report = CodexHistorySource.Report.workspaceCredits(for: planType) {
+        if let report = CodexHistorySource.Report.workspaceCredits(for: mapped.planType) {
             var creditsSource = countsSource
             creditsSource.report = report
             async let counted = refreshHistory(using: countsSource)
