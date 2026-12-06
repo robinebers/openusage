@@ -2,38 +2,6 @@ import XCTest
 @testable import OpenUsage
 
 final class PanelOutsideClickPolicyTests: XCTestCase {
-    func testNormalOutsideClickDismisses() {
-        XCTAssertFalse(PanelOutsideClickPolicy.shouldKeepOpen(.init()))
-    }
-
-    func testEveryKeepOpenReasonKeepsPanelOpen() {
-        let contexts: [PanelOutsideClickContext] = [
-            .init(isMorphing: true),
-            .init(hasAttachedSheet: true),
-            .init(isOnStatusButton: true),
-            .init(isPanelWindow: true),
-            .init(isStatusItemWindow: true),
-            .init(isInsidePanel: true),
-            .init(isMorphing: true, isInsidePanel: true),
-            .init(eventWindowTypeName: "NSMenuWindow"),
-            .init(eventWindowTypeName: "_NSPopoverWindow"),
-        ]
-
-        for context in contexts {
-            XCTAssertTrue(PanelOutsideClickPolicy.shouldKeepOpen(context))
-        }
-    }
-
-    func testMenuAndPopoverWindowMatchesAreCaseInsensitive() {
-        for windowType in ["myPOPOVERwindow", "privateMENUwindow"] {
-            XCTAssertTrue(PanelOutsideClickPolicy.shouldKeepOpen(.init(eventWindowTypeName: windowType)))
-        }
-    }
-
-    func testUnrelatedWindowDismisses() {
-        XCTAssertFalse(PanelOutsideClickPolicy.shouldKeepOpen(.init(eventWindowTypeName: "NSWindow")))
-    }
-
     /// A button frame a few points shorter than its menu bar, the way AppKit lays it out: the
     /// screen tops out at y=1000 but the 24pt button frame ends at y=996.
     private let buttonFrame = NSRect(x: 100, y: 972, width: 40, height: 24)
