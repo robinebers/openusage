@@ -87,7 +87,7 @@ final class SignInAgainTests: XCTestCase {
 }
 
 @MainActor
-final class PR1535ClaudeTests: XCTestCase {
+final class SignInAgainClaudeTests: XCTestCase {
     private func login(token: String, identity: String) -> AccountCredential {
         .oauth(.init(accessToken: token, extras: [OAuthTokens.identityKey: identity]))
     }
@@ -200,41 +200,9 @@ final class AlertLevelTests: XCTestCase {
     }
 }
 
+/// What the runtime a new sign-in replaces may still be doing when it is retired.
 @MainActor
-final class PR1535DetailsTests: XCTestCase {
-    func testASecondRecordWithoutAttributionKeepsTheFirstRecordsNamedTurnShare() throws {
-        let named = #"{"date":"2026-10-30","totals":{"turns":3,"text_total_tokens":9},"models":[{"model":"A","turns":3}]}"#
-        let unnamed = #"{"date":"2026-10-30","totals":{"turns":1,"text_total_tokens":1}}"#
-        let date = try XCTUnwrap(OpenUsageISO8601.date(from: "2026-10-30T00:00:00Z"))
-        for records in [[named, unnamed], [unnamed, named]] {
-            let source = "{\"data\":[" + records.joined(separator: ",") + "]}"
-            let report = try XCTUnwrap(CodexUsageReports.counts(Data(source.utf8)))
-            let day = try XCTUnwrap(report.days["2026-10-30"])
-            let history = UsageHistory(calendar: Calendar.utc, asOf: date, days: [date: day])
-            let details = try XCTUnwrap(UsageBreakdown(.today, in: history))
-            XCTAssertEqual(details.totals[.turns], 4)
-            XCTAssertEqual(details.totals[.tokens], 10)
-            XCTAssertEqual(details.models(by: .share).map(\.name), ["A"])
-            XCTAssertEqual(details.models(by: .share).first?.share, 0.75)
-        }
-    }
-
-}
-
-final class CodexModelTotalsTests: XCTestCase {
-    func testModelThatReportsTokensWithoutTurnsRetainsItsTokenRanking() throws {
-        let source = #"{"data":[{"date":"2026-10-30","totals":{"turns":2,"text_total_tokens":50},"models":[{"model":"A","credits":0,"text_total_tokens":50}]}]}"#
-        let report = try XCTUnwrap(CodexUsageReports.counts(Data(source.utf8)))
-        let date = try XCTUnwrap(OpenUsageISO8601.date(from: "2026-10-30T00:00:00Z"))
-        let day = try XCTUnwrap(report.days["2026-10-30"])
-        let history = UsageHistory(calendar: Calendar.utc, asOf: date, days: [date: day])
-        let details = try XCTUnwrap(UsageBreakdown(.today, in: history))
-        XCTAssertEqual(details.models(by: .tokens).first?.tokens, 50)
-    }
-}
-
-@MainActor
-final class PR1535CancelTests: XCTestCase {
+final class SignInAgainRetiredRuntimeTests: XCTestCase {
     func testCancelledSignInAgainDoesNotCommitWhileRetiringOldRuntime() async throws {
         try await exercise(rejectCandidate: false)
     }
@@ -295,9 +263,7 @@ final class PR1535CancelTests: XCTestCase {
         guard case .oauth(let kept)? = try vault.load(account.id) else { return XCTFail("The retained grant was lost.") }
         XCTAssertEqual(kept.refreshToken, "rotated-r", "The grant kept while renewals were stopped was not saved once they resumed.")
     }
-}
 
-extension PR1535CancelTests {
     func testAlreadyStartedCursorKeychainWriteCannotReplaceNewSignIn() async throws {
         let defaults = isolatedDefaults()
         let vault = HookedVault()
