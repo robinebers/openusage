@@ -2,7 +2,7 @@
 
 How each provider signs in and what its card shows.
 
-- Every value comes from the provider's API. The one estimate is ChatGPT's credits, at 4¢ each.
+- Every value comes from the provider. The one estimate is ChatGPT's credits, at 4¢ each.
 - OpenUsage computes no spend from logs and applies no model pricing. A metric the provider does not
   report stays hidden.
 - Time ranges (Today, Yesterday, This Week, and the like) always show, at 0 when the provider
@@ -16,6 +16,7 @@ How each provider signs in and what its card shows.
 | ChatGPT | Browser (OpenAI OAuth), with a device-code fallback | Session, Weekly, Spark, Spark Weekly, Extra Usage, Credit Limit, Limit Resets, Today, Yesterday, Last 30 Days |
 | Grok Build | Browser (cursor.com) | Total Usage, Build Models, Other Models, Extra Usage, Grok Bot, Requests, Credits, Today, Yesterday, Last 30 Days |
 | Amp | Device code (Amp) | Agent Usage, Orb Hours, Amp Free, Credits |
+| Antigravity | Google through the Antigravity CLI | Gemini 5h, Gemini Weekly, Argon Weekly, Claude/GPT 5h, Claude/GPT Weekly |
 | Copilot | Device code (GitHub or GHE.com) | Credits, Extra Usage, Chat, Completions |
 | Copilot organization | Organization and token | Org Credits, Org Spend |
 | Devin | Browser (devin.ai) | Daily, Weekly, Extra Usage |
@@ -28,8 +29,8 @@ How each provider signs in and what its card shows.
 
 ## What you grant
 
-Each OAuth sign-in asks for the least the card needs. A refresh never asks for more than the sign-in
-did, except Claude's: it asks for today's scopes and falls back to the old ones when Anthropic refuses. The token is stored in the app's Keychain.
+OpenUsage stores the OAuth tokens it manages in its Keychain. A refresh asks for the original scopes,
+except for Claude, which asks for today's scopes and falls back to the old ones when Anthropic refuses.
 
 | Provider | Scopes requested | Notes |
 |---|---|---|
@@ -37,6 +38,7 @@ did, except Claude's: it asks for today's scopes and falls back to the old ones 
 | ChatGPT | `openid profile email offline_access` | Plain OpenID Connect. The email names the account. |
 | Grok Build | none | Grok Build's sign-in returns a dashboard session with no scopes. |
 | Amp | none | The same device sign-in the Amp CLI uses. The token lasts five minutes, so OpenUsage renews it before each read. |
+| Antigravity | Managed by `agy` | The official CLI signs in with Google and manages the token. |
 | Copilot | `read:user` (ignored by GitHub) | GitHub ignores the scopes a GitHub App asks for, so OpenUsage cannot narrow the token. It reads only your login and your quota with it. |
 | Copilot organization | none; you create the token | A fine-grained personal access token with Organization permissions, Administration, Read-only, from an organization owner or billing manager. |
 | Devin | none | The same sign-in the Devin CLI uses, so the session token it returns can do what the CLI can. OpenUsage only reads your quota with it. |
@@ -126,6 +128,19 @@ How the history is read:
   - **Credits**: your individual credits, even at `$0 left`.
 - Each row shows only when Amp reports it. Agent Usage and Orb Hours reset at the end of the billing
   period Amp reports. Amp gives no time for the daily Amp Free reset, so that row has none.
+
+## Antigravity
+
+- [Install Google's Antigravity CLI](https://antigravity.google/docs/cli/getting-started)
+  (`agy` 1.5.22 or later). OpenUsage checks `~/.local/bin`, `/opt/homebrew/bin`, and `/usr/local/bin`.
+- Choose **Antigravity** in Accounts, sign in with Google, and paste the code into OpenUsage.
+  If the browser stays closed, choose **Open Browser** or **Copy Link**.
+- Each account gets a private CLI profile. [Older accounts need to sign in again](accounts.md#sign-in-again).
+- OpenUsage runs `agy usage --json` at sign-in and when you refresh manually. Press **⌘R** or choose
+  **Refresh** on the account. The last reading stays visible between refreshes. See
+  [Google’s guidance on polling](https://github.com/google-antigravity/antigravity-cli/issues/2053#issuecomment-7276575602).
+- Gemini and Claude/GPT each have five-hour and weekly limits when reported. Argon Weekly appears
+  only when Google reports a separate allowance. An unused window can have no reset time.
 
 ## Copilot
 

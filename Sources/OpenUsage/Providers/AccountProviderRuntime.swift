@@ -6,6 +6,7 @@ final class AccountProviderRuntime: ProviderRuntime {
     private(set) var provider: Provider
     private(set) var vault: any CredentialVault
     let http: any HTTPClient
+    var antigravityUsage: @Sendable (UUID) async throws -> Data = { try await AntigravityCLI().usage(profile: $0) }
     let now: () -> Date
     var planRead = SecondaryRead<String>()
     var planBodyRead = SecondaryRead<Data>()
@@ -72,7 +73,8 @@ final class AccountProviderRuntime: ProviderRuntime {
     static func provider(for account: Account) -> Provider {
         Provider(
             id: account.cardID, kind: account.kind, accountLabel: account.label, organization: account.organization,
-            domain: account.domain, hubHost: account.hub?.host
+            domain: account.domain, hubHost: account.hub?.host,
+            antigravityProfileID: account.antigravityProfile?.id
         )
     }
 
@@ -90,7 +92,7 @@ final class AccountProviderRuntime: ProviderRuntime {
             items = expiries.map { ResetItem(kind: .full, expiresAt: $0, claim: .codexCredit($0)) }
         case .zai:
             items = ZAIResetsMapper.items(unexpiredZAIResets ?? [])
-        case .cursor, .amp, .copilot, .devin, .grok, .muse, .ollama, .opencodeGo, .openrouter:
+        case .cursor, .amp, .antigravity, .copilot, .devin, .grok, .muse, .ollama, .opencodeGo, .openrouter:
             return nil
         }
         return ResetClaimService(accountID: account.cardID, items: items, claimReset: { [self] claim, requestID in
@@ -106,7 +108,7 @@ final class AccountProviderRuntime: ProviderRuntime {
         switch account.kind {
         case .claude: restoreClaude(snapshot)
         case .muse: museLastKnown = snapshot.lines
-        case .codex, .cursor, .amp, .copilot, .devin, .grok, .ollama, .opencodeGo, .openrouter, .zai: break
+        case .codex, .cursor, .amp, .antigravity, .copilot, .devin, .grok, .ollama, .opencodeGo, .openrouter, .zai: break
         }
     }
 
@@ -119,6 +121,10 @@ final class AccountProviderRuntime: ProviderRuntime {
     }
 
     func loadCredential() async throws -> AccountCredential {
+        if account.kind == .antigravity {
+            guard let profile = account.antigravityProfile else { throw refusedCredential }
+            return .antigravity(profile)
+        }
         if let unsavedRenewal {
             await saveRenewal(unsavedRenewal)
             return .oauth(unsavedRenewal)
@@ -155,6 +161,7 @@ final class AccountProviderRuntime: ProviderRuntime {
             case .codex: try await refreshCodex(credential)
             case .cursor: try await refreshCursor(credential)
             case .amp: try await refreshAmp(credential)
+            case .antigravity: try await refreshAntigravity(credential)
             case .copilot: try await refreshCopilot(credential)
             case .devin: try await refreshDevin(credential)
             case .grok: try await refreshGrok(credential)
@@ -286,6 +293,12 @@ final class AccountProviderRuntime: ProviderRuntime {
         }
         try ProviderError.requireSuccess(response, kind: .amp)
         return try AmpUsageMapper.map(response.body)
+    }
+
+    private func refreshAntigravity(_ credential: AccountCredential) async throws -> ProviderUsage {
+        guard case .antigravity(let profile) = credential else { throw refusedCredential }
+        try Task.checkCancellation()
+        return try await AntigravityUsageMapper.map(antigravityUsage(profile.id))
     }
 
     private func refreshMuse(_ credential: AccountCredential) async throws -> ProviderUsage {
@@ -430,6 +443,7 @@ final class AccountProviderRuntime: ProviderRuntime {
     func readSnapshot(using credential: AccountCredential) async throws -> ProviderSnapshot {
         let usage = try await refresh(credential)
         var snapshot = ProviderSnapshot(provider: provider, plan: usage.plan, lines: usage.lines, notice: usage.notice)
+        if case .antigravity(let profile) = credential { snapshot.antigravityProfileID = profile.id }
         snapshot.lineTitles = usage.lineTitles.isEmpty ? nil : usage.lineTitles
         if account.kind == .claude { snapshot.resetGrants = claudeResetGrants(claude.session) }
         HistoryRow.append(to: &snapshot, for: widgetDescriptors, in: usage.history)

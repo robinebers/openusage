@@ -167,6 +167,9 @@ private struct BrowserSignInStep: View {
     }
 
     private var message: String {
+        if provider == .antigravity {
+            return String(localized: "Sign in with Google in your browser, then paste the code or redirect URL here.")
+        }
         let enterpriseDomain = flow.gitHubDomain?.saved
         return switch flow.prompt {
         case .deviceCode:
@@ -206,9 +209,11 @@ private struct BrowserSignInStep: View {
                     .onSubmit { flow.submitCode() }
                     .disabled(flow.isCodeSubmitted)
             } footer: {
-                Text("Paste the code here if your browser shows one.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                if provider != .antigravity {
+                    Text("Paste the code here if your browser shows one.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
             }
         }
         .inlineGroupedForm()

@@ -108,8 +108,7 @@ final class WidgetDataStore {
         self.showsBurningFast = defaults.object(forKey: Self.priorityBurningFastKey) as? Bool ?? true
         self.showsUseItOrLoseIt = defaults.object(forKey: Self.priorityUseItOrLoseItKey) as? Bool ?? true
         self.showsPaceMarks = defaults.object(forKey: Self.paceMarksKey) as? Bool ?? false
-        let ids = Set(registry.providers.map(\.id))
-        self.snapshots = cache.load().filter { ids.contains($0.key) }
+        self.snapshots = cache.load(for: registry.providers)
         for (id, snapshot) in snapshots { providersByID[id]?.restore(snapshot) }
     }
 
@@ -162,6 +161,7 @@ final class WidgetDataStore {
 
     @discardableResult
     func refresh(providerID: String, force: Bool = false, rereadHourly: Bool = false) async -> RefreshOutcome {
+        if !force, providersByID[providerID]?.provider.kind.refreshesAutomatically == false { return .skipped }
         if !force, let shown = snapshots[providerID],
            (0..<RefreshSetting.interval).contains(now().timeIntervalSince(shown.refreshedAt)) {
             AppLog.debug(.refresh, "cache hit \(providerID)")
@@ -189,7 +189,7 @@ final class WidgetDataStore {
         guard let provider = providersByID[providerID] else { return .skipped }
         let start = ProcessInfo.processInfo.systemUptime
         let work = Task { [providerRefreshTimeout, offlineRetryDelays] in
-            var retries = offlineRetryDelays[...]
+            var retries = provider.provider.kind.refreshesAutomatically ? offlineRetryDelays[...] : []
             while true {
                 if rereadHourly { provider.forgetHourlyReads() }
                 let result = await ProviderRefreshDeadline.run(timeout: providerRefreshTimeout) { () -> Result<ProviderSnapshot, RefreshFailure> in
@@ -252,7 +252,8 @@ final class WidgetDataStore {
         let backoff = RefreshBackoff.after(failure, previous: backoffs[providerID], now: now())
         backoffs[providerID] = backoff
         let wait = Int(backoff.retryAt.timeIntervalSince(now()))
-        AppLog.warn(.refresh, "\(providerID) failed: \(failure.logMessage) Next try in \(wait)s.")
+        let retry = providersByID[providerID]?.provider.kind.refreshesAutomatically == true ? " Next try in \(wait)s." : ""
+        AppLog.warn(.refresh, "\(providerID) failed: \(failure.logMessage)\(retry)")
         return .failed
     }
 
@@ -293,7 +294,11 @@ final class WidgetDataStore {
     }
 
     func notice(for providerID: String) -> String? {
-        backoffs[providerID] == nil ? snapshots[providerID]?.notice?.localized : errorMessage(for: providerID)
+        if backoffs[providerID] != nil { return errorMessage(for: providerID) }
+        if providersByID[providerID]?.provider.needsAntigravitySignIn == true, snapshots[providerID] == nil, inFlight[providerID] == nil {
+            return String(localized: "Sign in again with the Antigravity CLI to read usage.")
+        }
+        return snapshots[providerID]?.notice?.localized
     }
 
     func usageBreakdown(for descriptor: WidgetDescriptor) -> UsageBreakdown? {
@@ -326,7 +331,10 @@ final class WidgetDataStore {
     }
 
     func families(in groups: [ProviderMetrics]) -> [DashboardFamily] {
-        DashboardFamily.make(groups: groups, isWaiting: { snapshots[$0.id] == nil && problem(for: $0.id) == nil }) {
+        DashboardFamily.make(groups: groups, isWaiting: { provider in
+            snapshots[provider.id] == nil && (provider.kind.refreshesAutomatically || inFlight[provider.id] != nil)
+                && problem(for: provider.id) == nil
+        }) {
             DashboardLine(descriptor: $0, data: data(for: $0))
         }
     }
@@ -344,6 +352,9 @@ final class WidgetDataStore {
     func stalenessHint(for providerID: String) -> String? {
         let date = now()
         let backoff = backoffs[providerID]
+        if backoff == nil, snapshots[providerID] == nil, providersByID[providerID]?.provider.antigravityProfileID != nil {
+            return String(localized: "Choose Refresh or press ⌘R.")
+        }
         if let backoff, backoff.providerAsked, date < backoff.retryAt {
             let name = providersByID[providerID]?.provider.displayName ?? String(localized: "The provider")
             return String(localized: "\(name) asked OpenUsage to wait. Retrying at \(Formatters.compactClock(backoff.retryAt, now: date)).")

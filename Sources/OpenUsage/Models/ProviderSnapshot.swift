@@ -3,6 +3,7 @@ import Foundation
 struct ProviderSnapshot: Hashable, Sendable, Codable {
     let providerID: String
     let displayName: String
+    var antigravityProfileID: UUID?
     var plan: String?
     var lines: [MetricLine]
     /// Range details read with these lines, keyed by descriptor key. Older snapshots carry only lines.

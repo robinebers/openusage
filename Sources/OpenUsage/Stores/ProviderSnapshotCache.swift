@@ -13,6 +13,15 @@ struct ProviderSnapshotCache {
         self.storageKey = storageKey
     }
 
+    func load(for providers: [Provider]) -> [String: ProviderSnapshot] {
+        let snapshots = load()
+        return providers.reduce(into: [:]) { result, provider in
+            guard !provider.needsAntigravitySignIn, let snapshot = snapshots[provider.id],
+                  snapshot.antigravityProfileID == provider.antigravityProfileID else { return }
+            result[provider.id] = snapshot
+        }
+    }
+
     func load() -> [String: ProviderSnapshot] {
         guard let data = userDefaults.data(forKey: storageKey) else { return [:] }
         let decoder = JSONDecoder()

@@ -180,6 +180,9 @@ struct PopoverFooter: View {
 
     private func updateStatusText(now: Date) -> String {
         if isUpdating { return String(localized: "Updating…") }
+        if !container.accounts.accounts.contains(where: { $0.kind.refreshesAutomatically }) {
+            return String(localized: "Refresh")
+        }
         let base = dataStore.lastRefreshAt ?? now
         let remaining = max(0, base.addingTimeInterval(RefreshSetting.interval).timeIntervalSince(now))
         let totalSeconds = Int(remaining.rounded(.up))

@@ -140,9 +140,11 @@ final class AccountStoreTests: XCTestCase {
         let store = AccountStore(defaults: defaults, vault: vault, hubKeys: InMemoryHubKeyVault())
         try store.addHub(hub, key: "mgmt-key")
 
+        XCTAssertEqual(store.accounts.map(\.kind), [.claude, .antigravity])
+        XCTAssertEqual(store.accounts.last?.id, directID)
         store.removeHub(hub.id)
 
-        XCTAssertEqual(store.accounts.map(\.kind), [.claude])
+        XCTAssertEqual(store.accounts.map(\.kind), [.claude, .antigravity])
         XCTAssertNil(try vault.load(onHubID))
         XCTAssertEqual(try vault.load(directID), signIn)
         let stored = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(defaults.data(forKey: AccountStore.storageKey))) as? [[String: Any]])

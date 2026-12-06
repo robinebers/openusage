@@ -14,6 +14,7 @@ on the dashboard.
 | Sign-in | Providers | What to do |
 |---|---|---|
 | Browser | Claude, ChatGPT, Grok Build, Devin | Sign in in the browser that opens. If it shows a code, paste it and click **Continue**. |
+| Antigravity CLI | [Antigravity](providers.md#antigravity) | Install `agy` 1.5.22 or later, sign in with Google, and paste the code into OpenUsage. |
 | Device code | Amp, Copilot, Grok, Muse Code, OpenCode | Copy the code, click **Open Browser**, and enter it if the page doesn't fill it in. |
 | API key | Ollama, OpenRouter, Z.ai | Create a key on the linked page, paste it, and click **Add Account**. |
 | Organization billing | Copilot | Enter the organization and a token from an owner or billing manager, and click **Add Account**. |
@@ -26,8 +27,10 @@ To add the logins of a CLIProxyAPI server, click **CLIProxyAPI** at the bottom o
 - You can add several accounts per provider. A new account goes to the bottom of its provider's
   accounts.
 - An account takes the email or name the provider reports. API-key accounts other than Ollama
-  are named after the provider, such as "OpenRouter Account".
-- A sign-in or key you already use isn't added twice.
+  are named after the provider, such as "OpenRouter Account". If the Antigravity CLI omits the
+  email, the name starts as "Antigravity Account".
+- A sign-in or key you already use isn't added twice. For Antigravity, OpenUsage can check for a
+  duplicate only when the CLI identifies the account.
 - A Claude account or Devin email in two organizations counts as two accounts, and so does a GitHub
   user on github.com and on a GHE.com domain.
 
@@ -52,16 +55,17 @@ it. If the provider refuses it, the old key stays. Copilot organization accounts
 **Remove Account…** at the bottom of the account's page deletes its sign-in from this Mac. For an
 account from a CLIProxyAPI hub, remove the login on the hub or remove the whole hub.
 
-OpenUsage no longer supports Antigravity. Antigravity accounts no longer show, but their sign-ins
-stay on this Mac.
-
 ## Where things are stored
 
 Account names and the dashboard layout live in the app's preferences. Tokens and keys live in the
-app's own Keychain services. OpenUsage never reads other tools' credentials, files, Keychain items,
-databases, or environment variables.
+app's own Keychain services, except for Antigravity. Its CLI manages each sign-in in a private
+profile. OpenUsage never imports credentials from your other tools.
 
 ## Sign in again
+
+If you added Antigravity directly in an older version, use **Sign In Again…** to connect it through
+`agy`. Your name, order, and settings stay in place. Signing in again or removing the account deletes
+its old Keychain item. To use an Antigravity login from a hub, add it directly in Accounts.
 
 When a sign-in expires, click **Sign In Again…** on the account's page. The account keeps its
 name, place, and settings. A Copilot account on GHE.com signs in again at its own domain. In Priority, **Fix** on an account under **Needs Attention** opens

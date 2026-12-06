@@ -1,8 +1,8 @@
 # AGENTS.md
 
 OpenUsage is a SwiftPM-based macOS menu-bar app that shows the usage limits of the AI coding accounts a
-user adds within the app (Claude, Codex, Cursor, Amp, Copilot, Devin, Grok, Muse Code, Ollama,
-OpenCode, OpenRouter, Z.ai).
+user adds within the app (Claude, Codex, Cursor, Amp, Antigravity, Copilot, Devin, Grok, Muse Code,
+Ollama, OpenCode, OpenRouter, Z.ai).
 
 This file documents the engineering conventions for the project. Read it before contributing.
 
@@ -40,11 +40,12 @@ on `gh-pages`). Cut releases with the release-swift skill.
 - Swift 6 with strict concurrency; SwiftUI content hosted in an AppKit-owned `NSStatusItem` and a
   key-capable `NSPanel`.
 - `AccountStore` persists account metadata. `CredentialVault` stores credentials in the app's own
-  Keychain service.
+  Keychain service. For Antigravity, the official `agy` CLI manages sign-in in a separate private
+  profile per account. Keep only the profile identifier and account metadata in OpenUsage.
 - Users initiate all provider sign-ins from the popover's Accounts screen. Never discover credentials
   or accounts from other tools, and never read their files, Keychain items, SQLite databases, or
   environment variables.
-- Each account has one provider runtime. The runtime calls the provider API and maps its response to
+- Each account has one provider runtime. The runtime reads provider usage and maps it to
   dashboard metrics. Do not add log scanning, spend estimates, or external pricing; the one exception
   is ChatGPT's credits, priced at 4¢ each in `CodexUsageMapper`.
 - The dashboard shows provider-supplied limits and dollar values only. Provider and account order is

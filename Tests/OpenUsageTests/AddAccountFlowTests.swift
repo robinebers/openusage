@@ -175,6 +175,24 @@ final class AddAccountFlowTests: XCTestCase {
         XCTAssertEqual(opened, [url, url], "the new attempt's prompt opens the browser again")
     }
 
+    func testAntigravityLeavesTheFirstBrowserOpenToTheCLI() async throws {
+        let url = try XCTUnwrap(URL(string: "https://accounts.google.com/o/oauth2/auth"))
+        var opened: [URL] = []
+        let flow = AddAccountFlow(store: makeStore(), openURL: { opened.append($0) }) { _, _, _, _ in
+            StubLogin(prompt: .browser(url, acceptsPastedCode: true)) { input in
+                var codes = input.makeAsyncIterator()
+                _ = await codes.next()
+                throw LoginError.cancelled
+            }
+        }
+        defer { flow.cancel() }
+        flow.choose(.antigravity)
+        try await waitUntil { flow.prompt != nil }
+        XCTAssertTrue(opened.isEmpty)
+        flow.openBrowser()
+        XCTAssertEqual(opened, [url])
+    }
+
     func testTheDeviceCodePageOpensOnlyOnRequest() async throws {
         let store = makeStore()
         let url = try XCTUnwrap(URL(string: "https://example.com/device"))
