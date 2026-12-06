@@ -290,7 +290,7 @@ final class PR1535CancelTests: XCTestCase {
         await grant.waitUntilHeld()
         let candidate = AccountCredential.oauth(.init(accessToken: "candidate", refreshToken: "candidate-r"))
         let replacement = Task { try await container.replaceCredential(candidate, for: account.cardID) }
-        for _ in 0..<200 where !stopping.value { try await Task.sleep(for: .milliseconds(5)) }
+        try await waitUntil(timeout: .seconds(1)) { stopping.value }
         XCTAssertTrue(stopping.value, "Probe did not reach stopRenewals.")
         if !rejectCandidate { replacement.cancel() }
         await grant.release()
@@ -344,7 +344,7 @@ extension PR1535CancelTests {
         }
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: http)
         let oldRefresh = Task { await container.dataStore.refresh(providerID: account.cardID, force: true) }
-        for _ in 0..<200 where !vault.waiting.value { try await Task.sleep(for: .milliseconds(5)) }
+        try await waitUntil(timeout: .seconds(1)) { vault.waiting.value }
         XCTAssertTrue(vault.waiting.value)
         let candidate = AccountCredential.oauth(.init(accessToken: "candidate", refreshToken: "candidate-r", expiresAt: .distantFuture))
         let replacement = Task { try await container.replaceCredential(candidate, for: account.cardID) }

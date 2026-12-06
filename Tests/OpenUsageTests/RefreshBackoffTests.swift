@@ -129,7 +129,7 @@ final class RefreshBackoffTests: XCTestCase {
         let old = makeRuntime([.failure(RefreshFailure(error: URLError(.notConnectedToInternet)))])
         let store = WidgetDataStore.forTesting([old], defaults: isolatedDefaults(), offlineRetryDelays: [1])
         let first = Task { await store.refresh(providerID: "test", force: true) }
-        while old.refreshCount < 1 { try await Task.sleep(for: .milliseconds(5)) }
+        try await waitUntil { old.refreshCount >= 1 }
 
         let replacement = makeRuntime([ok(at: start)])
         store.apply(providers: [replacement], registry: .from([replacement]))

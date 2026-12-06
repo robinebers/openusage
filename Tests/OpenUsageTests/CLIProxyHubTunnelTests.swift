@@ -239,7 +239,7 @@ final class CLIProxyHubTunnelTests: XCTestCase {
         let groups = [ProviderMetrics(provider: account, metrics: WidgetRegistry.from(runtimes).descriptors(for: account.id))]
 
         async let launchPass: Void = store.refreshAll()
-        while calls.value < 1 { try await Task.sleep(for: .milliseconds(5)) }
+        try await waitUntil { calls.value >= 1 }
         try await Task.sleep(for: .milliseconds(50))
         XCTAssertEqual(calls.value, 1, "the launch read failed before it left the Mac, and the retry waits")
         XCTAssertNil(store.problem(for: account.id), "a read that never left the Mac flags nothing")

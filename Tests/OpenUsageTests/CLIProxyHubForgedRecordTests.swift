@@ -24,9 +24,7 @@ final class CLIProxyHubForgedRecordTests: XCTestCase {
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: http)
 
         container.startRefreshing()
-        for _ in 0..<400 where !http.requests.contains(where: { $0.url.host() == "openrouter.ai" }) {
-            try await Task.sleep(for: .milliseconds(5))
-        }
+        try await waitUntil { http.requests.contains { $0.url.host() == "openrouter.ai" } }
         await container.hubs.syncDue(maxAge: 0)
         await container.dataStore.refreshAll(force: true)
 

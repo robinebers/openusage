@@ -295,7 +295,7 @@ extension QuietWindowTestCase {
         let defaults = isolatedDefaults()
         let container = makeContainer(defaults: defaults)
         let ids = labels.map { container.accounts.add(kind: .claude, label: $0, credential: .apiKey("key")).cardID }
-        for _ in 0..<400 where container.layout.displayGroups.count < ids.count { try await Task.sleep(for: .milliseconds(5)) }
+        try await waitUntil { container.layout.displayGroups.count >= ids.count }
         XCTAssertEqual(container.layout.displayGroups.count, ids.count, "the accounts never reached the dashboard")
         for id in ids {
             container.dataStore.snapshots[id] = ProviderSnapshot(

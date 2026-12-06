@@ -135,9 +135,7 @@ final class ZAIResetTests: XCTestCase {
         let outcome = await service.claim(try XCTUnwrap(service.items.first), requestID: "request-1")
 
         XCTAssertEqual(outcome, .success)
-        for _ in 0..<500 where container.dataStore.data(for: row).unboundedDetail != "0 available" {
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        try await waitUntil(timeout: .seconds(5)) { container.dataStore.data(for: row).unboundedDetail == "0 available" }
         XCTAssertEqual(container.dataStore.data(for: row).unboundedDetail, "0 available", "the post-claim refresh rereads the list")
         XCTAssertEqual(http.requests.filter { $0.url == ZAIUsageClient.useResetURL }.count, 1)
     }
