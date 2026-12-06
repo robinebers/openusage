@@ -64,7 +64,7 @@ extension RateLimitResetsDetail {
     }
 
     /// Each expiry travels with the reset it claims, so sorting can never pair a date with another record.
-    nonisolated static func entries(from rows: [(date: Date, item: ResetItem?)], now: Date = Date()) -> [Entry] {
+    nonisolated static func entries(from rows: [(date: Date, item: ResetItem?)], now: Date) -> [Entry] {
         var seen: [Entry.Key: Int] = [:]
         let sorted = rows.sorted { lhs, rhs in
             guard let left = lhs.item, let right = rhs.item else { return lhs.date < rhs.date }
