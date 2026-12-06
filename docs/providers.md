@@ -132,12 +132,10 @@ How the history is read:
 ## Antigravity
 
 - [Install Google's Antigravity CLI](https://antigravity.google/docs/cli/getting-started)
-  (`agy` 1.5.22 or later). OpenUsage looks in `~/.local/bin`,
-  `/opt/homebrew/bin`, and `/usr/local/bin`.
-- Choose **Antigravity** in Accounts, sign in with Google, and paste the code into OpenUsage. Each
-  account gets a private CLI profile, separate from your usual CLI sign-in. If the browser stays
-  closed, choose **Open Browser** or **Copy Link**.
-  [Older accounts need to sign in again](accounts.md#sign-in-again).
+  (`agy` 1.5.22 or later). OpenUsage checks `~/.local/bin`, `/opt/homebrew/bin`, and `/usr/local/bin`.
+- Choose **Antigravity** in Accounts, sign in with Google, and paste the code into OpenUsage.
+  If the browser stays closed, choose **Open Browser** or **Copy Link**.
+- Each account gets a private CLI profile. [Older accounts need to sign in again](accounts.md#sign-in-again).
 - OpenUsage runs `agy usage --json` at sign-in and when you refresh manually. Press **⌘R** or choose
   **Refresh** on the account. The last reading stays visible between refreshes. See
   [Google’s guidance on polling](https://github.com/google-antigravity/antigravity-cli/issues/2053#issuecomment-7276575602).

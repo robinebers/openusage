@@ -13,14 +13,6 @@ struct AntigravityCLI: Sendable {
     ].first { FileManager.default.isExecutableFile(atPath: $0.path) }
     var loginTimeout: Duration = .seconds(600)
 
-    static func usage(profile: UUID) async throws -> Data {
-        try await Self().usage(profile: profile)
-    }
-
-    static func remove(profile: UUID) throws {
-        try Self().remove(profile: profile)
-    }
-
     private static let install = ProviderError.unavailable("Install Antigravity CLI (agy) 1.5.22 or later, then try again.")
     private static let failed = ProviderError.unavailable("Antigravity CLI couldn’t complete the request. Try again.")
     private static let timedOut = ProviderError.unavailable("Antigravity CLI timed out. Try again.")
@@ -96,8 +88,7 @@ struct AntigravityCLI: Sendable {
         let input = Pipe()
         let output = Pipe()
         let errors = Pipe()
-        if pastedCode == nil { process.standardInput = FileHandle.nullDevice }
-        else { process.standardInput = input }
+        process.standardInput = pastedCode == nil ? FileHandle.nullDevice : input
         process.standardOutput = output
         process.standardError = errors
         for handle in [output.fileHandleForReading, errors.fileHandleForReading, input.fileHandleForWriting] {

@@ -22,7 +22,7 @@ final class AccountStore {
         defaults: UserDefaults = .standard,
         vault: any CredentialVault = KeychainCredentialVault(),
         hubKeys: any HubKeyVault = KeychainHubKeyVault(),
-        removeProfile: @escaping (UUID) throws -> Void = AntigravityCLI.remove(profile:),
+        removeProfile: @escaping (UUID) throws -> Void = { try AntigravityCLI().remove(profile: $0) },
         makeID: @escaping () -> UUID = { UUID() }
     ) {
         self.defaults = defaults
@@ -85,9 +85,9 @@ final class AccountStore {
             }
         }
         let profiles = accounts.compactMap { $0.antigravityProfile?.id }
-        let shared = Dictionary(grouping: profiles, by: { $0 }).filter { $0.value.count > 1 }
+        let counts = Dictionary(profiles.map { ($0, 1) }, uniquingKeysWith: +)
         for index in accounts.indices {
-            guard let id = accounts[index].antigravityProfile?.id, shared[id] != nil else { continue }
+            guard let id = accounts[index].antigravityProfile?.id, counts[id] != 1 else { continue }
             AppLog.error(LogTag.auth("antigravity"), "shared profile for \(accounts[index].cardID), please sign in again")
             accounts[index].antigravityProfile = nil
         }

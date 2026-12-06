@@ -25,6 +25,13 @@ final class AntigravityCLITests: XCTestCase {
         return AntigravityCLI(root: directory.appending(path: "Profiles"), executable: executable, loginTimeout: .seconds(3))
     }
 
+    private static func code(_ value: String) -> AsyncStream<String> {
+        AsyncStream {
+            $0.yield(value)
+            $0.finish()
+        }
+    }
+
     func testLoginAndUsageShareOnlyTheirOwnPrivateHome() async throws {
         let cli = try fixture("""
         case "$*" in
@@ -67,10 +74,7 @@ final class AntigravityCLITests: XCTestCase {
 
     func testGenericSuccessHasNoInventedIdentity() async throws {
         let cli = try fixture("echo '\(Self.authorization)'; read code; echo 'Logged in.'")
-        let result = try await AntigravityLogin(cli: cli).login(prompt: { _ in }, pastedCode: AsyncStream {
-            $0.yield("code")
-            $0.finish()
-        })
+        let result = try await AntigravityLogin(cli: cli).login(prompt: { _ in }, pastedCode: Self.code("code"))
         XCTAssertEqual(result.label, "Antigravity Account")
         XCTAssertNil(result.credential.signInIdentity)
     }
@@ -101,10 +105,7 @@ final class AntigravityCLITests: XCTestCase {
     func testRejectedCodeDiscardsProfileAndDoesNotSurfaceOutput() async throws {
         let cli = try fixture("echo '\(Self.authorization)'; read code; echo \"$code\" >&2; exit 1")
         do {
-            _ = try await AntigravityLogin(cli: cli).login(prompt: { _ in }, pastedCode: AsyncStream {
-                $0.yield("private-code")
-                $0.finish()
-            })
+            _ = try await AntigravityLogin(cli: cli).login(prompt: { _ in }, pastedCode: Self.code("private-code"))
             XCTFail("Accepted a failed login")
         } catch {
             XCTAssertFalse(error.localizedDescription.contains("private-code"))
@@ -188,20 +189,18 @@ final class AntigravityCLITests: XCTestCase {
         try cli.markPending(saved)
         store.add(kind: .antigravity, label: "Saved", credential: .antigravity(.init(id: saved, email: nil)))
         let unrelated = UUID()
-        try FileManager.default.createDirectory(at: cli.root.appending(path: unrelated.uuidString), withIntermediateDirectories: false)
-        _ = try await AntigravityLogin(cli: cli).login(prompt: { _ in }, pastedCode: AsyncStream {
-            $0.yield("code")
-            $0.finish()
-        })
+        let fm = FileManager.default
+        try fm.createDirectory(at: cli.root.appending(path: unrelated.uuidString), withIntermediateDirectories: false)
+        _ = try await AntigravityLogin(cli: cli).login(prompt: { _ in }, pastedCode: Self.code("code"))
         let stored = defaults.data(forKey: AccountStore.storageKey)
         defaults.set(Data("corrupt".utf8), forKey: AccountStore.storageKey)
         cli.recoverInterruptedSignIns(defaults: defaults)
-        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: cli.root.path).count, 3)
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath: cli.root.path).count, 3)
         defaults.set(stored, forKey: AccountStore.storageKey)
         cli.recoverInterruptedSignIns(defaults: defaults)
         defaults.removeObject(forKey: AccountStore.storageKey)
         cli.recoverInterruptedSignIns(defaults: defaults)
-        XCTAssertEqual(Set(try FileManager.default.contentsOfDirectory(atPath: cli.root.path)), [saved.uuidString, unrelated.uuidString])
+        XCTAssertEqual(Set(try fm.contentsOfDirectory(atPath: cli.root.path)), [saved.uuidString, unrelated.uuidString])
     }
 
     func testRemovalStopsAnActiveReadAndLaterReadsCannotRecreateTheProfile() async throws {

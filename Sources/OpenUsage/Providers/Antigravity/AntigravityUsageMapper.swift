@@ -37,32 +37,10 @@ enum AntigravityUsageMapper {
               response.status == "SUCCESS", response.command.name == "usage" else {
             throw ProviderError.invalidResponse
         }
-        let buckets = response.command.data.groups.flatMap(\.buckets).compactMap(\.quota)
-        let lines = try AntigravityMetric.all.compactMap { metric -> MetricLine? in
-            let matches = buckets.filter { $0.id == metric.id }
-            guard let bucket = matches.first else { return nil }
-            guard matches.count == 1, bucket.window == metric.window.rawValue,
-                  (0...1).contains(bucket.remainingFraction) else {
-                throw ProviderError.invalidResponse
-            }
-            var reset: Date?
-            if let time = bucket.resetTime {
-                guard let date = resetDate(time) else { throw ProviderError.invalidResponse }
-                // agy reports the Unix epoch for an unused window.
-                if date.timeIntervalSince1970 > 0 { reset = date }
-            }
-            return .percent(metric.label, 100 - bucket.remainingFraction * 100, resetsAt: reset,
-                            periodMs: metric.window.periodMs)
-        }
-        guard !lines.isEmpty else { throw ProviderError.invalidResponse }
+        let reported = response.command.data.groups.flatMap(\.buckets).compactMap(\.line)
+        let lines = AntigravityMetric.all.compactMap { metric in reported.first { $0.label == metric.label } }
+        guard !lines.isEmpty, lines.count == reported.count else { throw ProviderError.invalidResponse }
         return ProviderUsage(lines: lines)
-    }
-
-    private static func resetDate(_ text: String) -> Date? {
-        guard let match = text.wholeMatch(of: /([0-9]{4})-([0-9]{2})-([0-9]{2})T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\.[0-9]+)?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])/),
-              DateComponents(year: Int(match.1), month: Int(match.2), day: Int(match.3))
-                .isValidDate(in: Calendar(identifier: .gregorian)) else { return nil }
-        return OpenUsageISO8601.date(from: text)
     }
 
     private struct Response: Decodable {
@@ -74,36 +52,43 @@ enum AntigravityUsageMapper {
             let data: Usage
         }
 
-        struct Usage: Decodable {
-            let groups: [Group]
-        }
+        struct Usage: Decodable { let groups: [Group] }
+        struct Group: Decodable { let buckets: [Bucket] }
+    }
 
-        struct Group: Decodable {
-            let buckets: [Bucket]
-        }
+    private struct Bucket: Decodable {
+        let line: MetricLine?
 
-        struct Bucket: Decodable {
-            let quota: Quota?
+        private enum Key: CodingKey { case id, disabled, window, remainingFraction, resetTime }
 
-            private enum Key: CodingKey { case id, disabled }
-
-            init(from decoder: Decoder) throws {
-                let fields = try decoder.container(keyedBy: Key.self)
-                let id = try fields.decode(String.self, forKey: .id)
-                guard AntigravityMetric.all.contains(where: { $0.id == id }),
-                      try fields.decodeIfPresent(Bool.self, forKey: .disabled) != true else {
-                    quota = nil
-                    return
-                }
-                quota = try Quota(from: decoder)
+        init(from decoder: Decoder) throws {
+            let fields = try decoder.container(keyedBy: Key.self)
+            let id = try fields.decode(String.self, forKey: .id)
+            guard let metric = AntigravityMetric.all.first(where: { $0.id == id }),
+                  try fields.decodeIfPresent(Bool.self, forKey: .disabled) != true else {
+                line = nil
+                return
             }
+            let remaining = try fields.decode(Double.self, forKey: .remainingFraction)
+            guard (0...1).contains(remaining), try fields.decode(String.self, forKey: .window) == metric.window.rawValue else {
+                throw ProviderError.invalidResponse
+            }
+            let reset = try fields.decodeIfPresent(String.self, forKey: .resetTime).flatMap(Self.resetDate)
+            line = .percent(metric.label, 100 - remaining * 100, resetsAt: reset, periodMs: metric.window.periodMs)
         }
 
-        struct Quota: Decodable {
-            let id: String
-            let window: String
-            let remainingFraction: Double
-            let resetTime: String?
+        private static func resetDate(_ text: String) throws -> Date? {
+            let timestamp = #/
+                ([0-9]{4})-([0-9]{2})-([0-9]{2})T
+                (?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\.[0-9]+)?
+                (?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])
+                /#
+            guard let match = text.wholeMatch(of: timestamp),
+                  DateComponents(year: Int(match.1), month: Int(match.2), day: Int(match.3))
+                    .isValidDate(in: Calendar(identifier: .gregorian)),
+                  let date = OpenUsageISO8601.date(from: text) else { throw ProviderError.invalidResponse }
+            // agy reports the Unix epoch for an unused window.
+            return date.timeIntervalSince1970 > 0 ? date : nil
         }
     }
 }

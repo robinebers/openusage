@@ -6,7 +6,7 @@ final class AccountProviderRuntime: ProviderRuntime {
     private(set) var provider: Provider
     private(set) var vault: any CredentialVault
     let http: any HTTPClient
-    var antigravityUsage: @Sendable (UUID) async throws -> Data = AntigravityCLI.usage(profile:)
+    var antigravityUsage: @Sendable (UUID) async throws -> Data = { try await AntigravityCLI().usage(profile: $0) }
     let now: () -> Date
     var planRead = SecondaryRead<String>()
     var planBodyRead = SecondaryRead<Data>()
