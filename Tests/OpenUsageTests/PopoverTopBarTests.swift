@@ -19,12 +19,7 @@ final class PopoverTopBarTests: QuietWindowTestCase {
         popover.screen = .accounts
         let view = DashboardView()
             .environment(\.reduceAnimations, true)
-            .environment(container)
-            .environment(container.layout)
-            .environment(popover)
-            .environment(container.dataStore)
-            .environment(container.renaming)
-            .environment(UpdaterController())
+            .openUsageEnvironment(container, updater: UpdaterController())
         let (window, host) = show(view, in: .titled, size: CGSize(width: PanelMetrics.width, height: 300))
         XCTAssertNil(window.attachedSheet)
 

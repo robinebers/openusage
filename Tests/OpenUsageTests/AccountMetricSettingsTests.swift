@@ -37,10 +37,7 @@ final class AccountMetricSettingsTests: QuietWindowTestCase {
         let (_, host) = show(
             AccountDetailView(providerID: id, reorderLift: .constant(nil), frameStore: ReorderFrameStore())
                 .frame(width: PanelMetrics.width - 2 * PanelMetrics.margin)
-                .environment(container)
-                .environment(container.layout)
-                .environment(container.popover)
-                .environment(container.dataStore)
+                .openUsageEnvironment(container, updater: UpdaterController())
         )
         let switches = Self.switches(in: host)
         XCTAssertEqual(switches.count, metrics.count, "every metric of the account has its own switch")

@@ -25,9 +25,7 @@ final class HubRemovalTests: QuietWindowTestCase {
         container.popover.customizeHubID = hub.id
         let page = HubDetailView(hubID: hub.id)
             .frame(width: PanelMetrics.width)
-            .environment(container)
-            .environment(container.layout)
-            .environment(container.popover)
+            .openUsageEnvironment(container, updater: UpdaterController())
         let (window, host) = show(page, in: .titled, size: CGSize(width: PanelMetrics.width, height: 320))
 
         func labelled(in element: Any) -> [(text: String, node: NSObject)] {

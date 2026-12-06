@@ -15,11 +15,7 @@ final class PopoverFooterTests: QuietWindowTestCase {
         let container = AppContainer.forTesting(accounts: store, defaults: defaults)
         let footer = PopoverFooter(screen: .dashboard)
             .frame(width: PanelMetrics.width)
-            .environment(container)
-            .environment(container.layout)
-            .environment(container.popover)
-            .environment(container.dataStore)
-            .environment(UpdaterController())
+            .openUsageEnvironment(container, updater: UpdaterController())
         let (window, host) = show(footer)
         defer { window.close() }
         func labelled(in element: Any) -> [(text: String, frame: NSRect)] {

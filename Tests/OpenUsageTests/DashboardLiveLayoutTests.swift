@@ -15,11 +15,7 @@ final class DashboardLiveLayoutTests: QuietWindowTestCase {
             .coordinateSpace(name: ReorderSpace.name)
             .onPreferenceChange(ReorderFramePreferenceKey.self) { frames.byID = $0 }
             .frame(width: PanelMetrics.width - 2 * PanelMetrics.margin)
-            .environment(container)
-            .environment(container.layout)
-            .environment(container.dataStore)
-            .environment(container.renaming)
-            .environment(container.popover)
+            .openUsageEnvironment(container, updater: UpdaterController())
             .environment(\.colorScheme, .light)
         let (window, host) = show(view)
         return (window, host, frames)

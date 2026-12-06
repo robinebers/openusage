@@ -41,11 +41,7 @@ final class UpdateControlsTests: QuietWindowTestCase {
         let container = testContainer()
         let footer = PopoverFooter(screen: .dashboard)
             .frame(width: PanelMetrics.width)
-            .environment(container)
-            .environment(container.layout)
-            .environment(container.popover)
-            .environment(container.dataStore)
-            .environment(updater)
+            .openUsageEnvironment(container, updater: updater)
         let (window, host) = show(footer)
         nonisolated(unsafe) var items: [NSMenuItem]?
         let observer = NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: nil) { note in
@@ -82,11 +78,7 @@ final class UpdateControlsTests: QuietWindowTestCase {
         updater.isActive = updaterActive
         container.popover.screen = .settings
         let settings = SettingsScreen()
-            .environment(container)
-            .environment(container.layout)
-            .environment(container.popover)
-            .environment(container.dataStore)
-            .environment(updater)
+            .openUsageEnvironment(container, updater: updater)
         let (window, host) = show(settings, size: CGSize(width: PanelMetrics.width, height: 500))
         defer { window.close() }
         func controls(in view: NSView) -> [NSControl] {
@@ -107,12 +99,7 @@ final class UpdateControlsTests: QuietWindowTestCase {
         updater.availableUpdateVersion = availableUpdate
         let dashboard = DashboardView()
             .environment(\.reduceAnimations, true)
-            .environment(container)
-            .environment(container.layout)
-            .environment(container.popover)
-            .environment(container.dataStore)
-            .environment(container.renaming)
-            .environment(updater)
+            .openUsageEnvironment(container, updater: updater)
         return try await documentHeight(of: dashboard)
     }
 

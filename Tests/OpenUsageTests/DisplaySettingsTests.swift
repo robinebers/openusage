@@ -162,11 +162,7 @@ final class DisplaySettingsTests: QuietWindowTestCase {
         container.popover.settingsTab = tab
         let settings = SettingsScreen(notifications: notifications)
             .defaultAppStorage(defaults)
-            .environment(container)
-            .environment(container.layout)
-            .environment(container.popover)
-            .environment(container.dataStore)
-            .environment(UpdaterController())
+            .openUsageEnvironment(container, updater: UpdaterController())
         let (window, host) = show(settings, size: CGSize(width: PanelMetrics.width, height: 900))
         return (container, window, host)
     }

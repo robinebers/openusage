@@ -127,12 +127,7 @@ final class CLIProxyHubNestingTests: QuietWindowTestCase {
     private func screenText(_ container: AppContainer) async throws -> String {
         let view = DashboardView()
             .environment(\.reduceAnimations, true)
-            .environment(container)
-            .environment(container.layout)
-            .environment(container.popover)
-            .environment(container.dataStore)
-            .environment(container.renaming)
-            .environment(UpdaterController())
+            .openUsageEnvironment(container, updater: UpdaterController())
             .environment(\.colorScheme, .light)
         let (window, host) = show(view, in: .borderless, size: CGSize(width: PanelMetrics.width, height: 640))
         defer { window.close() }
