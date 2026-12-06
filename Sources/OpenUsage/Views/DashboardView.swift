@@ -192,6 +192,9 @@ struct DashboardView: View {
         let pages = slidePages
         let pagerOffset = slideOffset(pages)
         let keepSettings = isSettingsKeptAlive
+        // Settings rides its pager slot during a slide and parks off screen otherwise.
+        let settingsOffset = pages.firstIndex(of: .settings).map { CGFloat($0) * PanelMetrics.width + pagerOffset }
+            ?? PanelMetrics.width * 2
         return ZStack(alignment: .topLeading) {
             HStack(alignment: .top, spacing: 0) {
                 ForEach(pages, id: \.self) { screen in
@@ -204,14 +207,10 @@ struct DashboardView: View {
             .offset(x: pagerOffset)
 
             if keepSettings {
-                screenView(.settings, includeChrome: Self.settingsChromeIsVisible(pages: pages))
+                screenView(.settings, includeChrome: pages.contains(.settings))
                     .frame(width: PanelMetrics.width)
                     .frame(maxHeight: .infinity, alignment: .top)
-                    .offset(x: Self.settingsOverlayOffset(
-                        pages: pages,
-                        slideOffset: pagerOffset,
-                        pageWidth: PanelMetrics.width
-                    ))
+                    .offset(x: settingsOffset)
                     .allowsHitTesting(popover.screen == .settings)
                     .accessibilityHidden(popover.screen != .settings)
             }
@@ -234,37 +233,8 @@ struct DashboardView: View {
         }
     }
 
-    static func settingsOverlayOffset(
-        pages: [PopoverScreen],
-        slideOffset: CGFloat,
-        pageWidth: CGFloat
-    ) -> CGFloat {
-        if let index = pages.firstIndex(of: .settings) {
-            return CGFloat(index) * pageWidth + slideOffset
-        }
-        return pageWidth * 2
-    }
-
-    static func settingsChromeIsVisible(pages: [PopoverScreen]) -> Bool {
-        pages.contains(.settings)
-    }
-
     private var isSliding: Bool {
-        Self.screenTransitionIsActive(
-            reduceAnimations: reduceAnimations,
-            screenSlideID: popover.screenSlideID,
-            settledSlideID: settledSlideID
-        )
-    }
-
-    static func screenTransitionIsActive(
-        reduceAnimations: Bool,
-        screenSlideID: Int,
-        settledSlideID: Int
-    ) -> Bool {
-        !reduceAnimations
-            && screenSlideID != 0
-            && screenSlideID != settledSlideID
+        !reduceAnimations && popover.screenSlideID != 0 && popover.screenSlideID != settledSlideID
     }
 
     private var slidePages: [PopoverScreen] {
