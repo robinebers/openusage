@@ -124,17 +124,10 @@ enum OpenRouterUsageMapper {
     private static func progress(
         _ label: String, used: Double, limit: Double, format: ProgressFormat, resets period: String?, now: Date
     ) -> MetricLine {
-        let window = period.flatMap { resetPeriods[$0] }.flatMap { utc.dateInterval(of: $0, for: now) }
+        let window = period.flatMap { resetPeriods[$0] }.flatMap { Calendar.utc.dateInterval(of: $0, for: now) }
         return .progress(label: label, used: used, limit: limit, format: format, resetsAt: window?.end,
                          periodDurationMs: window.map { Int($0.duration * 1000) })
     }
 
     private static let resetPeriods: [String: Calendar.Component] = ["daily": .day, "weekly": .weekOfYear, "monthly": .month]
-
-    /// OpenRouter's days, limits and budgets reset at midnight UTC, and its weeks start on Monday.
-    static let utc: Calendar = {
-        var calendar = Calendar(identifier: .iso8601)
-        calendar.timeZone = TimeZone(identifier: "UTC")!
-        return calendar
-    }()
 }

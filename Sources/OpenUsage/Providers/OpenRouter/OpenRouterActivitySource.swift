@@ -7,9 +7,9 @@ struct OpenRouterActivitySource: UsageHistorySource {
     var apiKey: String
     var accountID: String
 
-    var calendar: Calendar { OpenRouterUsageMapper.utc }
+    var calendar: Calendar { .utc }
     /// Hourly, so history adds one call an hour per account.
-    var rereadInterval: TimeInterval? { RefreshSetting.secondaryReadInterval }
+    var rereadsHourly: Bool { true }
 
     func read(_ due: [Date], asOf: Date) async -> (days: [Date: UsageDay], rateLimitedFor: TimeInterval?) {
         let days = due.filter { $0 < calendar.startOfDay(for: asOf) }

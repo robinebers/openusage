@@ -3,15 +3,15 @@ import Foundation
 protocol UsageHistorySource: Sendable {
     /// The calendar whose days the provider reports.
     var calendar: Calendar { get }
-    /// How long today and yesterday stay read; nil rereads them on every refresh.
-    var rereadInterval: TimeInterval? { get }
+    /// Whether today and yesterday stay read for an hour; otherwise every refresh rereads them.
+    var rereadsHourly: Bool { get }
     /// The days read in full, keyed by day start. A day that could not be read is left out.
     /// Today's read ends at `asOf`. `rateLimitedFor` is how long to wait when the provider rate-limited the read.
     func read(_ days: [Date], asOf: Date) async -> (days: [Date: UsageDay], rateLimitedFor: TimeInterval?)
 }
 
 extension UsageHistorySource {
-    var rereadInterval: TimeInterval? { nil }
+    var rereadsHourly: Bool { false }
 
     /// Reads `days` from one request's report: `day` gives each its figures, a quiet day included. A request
     /// that fails, is refused, or has a body `parse` rejects is logged under `label` and reads no day. With
@@ -78,11 +78,11 @@ final class UsageLedger {
 
     func hold(for wait: TimeInterval, from now: Date) { resumeAt = now.addingTimeInterval(wait) }
 
-    /// Whether nothing is due for a source that rereads once per `interval`: the last read was sent on this
-    /// same day, less than `interval` ago. A new day is read at once.
-    func isResting(_ span: [Date], at now: Date, interval: TimeInterval) -> Bool {
+    /// Whether nothing is due for a source that rereads hourly: the last read was sent on this same day,
+    /// less than an hour ago. A new day is read at once.
+    func isResting(_ span: [Date], at now: Date) -> Bool {
         guard let lastRead, lastRead.today == span.first else { return false }
-        return now < lastRead.at.addingTimeInterval(interval)
+        return now < lastRead.at.addingTimeInterval(RefreshSetting.secondaryReadInterval)
     }
 
     func noteRead(at now: Date, today: Date) { lastRead = (now, today) }
@@ -99,7 +99,7 @@ extension AccountProviderRuntime {
         let calendar = source.calendar
         let asOf = now()
         let span = UsageHistory.dayStarts(0..<dayCount, now: asOf, calendar: calendar)
-        if let interval = source.rereadInterval, ledger.isResting(span, at: asOf, interval: interval) {
+        if source.rereadsHourly, ledger.isResting(span, at: asOf) {
             return UsageHistory(calendar: calendar, asOf: asOf, days: ledger.days)
         }
         let due = ledger.due(span)
@@ -116,8 +116,9 @@ extension AccountProviderRuntime {
 }
 
 extension Calendar {
+    /// Days that start at midnight UTC and weeks that start on Monday, as OpenRouter counts its weekly limits.
     static let utc: Calendar = {
-        var calendar = Calendar(identifier: .gregorian)
+        var calendar = Calendar(identifier: .iso8601)
         calendar.timeZone = TimeZone(identifier: "UTC")!
         return calendar
     }()

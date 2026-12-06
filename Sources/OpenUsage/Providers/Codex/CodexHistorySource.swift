@@ -26,7 +26,7 @@ struct CodexHistorySource: UsageHistorySource {
     var report: Report
 
     var calendar: Calendar { .utc }
-    var rereadInterval: TimeInterval? { RefreshSetting.secondaryReadInterval }
+    var rereadsHourly: Bool { true }
 
     func read(_ days: [Date], asOf: Date) async -> (days: [Date: UsageDay], rateLimitedFor: TimeInterval?) {
         guard let first = days.min(), let last = days.max() else { return ([:], nil) }

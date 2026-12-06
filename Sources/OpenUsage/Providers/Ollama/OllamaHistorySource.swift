@@ -13,7 +13,7 @@ struct OllamaHistorySource: UsageHistorySource {
 
     var calendar: Calendar { .utc }
     /// Hourly, so history adds one call an hour per account.
-    var rereadInterval: TimeInterval? { RefreshSetting.secondaryReadInterval }
+    var rereadsHourly: Bool { true }
 
     func read(_ days: [Date], asOf: Date) async -> (days: [Date: UsageDay], rateLimitedFor: TimeInterval?) {
         let weekAgo = calendar.date(byAdding: .day, value: -7, to: calendar.startOfDay(for: asOf)) ?? .distantFuture
