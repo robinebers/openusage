@@ -33,7 +33,7 @@ final class AccountStore {
         let stored = Self.load(from: defaults)
         accounts = stored.accounts.map { account in
             var named = account
-            if account.kind.formerName == nil || account.label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            if account.kind.formerName == nil || account.label.trimmed.isEmpty {
                 named.label = Self.name(account.label, for: account.kind)
             }
             return named
@@ -57,7 +57,7 @@ final class AccountStore {
     /// The dashboard leaves out a name that only repeats the provider's, so a blank name or the provider's
     /// own becomes the provider's default account name.
     static func name(_ label: String, for kind: ProviderKind) -> String {
-        let name = label.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = label.trimmed
         return name.isEmpty || name.caseInsensitiveCompare(kind.displayName) == .orderedSame ? kind.defaultAccountName : name
     }
 

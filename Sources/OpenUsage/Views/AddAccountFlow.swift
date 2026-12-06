@@ -264,7 +264,3 @@ final class AddAccountFlow {
         errorMessage = message
     }
 }
-
-private extension String {
-    var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
-}

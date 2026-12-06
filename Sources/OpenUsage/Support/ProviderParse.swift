@@ -21,7 +21,7 @@ enum ProviderParse {
             return doubleValue.isFinite ? doubleValue : nil
         }
         if let string = value as? String {
-            let doubleValue = Double(string.trimmingCharacters(in: .whitespacesAndNewlines))
+            let doubleValue = Double(string.trimmed)
             return doubleValue?.isFinite == true ? doubleValue : nil
         }
         return nil
@@ -30,6 +30,11 @@ enum ProviderParse {
     /// `Int(_:)` traps on a value outside the Int range; this returns nil instead.
     static func int(_ value: Double) -> Int? {
         abs(value) < Double(Int.max) ? Int(value) : nil
+    }
+
+    /// A string with its surrounding whitespace trimmed; nil for a blank one and for any other value.
+    static func text(_ value: Any?) -> String? {
+        (value as? String)?.trimmed.nilIfEmpty
     }
 
     /// An ISO 8601 timestamp string; nil for any other value.
@@ -41,7 +46,7 @@ enum ProviderParse {
         if let bool = value as? Bool { return bool }
         if let number = value as? NSNumber { return number.boolValue }
         if let string = value as? String {
-            switch string.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+            switch string.trimmed.lowercased() {
             case "true", "1": return true
             case "false", "0": return false
             default: return nil
@@ -90,6 +95,8 @@ extension String {
             charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
         ))!
     }
+
+    var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var nilIfEmpty: String? {
         isEmpty ? nil : self

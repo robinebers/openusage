@@ -41,8 +41,7 @@ enum ClaudeUsageMapper {
 
     static func formatLivePlan(profile: ClaudeAccountProfile) -> String? {
         guard let organization = profile.organization, let type = organization.organizationType else { return nil }
-        let raw = (type.hasPrefix("claude_") ? String(type.dropFirst("claude_".count)) : type)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let raw = (type.hasPrefix("claude_") ? String(type.dropFirst("claude_".count)) : type).trimmed
         guard !raw.isEmpty else { return nil }
         let base = raw.titleCased(separator: { $0 == " " }, lowercasingTail: true)
         let tier = organization.rateLimitTier ?? ""
@@ -107,11 +106,7 @@ enum ClaudeUsageMapper {
     }
 
     static func resetDate(_ value: Any?) -> Date? {
-        if let text = (value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
-           !text.isEmpty,
-           let date = OpenUsageISO8601.date(from: text) {
-            return date
-        }
+        if let date = ProviderParse.date(value) { return date }
         guard let number = ProviderParse.number(value), number.isFinite else {
             return nil
         }

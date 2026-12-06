@@ -128,7 +128,7 @@ enum CursorUsageMapper {
         let usedCents = ProviderParse.number(plan["totalSpend"])
             ?? ((facts.limit ?? 0) - (ProviderParse.number(plan["remaining"]) ?? 0))
         let cycle = billingCycle(from: facts.usage)
-        let isTeamAccount = planName?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "team" || facts.isTeamByShape
+        let isTeamAccount = planName?.trimmed.lowercased() == "team" || facts.isTeamByShape
         // Modern Teams seats still report the old $20 allowance. Structured pool data wins, and a team's
         // total is never synthesized from stale dollars when Cursor omits totalPercentUsed.
         if isTeamAccount, !facts.hasModelPools, let limit = facts.limit {
@@ -188,7 +188,7 @@ enum CursorUsageMapper {
     static func requestFallbackMessage(facts: CursorPlanUsageFacts, planName: String?) -> LocalizedStringResource? {
         guard facts.isEnabled, facts.limit == nil, !facts.hasModelPools else { return nil }
         if facts.totalPercentUsed == nil {
-            switch planName?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+            switch planName?.trimmed.lowercased() {
             case "enterprise": return "Enterprise usage data unavailable. Try again later."
             case "team": return "Team request-based usage data unavailable. Try again later."
             case nil: return "Grok Build request-based usage data unavailable. Try again later."
@@ -276,9 +276,7 @@ enum CursorUsageMapper {
     /// Badge / display plan. Prefer org billing membership over GetPlanInfo when it still says Pro.
     static func resolvedPlanName(planInfoName: String?, membershipType: String?) -> String? {
         let membership = normalizedMembership(membershipType)
-        let planInfo = planInfoName?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .nilIfEmpty
+        let planInfo = planInfoName?.trimmed.nilIfEmpty
         if let membership, orgMembershipTypes.contains(membership),
            planInfo == nil || ["pro", "pro plan"].contains(planInfo?.lowercased() ?? "") {
             return membership
@@ -291,9 +289,6 @@ enum CursorUsageMapper {
     }
 
     private static func normalizedMembership(_ value: String?) -> String? {
-        value?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .lowercased()
-            .nilIfEmpty
+        value?.trimmed.lowercased().nilIfEmpty
     }
 }

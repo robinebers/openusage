@@ -33,18 +33,11 @@ enum OllamaUsageMapper {
     /// the local Ollama server lowercases them when it proxies the same response, so both spellings
     /// are accepted.
     static func plan(from body: Data) -> String? {
-        guard let root = ProviderParse.jsonObject(body),
-              let text = (root["Plan"] ?? root["plan"]) as? String,
-              let name = text.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
-        else { return nil }
-        return name.capitalized
+        ProviderParse.jsonObject(body).flatMap { ProviderParse.text($0["Plan"] ?? $0["plan"]) }?.capitalized
     }
 
     static func email(from body: Data) -> String? {
-        guard let root = ProviderParse.jsonObject(body),
-              let text = (root["Email"] ?? root["email"]) as? String
-        else { return nil }
-        return text.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+        ProviderParse.jsonObject(body).flatMap { ProviderParse.text($0["Email"] ?? $0["email"]) }
     }
 
     private static func legacyLine(_ entry: Any?, label: String, periodMs: Int) -> MetricLine? {

@@ -20,7 +20,7 @@ struct HTTPResponse: Sendable {
     }
 
     var date: Date? {
-        header("Date").flatMap { Self.httpDateFormatter.date(from: $0.trimmingCharacters(in: .whitespacesAndNewlines)) }
+        header("Date").flatMap { Self.httpDateFormatter.date(from: $0.trimmed) }
     }
 
     func retryAfter(now: Date) -> TimeInterval? {

@@ -180,13 +180,7 @@ enum CodexUsageMapper {
     }
 
     private static func parseExpiry(_ value: Any?) -> Date? {
-        if let string = value as? String, let date = OpenUsageISO8601.date(from: string) {
-            return date
-        }
-        if let seconds = ProviderParse.number(value) {
-            return Date(timeIntervalSince1970: seconds)
-        }
-        return nil
+        ProviderParse.date(value) ?? ProviderParse.number(value).map(Date.init(timeIntervalSince1970:))
     }
 
     /// Collapses a consume response to the popover's outcome. Every protocol code arrives as HTTP 200 with
@@ -223,11 +217,7 @@ enum CodexUsageMapper {
     }
 
     static func formatCodexPlan(_ planType: String?) -> String? {
-        guard let raw = planType?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !raw.isEmpty
-        else {
-            return nil
-        }
+        guard let raw = planType?.trimmed.nilIfEmpty else { return nil }
         switch raw.lowercased() {
         case "prolite":
             return "Pro 100"

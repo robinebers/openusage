@@ -17,7 +17,7 @@ enum GitHubDomain: Hashable, Sendable {
     /// pasted link works. Blank or github.com is github.com, and a bare name is `<name>.ghe.com`. Any
     /// other address is not a GHE.com domain.
     init?(parsing input: String) {
-        var host = input.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        var host = input.trimmed.lowercased()
         if let scheme = host.range(of: "://") { host = String(host[scheme.upperBound...]) }
         host = String(host.prefix { !"/?#".contains($0) })
         if host.isEmpty || host == "github.com" || host == "www.github.com" {

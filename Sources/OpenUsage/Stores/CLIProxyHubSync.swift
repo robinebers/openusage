@@ -31,7 +31,7 @@ final class CLIProxyHubSync {
         guard let url = CLIProxyHub.baseURL(from: input) else {
             throw ProviderError.unavailable("Enter the hub’s address, like https://hub.example.com or http://192.168.1.20:8317.")
         }
-        let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        let key = key.trimmed
         guard !key.isEmpty else { throw ProviderError.unavailable("Enter the hub’s management key.") }
         if accounts.hubs.contains(where: { $0.url == url }) {
             throw ProviderError.unavailable("The hub at \(CLIProxyHub.host(of: url)) is already connected.")
@@ -53,7 +53,7 @@ final class CLIProxyHubSync {
     /// Saves a new management key only once the hub accepts it, then lets the hub be called again.
     func replaceKey(_ key: String, for hubID: UUID) async throws {
         guard let hub = accounts.hubs.first(where: { $0.id == hubID }) else { return }
-        let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        let key = key.trimmed
         let logins = try await client.logins(hubID: UUID(), url: hub.url, key: key)
         try accounts.replaceHubKey(key, for: hubID)
         await client.gate.reopen(hubID)

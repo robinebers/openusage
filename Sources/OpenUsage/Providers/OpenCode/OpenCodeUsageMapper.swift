@@ -33,12 +33,7 @@ enum OpenCodeUsageMapper {
     }
 
     static func errorType(in response: HTTPResponse) -> String? {
-        guard let body = ProviderParse.jsonObject(response.body),
-              let error = body["error"] as? [String: Any],
-              let type = (error["type"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !type.isEmpty
-        else { return nil }
-        return type
+        ProviderParse.text((ProviderParse.jsonObject(response.body)?["error"] as? [String: Any])?["type"])
     }
 
     /// One window. `dropsPlaceholderReset` is for the rolling session only: with no calls inside the

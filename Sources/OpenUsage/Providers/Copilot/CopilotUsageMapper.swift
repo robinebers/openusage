@@ -100,16 +100,12 @@ enum CopilotUsageMapper {
     }
 
     private static func planLabel(_ value: Any?) -> String? {
-        guard let raw = (value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else {
-            return nil
-        }
+        guard let raw = ProviderParse.text(value) else { return nil }
         return raw.titleCased(separator: { $0 == "_" || $0 == " " || $0 == "-" }, lowercasingTail: true)
     }
 
     private static func parseResetDate(_ value: Any?) -> Date? {
-        guard let raw = (value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else {
-            return nil
-        }
+        guard let raw = ProviderParse.text(value) else { return nil }
         if let date = OpenUsageISO8601.date(from: raw) { return date }
         return dayOnlyFormatter.date(from: raw)
     }

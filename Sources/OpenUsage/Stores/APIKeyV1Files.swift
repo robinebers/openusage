@@ -60,8 +60,7 @@ enum APIKeyV1Files {
     /// The key 0.7.x's key editor wrote, as `{"apiKey": "…"}`.
     private static func key(at url: URL) -> String? {
         do {
-            let key = try JSONDecoder().decode(Saved.self, from: Data(contentsOf: url)).apiKey
-                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let key = try JSONDecoder().decode(Saved.self, from: Data(contentsOf: url)).apiKey.trimmed
             return key.isEmpty ? nil : key
         } catch CocoaError.fileReadNoSuchFile {
             return nil

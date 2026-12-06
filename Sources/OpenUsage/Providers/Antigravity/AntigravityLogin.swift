@@ -23,7 +23,7 @@ struct AntigravityLogin: ProviderLogin {
 
     static func authorizationURL(in output: Data) throws -> URL? {
         for line in String(decoding: output, as: UTF8.self).components(separatedBy: "\n").dropLast() {
-            let text = line.trimmingCharacters(in: .whitespacesAndNewlines)
+            let text = line.trimmed
             guard text.contains("://") else { continue }
             guard let url = URL(string: text, encodingInvalidCharacters: false),
                   url.scheme == "https", url.host == "accounts.google.com", url.port == nil,

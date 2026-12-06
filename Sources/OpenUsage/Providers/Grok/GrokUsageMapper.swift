@@ -12,8 +12,7 @@ enum GrokUsageMapper {
         try ProviderError.requireSuccess(response, kind: .grok)
         guard let config = ProviderParse.jsonObject(response.body)?["config"] as? [String: Any],
               let period = config["currentPeriod"] as? [String: Any],
-              let periodType = (period["type"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !periodType.isEmpty,
+              let periodType = ProviderParse.text(period["type"]),
               let start = ProviderParse.date(period["start"]),
               let end = ProviderParse.date(period["end"]),
               end > start
@@ -47,12 +46,7 @@ enum GrokUsageMapper {
     }
 
     static func planName(from response: HTTPResponse) -> String? {
-        guard response.isSuccess,
-              let body = ProviderParse.jsonObject(response.body),
-              let plan = body["subscription_tier_display"] as? String
-        else {
-            return nil
-        }
-        return plan.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+        guard response.isSuccess, let body = ProviderParse.jsonObject(response.body) else { return nil }
+        return ProviderParse.text(body["subscription_tier_display"])
     }
 }

@@ -28,7 +28,7 @@ struct CLIProxyHub: Codable, Identifiable, Hashable, Sendable {
     /// fragment, and a pasted panel or API path (`/management.html`, `/v0/management`, `/v1`) are
     /// dropped. A path the hub sits under behind a reverse proxy is kept.
     static func baseURL(from input: String) -> URL? {
-        var text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        var text = input.trimmed
         guard !text.isEmpty else { return nil }
         if !text.contains("://") { text = "https://" + text }
         guard var components = URLComponents(string: text),
@@ -168,7 +168,7 @@ struct HubLogin: Equatable, Sendable {
             let authIndex = entry.authIndex.flatMap { $0.isEmpty ? nil : $0 }
             let provider = (entry.provider ?? entry.type ?? "").lowercased()
             let label = [entry.email, entry.account, entry.label, entry.name].lazy
-                .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .compactMap { $0?.trimmed }
                 .first { !$0.isEmpty } ?? id
             return HubLogin(
                 id: id,

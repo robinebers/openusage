@@ -109,7 +109,7 @@ extension AsyncStream<String> {
     func firstPasted() async throws -> String {
         var iterator = makeAsyncIterator()
         guard let value = await iterator.next() else { throw LoginError.cancelled }
-        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = value.trimmed
         guard !trimmed.isEmpty else { throw LoginError.invalidCode }
         return trimmed
     }
@@ -151,7 +151,7 @@ func authorizeInBrowser(
 
 /// The code in what the user pasted: a whole callback URL, a `code#state` pair, or a bare code.
 func authorizationCode(pasted value: String, expectedState: String) throws -> String {
-    let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+    let trimmed = value.trimmed
     let parsed: (code: String?, state: String?)
     // Only a whole callback URL is read for its query: `URL(string:)` also accepts a bare code or
     // a `code#state` pair as a relative URL, which has no query at all.

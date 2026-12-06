@@ -63,7 +63,7 @@ struct AntigravityCLI: Sendable {
 
     private func checkVersion(_ profile: UUID) async throws {
         let data = try await run(["--version"], profile: profile, timeout: .seconds(5))
-        let parts = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        let parts = String(decoding: data, as: UTF8.self).trimmed
             .split(separator: ".", omittingEmptySubsequences: false)
         guard parts.count == 3, let major = Int(parts[0]), let minor = Int(parts[1]), let patch = Int(parts[2]),
               (major, minor, patch) >= (1, 5, 22) else { throw Self.install }
@@ -174,7 +174,7 @@ struct AntigravityCLI: Sendable {
                     try Task.checkCancellation()
                     throw LoginError.cancelled
                 }
-                let code = value.trimmingCharacters(in: .whitespacesAndNewlines)
+                let code = value.trimmed
                 guard !code.isEmpty, code.utf8.count <= 8192, !code.contains(where: \.isNewline) else {
                     throw LoginError.invalidCode
                 }

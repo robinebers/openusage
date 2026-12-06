@@ -28,7 +28,7 @@ final class AccountRenameStore {
 
     func commit(_ edit: Edit? = nil) {
         guard let open = close(edit) else { return }
-        let label = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let label = draft.trimmed
         guard !label.isEmpty,
               let account = accounts.account(cardID: open.providerID),
               account.kind.accountName(account.label) != label else { return }

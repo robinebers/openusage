@@ -117,7 +117,7 @@ enum LimitsEnvelope {
             case .currency(let code):
                 return code.lowercased()
             case .count(let suffix):
-                let unit = suffix.trimmingCharacters(in: .whitespacesAndNewlines)
+                let unit = suffix.trimmed
                 return unit.isEmpty ? nil : unit
             }
         }

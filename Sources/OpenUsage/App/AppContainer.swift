@@ -100,7 +100,7 @@ final class AppContainer {
     /// Saves a pasted key only once the account's usage read accepts it and the account is still added,
     /// so a refused key never replaces one that works and a removed account's key never comes back.
     func replaceKey(_ key: String, for providerID: String) async throws {
-        try await replaceCredential(.apiKey(key.trimmingCharacters(in: .whitespacesAndNewlines)), for: providerID)
+        try await replaceCredential(.apiKey(key.trimmed), for: providerID)
     }
 
     /// Keeps the account, its name and its place: only the sign-in changes, once its usage read works.

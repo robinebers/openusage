@@ -92,7 +92,7 @@ struct ClaudeUsageClient: Sendable {
 
     private static func claudeCodeHeaders(_ accessToken: String) -> [String: String] {
         [
-            "Authorization": "Bearer \(accessToken.trimmingCharacters(in: .whitespacesAndNewlines))",
+            "Authorization": "Bearer \(accessToken.trimmed)",
             "Accept": "application/json",
             "Content-Type": "application/json",
             "anthropic-beta": "oauth-2025-04-20",
@@ -105,7 +105,7 @@ struct ClaudeUsageClient: Sendable {
 
     func fetchProfile(accessToken: String) async throws -> HTTPResponse {
         do {
-            return try await http.get(Self.profileURL, bearer: accessToken.trimmingCharacters(in: .whitespacesAndNewlines), headers: [
+            return try await http.get(Self.profileURL, bearer: accessToken.trimmed, headers: [
                 "Accept": "application/json",
                 "anthropic-beta": "oauth-2025-04-20"
             ], timeout: 10)

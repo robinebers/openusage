@@ -23,7 +23,7 @@ struct GrokUsageClient: Sendable {
     }
 
     private func get(_ url: URL, accessToken: String) async throws -> HTTPResponse {
-        try await http.get(url, bearer: accessToken.trimmingCharacters(in: .whitespacesAndNewlines), headers: [
+        try await http.get(url, bearer: accessToken.trimmed, headers: [
             "X-XAI-Token-Auth": Self.tokenAuthHeader,
             "Accept": "application/json",
             "User-Agent": "OpenUsage"

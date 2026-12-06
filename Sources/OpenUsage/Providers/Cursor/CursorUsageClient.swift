@@ -81,7 +81,7 @@ struct CursorUsageClient: Sendable {
 
     private static func session(from accessToken: String) -> (userID: String, cookie: String)? {
         guard let subject = ProviderParse.jwtPayload(accessToken)?["sub"] as? String else { return nil }
-        let trimmedSubject = subject.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedSubject = subject.trimmed
         guard !trimmedSubject.isEmpty else { return nil }
         let parts = trimmedSubject.split(separator: "|", omittingEmptySubsequences: false)
         let userID = String(parts.count > 1 ? parts[1] : parts[0])

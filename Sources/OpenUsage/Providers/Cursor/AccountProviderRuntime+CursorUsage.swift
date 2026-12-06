@@ -25,10 +25,7 @@ extension AccountProviderRuntime {
 
         if planRead.isDue(at: now()) {
             let plan = await rpc("plan", CursorUsageClient.planURL)
-            let fresh = plan
-                .flatMap { ($0["planInfo"] as? [String: Any])?["planName"] as? String }
-                .flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty }
-            planRead.record(fresh, at: now())
+            planRead.record(plan.flatMap { ProviderParse.text(($0["planInfo"] as? [String: Any])?["planName"]) }, at: now())
             if let plan { cursorPlansMerged = plan["isMerged"] as? Bool == true }
         }
         if cursorMembershipRead.isDue(at: now()) {
