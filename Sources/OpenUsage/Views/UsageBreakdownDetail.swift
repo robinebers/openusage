@@ -11,7 +11,6 @@ struct UsageBreakdownDetail: View {
     let provider: Provider
     var animates = true
     var onCopy: (UsageBreakdown, ModelFigure) -> Bool
-    var onHoverChange: (Bool) -> Void
 
     @AppStorage(ModelFigure.key) private var figure = ModelFigure.cost
 
@@ -29,12 +28,6 @@ struct UsageBreakdownDetail: View {
                         .padding(4)
                         .background(Theme.controlFill, in: Circle())
                         .padding(10)
-                }
-            }
-            .onContinuousHover { phase in
-                switch phase {
-                case .active: onHoverChange(true)
-                case .ended: onHoverChange(false)
                 }
             }
     }

@@ -2,34 +2,40 @@ import AppKit
 import SwiftUI
 
 extension View {
+    /// Shows `hover`'s detail from this view, and keeps it open while the pointer is over it.
     /// SwiftUI does not expose the backing `NSPopover.animates` flag, so reduced motion crosses the
     /// AppKit boundary only for presentation. The normal path stays on SwiftUI's standard popover.
-    func motionAwareHoverPopover<PopoverContent: View>(
-        isPresented: Binding<Bool>,
-        reduceAnimations: Bool,
-        @ViewBuilder content: @escaping () -> PopoverContent
+    func motionAwareHoverPopover<Detail: View>(
+        _ hover: HoverPopoverState,
+        @ViewBuilder detail: @escaping () -> Detail
     ) -> some View {
-        modifier(MotionAwareHoverPopoverModifier(
-            isPresented: isPresented,
-            reduceAnimations: reduceAnimations,
-            popoverContent: content
-        ))
+        modifier(MotionAwareHoverPopoverModifier(hover: hover, detail: detail))
     }
 }
 
-private struct MotionAwareHoverPopoverModifier<PopoverContent: View>: ViewModifier {
-    @Binding var isPresented: Bool
-    let reduceAnimations: Bool
-    @ViewBuilder let popoverContent: () -> PopoverContent
+extension HoverPhase {
+    var isActive: Bool {
+        if case .active = self { true } else { false }
+    }
+}
+
+private struct MotionAwareHoverPopoverModifier<Detail: View>: ViewModifier {
+    let hover: HoverPopoverState
+    @ViewBuilder let detail: () -> Detail
+    @Environment(\.reduceAnimations) private var reduceAnimations
 
     @ViewBuilder
     func body(content: Content) -> some View {
+        // A click-outside dismiss removes the detail view without an `.ended` hover event, so a plain
+        // assignment would strand the hover bookkeeping and block future hides.
+        let isPresented = Binding(get: { hover.isPresented }, set: { if !$0 { hover.dismiss() } })
+        let popoverContent = { detail().onContinuousHover { hover.detailHover($0.isActive) } }
         if reduceAnimations {
             content.background {
-                ReducedMotionPopoverPresenter(isPresented: $isPresented, popoverContent: popoverContent)
+                ReducedMotionPopoverPresenter(isPresented: isPresented, popoverContent: popoverContent)
             }
         } else {
-            content.popover(isPresented: $isPresented, arrowEdge: .top, content: popoverContent)
+            content.popover(isPresented: isPresented, arrowEdge: .top, content: popoverContent)
         }
     }
 }

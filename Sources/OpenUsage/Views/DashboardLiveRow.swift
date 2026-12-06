@@ -48,8 +48,7 @@ struct DashboardLiveRow: View {
                             ?? .saved(window, figures: line.data.unboundedFigures, status: accountStatus, date: snapshotDate),
                         provider: provider,
                         animates: !reduceAnimations,
-                        onCopy: copy,
-                        onHoverChange: { inside in hover.detailHover(inside) }
+                        onCopy: copy
                     )
                 })
             }
@@ -73,19 +72,8 @@ struct DashboardLiveRow: View {
             .accessibilityHint("Show details")
             .hoverHighlight(lit)
             .contentShape(Rectangle())
-            .onContinuousHover { phase in
-                if case .active = phase { hover.inlineHover(true) } else { hover.inlineHover(false) }
-            }
-            .motionAwareHoverPopover(
-                isPresented: Binding(
-                    get: { hover.isPresented },
-                    // A click-outside dismiss removes the detail view without an `.ended` hover event,
-                    // so a plain assignment would strand the hover bookkeeping and block future hides.
-                    set: { if !$0 { hover.dismiss() } }
-                ),
-                reduceAnimations: reduceAnimations,
-                content: detail
-            )
+            .onContinuousHover { hover.inlineHover($0.isActive) }
+            .motionAwareHoverPopover(hover, detail: detail)
     }
 
     private var resetsDetail: some View {
@@ -100,8 +88,5 @@ struct DashboardLiveRow: View {
             }
         )
         .padding(.vertical, 14)
-        .onContinuousHover { phase in
-            if case .active = phase { hover.detailHover(true) } else { hover.detailHover(false) }
-        }
     }
 }

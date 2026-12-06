@@ -28,7 +28,7 @@ final class UsageBreakdownDetailTests: XCTestCase {
         let provider = Provider(id: "openrouter", kind: .openrouter)
         let detail = UsageBreakdownDetail(
             content: .reported(try breakdown([.credits: 0])), provider: provider, animates: false,
-            onCopy: { _, _ in false }, onHoverChange: { _ in }
+            onCopy: { _, _ in false }
         )
         .background(Color.white)
         .environment(\.colorScheme, .light)
