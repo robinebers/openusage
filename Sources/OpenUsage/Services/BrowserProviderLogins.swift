@@ -39,7 +39,7 @@ struct ClaudeLogin: ProviderLogin {
             throw LoginError.failed("Claude didn’t return your profile. Click Try Again to sign in again.")
         }
         let identity = ClaudeAccountProfile.identity(accountUUID: info.account.uuid, organizationUUID: info.organization?.uuid)
-        return (info.account.email ?? info.email ?? "Claude Account", .oauth(token.tokens(extras: [OAuthTokens.identityKey: identity])))
+        return (info.account.email ?? info.email ?? ProviderKind.claude.displayName, .oauth(token.tokens(extras: [OAuthTokens.identityKey: identity])))
     }
 }
 
@@ -113,7 +113,7 @@ struct CodexLogin: ProviderLogin {
         var extras: [String: String] = [:]
         extras["chatgpt_account_id"] = accountID
         if let accountID, let email { extras[OAuthTokens.identityKey] = "\(accountID)/\(email)" }
-        return (email ?? "ChatGPT Account", .oauth(token.tokens(extras: extras)))
+        return (email ?? ProviderKind.codex.displayName, .oauth(token.tokens(extras: extras)))
     }
 }
 

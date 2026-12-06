@@ -86,14 +86,13 @@ struct OAuthTokenResponse: Decodable {
         case idToken = "id_token"
         case orgID = "org_id"
     }
-    var expiry: Date? { expiresIn.map { Date().addingTimeInterval($0) } }
 
     func grant(now: Date) -> OAuthGrant {
         OAuthGrant(accessToken: accessToken, refreshToken: refreshToken, expiresAt: expiresIn.map { now.addingTimeInterval($0) })
     }
 
     func tokens(extras: [String: String]) -> OAuthTokens {
-        OAuthTokens(accessToken: accessToken, refreshToken: refreshToken, expiresAt: expiry, extras: extras)
+        OAuthTokens(accessToken: accessToken, refreshToken: refreshToken, expiresAt: grant(now: Date()).expiresAt, extras: extras)
     }
 }
 

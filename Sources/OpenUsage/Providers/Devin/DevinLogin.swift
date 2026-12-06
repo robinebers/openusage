@@ -44,7 +44,7 @@ struct DevinLogin: ProviderLogin {
         if let email = user.email {
             tokens.extras[OAuthTokens.identityKey] = user.teamId.map { "devin:\(email)/\($0)" } ?? "devin:\(email)"
         }
-        return (user.email ?? "Devin Account", .oauth(tokens))
+        return (user.email ?? ProviderKind.devin.displayName, .oauth(tokens))
     }
 }
 

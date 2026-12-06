@@ -76,7 +76,7 @@ struct GrokLogin: ProviderLogin {
             prompt: prompt
         )
         let claims = ProviderParse.jwtPayloadData(token.accessToken).flatMap { try? JSONDecoder().decode(GrokIDClaims.self, from: $0) }
-        return (claims?.email ?? "Grok Account", .oauth(token.tokens(extras: (claims?.sub ?? claims?.email).map { [OAuthTokens.identityKey: $0] } ?? [:])))
+        return (claims?.email ?? ProviderKind.grok.displayName, .oauth(token.tokens(extras: (claims?.sub ?? claims?.email).map { [OAuthTokens.identityKey: $0] } ?? [:])))
     }
 }
 
@@ -202,7 +202,7 @@ struct CursorLogin: ProviderLogin {
             return .failed("Grok Build sign-in failed.")
         }
         let userID = CursorUsageClient.session(from: token.accessToken)?.userID
-        return (await profileName(accessToken: token.accessToken) ?? "Grok Build Account", .oauth(OAuthTokens(
+        return (await profileName(accessToken: token.accessToken) ?? ProviderKind.cursor.displayName, .oauth(OAuthTokens(
             accessToken: token.accessToken,
             refreshToken: token.refreshToken,
             expiresAt: ProviderParse.jwtExpiry(token.accessToken),
@@ -229,10 +229,7 @@ struct APIKeyLogin: ProviderLogin {
     var http: any HTTPClient = URLSessionHTTPClient()
 
     func login(prompt: @Sendable (LoginPrompt) async -> Void, pastedCode: AsyncStream<String>) async throws -> (label: String, credential: AccountCredential) {
-        var iterator = pastedCode.makeAsyncIterator()
-        guard let value = await iterator.next() else { throw LoginError.cancelled }
-        let key = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !key.isEmpty else { throw LoginError.invalidCode }
+        let key = try await pastedSecret(pastedCode)
         let account = Account(kind: kind, label: kind.displayName)
         let runtime = await AccountProviderRuntime(account: account, vault: KeychainCredentialVault(), http: http)
         do {
@@ -256,10 +253,7 @@ struct CopilotOrganizationLogin: ProviderLogin {
     var http: any HTTPClient = URLSessionHTTPClient()
 
     func login(prompt: @Sendable (LoginPrompt) async -> Void, pastedCode: AsyncStream<String>) async throws -> (label: String, credential: AccountCredential) {
-        var iterator = pastedCode.makeAsyncIterator()
-        guard let value = await iterator.next() else { throw LoginError.cancelled }
-        let token = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !token.isEmpty else { throw LoginError.invalidCode }
+        let token = try await pastedSecret(pastedCode)
         do {
             _ = try await CopilotUsageClient(http: http).organizationUsage(organization, token: token)
         } catch ProviderError.keyRejected(let message) {
@@ -267,6 +261,15 @@ struct CopilotOrganizationLogin: ProviderLogin {
         }
         return (organization, .apiKey(token))
     }
+}
+
+/// The key or token the user pastes, trimmed.
+private func pastedSecret(_ pastedCode: AsyncStream<String>) async throws -> String {
+    var iterator = pastedCode.makeAsyncIterator()
+    guard let value = await iterator.next() else { throw LoginError.cancelled }
+    let secret = value.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !secret.isEmpty else { throw LoginError.invalidCode }
+    return secret
 }
 
 enum ProviderLoginCatalog {

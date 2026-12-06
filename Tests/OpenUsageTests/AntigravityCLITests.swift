@@ -75,7 +75,7 @@ final class AntigravityCLITests: XCTestCase {
     func testGenericSuccessHasNoInventedIdentity() async throws {
         let cli = try fixture("echo '\(Self.authorization)'; read code; echo 'Logged in.'")
         let result = try await AntigravityLogin(cli: cli).login(prompt: { _ in }, pastedCode: Self.code("code"))
-        XCTAssertEqual(result.label, "Antigravity Account")
+        XCTAssertEqual(result.label, ProviderKind.antigravity.displayName)
         XCTAssertNil(result.credential.signInIdentity)
     }
 
