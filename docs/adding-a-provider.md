@@ -44,8 +44,8 @@ Then wire up the runtime:
 
 - `widgetDescriptors`: one row per metric. A `.percent` row exports to the command line under its key
   (`export:` names another). Chain `.exportingLimit(...)` on any other row to export it.
-- `refresh<Name>`: call the client, pass the response to `ProviderError.requireSuccess`, and return
-  what the mapper makes of it.
+- `refresh<Name>`, beside the others in `AccountProviderRuntime.swift`: call the client, pass the
+  response to `ProviderError.requireSuccess`, and return what the mapper makes of it.
 - A sign-in whose token expires: give the login a `static func refresh(_:http:now:)` that returns an
   `OAuthGrant`, in the provider folder, and read usage through `authorizedRead(_:grant:read:)`. It
   renews the token before it expires, and once more when the provider answers 401.
@@ -58,7 +58,8 @@ Then wire up the runtime:
 - Every metric with data shows, in `widgetDescriptors` order. Confirm that order with the owner
   first; see [AGENTS.md](../AGENTS.md#providers).
 - A balance with no limit needs `.exportingLimit(_, kind: .balance, ...)` to count as used up at
-  zero. Use it only for money or credits the user holds.
+  zero. Use it only for money or credits the user holds, and add it to the list in
+  `PriorityBoardTests.testExactlyTheseMetricsAreBalances`, which fails until you do.
 
 ## 5. Test
 

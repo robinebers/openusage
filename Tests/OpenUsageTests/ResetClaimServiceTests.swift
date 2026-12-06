@@ -108,4 +108,21 @@ final class ResetClaimServiceTests: XCTestCase {
             XCTAssertEqual(outcome.message(now: now), text)
         }
     }
+
+    /// Nothing else would notice two outcomes trading messages.
+    func testEachOutcomeKeepsItsOwnMessage() {
+        let messages: [(ResetClaimOutcome, String)] = [
+            (.success, "Reset claimed. Enjoy!"),
+            (.nothingToReset, "Your usage doesn't need a reset yet"),
+            (.noCredit, "That reset is no longer available"),
+            (.unconfirmed, "Your reset may still be going through. Check again in a minute."),
+            (.failed(.signInExpired), "Your sign-in expired. Sign in again from the account's page."),
+            (.failed(.notPermitted), "This sign-in can't use resets. Remove the account and add it again."),
+            (.failed(.connection), "Couldn't connect. Check your internet connection and try again."),
+            (.failed(.refused), "Couldn't reset usage. Please try again.")
+        ]
+        for (outcome, text) in messages {
+            XCTAssertEqual(outcome.message(now: Date()), text, "\(outcome)")
+        }
+    }
 }
