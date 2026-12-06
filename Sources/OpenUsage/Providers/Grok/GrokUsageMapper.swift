@@ -15,16 +15,12 @@ enum GrokUsageMapper {
               let periodType = ProviderParse.text(period["type"]),
               let start = ProviderParse.date(period["start"]),
               let end = ProviderParse.date(period["end"]),
-              end > start
+              end > start,
+              let usedPercent = ProviderParse.number(config["creditUsagePercent"] ?? 0),
+              let cap = (config["onDemandCap"] ?? [String: Any]()) as? [String: Any],
+              let capCents = ProviderParse.number(cap["val"] ?? 0), ProviderParse.int(capCents) != nil
         else {
             throw ProviderError.invalidResponse
-        }
-        let usedPercent = try zeroWhenAbsent(config["creditUsagePercent"])
-        var capCents = 0.0
-        if let rawCap = config["onDemandCap"] {
-            guard let cap = rawCap as? [String: Any] else { throw ProviderError.invalidResponse }
-            capCents = try zeroWhenAbsent(cap["val"])
-            guard ProviderParse.int(capCents) != nil else { throw ProviderError.invalidResponse }
         }
 
         var lines: [MetricLine] = []
@@ -37,12 +33,6 @@ enum GrokUsageMapper {
             lines.append(.badge(label: "Pay-as-you-go cap", text: cap))
         }
         return ProviderUsage(lines: lines)
-    }
-
-    private static func zeroWhenAbsent(_ value: Any?) throws -> Double {
-        guard let value else { return 0 }
-        guard let number = ProviderParse.number(value) else { throw ProviderError.invalidResponse }
-        return number
     }
 
     static func planName(from response: HTTPResponse) -> String? {

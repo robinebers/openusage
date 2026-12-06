@@ -17,25 +17,15 @@ enum ZAIUsageMapper {
         if (root["success"] as? Bool) == false, (root["code"] as? Int) == 401 {
             throw ProviderError.signInExpired(.zai)
         }
-        let container: [String: Any]
-        if let data = root["data"] {
-            guard let data = data as? [String: Any] else { throw ProviderError.invalidResponse }
-            container = data
-        } else {
-            container = root
-        }
-        guard let limits = container["limits"] as? [[String: Any]] else {
+        guard let container = (root["data"] ?? root) as? [String: Any],
+              let limits = container["limits"] as? [[String: Any]] else {
             throw ProviderError.invalidResponse
         }
 
         var lines: [MetricLine] = []
-        let percentageLimits = limits.filter {
-            let type = ($0["type"] as? String) ?? ($0["name"] as? String)
-            return type == "CREDIT_LIMIT" || type == "TOKENS_LIMIT"
-        }
-        for entry in percentageLimits {
-            guard let periodMs = try tokenWindowMs(entry) else { continue }
-            lines.append(try percentLine(entry, label: periodMs < MetricPeriod.dayMs ? "Session" : "Weekly", periodMs: periodMs))
+        for entry in limits {
+            let type = (entry["type"] as? String) ?? (entry["name"] as? String)
+            if type == "CREDIT_LIMIT" || type == "TOKENS_LIMIT", let line = try tokenLine(entry) { lines.append(line) }
         }
         if let web = findLimit(limits, type: "TIME_LIMIT") {
             lines.append(try webSearchLine(from: web))
@@ -54,8 +44,8 @@ enum ZAIUsageMapper {
         return name
     }
 
-    /// The length of a token limit's window; nil for a unit this doesn't know.
-    private static func tokenWindowMs(_ entry: [String: Any]) throws -> Int? {
+    /// A token limit's meter, named by the length of its window; nil for a unit this doesn't know.
+    private static func tokenLine(_ entry: [String: Any]) throws -> MetricLine? {
         guard let unit = ProviderParse.number(entry["unit"]),
               let number = ProviderParse.number(entry["number"]),
               number > 0 else {
@@ -70,18 +60,12 @@ enum ZAIUsageMapper {
         default: return nil
         }
         let duration = unitMs * number
-        guard duration >= 1, let periodMs = ProviderParse.int(duration) else {
+        guard duration >= 1, let periodMs = ProviderParse.int(duration),
+              let percentage = ProviderParse.number(entry["percentage"]) else {
             throw ProviderError.invalidResponse
         }
-        return periodMs
-    }
-
-    private static func percentLine(_ entry: [String: Any], label: String, periodMs: Int) throws -> MetricLine {
-        guard let rawPercentage = ProviderParse.number(entry["percentage"]) else {
-            throw ProviderError.invalidResponse
-        }
-        let percentage = ProviderParse.clampPercent(rawPercentage)
-        return .percent(label, percentage, resetsAt: resetDate(entry), periodMs: periodMs)
+        let label = periodMs < MetricPeriod.dayMs ? "Session" : "Weekly"
+        return .percent(label, ProviderParse.clampPercent(percentage), resetsAt: resetDate(entry), periodMs: periodMs)
     }
 
     private static func webSearchLine(from entry: [String: Any]) throws -> MetricLine {
