@@ -53,7 +53,6 @@ enum GrokUsageMapper {
         else {
             return nil
         }
-        let trimmed = plan.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? nil : trimmed
+        return plan.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
     }
 }

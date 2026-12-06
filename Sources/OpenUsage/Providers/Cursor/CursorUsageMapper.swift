@@ -19,7 +19,7 @@ struct CursorPlanUsageFacts {
         let api = planUsage.flatMap { ProviderParse.number($0["apiPercentUsed"]) }
         let spent = planUsage.flatMap { ProviderParse.number($0["totalSpend"]) }
             ?? ((limit ?? 0) - (planUsage.flatMap { ProviderParse.number($0["remaining"]) } ?? limit ?? 0))
-        if let auto, let api, auto.isFinite, api.isFinite, auto >= 0, api >= 0 {
+        if let auto, let api, auto >= 0, api >= 0 {
             hasModelPools = auto > 0 || api > 0 || spent == 0
         } else {
             hasModelPools = false
