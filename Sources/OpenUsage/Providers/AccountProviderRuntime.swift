@@ -328,15 +328,15 @@ final class AccountProviderRuntime: ProviderRuntime {
     }
 
     private func refreshCursor(_ credential: AccountCredential) async throws -> ProviderUsage {
-        var tokens = try await cursorTokens(credential)
-        let client = CursorUsageClient(http: http)
-        var usageResponse = try await client.connectPost(CursorUsageClient.usageURL, accessToken: tokens.accessToken)
+        let tokens = try await cursorTokens(credential)
+        var client = CursorUsageClient(http: http, accessToken: tokens.accessToken)
+        var usageResponse = try await client.connectPost(CursorUsageClient.usageURL)
         if ProviderError.isAuthFailure(usageResponse) {
-            tokens = try await refreshCursorTokens(tokens)
-            usageResponse = try await client.connectPost(CursorUsageClient.usageURL, accessToken: tokens.accessToken)
+            client = CursorUsageClient(http: http, accessToken: try await refreshCursorTokens(tokens).accessToken)
+            usageResponse = try await client.connectPost(CursorUsageClient.usageURL)
         }
         let usage = try ProviderError.requireSuccessJSON(usageResponse, kind: .cursor)
-        return try await cursorUsage(usage, client: client, accessToken: tokens.accessToken)
+        return try await cursorUsage(usage, client: client)
     }
 
     private func refreshOllama(_ credential: AccountCredential) async throws -> ProviderUsage {

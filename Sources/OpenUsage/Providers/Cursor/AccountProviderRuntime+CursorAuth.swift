@@ -27,7 +27,11 @@ extension AccountProviderRuntime {
     /// token, the same way the login poll pairs them. `shouldLogout` means Cursor ended the session.
     func refreshCursorTokens(_ tokens: OAuthTokens) async throws -> OAuthTokens {
         guard let refreshToken = tokens.refreshToken else { throw ProviderError.signInExpired(.cursor) }
-        let response = try await CursorUsageClient(http: http).refreshToken(refreshToken)
+        let response = try await LoginHTTP.postJSON(CursorUsageClient.refreshURL, fields: [
+            "grant_type": "refresh_token",
+            "client_id": CursorUsageClient.clientID,
+            "refresh_token": refreshToken
+        ], using: http)
         if ProviderParse.jsonObject(response.body)?["shouldLogout"] as? Bool == true { throw ProviderError.signInExpired(.cursor) }
         let token = try OAuthTokenResponse(renewal: response, kind: .cursor)
         var refreshed = tokens

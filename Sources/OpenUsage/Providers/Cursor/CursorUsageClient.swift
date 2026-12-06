@@ -17,18 +17,19 @@ struct CursorUsageClient: Sendable {
     static let usageEventsURL = URL(string: "https://cursor.com/api/dashboard/get-filtered-usage-events")!
     static let clientID = "KbZUR41cY7W6zRSdpSUJ7I7mLYBKOCmB"
 
-    var http: any HTTPClient
+    private let http: any HTTPClient
+    private let accessToken: String
+    /// The user the access token's `sub` names and the session cookie cursor.com takes for them; nil when it names none.
+    let session: (userID: String, cookie: String)?
 
-    func refreshToken(_ refreshToken: String) async throws -> HTTPResponse {
-        try await LoginHTTP.postJSON(Self.refreshURL, fields: [
-            "grant_type": "refresh_token",
-            "client_id": Self.clientID,
-            "refresh_token": refreshToken
-        ], using: http)
+    init(http: any HTTPClient, accessToken: String) {
+        self.http = http
+        self.accessToken = accessToken
+        session = Self.session(from: accessToken)
     }
 
     /// A dashboard RPC, signed with the access token.
-    func connectPost(_ url: URL, accessToken: String) async throws -> HTTPResponse {
+    func connectPost(_ url: URL) async throws -> HTTPResponse {
         try await http.send(HTTPRequest(
             method: "POST",
             url: url,
@@ -43,22 +44,19 @@ struct CursorUsageClient: Sendable {
     }
 
     /// A cursor.com page's own read, signed with the session cookie. Nil when the access token names no user.
-    func sessionGet(_ url: URL, accessToken: String) async throws -> HTTPResponse? {
-        guard let session = Self.session(from: accessToken) else { return nil }
+    func sessionGet(_ url: URL) async throws -> HTTPResponse? {
+        guard let session else { return nil }
         return try await http.send(HTTPRequest(method: "GET", url: url, headers: ["Cookie": session.cookie], timeout: 10))
     }
 
-    func requestBasedUsage(accessToken: String) async throws -> HTTPResponse? {
-        guard let session = Self.session(from: accessToken) else { return nil }
-        var components = URLComponents(url: Self.restUsageURL, resolvingAgainstBaseURL: false)
-        components?.queryItems = [URLQueryItem(name: "user", value: session.userID)]
-        guard let url = components?.url else { return nil }
-        return try await sessionGet(url, accessToken: accessToken)
+    func requestBasedUsage() async throws -> HTTPResponse? {
+        guard let session else { return nil }
+        return try await sessionGet(Self.restUsageURL.appending(queryItems: [URLQueryItem(name: "user", value: session.userID)]))
     }
 
     /// One page of the usage events between `start` and `end`, both inclusive, as the account's Usage page lists them.
-    func usageEventsPage(accessToken: String, start: Date, end: Date, page: Int, pageSize: Int) async throws -> HTTPResponse? {
-        guard let session = Self.session(from: accessToken) else { return nil }
+    func usageEventsPage(start: Date, end: Date, page: Int, pageSize: Int) async throws -> HTTPResponse? {
+        guard let session else { return nil }
         let body: [String: Any] = [
             "startDate": String(Int(start.timeIntervalSince1970 * 1000)),
             "endDate": String(Int(end.timeIntervalSince1970 * 1000)),
@@ -73,8 +71,7 @@ struct CursorUsageClient: Sendable {
         ))
     }
 
-    /// The user the access token's `sub` names, and the session cookie cursor.com takes for them.
-    static func session(from accessToken: String) -> (userID: String, cookie: String)? {
+    private static func session(from accessToken: String) -> (userID: String, cookie: String)? {
         guard let subject = ProviderParse.jwtPayload(accessToken)?["sub"] as? String else { return nil }
         let trimmedSubject = subject.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedSubject.isEmpty else { return nil }

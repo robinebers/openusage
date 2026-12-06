@@ -201,20 +201,18 @@ struct CursorLogin: ProviderLogin {
             if response.statusCode == 404 || response.statusCode == 202 { return .pending }
             return .failed("Grok Build sign-in failed.")
         }
-        let userID = CursorUsageClient.session(from: token.accessToken)?.userID
-        return (await profileName(accessToken: token.accessToken) ?? ProviderKind.cursor.displayName, .oauth(OAuthTokens(
+        let client = CursorUsageClient(http: http, accessToken: token.accessToken)
+        return (await profileName(client) ?? ProviderKind.cursor.displayName, .oauth(OAuthTokens(
             accessToken: token.accessToken,
             refreshToken: token.refreshToken,
             expiresAt: ProviderParse.jwtExpiry(token.accessToken),
-            extras: userID.map { [OAuthTokens.identityKey: "cursor:\($0)"] } ?? [:]
+            extras: client.session.map { [OAuthTokens.identityKey: "cursor:\($0.userID)"] } ?? [:]
         )))
     }
 
-    private func profileName(accessToken: String) async -> String? {
+    private func profileName(_ client: CursorUsageClient) async -> String? {
         do {
-            guard let response = try await CursorUsageClient(http: http).sessionGet(CursorUsageClient.profileURL, accessToken: accessToken) else {
-                throw LoginError.invalidResponse
-            }
+            guard let response = try await client.sessionGet(CursorUsageClient.profileURL) else { throw LoginError.invalidResponse }
             let profile = try LoginHTTP.decode(CursorProfile.self, from: response)
             return [profile.email, profile.name].compactMap { $0 }.first { !$0.isEmpty }
         } catch {

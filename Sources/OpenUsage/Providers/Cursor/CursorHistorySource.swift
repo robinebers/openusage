@@ -3,7 +3,6 @@ import Foundation
 /// Reads Cursor's usage events a local day at a time: at most 4 days at once, for at most 20 seconds.
 struct CursorHistorySource: UsageHistorySource {
     var client: CursorUsageClient
-    var accessToken: String
     var accountID: String
     var calendar: Calendar = .current
     var budget: TimeInterval = 20
@@ -72,30 +71,26 @@ struct CursorHistorySource: UsageHistorySource {
     private func readDay(_ start: Date, asOf: Date) async -> DayResult {
         guard let next = calendar.dateInterval(of: .day, for: start)?.end else { return .failed("invalid day") }
         let end = Date(timeIntervalSince1970: Double(Int(min(next, asOf).timeIntervalSince1970 * 1000) - 1) / 1000)
-        var events: [CursorUsageEvent] = []
+        var events = CursorUsageEvents()
+        var count = 0
         var expectedTotal: Int?
         for page in 1... {
             let response: HTTPResponse
             do {
-                guard let sent = try await client.usageEventsPage(
-                    accessToken: accessToken, start: start, end: end, page: page, pageSize: pageSize
-                ) else { return .failed("request could not be prepared from the current session") }
+                guard let sent = try await client.usageEventsPage(start: start, end: end, page: page, pageSize: pageSize)
+                else { return .failed("request could not be prepared from the current session") }
                 response = sent
             } catch {
                 return .failed("request failed")
             }
             if response.statusCode == 429 { return .rateLimited(response.retryAfter(now: asOf)) }
             guard (200..<300).contains(response.statusCode) else { return .failed("HTTP \(response.statusCode)") }
-            guard let parsed = CursorUsageEvents.parsePage(response.body),
-                  parsed.events.allSatisfy({ calendar.startOfDay(for: $0.date) == start })
-            else { return .failed("invalid response") }
-            guard expectedTotal ?? parsed.totalCount == parsed.totalCount else { return .failed("incomplete pages") }
-            expectedTotal = parsed.totalCount
-            events += parsed.events
-            if events.count == parsed.totalCount {
-                return .read(start, CursorUsageEvents.day(events))
-            }
-            guard events.count < parsed.totalCount, !parsed.events.isEmpty else { return .failed("incomplete pages") }
+            guard let added = events.add(page: response.body, of: start, calendar: calendar) else { return .failed("invalid response") }
+            guard expectedTotal ?? added.total == added.total else { return .failed("incomplete pages") }
+            expectedTotal = added.total
+            count += added.events
+            if count == added.total { return .read(start, events.day) }
+            guard count < added.total, added.events > 0 else { return .failed("incomplete pages") }
         }
         return .failed("incomplete pages")
     }

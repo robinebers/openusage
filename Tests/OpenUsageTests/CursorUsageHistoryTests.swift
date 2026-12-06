@@ -21,37 +21,52 @@ final class CursorUsageEventsParserTests: XCTestCase {
     ]}
     """#
 
-    func testOnlyOnDemandEventsCountWhatCursorCharged() throws {
-        let page = try XCTUnwrap(CursorUsageEvents.parsePage(Data(Self.mixedPage.utf8)))
+    /// The UTC day every event of `mixedPage` falls on.
+    private static let mixedDay = Calendar.utc.startOfDay(for: Date(timeIntervalSince1970: 1_793_000_000))
+    private static let zero = UsageTotals.zero([.spend, .usageEvents, .tokens, .inputTokens, .cacheReadTokens, .cacheWriteTokens, .outputTokens])
 
-        XCTAssertEqual(page.totalCount, 7)
-        XCTAssertEqual(page.events.map { $0.totals[.spend] }, [124.73, 0, 0, 0, 0, 3.5, 0].map { $0 / 100 })
-        XCTAssertEqual(page.events.first?.date, Date(timeIntervalSince1970: 1_793_000_000))
-        XCTAssertEqual(page.events.last?.date, Date(timeIntervalSince1970: 1_793_000_005))
+    /// The day `page` sums to as the only page of the UTC day that starts at `start`; nil when it is refused.
+    private func day(_ page: String, of start: Date = mixedDay) -> UsageDay? {
+        var events = CursorUsageEvents()
+        return events.add(page: Data(page.utf8), of: start, calendar: .utc).map { _ in events.day }
+    }
+
+    func testOnlyOnDemandEventsCountWhatCursorCharged() throws {
+        var events = CursorUsageEvents()
+        let page = try XCTUnwrap(events.add(page: Data(Self.mixedPage.utf8), of: Self.mixedDay, calendar: .utc))
+
+        XCTAssertEqual(page.total, 7)
+        XCTAssertEqual(page.events, 7)
+        XCTAssertEqual(events.day.byModel?.mapValues { $0[.spend] }, ["claude-4.6-opus-high-thinking": 124.73 / 100, "composer-2": 3.5 / 100, "gpt-5": 0])
+        XCTAssertEqual(try XCTUnwrap(events.day.totals[.spend]), (124.73 + 3.5) / 100, accuracy: 1e-12)
+
+        let midnight = Int(Self.mixedDay.timeIntervalSince1970 * 1000)
+        for (timestamp, isInTheDay) in [(midnight, true), (midnight - 1, false), (midnight + 86_400_000, false)] {
+            let event = #"{"totalUsageEventsCount":1,"usageEventsDisplay":[{"timestamp":"\#(timestamp)"}]}"#
+            XCTAssertEqual(day(event)?.totals[.usageEvents], isInTheDay ? 1 : nil, "an event on another day refuses the page")
+        }
     }
 
     func testTokensAreEveryKindCursorReportedOnAnyEventKindAndZeroWithoutTokenUsage() throws {
-        let page = try XCTUnwrap(CursorUsageEvents.parsePage(Data(Self.mixedPage.utf8)))
+        let day = try XCTUnwrap(day(Self.mixedPage))
 
-        XCTAssertEqual(page.events.map { $0.totals[.tokens] }, [132_679, 3_514, 0, 0, 0, 0, 0])
-        XCTAssertEqual(page.events[0].totals.values, [
+        XCTAssertEqual(day.byModel?["claude-4.6-opus-high-thinking"]?.values, [
             .spend: 124.73 / 100, .usageEvents: 1, .tokens: 132_679,
             .inputTokens: 3, .cacheReadTokens: 0, .cacheWriteTokens: 112_151, .outputTokens: 20_525
         ])
-        XCTAssertEqual(page.events.map(\.model), ["claude-4.6-opus-high-thinking", "composer-2", "gpt-5", "gpt-5",
-                                                   "composer-2", "composer-2", "composer-2"])
-
-        var events = page.events
-        events[0].model = nil
-        let day = CursorUsageEvents.day(events)
-        XCTAssertEqual(day.byModel?["composer-2"]?[.tokens], 3_514, "an unnamed event preserves the named model totals")
-        XCTAssertEqual(day.totals[.tokens], 136_193, "the total includes the event with no model name")
+        XCTAssertEqual(day.byModel?["gpt-5"], Self.zero.adding(UsageTotals(values: [.usageEvents: 2])))
+        XCTAssertEqual(day.totals[.tokens], 136_193)
         XCTAssertEqual(day.totals[.usageEvents], 7)
-        XCTAssertEqual(CursorUsageEvents.day([]).totals, .zero(CursorUsageEvents.measures), "a quiet day is zeros, not a gap")
+
+        let unnamed = try XCTUnwrap(self.day(Self.mixedPage.replacingOccurrences(of: #""model":"claude-4.6-opus-high-thinking","#, with: "")))
+        XCTAssertEqual(unnamed.byModel?.mapValues { $0[.tokens] }, ["composer-2": 3_514, "gpt-5": 0], "an unnamed event preserves the named model totals")
+        XCTAssertEqual(unnamed.totals, day.totals, "the total includes the event with no model name")
     }
 
     func testAnEmptyPageLeavesOutItsEventListButNotItsCount() throws {
-        XCTAssertEqual(CursorUsageEvents.parsePage(Data(#"{"totalUsageEventsCount":0}"#.utf8))?.events, [])
+        XCTAssertEqual(day(#"{"totalUsageEventsCount":0}"#), UsageDay(totals: Self.zero, byModel: [:]), "a quiet day is zeros, not a gap")
+        let epoch = Date(timeIntervalSince1970: 0)
+        XCTAssertNotNil(day(#"{"totalUsageEventsCount":1,"usageEventsDisplay":[{"timestamp":"1"}]}"#, of: epoch))
         for body in [
             #"{"error":"unauthorized"}"#,
             #"{"usageEventsDisplay":[]}"#,
@@ -61,7 +76,7 @@ final class CursorUsageEventsParserTests: XCTestCase {
             #"{"totalUsageEventsCount":1,"usageEventsDisplay":[{"timestamp":"1","tokenUsage":{"inputTokens":-1}}]}"#,
             #"{"totalUsageEventsCount":1,"usageEventsDisplay":[{"timestamp":"1","tokenUsage":"lots"}]}"#
         ] {
-            XCTAssertNil(CursorUsageEvents.parsePage(Data(body.utf8)), body)
+            XCTAssertNil(day(body, of: epoch), body)
         }
     }
 }
@@ -251,7 +266,7 @@ final class CursorHistorySourceTests: XCTestCase {
     private var span: [Date] { UsageHistory.dayStarts(0..<30, now: now, calendar: calendar) }
 
     private func source(_ http: RoutingHTTPClient) -> CursorHistorySource {
-        CursorHistorySource(client: CursorUsageClient(http: http), accessToken: CursorFixtures.accessToken, accountID: "cursor@1", calendar: calendar)
+        CursorHistorySource(client: CursorUsageClient(http: http, accessToken: CursorFixtures.accessToken), accountID: "cursor@1", calendar: calendar)
     }
 
     private static func page(_ request: HTTPRequest) -> (start: Int, page: Int) {
@@ -281,6 +296,7 @@ final class CursorHistorySourceTests: XCTestCase {
 
         XCTAssertEqual(days.count, 29)
         XCTAssertNil(days[span[2]], "a page that ends before the count leaves the day unread")
+        XCTAssertEqual(days[span[0]]?.byModel, [:], "events that name no model count in the day's totals only")
         XCTAssertEqual(days[span[0]]?.totals[.spend] ?? 0, 2.255, accuracy: 1e-9)
         XCTAssertEqual(days[span[1]]?.totals[.spend] ?? 0, 2.255, accuracy: 1e-9)
         let history = UsageHistory(calendar: calendar, asOf: now, days: days)

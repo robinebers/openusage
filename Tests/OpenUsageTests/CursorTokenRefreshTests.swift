@@ -99,6 +99,10 @@ final class CursorTokenRefreshTests: XCTestCase {
 
         XCTAssertEqual(harness.usageTokens, [Self.oldToken, Self.newToken])
         try assertRefreshedAndSaved(harness)
+        XCTAssertEqual(
+            Set(harness.http.requests.compactMap { $0.headers["Cookie"] }), ["WorkosCursorSessionToken=user_new%3A%3A\(Self.newToken)"],
+            "the reads that follow are signed for the renewed token's user"
+        )
     }
 
     func testRejectedTokenReadsAsExpiredSignIn() async throws {

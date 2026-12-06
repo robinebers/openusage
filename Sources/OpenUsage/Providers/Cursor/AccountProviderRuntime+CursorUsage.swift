@@ -1,17 +1,17 @@
 import Foundation
 
 extension AccountProviderRuntime {
-    func cursorUsage(_ usage: [String: Any], client: CursorUsageClient, accessToken: String) async throws -> ProviderUsage {
-        let historySource = CursorHistorySource(client: client, accessToken: accessToken, accountID: account.cardID)
+    func cursorUsage(_ usage: [String: Any], client: CursorUsageClient) async throws -> ProviderUsage {
+        let historySource = CursorHistorySource(client: client, accountID: account.cardID)
         async let history = refreshHistory(using: historySource)
         func rpc(_ label: String, _ url: URL) async -> [String: Any]? {
-            await optionalJSON(label) { try await client.connectPost(url, accessToken: accessToken) }
+            await optionalJSON(label) { try await client.connectPost(url) }
         }
         func page(_ label: String, _ url: URL) async -> [String: Any]? {
-            await optionalJSON(label) { try await client.sessionGet(url, accessToken: accessToken) }
+            await optionalJSON(label) { try await client.sessionGet(url) }
         }
         func requestUsage() async -> [String: Any]? {
-            await optionalJSON("request-based usage") { try await client.requestBasedUsage(accessToken: accessToken) }
+            await optionalJSON("request-based usage") { try await client.requestBasedUsage() }
         }
         var summary: [String: Any]?
         var summaryWasRead = false

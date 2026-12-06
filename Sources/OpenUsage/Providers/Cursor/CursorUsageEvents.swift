@@ -1,72 +1,53 @@
 import Foundation
 
-struct CursorUsageEventsPage: Sendable, Equatable {
-    var totalCount: Int
-    var events: [CursorUsageEvent]
-}
-
-struct CursorUsageEvent: Sendable, Equatable {
-    var date: Date
-    var model: String?
-    var totals: UsageTotals
-}
-
-enum CursorUsageEvents {
+/// One local day of Cursor's usage events, summed as its pages arrive so no event is kept.
+struct CursorUsageEvents {
     /// On-demand usage, the only kind Cursor bills. Included, errored, and free events carry a
     /// `chargedCents` too, but for them it is the value taken from the plan, not a charge.
-    static let chargeableKind = "USAGE_EVENT_KIND_USAGE_BASED"
-    static let measures: [UsageMeasure] = [.spend, .usageEvents, .tokens, .inputTokens, .cacheReadTokens, .cacheWriteTokens, .outputTokens]
-    private static let tokenKinds: [(field: String, measure: UsageMeasure)] = [
-        ("inputTokens", .inputTokens), ("cacheReadTokens", .cacheReadTokens),
-        ("cacheWriteTokens", .cacheWriteTokens), ("outputTokens", .outputTokens)
-    ]
+    private static let chargeableKind = "USAGE_EVENT_KIND_USAGE_BASED"
+    /// Cursor names each kind of token in `tokenUsage` as its measure is named.
+    private static let tokenKinds: [UsageMeasure] = [.inputTokens, .cacheReadTokens, .cacheWriteTokens, .outputTokens]
+    private static let zero = UsageTotals.zero([.spend, .usageEvents, .tokens] + tokenKinds)
 
-    /// Nil when the page or any event on it is not what Cursor sends, so a day is never summed from part
-    /// of its events. Cursor leaves out an empty event list, a zero `chargedCents`, and a zero token kind.
-    /// An event without `tokenUsage` counts zero tokens.
-    static func parsePage(_ data: Data) -> CursorUsageEventsPage? {
+    private var totals = zero
+    private var models: [String: UsageTotals] = [:]
+
+    /// A day with no events reports zeros, and so does a model for what none of its events reported.
+    var day: UsageDay { UsageDay(totals: totals, byModel: models) }
+
+    /// Adds a page's events, and returns how many it held and how many Cursor counts in the whole day.
+    /// Nil when the page or any event on it is not what Cursor sends, or an event is outside the day that
+    /// starts at `start`; the sum then holds part of a page and must be dropped. Cursor leaves out an empty
+    /// event list, a zero `chargedCents`, and a zero token kind. An event without `tokenUsage` counts zero tokens.
+    mutating func add(page data: Data, of start: Date, calendar: Calendar) -> (events: Int, total: Int)? {
         guard let object = ProviderParse.jsonObject(data),
               let total = ProviderParse.number(object["totalUsageEventsCount"]),
-              total >= 0, total.rounded() == total, total < 1e15
+              total >= 0, total.rounded() == total, total < 1e15,
+              let events = (object["usageEventsDisplay"] ?? [Any]()) as? [[String: Any]]
         else { return nil }
-        guard let rawEvents = (object["usageEventsDisplay"] ?? [Any]()) as? [Any] else { return nil }
 
-        var events: [CursorUsageEvent] = []
-        for rawEvent in rawEvents {
-            guard let event = rawEvent as? [String: Any],
-                  let milliseconds = ProviderParse.number(event["timestamp"]), milliseconds >= 0
+        for event in events {
+            guard let milliseconds = ProviderParse.number(event["timestamp"]), milliseconds >= 0,
+                  calendar.startOfDay(for: Date(timeIntervalSince1970: milliseconds / 1000)) == start,
+                  let usage = (event["tokenUsage"] ?? [String: Any]()) as? [String: Any]
             else { return nil }
-            var totals = UsageTotals(values: [.spend: 0, .usageEvents: 1])
-            if event["kind"] as? String == chargeableKind, event["isChargeable"] as? Bool != false,
+            var amounts: [UsageMeasure: Double] = [.usageEvents: 1]
+            if event["kind"] as? String == Self.chargeableKind, event["isChargeable"] as? Bool != false,
                let rawCents = event["chargedCents"] {
                 guard let cents = ProviderParse.number(rawCents), cents >= 0 else { return nil }
-                totals.values[.spend] = cents / 100
+                amounts[.spend] = cents / 100
             }
-            guard let usage = (event["tokenUsage"] ?? [String: Any]()) as? [String: Any] else { return nil }
-            var tokens = 0.0
-            for kind in tokenKinds {
-                var count = 0.0
-                if let rawCount = usage[kind.field] {
-                    guard let parsed = ProviderParse.number(rawCount), parsed >= 0 else { return nil }
-                    count = parsed
-                }
-                totals.values[kind.measure] = count
-                tokens += count
+            for kind in Self.tokenKinds {
+                guard let rawCount = usage[kind.rawValue] else { continue }
+                guard let count = ProviderParse.number(rawCount), count >= 0 else { return nil }
+                amounts[kind] = count
+                amounts[.tokens, default: 0] += count
             }
-            totals.values[.tokens] = tokens
-            events.append(CursorUsageEvent(
-                date: Date(timeIntervalSince1970: milliseconds / 1000), model: event["model"] as? String, totals: totals
-            ))
+            totals.values.merge(amounts, uniquingKeysWith: +)
+            if let model = event["model"] as? String {
+                models[model, default: Self.zero].values.merge(amounts, uniquingKeysWith: +)
+            }
         }
-        return CursorUsageEventsPage(totalCount: Int(total), events: events)
-    }
-
-    /// One day's events summed: a day with no events reports zeros.
-    static func day(_ events: [CursorUsageEvent]) -> UsageDay {
-        func sum(_ events: [CursorUsageEvent]) -> UsageTotals {
-            events.reduce(.zero(measures)) { $0.adding($1.totals) }
-        }
-        let named = events.filter { $0.model != nil }
-        return UsageDay(totals: sum(events), byModel: Dictionary(grouping: named) { $0.model ?? "" }.mapValues(sum))
+        return (events.count, Int(total))
     }
 }
