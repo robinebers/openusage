@@ -136,6 +136,34 @@ final class CursorTokenRefreshTests: XCTestCase {
         XCTAssertEqual(harness.stored?.accessToken, Self.oldToken)
     }
 
+    func testOverlappingRefreshesShareOneRenewal() async throws {
+        let renewal = HeldResponse()
+        let http = RoutingHTTPClient { request in
+            switch request.url {
+            case CursorUsageClient.refreshURL:
+                await renewal.hold()
+                return Self.refreshed
+            case CursorUsageClient.usageURL: return .json(CursorFixtures.individualUsage)
+            case CursorUsageClient.planURL: return .json(#"{"planInfo":{"planName":"Pro"}}"#)
+            default: return .json("{}", status: 404)
+            }
+        }
+        let stored = OAuthTokens(accessToken: Self.oldToken, refreshToken: Self.oldToken, expiresAt: Self.expiry)
+        let now = Self.expiry.addingTimeInterval(-86_400)
+        let runtime = try AccountProviderRuntime.forTesting(.cursor, label: "Cursor Account", credential: .oauth(stored), http: http, now: { now })
+        let harness = Harness(runtime: runtime, http: http)
+
+        let first = Task { await runtime.refresh() }
+        await renewal.waitUntilHeld()
+        let second = Task { await runtime.refresh() }
+        try await Task.sleep(for: .milliseconds(50))
+        await renewal.release()
+        _ = try await (first.value.get(), second.value.get())
+
+        XCTAssertEqual(harness.refreshRequests.count, 1, "the second refresh waits for the first one's renewal")
+        XCTAssertEqual(harness.usageTokens, [Self.newToken, Self.newToken])
+    }
+
     func testFailedEarlyRefreshKeepsTheStillValidToken() async throws {
         let harness = try harness(
             stored: OAuthTokens(accessToken: Self.oldToken, refreshToken: Self.oldToken, expiresAt: Self.expiry),
