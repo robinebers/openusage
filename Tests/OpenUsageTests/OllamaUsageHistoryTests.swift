@@ -134,12 +134,12 @@ final class OllamaUsageHistoryTests: XCTestCase {
         let http = RoutingHTTPClient { _ in answer.value }
         let source = OllamaHistorySource(client: OllamaUsageClient(http: http), apiKey: "key", accountID: "ollama")
         let dates = UsageHistory.dayStarts(0..<2, now: Self.now, calendar: source.calendar)
-        let read = await source.read(dates, asOf: Self.now, calendar: source.calendar)
+        let read = await source.read(dates, asOf: Self.now)
         XCTAssertEqual(read.days[dates[0]], UsageDay(totals: UsageTotals()))
         XCTAssertEqual(read.days[dates[1]]?.totals.values, [.requests: 3])
 
         answer.value = HTTPResponse(statusCode: 500, headers: [:], body: Data())
-        let failed = await source.read(dates, asOf: Self.now, calendar: source.calendar)
+        let failed = await source.read(dates, asOf: Self.now)
         XCTAssertTrue(failed.days.isEmpty)
     }
 

@@ -7,12 +7,46 @@ protocol UsageHistorySource: Sendable {
     var rereadInterval: TimeInterval? { get }
     /// The days read in full, keyed by day start. A day that could not be read is left out.
     /// Today's read ends at `asOf`. `rateLimitedFor` is how long to wait when the provider rate-limited the read.
-    func read(_ days: [Date], asOf: Date, calendar: Calendar) async -> (days: [Date: UsageDay], rateLimitedFor: TimeInterval?)
+    func read(_ days: [Date], asOf: Date) async -> (days: [Date: UsageDay], rateLimitedFor: TimeInterval?)
 }
 
 extension UsageHistorySource {
-    var calendar: Calendar { .current }
     var rereadInterval: TimeInterval? { nil }
+
+    /// Reads `days` from one request's report: `day` gives each its figures, a quiet day included. A request
+    /// that fails, is refused, or has a body `parse` rejects is logged under `label` and reads no day. With
+    /// `rateLimitedAsOf`, a 429 also says how long to wait: its Retry-After, or an hour.
+    func readDays<Report>(
+        _ days: [Date],
+        label: String,
+        tag: String,
+        rateLimitedAsOf: Date? = nil,
+        request: () async throws -> HTTPResponse,
+        parse: (Data) -> Report?,
+        day: (Report, Date) -> UsageDay
+    ) async -> (days: [Date: UsageDay], rateLimitedFor: TimeInterval?) {
+        let response: HTTPResponse
+        do {
+            response = try await request()
+        } catch {
+            AppLog.warn(tag, "\(label): request failed: \(error.logDescription)")
+            return ([:], nil)
+        }
+        if let asOf = rateLimitedAsOf, response.statusCode == 429 {
+            let wait = response.retryAfter(now: asOf) ?? RefreshSetting.secondaryReadInterval
+            AppLog.warn(tag, "\(label): rate limited; next read in \(Int(wait))s")
+            return ([:], wait)
+        }
+        guard (200..<300).contains(response.statusCode) else {
+            AppLog.warn(tag, "\(label): HTTP \(response.statusCode)")
+            return ([:], nil)
+        }
+        guard let report = parse(response.body) else {
+            AppLog.warn(tag, "\(label): invalid response")
+            return ([:], nil)
+        }
+        return (Dictionary(uniqueKeysWithValues: days.map { ($0, day(report, $0)) }), nil)
+    }
 }
 
 /// An account's read days, in memory only. Its source is its only writer.
@@ -73,7 +107,7 @@ extension AccountProviderRuntime {
             ledger.record([:], due: due, span: span)
         } else {
             ledger.noteRead(at: asOf, today: span[0])
-            let read = await source.read(due, asOf: asOf, calendar: calendar)
+            let read = await source.read(due, asOf: asOf)
             ledger.record(read.days, due: due, span: span)
             if let wait = read.rateLimitedFor { ledger.hold(for: wait, from: now()) }
         }

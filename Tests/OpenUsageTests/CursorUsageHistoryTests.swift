@@ -259,7 +259,7 @@ final class CursorHistorySourceTests: XCTestCase {
     private var span: [Date] { UsageHistory.dayStarts(0..<30, now: now, calendar: calendar) }
 
     private func source(_ http: RoutingHTTPClient) -> CursorHistorySource {
-        CursorHistorySource(client: CursorUsageClient(http: http), accessToken: accessToken, accountID: "cursor@1")
+        CursorHistorySource(client: CursorUsageClient(http: http), accessToken: accessToken, accountID: "cursor@1", calendar: calendar)
     }
 
     private static func page(_ request: HTTPRequest) -> (start: Int, page: Int) {
@@ -285,7 +285,7 @@ final class CursorHistorySourceTests: XCTestCase {
         var source = source(http)
         source.pageSize = 2
 
-        let days = await source.read(span, asOf: now, calendar: calendar).days
+        let days = await source.read(span, asOf: now).days
 
         XCTAssertEqual(days.count, 29)
         XCTAssertNil(days[span[2]], "a page that ends before the count leaves the day unread")
@@ -316,7 +316,7 @@ final class CursorHistorySourceTests: XCTestCase {
         ledger.record([span[9]: UsageDay(totals: UsageTotals(values: [.spend: 0.03]))], due: [span[9]], span: span)
 
         let due = ledger.due(span)
-        ledger.record(await source.read(due, asOf: now, calendar: calendar).days, due: due, span: span)
+        ledger.record(await source.read(due, asOf: now).days, due: due, span: span)
 
         XCTAssertEqual(due.count, 29, "a day read before is not read again")
         XCTAssertEqual(ledger.days.mapValues { $0.totals[.spend] }, [span[0]: 0.07, span[9]: 0.03])
@@ -328,7 +328,9 @@ final class CursorHistorySourceTests: XCTestCase {
         let september6 = Date(timeIntervalSince1970: 1_788_667_200)
         let http = RoutingHTTPClient { _ in Self.events(total: 0, at: 0, cents: []) }
 
-        let days = await source(http).read([september6], asOf: Date(timeIntervalSince1970: 1_788_793_200), calendar: santiago).days
+        var source = source(http)
+        source.calendar = santiago
+        let days = await source.read([september6], asOf: Date(timeIntervalSince1970: 1_788_793_200)).days
 
         XCTAssertNotNil(days[september6])
         let body = try XCTUnwrap(http.requests.first?.body.flatMap(ProviderParse.jsonObject))

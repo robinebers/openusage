@@ -5,9 +5,11 @@ struct CursorHistorySource: UsageHistorySource {
     var client: CursorUsageClient
     var accessToken: String
     var accountID: String
+    var calendar: Calendar = .current
     var budget: TimeInterval = 20
-    var maxConcurrentDays = 4
     var pageSize = 1000
+
+    private static let maxConcurrentDays = 4
 
     private enum DayResult: Sendable {
         case read(Date, UsageDay)
@@ -16,7 +18,7 @@ struct CursorHistorySource: UsageHistorySource {
         case deadline
     }
 
-    func read(_ days: [Date], asOf: Date, calendar: Calendar) async -> (days: [Date: UsageDay], rateLimitedFor: TimeInterval?) {
+    func read(_ days: [Date], asOf: Date) async -> (days: [Date: UsageDay], rateLimitedFor: TimeInterval?) {
         var due = days[...]
         var read: [Date: UsageDay] = [:]
         var failures: [String] = []
@@ -29,9 +31,9 @@ struct CursorHistorySource: UsageHistorySource {
             func readNext() {
                 guard let start = due.popFirst() else { return }
                 reading += 1
-                group.addTask { await readDay(start, asOf: asOf, calendar: calendar) }
+                group.addTask { await readDay(start, asOf: asOf) }
             }
-            for _ in 0..<maxConcurrentDays { readNext() }
+            for _ in 0..<Self.maxConcurrentDays { readNext() }
             group.addTask { [budget] in
                 try? await Task.sleep(for: .seconds(budget))
                 return .deadline
@@ -43,7 +45,7 @@ struct CursorHistorySource: UsageHistorySource {
                 case .failed(let reason):
                     failures.append(reason)
                 case .rateLimited(let retryAfter):
-                    rateLimitedFor = retryAfter ?? 3600
+                    rateLimitedFor = retryAfter ?? RefreshSetting.secondaryReadInterval
                     return
                 case .deadline:
                     deadlineHit = true
@@ -67,7 +69,7 @@ struct CursorHistorySource: UsageHistorySource {
         return (read, rateLimitedFor)
     }
 
-    private func readDay(_ start: Date, asOf: Date, calendar: Calendar) async -> DayResult {
+    private func readDay(_ start: Date, asOf: Date) async -> DayResult {
         guard let next = calendar.dateInterval(of: .day, for: start)?.end else { return .failed("invalid day") }
         let end = Date(timeIntervalSince1970: Double(Int(min(next, asOf).timeIntervalSince1970 * 1000) - 1) / 1000)
         var events: [CursorUsageEvent] = []
