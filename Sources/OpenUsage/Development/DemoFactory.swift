@@ -58,7 +58,7 @@ enum DemoFactory {
 
     /// One reading per account. Each scenario lands on a random limit that can show it, and one account carries a notice.
     static func snapshots(for accounts: [Account], now: Date, using random: inout DemoRandom) -> [UUID: ProviderSnapshot] {
-        let descriptors = accounts.map(AccountProviderRuntime.widgetDescriptors(for:))
+        let descriptors = accounts.map(\.provider.widgetDescriptors)
         let limits = descriptors.flatMap { $0.filter { $0.historyRow == nil } }
         var scenarios: [String: Scenario] = [:]
         for scenario in Scenario.allCases {
@@ -76,7 +76,7 @@ enum DemoFactory {
                 lines.append(line(for: descriptor, scenario: scenario, now: now, using: &random))
             }
             var snapshot = ProviderSnapshot(
-                provider: AccountProviderRuntime.provider(for: account),
+                provider: account.provider,
                 plan: plans(for: account).randomElement(using: &random),
                 lines: lines,
                 notice: index == noticed ? "The provider is reporting delayed usage for this account." : nil,

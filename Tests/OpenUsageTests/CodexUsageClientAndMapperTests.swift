@@ -33,8 +33,8 @@ final class CodexUsageClientAndMapperTests: XCTestCase {
     @MainActor
     func testExtraUsageCreditsHideWhileCreditsAreOffAndShowAtZeroWhileOn() throws {
         let account = Account(kind: .codex, label: "ChatGPT")
-        let provider = AccountProviderRuntime.provider(for: account)
-        let descriptor = try XCTUnwrap(AccountProviderRuntime.widgetDescriptors(for: account).first { $0.key == "credits" })
+        let provider = account.provider
+        let descriptor = try XCTUnwrap(provider.widgetDescriptors.first { $0.key == "credits" })
         let cases: [(String, Double?)] = [(#"{ "has_credits": false, "balance": "0" }"#, nil), (#"{ "has_credits": false }"#, nil),
                                           (#"{ "has_credits": true, "balance": "0" }"#, 0), (#"{ "balance": 0 }"#, 0),
                                           (#"{ "has_credits": true, "balance": "1" }"#, 1)]

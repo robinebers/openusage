@@ -45,15 +45,12 @@ enum HistoryRow: Hashable, Sendable {
     }
 }
 
-extension WidgetDescriptor {
+extension Provider {
     /// A window row is titled by its window. A measure row needs `title`, and its figure reads with the window's phrase.
-    static func history(key: String, provider: Provider, title: LocalizedStringResource? = nil, _ row: HistoryRow) -> WidgetDescriptor {
+    func history(_ key: String, title: LocalizedStringResource? = nil, _ row: HistoryRow) -> WidgetDescriptor {
         let phrase: LocalizedStringResource? = if case .measure = row { row.window.phrase } else { nil }
-        var descriptor = values(key: key, provider: provider, title: title ?? row.window.title, valueWord: phrase)
+        var descriptor = metric(key, title ?? row.window.title, valueWord: phrase)
         descriptor.historyRow = row
-        if case .window(_, let first, let then) = row {
-            descriptor.unreportedValues = [first, then].compactMap(\.self).map { $0.metricValue(0) }
-        }
         return descriptor
     }
 }

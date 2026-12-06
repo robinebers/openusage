@@ -8,23 +8,28 @@ struct WidgetDescriptor: Identifiable, Hashable {
     let metricLabel: String
     let sample: WidgetData
     /// What the command line exports for the row; nil exports nothing.
-    var limitResource: LimitResourceDescriptor?
+    let limitResource: LimitResourceDescriptor?
     var historyRow: HistoryRow?
-    /// What the row reads when the provider reports nothing for it; nil hides the row instead.
-    var unreportedValues: [MetricValue]?
 
-    init(provider: Provider, key: String, metricLabel: String, sample: WidgetData) {
+    init(provider: Provider, key: String, metricLabel: String, sample: WidgetData, limitResource: LimitResourceDescriptor? = nil) {
         id = "\(provider.id).\(key)"
         providerID = provider.id
         providerKind = provider.kind
         self.key = key
         self.metricLabel = metricLabel
         self.sample = sample
+        self.limitResource = limitResource
     }
 
     var kindScopedKey: String { "\(providerKind.rawValue).\(key)" }
 
     var title: String { sample.title }
+
+    /// What the row reads when the provider reports nothing for it; nil hides the row instead.
+    var unreportedValues: [MetricValue]? {
+        guard case .window(_, let first, let then) = historyRow else { return nil }
+        return [first, then].compactMap(\.self).map { $0.metricValue(0) }
+    }
 
     /// What's left of an open balance: money or credits the user holds, with no limit to measure it
     /// against. Limit Resets export as a balance too, but having none is not having run out of anything.

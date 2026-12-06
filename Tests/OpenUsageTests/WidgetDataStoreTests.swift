@@ -107,9 +107,9 @@ final class WidgetDataStoreTests: XCTestCase {
         let codex = Provider(id: "codex", kind: .codex)
         let cursor = Provider(id: "cursor", kind: .cursor)
         let cases: [(provider: Provider, descriptor: WidgetDescriptor, values: [MetricValue], detail: String)] = [
-            (codex, .values(key: "credits", provider: codex, title: "Extra Usage", metricLabel: "Credits"),
+            (codex, codex.metric("credits", "Extra Usage", metricLabel: "Credits"),
              CodexUsageMapper.creditValues(remaining: 1000), "$40"),
-            (cursor, .values(key: "credits", provider: cursor, title: "Credits", valueWord: "left"),
+            (cursor, cursor.metric("credits", "Credits", valueWord: "left"),
              [MetricValue(number: 7_909.64, kind: .dollars)], "$7.9K left")
         ]
         for (provider, descriptor, values, detail) in cases {
@@ -131,10 +131,7 @@ final class WidgetDataStoreTests: XCTestCase {
     func testRateLimitResetsShowTheAvailableCountAndAtZeroStillFlagTheResetPopover() async {
         let provider = Provider(id: "codex", kind: .codex)
         for (available, showsResetExpiries) in [(1.0, false), (0, true)] {
-            let descriptor = WidgetDescriptor.values(
-                key: "rateLimitResets", provider: provider, title: "Rate Limit Resets", metricLabel: "Rate Limit Resets",
-                showsResetExpiries: showsResetExpiries
-            )
+            let descriptor = provider.metric("rateLimitResets", "Rate Limit Resets", showsResetExpiries: showsResetExpiries)
             let store = await refreshedStore(provider, [descriptor], lines: [
                 .values(label: "Rate Limit Resets", values: [MetricValue(number: available, kind: .count, label: "available")])
             ])
@@ -153,14 +150,8 @@ final class WidgetDataStoreTests: XCTestCase {
 
     func testBoundedDollarAndCountTrayValuesHonorMeterStyleWithoutPercentConversion() async {
         let provider = Provider(id: "example", kind: .cursor)
-        let budget = WidgetDescriptor.boundedDollars(key: "budget", provider: provider, title: "Budget", limit: 100)
-        let requests = WidgetDescriptor.boundedCount(
-            key: "requests",
-            provider: provider,
-            title: "Requests",
-            limit: 500,
-            periodDurationMs: CursorUsageMapper.billingPeriodMs
-        )
+        let budget = provider.metric("budget", "Budget", limit: 100)
+        let requests = provider.metric("requests", "Requests", kind: .count, limit: 500, periodDurationMs: CursorUsageMapper.billingPeriodMs)
         let store = await refreshedStore(provider, [budget, requests], lines: [
             .progress(label: "Budget", used: 12.48, limit: 20, format: .dollars),
             .progress(label: "Requests", used: 412, limit: 500, format: .count(suffix: "requests"))
@@ -177,17 +168,17 @@ final class WidgetDataStoreTests: XCTestCase {
 
     func testClaudesUncappedExtraUsageReadsCompactDollarsSpent() async throws {
         let account = Account(kind: .claude, label: "Max")
-        let descriptor = try XCTUnwrap(AccountProviderRuntime.widgetDescriptors(for: account).first { $0.key == "extra" })
+        let descriptor = try XCTUnwrap(account.provider.widgetDescriptors.first { $0.key == "extra" })
         let lines = try ClaudeUsageMapper.mapUsageResponse(.json(#"{"extra_usage":{"is_enabled":true,"used_credits":123456,"monthly_limit":null}}"#))
-        let store = await refreshedStore(AccountProviderRuntime.provider(for: account), [descriptor], lines: lines)
+        let store = await refreshedStore(account.provider, [descriptor], lines: lines)
 
         XCTAssertEqual(store.data(for: descriptor).dashboardRow(), DashboardRowModel(label: "Extra Usage", mark: .value("$1.2K spent")))
     }
 
     func testClaudesExtraUsageReadsInTheBillingCurrency() async throws {
         let account = Account(kind: .claude, label: "Team")
-        let descriptor = try XCTUnwrap(AccountProviderRuntime.widgetDescriptors(for: account).first { $0.key == "extra" })
-        let provider = AccountProviderRuntime.provider(for: account)
+        let provider = account.provider
+        let descriptor = try XCTUnwrap(provider.widgetDescriptors.first { $0.key == "extra" })
         func data(_ extra: String) async throws -> WidgetData {
             let lines = try ClaudeUsageMapper.mapUsageResponse(.json(#"{"extra_usage":\#(extra)}"#))
             let store = await refreshedStore(provider, [descriptor], lines: lines)
@@ -206,10 +197,9 @@ final class WidgetDataStoreTests: XCTestCase {
 
     func testAClaudeAccountWithNoFiveHourWindowHasNoSessionRow() async throws {
         let account = Account(kind: .claude, label: "Ultra")
-        let descriptors = AccountProviderRuntime.widgetDescriptors(for: account)
-        let session = try XCTUnwrap(descriptors.first { $0.key == "session" })
-        let weekly = try XCTUnwrap(descriptors.first { $0.key == "weekly" })
-        let provider = AccountProviderRuntime.provider(for: account)
+        let provider = account.provider
+        let session = try XCTUnwrap(provider.widgetDescriptors.first { $0.key == "session" })
+        let weekly = try XCTUnwrap(provider.widgetDescriptors.first { $0.key == "weekly" })
         for body in [#"{"five_hour":null,"seven_day":{"utilization":40,"resets_at":"2099-01-01T00:00:00.000Z"}}"#,
                      #"{"seven_day":{"utilization":40,"resets_at":"2099-01-01T00:00:00.000Z"}}"#] {
             let lines = try ClaudeUsageMapper.mapUsageResponse(.json(body))

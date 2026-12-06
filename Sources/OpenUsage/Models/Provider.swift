@@ -1,5 +1,14 @@
 import Foundation
 
+extension Account {
+    var provider: Provider {
+        Provider(
+            id: cardID, kind: kind, accountLabel: label, organization: organization, domain: domain,
+            hubHost: hub?.host, antigravityProfileID: antigravityProfile?.id
+        )
+    }
+}
+
 struct Provider: Identifiable, Hashable {
     let id: String
     let kind: ProviderKind

@@ -16,6 +16,7 @@ protocol ProviderRuntime: AnyObject {
 }
 
 extension ProviderRuntime {
+    var widgetDescriptors: [WidgetDescriptor] { provider.widgetDescriptors }
     func forgetHourlyReads() {}
     func restore(_ snapshot: ProviderSnapshot) {}
     func refreshHourlyReads(of snapshot: ProviderSnapshot) async -> ProviderSnapshot? { nil }

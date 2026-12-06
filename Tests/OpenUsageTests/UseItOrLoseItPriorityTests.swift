@@ -57,7 +57,7 @@ final class UseItOrLoseItPriorityTests: XCTestCase {
     }
 
     func testTheStoreSwitchDefaultsToOnAndSurvivesARelaunch() {
-        let descriptor = WidgetDescriptor.percent(key: "weekly", provider: personal, title: "Weekly")
+        let descriptor = personal.percent("weekly", "Weekly")
         let group = ProviderMetrics(provider: personal, metrics: [descriptor])
         let defaults = isolatedDefaults()
         let store = WidgetDataStore.forTesting(

@@ -33,7 +33,7 @@ final class DocumentationTests: XCTestCase {
     @MainActor
     func testTheCommandLinePageListsEachKindsResourceKeys() throws {
         func row(_ account: Account) -> ResourceRow {
-            let keys = AccountProviderRuntime.widgetDescriptors(for: account).compactMap(\.limitResource).map(\.key)
+            let keys = account.provider.widgetDescriptors.compactMap(\.limitResource).map(\.key)
             return (account.kind.rawValue, keys.sorted())
         }
         var exported = Dictionary(uniqueKeysWithValues: ProviderKind.allCases.map { kind in

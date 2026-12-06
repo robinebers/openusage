@@ -52,7 +52,7 @@ final class AccountProviderRuntime: ProviderRuntime {
         self.now = now
     }
 
-    var provider: Provider { Self.provider(for: account) }
+    var provider: Provider { account.provider }
 
     func update(_ account: Account) {
         self.account = account
@@ -67,14 +67,6 @@ final class AccountProviderRuntime: ProviderRuntime {
         usageLedger.forgetLastRead()
         codexCreditsLedger.forgetLastRead()
         claude.forcedReadsPending = true
-    }
-
-    static func provider(for account: Account) -> Provider {
-        Provider(
-            id: account.cardID, kind: account.kind, accountLabel: account.label, organization: account.organization,
-            domain: account.domain, hubHost: account.hub?.host,
-            antigravityProfileID: account.antigravityProfile?.id
-        )
     }
 
     /// The account's resets, one item each, and the claim that spends the chosen one. `expiries` are the

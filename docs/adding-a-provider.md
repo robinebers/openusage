@@ -14,7 +14,7 @@ then fails at each switch the kind has to join:
 |---|---|
 | `ProviderKind.displayName`, `links`, `authMethods` | `Models/Account.swift` |
 | `ProviderLoginCatalog.login` | `Services/DeviceProviderLogins.swift` |
-| `AccountProviderRuntime.widgetDescriptors(for:)` | `Providers/AccountProviderRuntime+Descriptors.swift` |
+| `Provider.widgetDescriptors` | `Providers/Provider+Descriptors.swift` |
 | `refresh(_:)` in `AccountProviderRuntime` | `Providers/AccountProviderRuntime.swift` |
 
 - `authMethods` is `[.oauth]` or `[.apiKey(keyPage:)]`.
@@ -41,10 +41,12 @@ Create `Sources/OpenUsage/Providers/<Name>/` with:
 - `<Name>UsageMapper`: a pure function from the response to `ProviderUsage`. Validate the response
   here and throw a `ProviderError`.
 
-Then wire up the runtime:
+Then declare the metrics and wire up the runtime:
 
-- `widgetDescriptors`: one row per metric. A `.percent` row exports to the command line under its key
-  (`export:` names another). Chain `.exportingLimit(...)` on any other row to export it.
+- `Provider.widgetDescriptors` in `Providers/Provider+Descriptors.swift`: one row per metric. It is the
+  only list of a provider's metrics; the dashboard, the sample data, and the command line all read it.
+  `percent("weekly", "Weekly")` exports to the command line under its key (`exportKey:` names another).
+  Any other row is a `metric(...)`, exported only when it has an `export:`, or a `history(...)` row.
 - `refresh<Name>`, beside the others in `AccountProviderRuntime.swift`: call the client, pass the
   response to `ProviderError.requireSuccess`, and return what the mapper makes of it.
 - A sign-in whose token expires: give the login a `static func refresh(_:http:now:)` that returns an
@@ -59,7 +61,7 @@ Then wire up the runtime:
 
 - Every metric with data shows, in `widgetDescriptors` order. Confirm that order with the owner
   first; see [AGENTS.md](../AGENTS.md#providers).
-- A balance with no limit needs `.exportingLimit(_, kind: .balance, ...)` to count as used up at
+- A balance with no limit needs an `export:` of `kind: .balance` to count as used up at
   zero. Use it only for money or credits the user holds, and add it to the list in
   `PriorityBoardTests.testExactlyTheseMetricsAreBalances`, which fails until you do.
 

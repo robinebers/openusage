@@ -6,8 +6,8 @@ import XCTest
 final class UnreportedRowsTests: XCTestCase {
     private func refreshed(_ kind: ProviderKind, lines: [MetricLine] = []) async -> (WidgetDataStore, StubRuntime) {
         let account = Account(kind: kind, label: kind.displayName)
-        let provider = AccountProviderRuntime.provider(for: account)
-        let runtime = StubRuntime(provider: provider, descriptors: AccountProviderRuntime.widgetDescriptors(for: account), lines: lines)
+        let provider = account.provider
+        let runtime = StubRuntime(provider: provider, descriptors: provider.widgetDescriptors, lines: lines)
         let store = WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults())
         await store.refreshAll()
         return (store, runtime)
@@ -58,7 +58,7 @@ final class UnreportedRowsTests: XCTestCase {
         var utc = Calendar(identifier: .gregorian)
         utc.timeZone = TimeZone(identifier: "UTC")!
         var snapshot = ProviderSnapshot(providerID: "codex", displayName: "ChatGPT", lines: [])
-        let descriptors = AccountProviderRuntime.widgetDescriptors(for: Account(kind: .codex, label: "ChatGPT"))
+        let descriptors = Account(kind: .codex, label: "ChatGPT").provider.widgetDescriptors
 
         HistoryRow.append(to: &snapshot, for: descriptors, in: UsageHistory(calendar: utc, asOf: Date()))
 

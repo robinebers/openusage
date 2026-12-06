@@ -67,7 +67,7 @@ final class BurningFastTests: XCTestCase {
     }
 
     func testTheStoreRemembersWhatWasBurningAtItsLastReadingAndTheSettingDefaultsToOn() {
-        let descriptor = WidgetDescriptor.percent(key: "weekly", provider: personal, title: "Weekly")
+        let descriptor = personal.percent("weekly", "Weekly")
         let group = ProviderMetrics(provider: personal, metrics: [descriptor])
         let defaults = isolatedDefaults()
         let clock = TestClock(now)

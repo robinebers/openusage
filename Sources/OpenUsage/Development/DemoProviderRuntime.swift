@@ -7,8 +7,7 @@ final class DemoProviderRuntime: ProviderRuntime {
     var account: Account
     private let read: @MainActor (Account) -> ProviderSnapshot
 
-    var provider: Provider { AccountProviderRuntime.provider(for: account) }
-    var widgetDescriptors: [WidgetDescriptor] { AccountProviderRuntime.widgetDescriptors(for: account) }
+    var provider: Provider { account.provider }
 
     init(account: Account, read: @escaping @MainActor (Account) -> ProviderSnapshot) {
         self.account = account

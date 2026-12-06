@@ -127,7 +127,7 @@ final class ZAIResetTests: XCTestCase {
         let accounts = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
         let account = accounts.add(kind: .zai, label: "Personal", credential: .apiKey("key"))
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: http)
-        let row = try XCTUnwrap(AccountProviderRuntime.widgetDescriptors(for: account).last)
+        let row = try XCTUnwrap(account.provider.widgetDescriptors.last)
         await container.dataStore.refresh(providerID: account.cardID)
         XCTAssertEqual(container.dataStore.data(for: row).unboundedDetail, "1 available")
         let service = try XCTUnwrap(container.resetClaim(for: account.cardID))

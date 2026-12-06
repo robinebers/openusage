@@ -63,8 +63,8 @@ account-scoped refresh. Provider API failures should surface as friendly account
 without logging credentials or response bodies. See `docs/adding-a-provider.md`.
 
 **Metric order default:** every metric with data shows. When adding or changing a metric, confirm its
-order (within an account, the `widgetDescriptors` declaration order) with the owner before choosing —
-never pick silently.
+order (within an account, the declaration order of `Provider.widgetDescriptors` in
+`Providers/Provider+Descriptors.swift`) with the owner before choosing — never pick silently.
 
 ## Running / Testing Changes
 

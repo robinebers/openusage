@@ -113,7 +113,7 @@ final class MenuBarContentTests: XCTestCase {
 
     func testAPinnedMetricWithoutALimitShowsItsAmount() {
         let provider = Provider(id: "openrouter", kind: .openrouter)
-        let descriptor = WidgetDescriptor.values(key: "balance", provider: provider, title: "Balance")
+        let descriptor = provider.metric("balance", "Balance")
         var data = descriptor.sample
         data.values = [MetricValue(number: 12, kind: .dollars)]
         let account = DashboardAccount(provider: provider, lines: [DashboardLine(descriptor: descriptor, data: data)])

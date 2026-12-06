@@ -144,7 +144,7 @@ final class CopilotEnterpriseTests: XCTestCase {
         }
 
         XCTAssertEqual(store.accounts.map(\.domain), [nil, "octocorp.ghe.com"], "the same user id on another domain is another account")
-        XCTAssertEqual(store.accounts.map { AccountProviderRuntime.provider(for: $0).domain }, [nil, "octocorp.ghe.com"])
+        XCTAssertEqual(store.accounts.map(\.provider.domain), [nil, "octocorp.ghe.com"])
         let saved = try XCTUnwrap(vault.load(store.accounts[1].id))
         guard case .oauth(let tokens) = saved else { return XCTFail("expected an OAuth sign-in") }
         XCTAssertFalse(tokens.extras.values.contains("octocorp.ghe.com"), "the domain lives on the account, not in the Keychain item")
@@ -203,7 +203,7 @@ final class CopilotEnterpriseTests: XCTestCase {
         XCTAssertEqual(accounts.map(\.id), [id])
         XCTAssertNil(accounts[0].domain)
         XCTAssertEqual(GitHubDomain(saved: accounts[0].domain), .github)
-        XCTAssertNil(AccountProviderRuntime.provider(for: accounts[0]).domain)
+        XCTAssertNil(accounts[0].provider.domain)
     }
 
     private static func flow(_ store: AccountStore, login: @escaping (GitHubDomain) -> CopilotLogin) -> AddAccountFlow {

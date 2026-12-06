@@ -9,7 +9,7 @@ final class LaunchAttentionTests: XCTestCase {
     private let chatGPT = Provider(id: "codex@1", kind: .codex, accountLabel: "ChatGPT")
 
     private func weekly(_ provider: Provider) -> WidgetDescriptor {
-        .percent(key: "weekly", provider: provider, title: "Weekly")
+        provider.percent("weekly", "Weekly")
     }
 
     private func reading(_ provider: Provider, at date: Date) -> ProviderSnapshot {

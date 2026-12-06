@@ -54,10 +54,10 @@ extension DashboardLine {
     /// `copyIDs` names every account's copy of the limit, read or not, for Pin and Hide.
     static func unifying(_ members: [Member], as provider: Provider, copyIDs: [String]) -> DashboardLine? {
         guard let first = members.first?.line else { return nil }
-        var descriptor = WidgetDescriptor(
-            provider: provider, key: first.descriptor.key, metricLabel: first.descriptor.metricLabel, sample: first.descriptor.sample
+        let descriptor = WidgetDescriptor(
+            provider: provider, key: first.descriptor.key, metricLabel: first.descriptor.metricLabel,
+            sample: first.descriptor.sample, limitResource: first.descriptor.limitResource
         )
-        descriptor.limitResource = first.descriptor.limitResource
         return DashboardLine(descriptor: descriptor, data: .pooling(members.map(\.line.data)), members: members, copyIDs: copyIDs)
     }
 }

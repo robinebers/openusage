@@ -66,8 +66,8 @@ final class DashboardMenusTests: XCTestCase {
     }
 
     func testACopilotOrganizationRowOpensItsBillingAndTheCardKeepsThePersonalPage() {
-        let organization = AccountProviderRuntime.provider(for: Account(kind: .copilot, label: "acme", organization: "acme"))
-        let seat = AccountProviderRuntime.provider(for: Account(kind: .copilot, label: "Personal"))
+        let organization = Account(kind: .copilot, label: "acme", organization: "acme").provider
+        let seat = Account(kind: .copilot, label: "Personal").provider
         let family = DashboardFamily(id: "copilot", provider: organization, accounts: [
             DashboardAccount(provider: organization, lines: []), DashboardAccount(provider: seat, lines: []),
         ])

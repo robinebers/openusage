@@ -51,10 +51,13 @@ own code runs unchanged.
 
 ## Usage
 
-`AccountProviderRuntime` (`Providers/AccountProviderRuntime.swift`) runs one account. It declares
-the account's metrics (`widgetDescriptors`, in `AccountProviderRuntime+Descriptors.swift`), loads
-the credential, calls the usage client, maps the response to `MetricLine` values, and returns a
+`AccountProviderRuntime` (`Providers/AccountProviderRuntime.swift`) runs one account. It loads the
+credential, calls the usage client, maps the response to `MetricLine` values, and returns a
 `ProviderSnapshot`.
+
+`Provider.widgetDescriptors` (`Providers/Provider+Descriptors.swift`) declares each provider's metrics
+once: their order, the English label that matches each to a reading's line, and what the command line
+exports for it. The dashboard, the sample data, and the command line all read it.
 
 Provider folders usually pair an HTTP usage client with a mapper. Antigravity maps the JSON from
 `agy usage --json`. A login's token renewal (its `refresh` function) and a provider's reset claims
@@ -80,7 +83,7 @@ into data for the views.
 
 `OpenUsageCLI` finds the app bundle it ships inside and hands off to `UsageReader`, which reads
 the stored accounts and the snapshot cache. `LimitsEnvelope` writes the `openusage.limits.v2`
-JSON. The command never refreshes and never opens the Keychain.
+JSON from each account's metric declarations. The command never refreshes and never opens the Keychain.
 
 ## Views
 

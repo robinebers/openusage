@@ -17,6 +17,13 @@ struct LimitResourceDescriptor: Hashable, Sendable {
     let unit: String
     let source: Source
 
+    init(_ key: String, kind: Kind = .consumption, unit: String, source: Source = .progress) {
+        self.key = key
+        self.kind = kind
+        self.unit = unit
+        self.source = source
+    }
+
     /// The figure of a values line this resource reads.
     func value(in values: [MetricValue]) -> MetricValue? {
         switch source {
@@ -25,19 +32,5 @@ struct LimitResourceDescriptor: Hashable, Sendable {
         case .value(let kind, let label), .progressOrValue(let kind, let label):
             values.first { $0.kind == kind && (label == nil || $0.label == label) }
         }
-    }
-}
-
-extension WidgetDescriptor {
-    /// Replaces the export a `.percent` row declares by default.
-    func exportingLimit(
-        _ key: String,
-        kind: LimitResourceDescriptor.Kind = .consumption,
-        unit: String,
-        source: LimitResourceDescriptor.Source = .progress
-    ) -> WidgetDescriptor {
-        var copy = self
-        copy.limitResource = LimitResourceDescriptor(key: key, kind: kind, unit: unit, source: source)
-        return copy
     }
 }

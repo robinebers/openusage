@@ -6,8 +6,8 @@ import XCTest
 final class ZeroBalanceAndExtraUsageTests: XCTestCase {
     private func shownRow(_ kind: ProviderKind, _ lines: [MetricLine], key: String) async -> WidgetData? {
         let account = Account(kind: kind, label: kind.displayName)
-        let provider = AccountProviderRuntime.provider(for: account)
-        let descriptors = AccountProviderRuntime.widgetDescriptors(for: account)
+        let provider = account.provider
+        let descriptors = provider.widgetDescriptors
         let store = await refreshedStore(provider, descriptors, lines: lines)
         return store.accounts(in: [ProviderMetrics(provider: provider, metrics: descriptors)])
             .flatMap(\.lines).first { $0.descriptor.key == key }?.data

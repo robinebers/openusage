@@ -64,7 +64,7 @@ final class UsageHistoryTests: XCTestCase {
                        .values(label: "Usage Events", values: [MetricValue(number: 60, kind: .count)]))
 
         // The row's figure reads with the window's phrase, which the descriptor carries in the app's language.
-        let descriptor = WidgetDescriptor.history(key: "events", provider: Provider(id: "ollama", kind: .ollama), title: "Usage Events", events)
+        let descriptor = Provider(id: "ollama", kind: .ollama).history("events", title: "Usage Events", events)
         XCTAssertEqual(descriptor.metricLabel, "Usage Events")
         var row = descriptor.sample
         row.values = [MetricValue(number: 60, kind: .count)]

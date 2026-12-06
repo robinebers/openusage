@@ -1,40 +1,23 @@
 import Foundation
 
-enum LimitsEnvelope {
-    static let schema = "openusage.limits.v2"
+/// The command line's JSON: each of `providers` with a reading in `snapshots`, and what its metrics export.
+struct LimitsEnvelope: Encodable {
+    private let schema = "openusage.limits.v2"
+    private let generatedAt: String
+    private var providers: [String: WireProvider] = [:]
 
-    struct Input: Sendable {
-        var registry: WidgetRegistry
-        var snapshots: [String: ProviderSnapshot]
-        var generatedAt = Date()
+    init(providers: [Provider], snapshots: [String: ProviderSnapshot], generatedAt: Date = Date()) {
+        self.generatedAt = OpenUsageISO8601.string(from: generatedAt)
+        for provider in providers {
+            guard let snapshot = snapshots[provider.id] else { continue }
+            self.providers[provider.id] = WireProvider(provider: provider, snapshot: snapshot, generatedAt: generatedAt)
+        }
     }
 
-    static func encode(_ input: Input) -> Data {
-        var providers: [String: WireProvider] = [:]
-        for provider in input.registry.providers {
-            guard let snapshot = input.snapshots[provider.id] else { continue }
-            providers[provider.id] = WireProvider(
-                provider: provider,
-                snapshot: snapshot,
-                descriptors: input.registry.descriptors(for: provider.id),
-                generatedAt: input.generatedAt
-            )
-        }
+    var data: Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
-        let envelope = WireEnvelope(
-            schema: schema,
-            generatedAt: OpenUsageISO8601.string(from: input.generatedAt),
-            providers: providers
-        )
-        return (try? encoder.encode(envelope))
-            ?? Data(#"{"providers":{},"schema":"\#(schema)"}"#.utf8)
-    }
-
-    private struct WireEnvelope: Encodable {
-        let schema: String
-        let generatedAt: String
-        let providers: [String: WireProvider]
+        return (try? encoder.encode(self)) ?? Data(#"{"providers":{},"schema":"\#(schema)"}"#.utf8)
     }
 
     private struct WireProvider: Encodable {
@@ -45,7 +28,7 @@ enum LimitsEnvelope {
         let stale: Bool
         let resources: [String: WireResource]
 
-        init(provider: Provider, snapshot: ProviderSnapshot, descriptors: [WidgetDescriptor], generatedAt: Date) {
+        init(provider: Provider, snapshot: ProviderSnapshot, generatedAt: Date) {
             displayName = provider.storedFullName
             plan = snapshot.plan
             fetchedAt = OpenUsageISO8601.string(from: snapshot.refreshedAt)
@@ -53,7 +36,7 @@ enum LimitsEnvelope {
             stale = snapshot.isStale(at: generatedAt)
 
             var resources: [String: WireResource] = [:]
-            for descriptor in descriptors {
+            for descriptor in provider.widgetDescriptors {
                 guard let resource = descriptor.limitResource, let line = snapshot.line(label: descriptor.metricLabel),
                       let value = WireResource(resource: resource, line: line) else { continue }
                 resources[resource.key] = value

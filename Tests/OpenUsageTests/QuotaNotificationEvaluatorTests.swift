@@ -122,7 +122,7 @@ final class QuotaNotificationEvaluatorTests: XCTestCase {
 
     /// The one test here that reads its limit from the store, which is where the meter style is applied.
     func testLowRemainingFiresInUsedDisplayMode() async {
-        let descriptor = WidgetDescriptor.percent(key: "session", provider: Self.provider, title: "Session")
+        let descriptor = Self.provider.percent("session", "Session")
         let readings = [80.0, 95].map { used in
             Result<ProviderSnapshot, RefreshFailure>.success(ProviderSnapshot(provider: Self.provider, plan: nil, lines: [
                 .progress(label: "Session", used: used, limit: 100, format: .percent,

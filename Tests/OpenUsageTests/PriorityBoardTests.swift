@@ -126,7 +126,7 @@ final class PriorityBoardTests: XCTestCase {
     }
 
     private func realDescriptors(_ kind: ProviderKind, organization: String? = nil) -> [WidgetDescriptor] {
-        AccountProviderRuntime.widgetDescriptors(for: Account(kind: kind, label: kind.displayName, organization: organization))
+        Account(kind: kind, label: kind.displayName, organization: organization).provider.widgetDescriptors
     }
 
     private func zero(_ kind: MetricKind, label: String? = nil) -> MetricValue {
@@ -288,8 +288,8 @@ final class PriorityBoardTests: XCTestCase {
 
     func testAReportedAccountDoesNotWaitForALimitItWillNeverHave() throws {
         let org = Account(kind: .copilot, label: "Acme", organization: "acme")
-        let provider = AccountProviderRuntime.provider(for: org)
-        let group = ProviderMetrics(provider: provider, metrics: AccountProviderRuntime.widgetDescriptors(for: org))
+        let provider = org.provider
+        let group = ProviderMetrics(provider: provider, metrics: provider.widgetDescriptors)
         let clock = TestClock(now)
         let store = WidgetDataStore.forTesting([], defaults: isolatedDefaults(), now: { clock.now })
         func summary() -> PriorityBoard.Summary { store.priorityBoard(in: [group], now: clock.now).summary }
@@ -306,8 +306,8 @@ final class PriorityBoardTests: XCTestCase {
     func testFailedRefreshIsVisibleBesideOtherAlertsAndSharesWithoutAccountDetails() async throws {
         let email = "private@example.com"
         let provider = Provider(id: "claude@1", kind: .claude, accountLabel: email)
-        let weekly = WidgetDescriptor.percent(key: "weekly", provider: provider, title: "Weekly")
-        let other = WidgetDescriptor.percent(key: "weekly", provider: work, title: "Weekly")
+        let weekly = provider.percent("weekly", "Weekly")
+        let other = work.percent("weekly", "Weekly")
         let failure = RefreshFailure("Replace the token for \(email).", kind: .refused)
         let runtime = StubRuntime(provider: provider, descriptors: [weekly], failure: failure)
         let store = WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults(), now: { self.now })
@@ -347,10 +347,10 @@ final class PriorityBoardTests: XCTestCase {
     }
 
     func testAnAccountIsASkeletonOnBothTabsUntilItsFirstReadingAndAFailureIsNot() async {
-        let session = WidgetDescriptor.percent(key: "session", provider: personal, title: "Session")
-        let weekly = WidgetDescriptor.percent(key: "weekly", provider: personal, title: "Weekly")
-        let codex = WidgetDescriptor.percent(key: "weekly", provider: chatGPT, title: "Weekly")
-        let broken = WidgetDescriptor.percent(key: "weekly", provider: work, title: "Weekly")
+        let session = personal.percent("session", "Session")
+        let weekly = personal.percent("weekly", "Weekly")
+        let codex = chatGPT.percent("weekly", "Weekly")
+        let broken = work.percent("weekly", "Weekly")
         let failure = RefreshFailure("Replace the token.", kind: .refused)
         let runtime = StubRuntime(provider: work, descriptors: [broken], failure: failure)
         let store = WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults(), now: { self.now })
