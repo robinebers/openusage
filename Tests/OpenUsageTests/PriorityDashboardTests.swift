@@ -5,16 +5,12 @@ import XCTest
 
 @MainActor
 final class PriorityDashboardTests: QuietWindowTestCase {
-    private final class Frames {
-        var byID: [String: CGRect] = [:]
-    }
-
     private struct Hosted {
         let window: NSWindow
         let host: NSView
         let defaults: UserDefaults
         let popover: PopoverState
-        let frames: Frames
+        let frames: ReorderFrames
         let accounts: [String]
     }
 
@@ -35,7 +31,7 @@ final class PriorityDashboardTests: QuietWindowTestCase {
                 }
             )
         }
-        let frames = Frames()
+        let frames = ReorderFrames()
         let view = DashboardView()
             .defaultAppStorage(defaults)
             .onPreferenceChange(ReorderFramePreferenceKey.self) { frames.byID = $0 }
@@ -161,8 +157,7 @@ final class PriorityDashboardTests: QuietWindowTestCase {
 
     /// Used Up is the least important section, so it comes last, after Running Out, Use It or Lose It, and Needs Attention.
     func testUsedUpIsAlwaysTheLastSection() async throws {
-        NSApplication.shared.setValue(true, forKey: "accessibilityEnhancedUserInterface")
-        defer { NSApplication.shared.setValue(false, forKey: "accessibilityEnhancedUserInterface") }
+        useAccessibilityTree()
         let now = Date()
         let claude = Provider(id: "claude@1", kind: .claude, accountLabel: "Personal")
         let chatGPT = Provider(id: "codex@1", kind: .codex, accountLabel: "ChatGPT")
@@ -183,10 +178,10 @@ final class PriorityDashboardTests: QuietWindowTestCase {
 
         let (window, host) = show(PriorityBoardList(board: board, now: now).frame(width: PanelMetrics.width - 2 * PanelMetrics.margin))
         defer { window.close() }
-        func headings(in element: Any) -> [String] {
-            guard let node = element as? NSObject else { return [] }
-            let heading = node.value(forKey: "accessibilityRole") as? String == "AXHeading" ? node.value(forKey: "accessibilityLabel") as? String : nil
-            return [heading].compactMap { $0 } + (node.value(forKey: "accessibilityChildren") as? [Any] ?? []).flatMap(headings)
+        func headings(in view: NSView) -> [String] {
+            accessibilityNodes(in: view).compactMap { node in
+                node.value(forKey: "accessibilityRole") as? String == "AXHeading" ? node.value(forKey: "accessibilityLabel") as? String : nil
+            }
         }
         try await waitUntil { headings(in: host).count >= 4 }
         XCTAssertEqual(headings(in: host), ["Running Out", "Use It or Lose It", "Needs Attention", "Used Up"])

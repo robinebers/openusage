@@ -22,11 +22,7 @@ final class PopoverTopBarTests: QuietWindowTestCase {
         let point = NSPoint(x: host.bounds.midX, y: PanelMetrics.margin + 14)
         if #available(macOS 26, *) {
             for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-                window.sendEvent(NSEvent.mouseEvent(
-                    with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                    windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
-                    pressure: type == .leftMouseDown ? 1 : 0
-                )!)
+                send(type, atWindowPoint: point, window)
                 try await Task.sleep(for: .milliseconds(50))
             }
         } else {

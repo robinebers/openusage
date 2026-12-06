@@ -59,11 +59,7 @@ final class UpdateControlsTests: QuietWindowTestCase {
         try await Task.sleep(for: .milliseconds(300))
         let button = NSPoint(x: host.bounds.maxX - PanelMetrics.margin - 4 - 13, y: PanelMetrics.margin + 13)
         for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-            window.sendEvent(NSEvent.mouseEvent(
-                with: type, location: button, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
-                pressure: type == .leftMouseDown ? 1 : 0
-            )!)
+            send(type, atWindowPoint: button, window)
             try await Task.sleep(for: .milliseconds(50))
         }
         try await waitUntil { items != nil }

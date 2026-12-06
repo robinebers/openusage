@@ -5,16 +5,12 @@ import XCTest
 
 @MainActor
 final class InlineRenameFocusTests: QuietWindowTestCase {
-    private final class Frames {
-        var byID: [String: CGRect] = [:]
-    }
-
     private struct Hosted {
         let panel: MenuBarPanel
         let host: NSView
         let container: AppContainer
         let accounts: [String: String]
-        let frames: Frames
+        let frames: ReorderFrames
     }
 
     func testDoubleClickingAnAccountNameTakesTheKeyboard() async throws {
@@ -71,7 +67,7 @@ final class InlineRenameFocusTests: QuietWindowTestCase {
             try await Task.sleep(for: .milliseconds(5))
         }
 
-        let frames = Frames()
+        let frames = ReorderFrames()
         let hosting = NSHostingView(rootView: AnyView(
             DashboardView()
                 .defaultAppStorage(defaults)
@@ -117,17 +113,8 @@ final class InlineRenameFocusTests: QuietWindowTestCase {
     }
 
     private func send(_ type: NSEvent.EventType, at point: CGPoint, _ hosted: Hosted, clickCount: Int = 1) async throws {
-        NSApp.sendEvent(NSEvent.mouseEvent(
-            with: type,
-            location: NSPoint(x: point.x, y: hosted.host.bounds.height - point.y),
-            modifierFlags: [],
-            timestamp: ProcessInfo.processInfo.systemUptime,
-            windowNumber: hosted.panel.windowNumber,
-            context: nil,
-            eventNumber: 0,
-            clickCount: clickCount,
-            pressure: type == .leftMouseDown ? 1 : 0
-        )!)
+        let location = NSPoint(x: point.x, y: hosted.host.bounds.height - point.y)
+        NSApp.sendEvent(mouseEvent(type, atWindowPoint: location, hosted.panel, clickCount: clickCount))
         try await Task.sleep(for: .milliseconds(40))
     }
 

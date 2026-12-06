@@ -5,12 +5,8 @@ import XCTest
 
 @MainActor
 final class DashboardLiveLayoutTests: QuietWindowTestCase {
-    private final class Frames {
-        var byID: [String: CGRect] = [:]
-    }
-
-    private func hostList(_ container: AppContainer) -> (window: NSWindow, host: NSView, frames: Frames) {
-        let frames = Frames()
+    private func hostList(_ container: AppContainer) -> (window: NSWindow, host: NSView, frames: ReorderFrames) {
+        let frames = ReorderFrames()
         let view = WidgetGroupedListView(reorderLift: .constant(nil))
             .coordinateSpace(name: ReorderSpace.name)
             .onPreferenceChange(ReorderFramePreferenceKey.self) { frames.byID = $0 }
