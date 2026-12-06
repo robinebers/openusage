@@ -274,7 +274,7 @@ final class AccountProviderRuntime: ProviderRuntime {
     }
 
     private func refreshGrok(_ credential: AccountCredential) async throws -> ProviderUsage {
-        let client = GrokUsageClient(httpClient: http)
+        let client = GrokUsageClient(http: http)
         let (tokens, usage) = try await authorizedRead(credential, grant: GrokLogin.refresh) { tokens in
             try await client.fetchCreditsConfig(accessToken: tokens.accessToken)
         }
