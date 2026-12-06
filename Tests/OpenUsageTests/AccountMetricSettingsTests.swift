@@ -35,7 +35,7 @@ final class AccountMetricSettingsTests: QuietWindowTestCase {
         let metrics = container.layout.orderedSupportedMetrics(for: id).map(\.id)
 
         let (_, host) = show(
-            AccountDetailView(providerID: id, reorderSpaceName: "reorder", reorderLift: .constant(nil), frameStore: ReorderFrameStore())
+            AccountDetailView(providerID: id, reorderLift: .constant(nil), frameStore: ReorderFrameStore())
                 .frame(width: PanelMetrics.width - 2 * PanelMetrics.margin)
                 .environment(container)
                 .environment(container.layout)

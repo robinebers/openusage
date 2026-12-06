@@ -28,7 +28,6 @@ struct DashboardView: View {
     /// the outgoing screen on the slide's first frame and leave it fading in place over the incoming one.
     @State private var settledSlideID = 0
     @State private var dashboardScrollPosition = ScrollPosition(edge: .top)
-    private static let reorderSpace = "popoverReorderSpace"
 
     var body: some View {
         @Bindable var popover = popover
@@ -42,7 +41,7 @@ struct DashboardView: View {
                     ReorderLiftPreview(lift: reorderLift)
                 }
             }
-            .coordinateSpace(name: Self.reorderSpace)
+            .coordinateSpace(name: ReorderSpace.name)
             .environment(\.concealsAccountNames, container.hideFromScreenShare.isConcealing)
             .sheet(isPresented: $popover.isAddingAccount, onDismiss: { popover.signingInAgainProviderID = nil }) {
                 AddAccountSheet(flow: AddAccountFlow(
@@ -319,17 +318,9 @@ struct DashboardView: View {
     private func scrollBody(for screen: PopoverScreen) -> some View {
         switch screen {
         case .dashboard:
-            DashboardContentView(
-                reorderSpaceName: Self.reorderSpace,
-                reorderLift: $reorderLift,
-                scrollPosition: $dashboardScrollPosition
-            )
+            DashboardContentView(reorderLift: $reorderLift, scrollPosition: $dashboardScrollPosition)
         case .accounts:
-            AccountsView(
-                reorderSpaceName: Self.reorderSpace,
-                reorderLift: $reorderLift,
-                pageAnimation: pageAnimation
-            )
+            AccountsView(reorderLift: $reorderLift, pageAnimation: pageAnimation)
         case .settings:
             SettingsScreen()
         }

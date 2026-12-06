@@ -11,8 +11,8 @@ final class DashboardLiveLayoutTests: QuietWindowTestCase {
 
     private func hostList(_ container: AppContainer) -> (window: NSWindow, host: NSView, frames: Frames) {
         let frames = Frames()
-        let view = WidgetGroupedListView(reorderSpaceName: "test", reorderLift: .constant(nil))
-            .coordinateSpace(name: "test")
+        let view = WidgetGroupedListView(reorderLift: .constant(nil))
+            .coordinateSpace(name: ReorderSpace.name)
             .onPreferenceChange(ReorderFramePreferenceKey.self) { frames.byID = $0 }
             .frame(width: PanelMetrics.width - 2 * PanelMetrics.margin)
             .environment(container)

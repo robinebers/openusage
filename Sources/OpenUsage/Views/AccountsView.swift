@@ -2,7 +2,6 @@ import SwiftUI
 
 struct AccountsView: View {
     @Environment(PopoverState.self) private var popover
-    let reorderSpaceName: String
     @Binding var reorderLift: ReorderLift?
     /// Inside the scroll view, so the scroll view's insets for the bars don't animate with the page.
     let pageAnimation: Animation?
@@ -31,23 +30,14 @@ struct AccountsView: View {
     @ViewBuilder
     private var level: some View {
         if let id = popover.customizeProviderID {
-            AccountDetailView(
-                providerID: id,
-                reorderSpaceName: reorderSpaceName,
-                reorderLift: $reorderLift,
-                frameStore: frameStore
-            )
+            AccountDetailView(providerID: id, reorderLift: $reorderLift, frameStore: frameStore)
                 .transition(.move(edge: .trailing))
         } else if let hubID = popover.customizeHubID {
             HubDetailView(hubID: hubID)
                 .transition(.move(edge: .trailing))
         } else {
-            AccountListView(
-                reorderSpaceName: reorderSpaceName,
-                reorderLift: $reorderLift,
-                frameStore: frameStore
-            )
-            .transition(.move(edge: .leading))
+            AccountListView(reorderLift: $reorderLift, frameStore: frameStore)
+                .transition(.move(edge: .leading))
         }
     }
 }

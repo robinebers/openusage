@@ -6,11 +6,9 @@ struct AccountDetailView: View {
     @Environment(PopoverState.self) private var popover
     @Environment(WidgetDataStore.self) private var dataStore
     let providerID: String
-    let reorderSpaceName: String
     @Binding var reorderLift: ReorderLift?
     let frameStore: ReorderFrameStore
 
-    @State private var activeMetricID: String?
     @State private var isConfirmingRemoval = false
     @State private var removalError: String?
     @State private var signsInWithKey = false
@@ -81,31 +79,22 @@ struct AccountDetailView: View {
             ),
             grip: { ReorderGrip().highPriorityGesture(metricDragGesture(for: metric)) }
         )
-        .opacity(activeMetricID == metric.id ? 0 : 1)
-        .reorderFrame(id: metric.id, in: .named(reorderSpaceName))
+        .opacity(reorderLift?.id == metric.id ? 0 : 1)
+        .reorderFrame(id: metric.id)
     }
 
     private func metricDragGesture(for metric: WidgetDescriptor) -> some Gesture {
         reorderDragGesture(
             id: metric.id,
-            coordinateSpaceName: reorderSpaceName,
             frameStore: frameStore,
-            active: $activeMetricID,
             lift: $reorderLift,
-            makeLift: { value in
-                ReorderLift.make(
-                    id: metric.id,
-                    preview: AnyView(
-                        AccountMetricRow(
-                            title: metric.title,
-                            isShown: .constant(layout.isMetricShown(metric.id)),
-                            isPinned: .constant(layout.isMetricPinned(metric.id))
-                        ) { ReorderGrip() }
-                            .liftedRowSurface()
-                    ),
-                    value: value,
-                    frames: frameStore.frames
-                )
+            preview: {
+                AccountMetricRow(
+                    title: metric.title,
+                    isShown: .constant(layout.isMetricShown(metric.id)),
+                    isPinned: .constant(layout.isMetricPinned(metric.id))
+                ) { ReorderGrip() }
+                    .liftedRowSurface()
             },
             orderedIDs: { layout.orderedSupportedMetrics(for: providerID).map(\.id) },
             reorder: { layout.reorderMetric(dragged: metric.id, target: $0, in: providerID) }
