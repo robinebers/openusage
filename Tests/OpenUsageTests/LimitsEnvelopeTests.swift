@@ -216,7 +216,7 @@ final class LimitsEnvelopeTests: XCTestCase {
         let provider = AccountProviderRuntime.provider(for: account)
         let usage = try CodexUsageMapper.mapUsageResponse(
             HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"credits":{"balance":"0"}}"#.utf8))
-        )
+        ).usage
         let resource = try limitResource(
             "credits", of: provider, snapshot: ProviderSnapshot(provider: provider, plan: usage.plan, lines: usage.lines),
             descriptors: AccountProviderRuntime.widgetDescriptors(for: account)
@@ -275,7 +275,7 @@ final class LimitsEnvelopeTests: XCTestCase {
     func testEveryProviderKindDeclaresTheDocumentedResourceKeys() {
         let actual = Dictionary(uniqueKeysWithValues: ProviderKind.allCases.map { kind in
             let descriptors = AccountProviderRuntime.widgetDescriptors(for: Account(kind: kind, label: kind.displayName))
-            return (kind.rawValue, Set(descriptors.flatMap(\.limitResources).map(\.key)))
+            return (kind.rawValue, Set(descriptors.compactMap(\.limitResource).map(\.key)))
         })
         let expected: [String: Set<String>] = [
             "claude": ["session", "weekly", "sonnet", "fable", "extraUsage", "rateLimitResets"],
@@ -295,6 +295,6 @@ final class LimitsEnvelopeTests: XCTestCase {
 
         XCTAssertEqual(actual, expected)
         let organization = AccountProviderRuntime.widgetDescriptors(for: Account(kind: .copilot, label: "acme", organization: "acme"))
-        XCTAssertEqual(Set(organization.flatMap(\.limitResources).map(\.key)), ["orgCredits", "orgSpend"])
+        XCTAssertEqual(Set(organization.compactMap(\.limitResource).map(\.key)), ["orgCredits", "orgSpend"])
     }
 }

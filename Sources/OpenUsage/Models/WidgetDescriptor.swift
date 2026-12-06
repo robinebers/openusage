@@ -7,7 +7,8 @@ struct WidgetDescriptor: Identifiable, Hashable {
     let key: String
     let metricLabel: String
     let sample: WidgetData
-    var limitResources: [LimitResourceDescriptor] = []
+    /// What the command line exports for the row; nil exports nothing.
+    var limitResource: LimitResourceDescriptor?
     var historyRow: HistoryRow?
     /// What the row reads when the provider reports nothing for it; nil hides the row instead.
     var unreportedValues: [MetricValue]?
@@ -29,7 +30,7 @@ struct WidgetDescriptor: Identifiable, Hashable {
     /// against. Limit Resets export as a balance too, but having none is not having run out of anything.
     func balance(in data: WidgetData) -> MetricValue? {
         guard !sample.showsResetExpiries, data.hasData, data.limit == nil else { return nil }
-        return limitResources.first { $0.kind == .balance }?.value(in: data.values)
+        return limitResource?.kind == .balance ? limitResource?.value(in: data.values) : nil
     }
 
     static func == (lhs: WidgetDescriptor, rhs: WidgetDescriptor) -> Bool { lhs.id == rhs.id }

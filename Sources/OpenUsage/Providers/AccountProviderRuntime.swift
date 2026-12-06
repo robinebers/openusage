@@ -3,7 +3,6 @@ import Foundation
 @MainActor
 final class AccountProviderRuntime: ProviderRuntime {
     private(set) var account: Account
-    private(set) var provider: Provider
     private(set) var vault: any CredentialVault
     let http: any HTTPClient
     var antigravityUsage: @Sendable (UUID) async throws -> Data = { try await AntigravityCLI().usage(profile: $0) }
@@ -50,12 +49,12 @@ final class AccountProviderRuntime: ProviderRuntime {
         self.vault = vault
         self.http = http
         self.now = now
-        provider = Self.provider(for: account)
     }
+
+    var provider: Provider { Self.provider(for: account) }
 
     func update(_ account: Account) {
         self.account = account
-        provider = Self.provider(for: account)
     }
 
     func forgetHourlyReads() {
@@ -92,23 +91,42 @@ final class AccountProviderRuntime: ProviderRuntime {
             items = expiries.map { ResetItem(kind: .full, expiresAt: $0, claim: .codexCredit($0)) }
         case .zai:
             items = ZAIResetsMapper.items(unexpiredZAIResets ?? [])
-        case .cursor, .amp, .antigravity, .copilot, .devin, .grok, .muse, .ollama, .opencodeGo, .openrouter:
+        default:
             return nil
         }
-        return ResetClaimService(accountID: account.cardID, items: items, claimReset: { [self] claim, requestID in
-            switch claim {
-            case .claudeGrant(let id): await claimClaudeResetGrant(id, redeemRequestID: requestID)
-            case .codexCredit(let expiry): await claimCodexResetCredit(expiringAt: expiry, redeemRequestID: requestID)
-            case .zai(let reset): await claimZAIReset(reset, requestID: requestID)
+        return ResetClaimService(accountID: account.cardID, items: items, claimReset: claimReset, refreshAccount: refreshAccount)
+    }
+
+    /// Spends one reset. Whatever stops a claim by throwing is logged here and returned as the failure it means.
+    func claimReset(_ claim: ResetClaimRef, requestID: String) async -> ResetClaimOutcome {
+        do {
+            return switch claim {
+            case .claudeGrant(let id): try await claimClaudeResetGrant(id, redeemRequestID: requestID)
+            case .codexCredit(let expiry): try await claimCodexResetCredit(expiringAt: expiry, redeemRequestID: requestID)
+            case .zai(let reset): try await claimZAIReset(reset, requestID: requestID)
             }
-        }, refreshAccount: refreshAccount)
+        } catch {
+            AppLog.error(LogTag.plugin(account.kind.rawValue), "\(account.cardID) reset claim failed: \(error.logDescription)")
+            return .failed(ResetClaimFailure(error))
+        }
+    }
+
+    /// Logs what the provider answered a claim with.
+    func logged(_ outcome: ResetClaimOutcome, answering response: HTTPResponse) -> ResetClaimOutcome {
+        let tag = LogTag.plugin(account.kind.rawValue)
+        if outcome == .success {
+            AppLog.info(tag, "\(account.cardID) reset claim: claimed (HTTP \(response.statusCode))")
+        } else {
+            AppLog.warn(tag, "\(account.cardID) reset claim: \(outcome) (HTTP \(response.statusCode))")
+        }
+        return outcome
     }
 
     func restore(_ snapshot: ProviderSnapshot) {
         switch account.kind {
-        case .claude: restoreClaude(snapshot)
+        case .claude: claude.restored = snapshot
         case .muse: museLastKnown = snapshot.lines
-        case .codex, .cursor, .amp, .antigravity, .copilot, .devin, .grok, .ollama, .opencodeGo, .openrouter, .zai: break
+        default: break
         }
     }
 
@@ -237,13 +255,13 @@ final class AccountProviderRuntime: ProviderRuntime {
         }
         let accountID = tokens.extras["chatgpt_account_id"]
         let resetCredits = await codexResetCredits(after: response, accessToken: tokens.accessToken, accountID: accountID)
-        var usage = try CodexUsageMapper.mapUsageResponse(response, resetCredits: resetCredits, now: now())
+        let mapped = try CodexUsageMapper.mapUsageResponse(response, resetCredits: resetCredits, now: now())
+        var usage = mapped.usage
         let countsSource = CodexHistorySource(
             client: CodexUsageClient(http: http), accessToken: tokens.accessToken, chatGPTAccountID: accountID,
             cardID: account.cardID, report: .counts
         )
-        let planType = ProviderParse.jsonObject(response.body)?["plan_type"] as? String
-        if let report = CodexHistorySource.Report.workspaceCredits(for: planType) {
+        if let report = CodexHistorySource.Report.workspaceCredits(for: mapped.planType) {
             var creditsSource = countsSource
             creditsSource.report = report
             async let counted = refreshHistory(using: countsSource)
@@ -378,7 +396,7 @@ final class AccountProviderRuntime: ProviderRuntime {
         }
         var usage = try ZAIUsageMapper.map(quotaBody: quota.body, subscriptionBody: planBodyRead.value)
         if let resets = await zaiResets(apiKey: key) {
-            usage.lines.append(ZAIResetsMapper.line(resets))
+            usage.lines.append(.resets(count: resets.count, expiriesAt: resets.map(\.expiresAt)))
         }
         return usage
     }

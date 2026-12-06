@@ -272,7 +272,7 @@ final class PriorityBoardTests: XCTestCase {
             realLine(.claude, "rateLimitResets", values: [zero(.count, label: "available")]),
             realLine(.codex, "rateLimitResets", values: [zero(.count, label: "available")], expiries: [now.addingTimeInterval(day)]),
         ]
-        XCTAssertNotNil(lines.first { $0.descriptor.limitResources.contains { $0.kind == .balance } }, "Limit Resets export as a balance and still don't count")
+        XCTAssertNotNil(lines.first { $0.descriptor.limitResource?.kind == .balance }, "Limit Resets export as a balance and still don't count")
 
         let result = PriorityBoard.make(accounts: [DashboardAccount(provider: personal, lines: lines)], now: now)
 

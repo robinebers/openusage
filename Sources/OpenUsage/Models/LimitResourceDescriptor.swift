@@ -29,6 +29,7 @@ struct LimitResourceDescriptor: Hashable, Sendable {
 }
 
 extension WidgetDescriptor {
+    /// Replaces the export a `.percent` row declares by default.
     func exportingLimit(
         _ key: String,
         kind: LimitResourceDescriptor.Kind = .consumption,
@@ -36,7 +37,7 @@ extension WidgetDescriptor {
         source: LimitResourceDescriptor.Source = .progress
     ) -> WidgetDescriptor {
         var copy = self
-        copy.limitResources.append(LimitResourceDescriptor(key: key, kind: kind, unit: unit, source: source))
+        copy.limitResource = LimitResourceDescriptor(key: key, kind: kind, unit: unit, source: source)
         return copy
     }
 }

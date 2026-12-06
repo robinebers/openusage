@@ -25,27 +25,18 @@ enum ClaudeUsageMapper {
         if response.statusCode == 403, String(decoding: response.body, as: UTF8.self).contains("scope requirement") {
             return .failed(.notPermitted)
         }
-        if ProviderError.isAuthFailure(response) { return .failed(.signInExpired) }
-        guard (200..<300).contains(response.statusCode),
-              let body = ProviderParse.jsonObject(response.body),
-              let result = body["result"] as? String
-        else { return .failed(.refused) }
-        let cooldownUntil = resetDate(body["cooldown_until"])
-        func outcome(_ code: String) -> ResetClaimOutcome? {
-            switch code {
+        return .reading(response) { body in
+            let result = body["result"] as? String
+            return switch result == "unavailable" ? body["reason"] as? String : result {
             case "reset", "already_used": .success
             case "not_limited": .nothingToReset
             case "ineligible", "no_grant", "unknown_grant": .noCredit
             case "not_next_grant": .notNextReset(next: next)
             case "reset_unconfirmed", "stamp_indeterminate": .unconfirmed
-            case "cooldown", "paused", "low_priority_active": .unavailableNow(until: cooldownUntil)
+            case "cooldown", "paused", "low_priority_active": .unavailableNow(until: resetDate(body["cooldown_until"]))
             default: nil
             }
         }
-        if result == "unavailable" {
-            return (body["reason"] as? String).flatMap(outcome) ?? .failed(.refused)
-        }
-        return outcome(result) ?? .failed(.refused)
     }
 
     static func formatLivePlan(profile: ClaudeAccountProfile) -> String? {

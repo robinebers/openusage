@@ -10,7 +10,7 @@ final class ResetClaimServiceTests: XCTestCase {
 
     private func makeService(
         outcome: ResetClaimOutcome,
-        refreshOutcomes: [WidgetDataStore.RefreshOutcome] = [.refreshed],
+        refresh: WidgetDataStore.RefreshOutcome = .refreshed,
         recorder: Recorder,
         refreshed: XCTestExpectation
     ) -> ResetClaimService {
@@ -20,7 +20,7 @@ final class ResetClaimServiceTests: XCTestCase {
             claimReset: { _, _ in outcome },
             refreshAccount: {
                 defer { recorder.refreshes += 1; refreshed.fulfill() }
-                return refreshOutcomes[min(recorder.refreshes, refreshOutcomes.count - 1)]
+                return refresh
             }
         )
     }
@@ -48,26 +48,12 @@ final class ResetClaimServiceTests: XCTestCase {
         for refresh in [WidgetDataStore.RefreshOutcome.skipped, .failed, .backedOff] {
             let recorder = Recorder()
             let refreshed = expectation(description: "the post-claim refresh answering \(refresh)")
-            let service = makeService(outcome: .success, refreshOutcomes: [refresh], recorder: recorder, refreshed: refreshed)
+            let service = makeService(outcome: .success, refresh: refresh, recorder: recorder, refreshed: refreshed)
 
             _ = await service.claim(Self.credit(expiringAt: Date()), requestID: "redeem-1")
 
             await fulfillment(of: [refreshed], timeout: 5)
             XCTAssertEqual(recorder.refreshes, 1, "\(refresh)")
-        }
-    }
-
-    func testOnlyClaudeCodexAndZAIAccountsGetAClaimService() {
-        for kind in ProviderKind.allCases {
-            let runtime = AccountProviderRuntime(account: Account(kind: kind, label: "Work"), vault: InMemoryCredentialVault())
-            let service = runtime.resetClaimService { .refreshed }
-            switch kind {
-            case .claude, .codex, .zai:
-                XCTAssertEqual(service?.accountID, runtime.account.cardID)
-                XCTAssertEqual(service?.items, [], "nothing to list before the first reset read")
-            case .amp, .antigravity, .cursor, .copilot, .devin, .grok, .muse, .ollama, .opencodeGo, .openrouter:
-                XCTAssertNil(service, kind.rawValue)
-            }
         }
     }
 

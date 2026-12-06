@@ -2,19 +2,7 @@ import Foundation
 
 extension GrokLogin {
     static func refresh(_ refreshToken: String, http: any HTTPClient, now: Date) async throws -> OAuthGrant {
-        let body =
-            "grant_type=refresh_token" +
-            "&client_id=\(clientID.urlFormEncoded)" +
-            "&refresh_token=\(refreshToken.urlFormEncoded)"
-
-        let response = try await http.send(HTTPRequest(
-            method: "POST",
-            url: tokenURL,
-            headers: ["Content-Type": "application/x-www-form-urlencoded"],
-            body: Data(body.utf8),
-            timeout: 15
-        ))
-        return try OAuthTokenResponse(renewal: response, kind: .grok).grant(now: now)
+        try await LoginHTTP.refresh(refreshToken, clientID: clientID, at: tokenURL, kind: .grok, using: http).grant(now: now)
     }
 }
 

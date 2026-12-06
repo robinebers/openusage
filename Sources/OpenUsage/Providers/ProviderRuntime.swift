@@ -9,12 +9,19 @@ protocol ProviderRuntime: AnyObject {
     func forgetHourlyReads()
     func restore(_ snapshot: ProviderSnapshot)
     func refreshHourlyReads(of snapshot: ProviderSnapshot) async -> ProviderSnapshot?
+    /// Nil for an account whose provider has no resets to claim.
+    func resetClaimService(
+        expiries: [Date], refreshAccount: @escaping @MainActor () async -> WidgetDataStore.RefreshOutcome
+    ) -> ResetClaimService?
 }
 
 extension ProviderRuntime {
     func forgetHourlyReads() {}
     func restore(_ snapshot: ProviderSnapshot) {}
     func refreshHourlyReads(of snapshot: ProviderSnapshot) async -> ProviderSnapshot? { nil }
+    func resetClaimService(
+        expiries: [Date], refreshAccount: @escaping @MainActor () async -> WidgetDataStore.RefreshOutcome
+    ) -> ResetClaimService? { nil }
 }
 
 struct ProviderUsage: Equatable, Sendable {

@@ -57,7 +57,7 @@ extension DashboardLine {
         var descriptor = WidgetDescriptor(
             provider: provider, key: first.descriptor.key, metricLabel: first.descriptor.metricLabel, sample: first.descriptor.sample
         )
-        descriptor.limitResources = first.descriptor.limitResources
+        descriptor.limitResource = first.descriptor.limitResource
         return DashboardLine(descriptor: descriptor, data: .pooling(members.map(\.line.data)), members: members, copyIDs: copyIDs)
     }
 }

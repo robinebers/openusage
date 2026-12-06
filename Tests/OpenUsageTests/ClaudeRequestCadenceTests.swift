@@ -313,7 +313,7 @@ final class ClaudeRequestCadenceTests: XCTestCase {
         let runtime = try makeRuntime(http: http, clock: clock)
         let expiries = ["2099-01-01T00:00:00Z", "2099-02-01T00:00:00Z"].compactMap(OpenUsageISO8601.date(from:))
         let cached = ProviderSnapshot(providerID: runtime.provider.id, displayName: runtime.provider.displayName, lines: [
-            .values(label: ClaudeResetGrantStatus.lineLabel, values: [MetricValue(number: 2, kind: .count, label: "available")], expiriesAt: expiries)
+            .values(label: MetricLine.resetsLabel, values: [MetricValue(number: 2, kind: .count, label: "available")], expiriesAt: expiries)
         ])
         runtime.restore(cached)
 
@@ -324,7 +324,7 @@ final class ClaudeRequestCadenceTests: XCTestCase {
 
         let items = runtime.resetClaimService(refreshAccount: { .refreshed })?.items ?? []
         let rows = RateLimitResetsDetail.content(count: 2, expiries: expiries, items: items).entries
-        XCTAssertEqual(atWake.line(label: ClaudeResetGrantStatus.lineLabel), cached.lines.first, "the cached row stays while the grants read can't connect")
+        XCTAssertEqual(atWake.line(label: MetricLine.resetsLabel), cached.lines.first, "the cached row stays while the grants read can't connect")
         XCTAssertEqual(rows.map { $0.item?.kind.title }, ["Weekly Reset", "Fable Reset"], "the next pass reads the kinds")
         XCTAssertEqual(items.map(\.usable), [true, true], "and each reset can be used")
     }
@@ -358,10 +358,10 @@ final class ClaudeRequestCadenceTests: XCTestCase {
         XCTAssertEqual(items.map(\.kind.title), ["Weekly Reset"], "the saved kinds show before anything is read")
         XCTAssertEqual(items.map(\.usable), [true], "and so does Use")
 
-        let offline = await relaunched.claimClaudeResetGrant("w", redeemRequestID: "redeem-1")
+        let offline = await relaunched.claimReset(.claudeGrant("w"), requestID: "redeem-1")
         reachable.value = true
         left.value = 0
-        let spentElsewhere = await relaunched.claimClaudeResetGrant("w", redeemRequestID: "redeem-2")
+        let spentElsewhere = await relaunched.claimReset(.claudeGrant("w"), requestID: "redeem-2")
 
         XCTAssertEqual(offline, .failed(.connection), "the saved answer alone spends nothing")
         XCTAssertEqual(spentElsewhere, .noCredit, "a fresh check that finds the reset gone spends nothing")
@@ -445,7 +445,7 @@ final class ClaudeRequestCadenceTests: XCTestCase {
     }
 
     private func resetsAvailable(_ lines: [MetricLine]) -> Double? {
-        guard case .values(_, let values, _) = lines.first(where: { $0.label == ClaudeResetGrantStatus.lineLabel }) else {
+        guard case .values(_, let values, _) = lines.first(where: { $0.label == MetricLine.resetsLabel }) else {
             return nil
         }
         return values.first?.number

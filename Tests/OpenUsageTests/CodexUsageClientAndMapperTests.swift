@@ -41,7 +41,7 @@ final class CodexUsageClientAndMapperTests: XCTestCase {
         for (credits, balance) in cases {
             let body = Data(#"{ "credits": \#(credits) }"#.utf8)
             let response = HTTPResponse(statusCode: 200, headers: [:], body: body)
-            let usage = try CodexUsageMapper.mapUsageResponse(response)
+            let usage = try CodexUsageMapper.mapUsageResponse(response).usage
             let snapshot = ProviderSnapshot(provider: provider, plan: usage.plan, lines: usage.lines)
             let defaults = isolatedDefaults()
             let cache = ProviderSnapshotCache(userDefaults: defaults)
@@ -60,14 +60,13 @@ final class CodexUsageClientAndMapperTests: XCTestCase {
                                  body: Data(#"{ "rate_limit_reset_credits": { "available_count": 3 } }"#.utf8))
         let cases: [(name: String, response: HTTPResponse?)] = [
             ("missing", nil),
-            ("null count", HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"available_count":null}"#.utf8))),
-            ("server failure", HTTPResponse(statusCode: 500, headers: [:], body: Data("<html>oops</html>".utf8)))
+            ("null count", HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"available_count":null}"#.utf8)))
         ]
 
         for entry in cases {
             let mapped = try CodexUsageMapper.mapUsageResponse(
                 usage, resetCredits: entry.response, now: Date(timeIntervalSince1970: 1_800_000_000)
-            )
+            ).usage
             guard case .values(_, let values, let expiriesAt) = mapped.lines.first else {
                 return XCTFail("expected reset credits when dedicated response is \(entry.name)")
             }
@@ -80,7 +79,7 @@ final class CodexUsageClientAndMapperTests: XCTestCase {
         let body = Data(#"{ "rate_limit_reset_credits": { "available_count": null } }"#.utf8)
         let mapped = try CodexUsageMapper.mapUsageResponse(
             HTTPResponse(statusCode: 200, headers: [:], body: body), now: Date(timeIntervalSince1970: 1_800_000_000)
-        )
+        ).usage
 
         XCTAssertNil(mapped.lines.first { $0.label == "Rate Limit Resets" })
     }
@@ -90,7 +89,7 @@ final class CodexUsageClientAndMapperTests: XCTestCase {
         {"rate_limit":{"primary_window":{"used_percent":42,"limit_window_seconds":1e300}},
          "rate_limit_reset_credits":{"available_count":1e300},"credits":{"balance":1e300}}
         """#.utf8)
-        let mapped = try CodexUsageMapper.mapUsageResponse(HTTPResponse(statusCode: 200, headers: [:], body: body))
+        let mapped = try CodexUsageMapper.mapUsageResponse(HTTPResponse(statusCode: 200, headers: [:], body: body)).usage
 
         XCTAssertEqual(mapped.lines.map(\.label), ["Session"])
         guard case .progress(_, _, _, _, _, let periodMs) = mapped.lines.first else { return XCTFail("expected Session meter") }

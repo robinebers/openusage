@@ -34,6 +34,25 @@ enum LoginHTTP {
         return try await client.send(request)
     }
 
+    /// The refresh grant as the Codex and Grok clients send it: these three fields in this order, and no
+    /// `Accept` header.
+    static func refresh(
+        _ refreshToken: String, clientID: String, at tokenURL: URL, kind: ProviderKind, using client: any HTTPClient
+    ) async throws -> OAuthTokenResponse {
+        let body =
+            "grant_type=refresh_token" +
+            "&client_id=\(clientID.urlFormEncoded)" +
+            "&refresh_token=\(refreshToken.urlFormEncoded)"
+        let response = try await client.send(HTTPRequest(
+            method: "POST",
+            url: tokenURL,
+            headers: ["Content-Type": "application/x-www-form-urlencoded"],
+            body: Data(body.utf8),
+            timeout: 15
+        ))
+        return try OAuthTokenResponse(renewal: response, kind: kind)
+    }
+
     static func get(
         _ url: URL,
         bearerToken: String? = nil,
@@ -67,14 +86,13 @@ struct OAuthTokenResponse: Decodable {
         case idToken = "id_token"
         case orgID = "org_id"
     }
-    var expiry: Date? { expiresIn.map { Date().addingTimeInterval($0) } }
 
     func grant(now: Date) -> OAuthGrant {
         OAuthGrant(accessToken: accessToken, refreshToken: refreshToken, expiresAt: expiresIn.map { now.addingTimeInterval($0) })
     }
 
     func tokens(extras: [String: String]) -> OAuthTokens {
-        OAuthTokens(accessToken: accessToken, refreshToken: refreshToken, expiresAt: expiry, extras: extras)
+        OAuthTokens(accessToken: accessToken, refreshToken: refreshToken, expiresAt: grant(now: Date()).expiresAt, extras: extras)
     }
 }
 
