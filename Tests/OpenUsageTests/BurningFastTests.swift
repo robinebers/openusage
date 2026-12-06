@@ -34,7 +34,7 @@ final class BurningFastTests: XCTestCase {
 
         XCTAssertEqual(board.attention.map(\.id), ["claude@1.Session", "claude@1.Weekly", "codex@1.Weekly", "codex@1.Credits"],
                        "soonest to run out first, whatever is left, then what has no pace")
-        XCTAssertEqual(board.attention.map(\.reason.severity), [.normal, .warning, .normal, .warning], "the ring keeps meaning what's left")
+        XCTAssertEqual(board.attention.map(\.reason?.severity), [.normal, .warning, .normal, .warning], "the ring keeps meaning what's left")
         XCTAssertEqual(board.attention.map { $0.runOutText(now: now) }, ["Out in 1h 8m", nil, "Out in 2d 12h", nil],
                        "only a limit listed for burning fast says when it runs out")
         XCTAssertEqual(MenuBarContentBuilder.build(board: board, limit: .upToTwo).items.map(\.id), ["claude@1.Session", "claude@1.Weekly"])
@@ -47,7 +47,7 @@ final class BurningFastTests: XCTestCase {
         let accounts = [DashboardAccount(personal, paced("Weekly", used: 60, elapsed: 0.5))]
         let board = PriorityBoard.make(accounts: accounts, pinned: ["claude@1.Weekly"], burningFast: BurningFast(), now: now)
         XCTAssertEqual(board.pinned.map(\.id), ["claude@1.Weekly"])
-        XCTAssertEqual(board.pinned.first?.item?.runOutText(now: now), "Out in 2d 8h")
+        XCTAssertEqual(board.pinned.first?.runOutText(now: now), "Out in 2d 8h")
         XCTAssertTrue(board.attention.isEmpty)
         XCTAssertEqual(board.runningOut.map(\.id), ["claude@1.Weekly"])
         XCTAssertTrue(board.requiresRankingClock(at: now))

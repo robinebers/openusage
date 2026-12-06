@@ -41,12 +41,10 @@ struct PriorityBoardList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: PanelMetrics.margin) {
-            if !board.pinned.isEmpty {
-                limitSection("Pinned", board.pinned.map { ($0.provider, $0.line, $0.item) }, pinned: true)
-            }
+            if !board.pinned.isEmpty { section("Pinned", board.pinned, row: limitRow) }
             summary
             if !board.waiting.isEmpty { waitingSection }
-            if !board.usedUp.isEmpty { usedUpSection }
+            if !board.usedUp.isEmpty { section("Used Up", board.usedUp, row: usedUpRow).opacity(0.5) }
         }
     }
 
@@ -67,11 +65,9 @@ struct PriorityBoardList: View {
         case .allClear, .listed:
             VStack(alignment: .leading, spacing: PanelMetrics.margin) {
                 if !board.attention.isEmpty || board.showsClearRow {
-                    limitSection("Running Out", board.attention.map { ($0.provider, $0.line, $0) }, showsClearRow: board.attention.isEmpty)
+                    section("Running Out", board.attention, showsClearRow: board.attention.isEmpty, row: limitRow)
                 }
-                if !board.useItOrLoseIt.isEmpty {
-                    limitSection("Use It or Lose It", board.useItOrLoseIt.map { ($0.provider, $0.line, $0) })
-                }
+                if !board.useItOrLoseIt.isEmpty { section("Use It or Lose It", board.useItOrLoseIt, row: limitRow) }
                 if !board.notices.isEmpty { accountNotices }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -130,37 +126,20 @@ struct PriorityBoardList: View {
         .accessibilityValue(notice.message)
     }
 
-    /// A section of gauge rows. `item` is why a limit is listed, or for a pin, why it would be without the pin.
-    private func limitSection(
-        _ title: LocalizedStringKey, _ limits: [(provider: Provider, line: DashboardLine, item: PriorityItem?)],
-        pinned: Bool = false, showsClearRow: Bool = false
+    /// A titled list of limits, each with its Pin and Hide menu.
+    private func section(
+        _ title: LocalizedStringKey, _ items: [PriorityItem], showsClearRow: Bool = false, row: @escaping (PriorityItem) -> some View
     ) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             sectionLabel(title)
             if showsClearRow { clearRow }
-            ForEach(limits, id: \.line.id) { limit in
-                limitRow(
-                    limit.provider, limit.line.data,
-                    severity: limit.item?.reason.severity ?? .normal, callout: limit.item.flatMap(callout)
-                )
-                .padding(.horizontal, 4)
-                .contentShape(Rectangle())
-                .contextMenu { metricMenu(limit.line.metricIDs, pinned: pinned) }
-            }
-        }
-    }
-
-    private var usedUpSection: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            sectionLabel("Used Up")
-            ForEach(board.usedUp) { item in
-                usedUpRow(item)
+            ForEach(items) { item in
+                row(item)
                     .padding(.horizontal, 4)
                     .contentShape(Rectangle())
                     .contextMenu { metricMenu(item.line.metricIDs, pinned: item.isPinned) }
             }
         }
-        .opacity(0.5)
     }
 
     @ViewBuilder
@@ -195,13 +174,14 @@ struct PriorityBoardList: View {
         return item.resetsInText(now: now).map { ($0, Theme.severityTextColor(.normal)) }
     }
 
-    /// `callout` takes the reset's place: when a limit listed only for burning fast runs out, or when one listed to
-    /// use it or lose it resets.
-    private func limitRow(
-        _ provider: Provider, _ data: WidgetData, severity: WidgetData.MeterSeverity, callout: (text: String, color: Color)?
-    ) -> some View {
-        HStack(spacing: 10) {
-            PriorityGauge(fraction: data.fraction, severity: severity, icon: provider.icon, paceMark: data.paceMark(now: now))
+    /// Its callout takes the reset's place: when a limit listed only for burning fast runs out, or when one listed to
+    /// use it or lose it resets. A limit listed only for its pin has neither, and its ring keeps the normal color.
+    private func limitRow(_ item: PriorityItem) -> some View {
+        let (provider, data) = (item.provider, item.data)
+        return HStack(spacing: 10) {
+            PriorityGauge(
+                fraction: data.fraction, severity: item.reason?.severity ?? .normal, icon: provider.icon, paceMark: data.paceMark(now: now)
+            )
             VStack(alignment: .leading, spacing: 1) {
                 Text(data.title)
                     .font(.system(size: 13, weight: .medium))
@@ -215,7 +195,7 @@ struct PriorityBoardList: View {
                         .font(.system(size: 13, weight: .medium))
                         .monospacedDigit()
                 }
-                if let callout {
+                if let callout = callout(item) {
                     Text(callout.text)
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(callout.color)

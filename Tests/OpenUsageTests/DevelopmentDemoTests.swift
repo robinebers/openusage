@@ -68,7 +68,7 @@ final class DevelopmentDemoTests: XCTestCase {
                           "seed \(seed) resets outside the next hour to the next week")
 
             let board = container.dataStore.priorityBoard(in: container.layout.displayGroups, now: now)
-            let reasons = (board.attention + board.usedUp + board.useItOrLoseIt).map(\.reason)
+            let reasons = (board.attention + board.usedUp + board.useItOrLoseIt).compactMap(\.reason)
             let shows = { (match: (PriorityItem.Reason) -> Bool) in reasons.contains(where: match) }
             XCTAssertTrue(shows { if case .low(.warning, _, _) = $0 { true } else { false } }, "seed \(seed) has no warning")
             XCTAssertTrue(shows { if case .low(.critical, _, _) = $0 { true } else { false } }, "seed \(seed) has no critical")

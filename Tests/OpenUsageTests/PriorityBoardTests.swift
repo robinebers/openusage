@@ -48,7 +48,7 @@ final class PriorityBoardTests: XCTestCase {
 
     func testOrangeAt30PercentLeftAndRedAtATenthLeft() {
         func severity(_ used: Double) -> WidgetData.MeterSeverity? {
-            board(DashboardAccount(personal, unpaced("Credits", used: used))).attention.first?.reason.severity
+            board(DashboardAccount(personal, unpaced("Credits", used: used))).attention.first?.reason?.severity
         }
         XCTAssertNil(severity(69))
         XCTAssertEqual(severity(70), .warning)
@@ -82,7 +82,7 @@ final class PriorityBoardTests: XCTestCase {
         )
 
         XCTAssertEqual(result.attention.map(\.id), ["claude@2.Paced", "claude@1.Critical", "claude@2.Warned More", "claude@1.Warning"])
-        XCTAssertEqual(result.attention.map(\.reason.severity), [.warning, .critical, .warning, .warning])
+        XCTAssertEqual(result.attention.map(\.reason?.severity), [.warning, .critical, .warning, .warning])
     }
 
     func testTheLevelOrderIgnoresTheUsedOrLeftSetting() {
@@ -157,7 +157,7 @@ final class PriorityBoardTests: XCTestCase {
         XCTAssertTrue(result.attention.isEmpty, "a balance has no pace or limit to run toward")
         XCTAssertEqual(result.usedUp.map(\.id), [cursor.id, codex.id])
         XCTAssertEqual(result.usedUp.map { $0.usedUpNote(now: now) }, ["$0 left", "$0"])
-        XCTAssertEqual(result.usedUp.map(\.reason.severity), [.critical, .critical])
+        XCTAssertEqual(result.usedUp.map(\.reason?.severity), [.critical, .critical])
         XCTAssertEqual(result.summary, .listed)
         XCTAssertTrue(MenuBarContentBuilder.build(board: result, limit: .upToFive).isEmpty, "a balance never reaches the menu bar")
     }
@@ -203,7 +203,7 @@ final class PriorityBoardTests: XCTestCase {
 
         let runningOut = pinnedBoard(sessionUsed: 95, monthlyUsed: 100)
         XCTAssertEqual(runningOut.pinned.map(\.id), ["claude@1.Session", "claude@1.Weekly"], "pinned beats running out")
-        XCTAssertEqual(runningOut.pinned.map { $0.item?.reason.severity }, [.critical, nil], "its ring keeps the warning")
+        XCTAssertEqual(runningOut.pinned.map(\.reason?.severity), [.critical, nil], "its ring keeps the warning")
         XCTAssertTrue(runningOut.attention.isEmpty, "listed once")
         XCTAssertEqual(runningOut.runningOut.map(\.id), ["claude@1.Session"], "still running out for the menu bar")
         XCTAssertEqual(runningOut.usedUp.map(\.id), ["claude@1.Monthly"], "a used-up pin moves to Used Up")

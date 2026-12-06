@@ -36,7 +36,7 @@ final class UseItOrLoseItPriorityTests: XCTestCase {
         XCTAssertEqual(board.useItOrLoseIt.map(\.id), ["codex@1.Weekly", "claude@1.Weekly"],
                        "soonest reset first; sessions, daily windows, exactly half left, over a day out, and dollar caps stay off")
         XCTAssertEqual(board.useItOrLoseIt.map { $0.resetsInText(now: now) }, ["Resets in 6h", "Resets in 18h"])
-        XCTAssertEqual(board.useItOrLoseIt.map(\.reason.severity), [.normal, .normal], "the ring keeps meaning what's left")
+        XCTAssertEqual(board.useItOrLoseIt.map(\.reason?.severity), [.normal, .normal], "the ring keeps meaning what's left")
         XCTAssertTrue(board.attention.isEmpty, "nothing here is running out")
         XCTAssertTrue(board.showsClearRow, "Running Out still says All Clear")
         XCTAssertEqual(board.summary, .listed)
@@ -51,7 +51,7 @@ final class UseItOrLoseItPriorityTests: XCTestCase {
         let accounts = [DashboardAccount(personal, limit("Weekly", used: 30, resetsIn: 18 * hour))]
         let board = PriorityBoard.make(accounts: accounts, pinned: ["claude@1.Weekly"], useItOrLoseIt: true, now: now)
         XCTAssertEqual(board.pinned.map(\.id), ["claude@1.Weekly"])
-        XCTAssertEqual(board.pinned.first?.item?.resetsInText(now: now), "Resets in 18h")
+        XCTAssertEqual(board.pinned.first?.resetsInText(now: now), "Resets in 18h")
         XCTAssertTrue(board.useItOrLoseIt.isEmpty)
         XCTAssertTrue(board.showsClearRow)
     }

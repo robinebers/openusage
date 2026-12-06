@@ -30,18 +30,16 @@ enum MenuBarContentBuilder {
     /// Only what's running out, or with `alwaysShows` every section of the Priority tab in its order, top to bottom.
     static func build(board: PriorityBoard, limit: MenuBarLimit, alwaysShows: Bool = false) -> MenuBarContent {
         guard limit != .iconOnly else { return MenuBarContent(items: []) }
-        let counted = alwaysShows
-            ? board.pinned.map { ($0.provider, $0.line) } + (board.attention + board.useItOrLoseIt).map { ($0.provider, $0.line) }
-            : board.runningOut.map { ($0.provider, $0.line) }
-        let usedUp = alwaysShows ? board.usedUp.map { ($0.provider, $0.line) } : []
-        let shown = (counted + usedUp).prefix(limit.count).map { provider, line in
-            let label = line.data.title
+        let counted = alwaysShows ? board.pinned + board.attention + board.useItOrLoseIt : board.runningOut
+        let usedUp = alwaysShows ? board.usedUp : []
+        let shown = (counted + usedUp).prefix(limit.count).map { item in
+            let label = item.data.title
             return MenuBarContent.Item(
-                id: line.id,
-                provider: provider,
+                id: item.id,
+                provider: item.provider,
                 label: label,
                 shortLabel: shortLabel(label),
-                value: line.data.menuBarValue
+                value: item.data.menuBarValue
             )
         }
         return MenuBarContent(items: shown, overflow: max(0, counted.count - shown.count))

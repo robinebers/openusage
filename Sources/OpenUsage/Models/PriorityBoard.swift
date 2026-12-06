@@ -69,7 +69,8 @@ struct PriorityItem: Identifiable {
 
     let provider: Provider
     let line: DashboardLine
-    let reason: Reason
+    /// Nil for a limit that is listed only for its pin.
+    let reason: Reason?
     /// The user pinned it, or for a unified limit any account's copy of it. A pinned item stays under Pinned unless it's used up.
     let isPinned: Bool
 
@@ -99,16 +100,6 @@ struct PriorityItem: Identifiable {
     }
 }
 
-/// A metric the user pinned to the top of Priority, listed there until it's used up.
-struct PinnedMetric: Identifiable {
-    let provider: Provider
-    let line: DashboardLine
-    /// Why Running Out or Use It or Lose It would list it if it weren't pinned. Its row shows the same state there.
-    var item: PriorityItem?
-
-    var id: String { line.id }
-}
-
 /// The limits that need the user, most urgent first, for the menu bar and the Priority tab.
 struct PriorityBoard {
     enum Summary: Equatable {
@@ -130,8 +121,8 @@ struct PriorityBoard {
     }
 
     /// In dashboard order. A pinned metric that's used up is listed only under Used Up, and comes back here
-    /// once it resets.
-    let pinned: [PinnedMetric]
+    /// once it resets. One that's running out or about to reset unused shows the same state here.
+    let pinned: [PriorityItem]
     /// Every limit running out, pinned or not, most urgent first. The menu bar shows these.
     let runningOut: [PriorityItem]
     /// The Running Out section: what's running out and isn't pinned.
@@ -164,17 +155,14 @@ struct PriorityBoard {
         status: (DashboardAccount) -> ReadStatus = { $0.lines.contains(where: \.data.hasData) ? .current : .waiting }
     ) -> PriorityBoard {
         let lines = accounts.flatMap { account in account.lines.map { (account.provider, $0) } }
-        let readings = lines.map { provider, line in
+        let items = lines.compactMap { provider, line -> PriorityItem? in
             let isPinned = line.metricIDs.contains(where: pinnedIDs.contains)
-            let item = PriorityItem.Reason(line, now: now, burningFast: burningFast, useItOrLoseIt: useItOrLoseIt).map {
-                PriorityItem(provider: provider, line: line, reason: $0, isPinned: isPinned)
-            }
-            return (pin: isPinned ? PinnedMetric(provider: provider, line: line, item: item) : nil, item: item)
+            let reason = PriorityItem.Reason(line, now: now, burningFast: burningFast, useItOrLoseIt: useItOrLoseIt)
+            return isPinned || reason != nil ? PriorityItem(provider: provider, line: line, reason: reason, isPinned: isPinned) : nil
         }
-        let ranked = readings.compactMap(\.item).enumerated().sorted { lhs, rhs in
-            let (left, right) = (lhs.element.reason.rank, rhs.element.reason.rank)
-            return (left.tier, left.closeness, lhs.offset) < (right.tier, right.closeness, rhs.offset)
-        }.map(\.element)
+        let ranked = items.enumerated().compactMap { offset, item in
+            item.reason.map { (item: item, order: ($0.rank.tier, $0.rank.closeness, offset)) }
+        }.sorted { $0.order < $1.order }.map(\.item)
 
         var waiting: [Provider] = []
         var notices: [AccountNotice] = []
@@ -198,13 +186,13 @@ struct PriorityBoard {
         } else {
             .noReportedLimits
         }
-        let runningOut = ranked.filter { $0.reason.section == .runningOut }
+        let runningOut = ranked.filter { $0.reason?.section == .runningOut }
         return PriorityBoard(
-            pinned: readings.compactMap(\.pin).filter { $0.item?.reason.section != .usedUp },
+            pinned: items.filter { $0.isPinned && $0.reason?.section != .usedUp },
             runningOut: runningOut,
             attention: runningOut.filter { !$0.isPinned },
-            usedUp: ranked.filter { $0.reason.section == .usedUp },
-            useItOrLoseIt: ranked.filter { $0.reason.section == .useItOrLoseIt && !$0.isPinned },
+            usedUp: ranked.filter { $0.reason?.section == .usedUp },
+            useItOrLoseIt: ranked.filter { $0.reason?.section == .useItOrLoseIt && !$0.isPinned },
             notices: notices, waiting: waiting, summary: summary,
             showsClearRow: !awaitingUsage && notices.isEmpty && runningOut.isEmpty
         )
