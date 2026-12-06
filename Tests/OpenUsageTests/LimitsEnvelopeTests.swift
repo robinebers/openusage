@@ -249,6 +249,29 @@ final class LimitsEnvelopeTests: XCTestCase {
     }
 
     @MainActor
+    func testAntigravityExportsOnlyReportedWindowsUnderTheirExistingKeys() throws {
+        var account = Account(kind: .antigravity, label: "Work")
+        account.antigravityProfile = AntigravityProfile(id: UUID(), email: nil)
+        let provider = AccountProviderRuntime.provider(for: account)
+        let descriptors = AccountProviderRuntime.widgetDescriptors(for: account)
+        let usage = try AntigravityUsageMapper.map(Data("""
+        {"status":"SUCCESS","command":{"name":"usage","data":{"groups":[{"buckets":[
+          {"id":"3p-5h","window":"5h","remaining_fraction":0.8,"reset_time":"1970-01-01T00:00:00Z"}
+        ]}]}}}
+        """.utf8))
+        let snapshot = ProviderSnapshot(provider: provider, plan: usage.plan, lines: usage.lines)
+        let root = try json(LimitsEnvelope.encode(input(provider, snapshot: snapshot, descriptors: descriptors)))
+        let entry = try XCTUnwrap((root["providers"] as? [String: Any])?[account.cardID] as? [String: Any])
+        let resources = try XCTUnwrap(entry["resources"] as? [String: Any])
+        XCTAssertEqual(Array(resources.keys), ["nonGeminiSession"])
+        let session = try XCTUnwrap(resources["nonGeminiSession"] as? [String: Any])
+        XCTAssertEqual(session["used"] as? Double, 20)
+        XCTAssertEqual(session["remaining"] as? Double, 80)
+        XCTAssertEqual(session["windowSeconds"] as? Double, 18_000)
+        XCTAssertNil(session["resetsAt"])
+    }
+
+    @MainActor
     func testEveryProviderKindDeclaresTheDocumentedResourceKeys() {
         let actual = Dictionary(uniqueKeysWithValues: ProviderKind.allCases.map { kind in
             let descriptors = AccountProviderRuntime.widgetDescriptors(for: Account(kind: kind, label: kind.displayName))
@@ -259,6 +282,7 @@ final class LimitsEnvelopeTests: XCTestCase {
             "codex": ["session", "weekly", "spark", "sparkWeekly", "credits", "rateLimitResets"],
             "cursor": ["totalUsage", "grokBot", "autoUsage", "apiUsage", "onDemand", "requests", "credits"],
             "amp": ["agentUsage", "orbHours", "free", "credits"],
+            "antigravity": ["geminiSession", "geminiWeekly", "argonWeekly", "nonGeminiSession", "nonGeminiWeekly"],
             "copilot": ["premiumCredits", "extraUsage", "chat", "completions"],
             "devin": ["daily", "weekly", "extraUsageBalance"],
             "grok": ["weekly"],

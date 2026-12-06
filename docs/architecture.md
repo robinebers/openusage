@@ -39,8 +39,9 @@ which swaps the runtimes in place and refreshes new ones. The status item and pa
   maps each kind to its login.
 - Browser logins live in `Services/BrowserProviderLogins.swift`, device-code, Grok Build, and API-key logins in
   `Services/DeviceProviderLogins.swift`, and Devin's in `Providers/Devin/DevinLogin.swift`.
-- `CredentialVault` (`Services/AccountCredentialVault.swift`) keeps one credential per account in
-  the app's Keychain service.
+- `CredentialVault` (`Services/AccountCredentialVault.swift`) keeps credentials in the app's Keychain
+  service. Antigravity stores a profile ID on the account. Google's CLI manages the sign-in in
+  that account's private profile.
 
 A CLIProxyAPI hub (`Models/CLIProxyHub.swift`) is not a provider. Each supported login on a hub is an
 ordinary account of its provider. Its `HTTPClient` is a `HubTunnel`
@@ -53,8 +54,8 @@ own code runs unchanged.
 the account's metrics (`widgetDescriptors`), loads the credential, calls the usage client, maps the
 response to `MetricLine` values, and returns a `ProviderSnapshot`.
 
-Each `Providers/<Name>/` folder has a `<Name>UsageClient` for HTTP and a `<Name>UsageMapper` that
-maps the response. Token refresh and reset claims live there too, as runtime extensions.
+Provider folders usually pair an HTTP usage client with a mapper. Antigravity maps the JSON from
+`agy usage --json`. Token refresh and reset claims live in provider folders as runtime extensions.
 
 `LayoutStore` keeps which metrics the user hid and their order. `WidgetDataStore` turns snapshots
 into data for the views.
@@ -63,7 +64,8 @@ into data for the views.
 
 `AppContainer.startRefreshing` runs at launch and then every 5 minutes (`RefreshSetting.interval`).
 
-- Each pass refreshes accounts, checks quota notifications, and ticks telemetry.
+- Each pass refreshes accounts, checks quota notifications, and ticks telemetry. Antigravity reads
+  usage only at sign-in and on manual refresh.
 - An account is skipped if its snapshot is less than an interval old or it is in backoff
   (`RefreshBackoff`). Each account has a two-minute deadline.
 - Halfway between passes, `refreshHourlyReads` runs reads a provider must not get in the same burst

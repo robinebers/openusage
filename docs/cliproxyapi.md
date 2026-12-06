@@ -50,9 +50,8 @@ hub is gone right away.
 - A renamed login, or a ChatGPT login on another workspace, keeps its account, name, and Priority
   pins.
 
-Logins for unsupported providers don't show. That includes Grok Build, because the hub holds a Grok Build
-API key and Grok Build's usage reads need OpenUsage's own sign-in, and Antigravity, which OpenUsage no
-longer supports.
+Hub logins for Grok Build and Antigravity stay hidden. Add them directly in Accounts. Grok Build needs
+OpenUsage's own sign-in, and [Antigravity](providers.md#antigravity) uses Google's CLI.
 
 ## The hub in Accounts
 

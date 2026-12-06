@@ -1,13 +1,16 @@
 # Privacy
 
-OpenUsage reads nothing that belongs to other tools: no other app's Keychain items, auth files, logs,
-databases, or environment variables. It holds only the credentials you add in the app, and it calls
-only the provider APIs those accounts need.
+OpenUsage uses only accounts you add in the app. It never looks for credentials in other tools'
+Keychain items, auth files, logs, databases, or environment variables.
 
 ## Credentials stored on this Mac
 
-- OAuth tokens and API keys live in the app's own Keychain service
+- OAuth tokens and API keys that OpenUsage manages live in the app's own Keychain service
   (`com.robinebers.openusage.accounts`), one item per account. Removing an account deletes its item.
+- For [Antigravity](providers.md#antigravity), Google's CLI stores credentials in a private folder
+  for each account under Application Support. OpenUsage saves the profile ID and any reported
+  email with the account. Removing the account deletes its private folder. Your usual CLI sign-in
+  stays separate.
 - A [CLIProxyAPI hub](cliproxyapi.md)'s management key lives in `com.robinebers.openusage.cliproxy-hubs`
   and is deleted with the hub. Hub accounts hold no token.
 - Account names, the layout, settings, and the last fetched usage live in the app's preferences.

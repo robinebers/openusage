@@ -74,6 +74,12 @@ extension AccountProviderRuntime {
                 .values(key: "credits", provider: provider, title: "Credits", metricLabel: "Individual Credits", valueWord: "left")
                     .exportingLimit("credits", kind: .balance, unit: "usd", source: .value(kind: .dollars))
             ]
+        case .antigravity:
+            AntigravityMetric.all.map { metric in
+                .percent(key: metric.key, provider: provider, title: metric.title, metricLabel: metric.label,
+                         sessionStartSignal: metric.window == .session ? .missingResetDate : nil)
+                    .exportingLimit(metric.exportKey, unit: "percent")
+            }
         case .copilot where account.organization != nil:
             [
                 .values(key: "orgCredits", provider: provider, title: "Org Credits")

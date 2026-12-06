@@ -1,8 +1,8 @@
 # Command line
 
 `openusage` prints the usage the app last fetched, as JSON, and exits. It never refreshes, signs in,
-reads a credential, or launches the app. The app fetches every 5 minutes while it runs (see
-[Refreshing](refreshing.md)).
+reads a credential, or launches the app. The app fetches most accounts every 5 minutes.
+[Antigravity](providers.md#antigravity) updates at sign-in and on manual [refresh](refreshing.md).
 
 ```sh
 openusage                  # every account
@@ -11,7 +11,7 @@ openusage codex@1a2b3c4d   # one account, by its id
 ```
 
 - The argument is an account id (the `providers` key in the output) or a provider kind: `claude`,
-  `codex`, `cursor`, `amp`, `copilot`, `devin`, `grok`, `muse`, `ollama`, `opencode`, `openrouter`,
+  `codex`, `cursor`, `amp`, `antigravity`, `copilot`, `devin`, `grok`, `muse`, `ollama`, `opencode`, `openrouter`,
   `zai`. Anything else is an error.
 - `--force` from 0.7.x is accepted and does nothing. The command says so on stderr.
 
@@ -73,7 +73,7 @@ openusage codex@1a2b3c4d   # one account, by its id
 | `plan` | The plan the provider reports. |
 | `fetchedAt` | When the app last fetched the account successfully. |
 | `expiresAt` | 10 minutes after `fetchedAt`, two refresh intervals. |
-| `stale` | `expiresAt` has passed. The app isn't running, or its refreshes of that account are failing. |
+| `stale` | `expiresAt` has passed. For Antigravity, refresh manually to update the reading. |
 
 Each resource is one value with a `unit`:
 
@@ -98,6 +98,7 @@ account's right-click menu.
 | ChatGPT (`codex`) | `session`, `weekly`, `spark`, `sparkWeekly`, `credits`, `rateLimitResets` |
 | Grok Build (`cursor`) | `totalUsage`, `grokBot`, `autoUsage`, `apiUsage`, `onDemand`, `requests`, `credits` |
 | Amp | `agentUsage`, `orbHours`, `free`, `credits` |
+| Antigravity | `geminiSession`, `geminiWeekly`, `argonWeekly`, `nonGeminiSession`, `nonGeminiWeekly` |
 | Copilot | `premiumCredits`, `extraUsage`, `chat`, `completions`; an organization account: `orgCredits`, `orgSpend` |
 | Devin | `daily`, `weekly`, `extraUsageBalance` |
 | Grok | `weekly` |

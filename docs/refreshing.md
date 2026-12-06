@@ -1,13 +1,16 @@
 # Refreshing
 
-OpenUsage refreshes every account every 5 minutes. There is no setting for the interval.
+OpenUsage refreshes most accounts every 5 minutes. There is no setting for the interval.
+
+[Antigravity](providers.md#antigravity) updates only at sign-in and on manual refresh, including
+**⌘R**. Launch, wake, and automatic retries leave its last reading in place.
 
 ## When data updates
 
 | Trigger | What refreshes |
 | --- | --- |
-| Launch | Accounts whose saved values are 5 minutes old or more |
-| Every 5 minutes | Every account. A pass missed during sleep runs on wake |
+| Launch | Automatically refreshed accounts whose saved values are 5 minutes old or more |
+| Every 5 minutes | All except Antigravity. A pass missed during sleep runs on wake |
 | Adding an account | That account |
 | **⌘R**, or clicking **Next update in …** | Every account, skipping the cache and the wait after a failure |
 | An account's **Refresh** menu item | Its accounts, like ⌘R |
@@ -44,7 +47,7 @@ relaunch too.
 A failed refresh keeps the last good values. The account shows under **Needs Attention** in
 Priority, and **Fix** opens its page with the reason. The next successful refresh clears the error.
 
-An account that failed waits before the next try:
+For accounts that refresh automatically, a failed read can delay the next try:
 
 - 5 minutes, doubling with each failure in a row, up to an hour.
 - One request an hour if its key or sign-in keeps being refused.
@@ -68,8 +71,8 @@ Values more than two refresh cycles old get a clock next to the account's name, 
 
 ## Expired sign-ins
 
-OAuth accounts renew their sign-in 5 minutes before it expires. Grok Build renews in the last 7 days of
-its 60-day token. If Claude, ChatGPT, or Grok refuses the token anyway (HTTP 401),
+The Antigravity CLI manages its own sign-in. Other OAuth accounts renew their sign-in 5 minutes
+before it expires. Grok Build renews in the last 7 days of its 60-day token. If Claude, ChatGPT, or Grok refuses the token anyway (HTTP 401),
 OpenUsage renews once and retries.
 
 If the provider still refuses the token or refuses the renewal, the warning says the sign-in
