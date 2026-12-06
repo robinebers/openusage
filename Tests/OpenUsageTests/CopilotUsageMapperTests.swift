@@ -1,7 +1,7 @@
 import XCTest
 @testable import OpenUsage
 
-final class RetainedProviderUsageTests: XCTestCase {
+final class CopilotUsageMapperTests: XCTestCase {
     func testCopilotMapperUsesProviderReportedRemainingCredits() throws {
         let mapped = try CopilotUsageMapper.map(.json(
             #"{"copilot_plan":"pro","quota_snapshots":{"premium_interactions":{"entitlement":100,"remaining":75}}}"#

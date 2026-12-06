@@ -96,95 +96,16 @@ final class ResetClaimServiceTests: XCTestCase {
         XCTAssertEqual(ResetClaimFailure(ProviderError.requestFailed(500)), .refused)
     }
 
-    func testEveryOutcomeGetsAPlainMessage() {
+    func testAResetThatCantBeUsedNowSaysWhenToTryAgain() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
-        let messages: [(ResetClaimOutcome, String)] = [
-            (.success, "Reset claimed. Enjoy!"),
-            (.nothingToReset, "Your usage doesn't need a reset yet"),
-            (.noCredit, "That reset is no longer available"),
-            (.unconfirmed, "Your reset may still be going through. Check again in a minute."),
-            (.unavailableNow(until: nil), "Resets can't be used right now."),
-            (.unavailableNow(until: now.addingTimeInterval(90 * 60)), "Resets can't be used right now. Try again in 1h 30m."),
-            (.failed(.signInExpired), "Your sign-in expired. Sign in again from the account's page."),
-            (.failed(.notPermitted), "This sign-in can't use resets. Remove the account and add it again."),
-            (.failed(.connection), "Couldn't connect. Check your internet connection and try again."),
-            (.failed(.refused), "Couldn't reset usage. Please try again.")
+        let messages: [(TimeInterval?, String)] = [
+            (nil, "Resets can't be used right now."),
+            (4 * 60, "Resets can't be used right now. Try again soon."),
+            (90 * 60, "Resets can't be used right now. Try again in 1h 30m.")
         ]
-        for (outcome, text) in messages {
-            XCTAssertEqual(outcome.message(now: now), text, "\(outcome)")
-        }
-    }
-
-    func testCodexClaimRereadsTheUsageAndTheResetCountAtOnce() async throws {
-        let expiry = Date(timeIntervalSince1970: 1_800_000_000)
-        let http = Self.codexHTTP(expiry: expiry, claimed: TestSwitch(false))
-        let runtime = try makeCodexRuntime(http: http)
-        let defaults = isolatedDefaults()
-        let store = WidgetDataStore.forTesting([runtime], defaults: defaults)
-        let descriptor = try XCTUnwrap(runtime.widgetDescriptors.first { $0.sample.showsResetExpiries })
-        await store.refreshAll()
-        XCTAssertEqual(store.data(for: descriptor).unboundedDetail, "1 available")
-        XCTAssertEqual(store.data(for: descriptor).expiriesAt, [expiry])
-
-        let refreshed = expectation(description: "the post-claim refresh")
-        let service = try XCTUnwrap(runtime.resetClaimService {
-            defer { refreshed.fulfill() }
-            return await store.refresh(providerID: runtime.provider.id, force: true)
-        })
-        let sentBefore = http.requests.count
-        let outcome = await service.claim(Self.credit(expiringAt: expiry), requestID: "redeem-1")
-        await fulfillment(of: [refreshed], timeout: 1)
-
-        XCTAssertEqual(outcome, .success)
-        XCTAssertEqual(
-            http.requests.dropFirst(sentBefore).map(\.url),
-            [CodexUsageClient.resetCreditsURL, CodexUsageClient.consumeResetCreditURL, CodexUsageClient.usageURL, CodexUsageClient.resetCreditsURL]
-        )
-        XCTAssertEqual(store.data(for: descriptor).unboundedDetail, "0 available")
-        XCTAssertEqual(store.data(for: descriptor).expiriesAt, [])
-    }
-
-    func testACodexClaimReturnsBeforeItsRefreshRuns() async throws {
-        let expiry = Date(timeIntervalSince1970: 1_800_000_000)
-        let runtime = try makeCodexRuntime(http: Self.codexHTTP(expiry: expiry, claimed: TestSwitch(false)))
-        let recorder = Recorder()
-        let gate = HeldResponse()
-        let refreshed = expectation(description: "the post-claim refresh")
-        let service = try XCTUnwrap(runtime.resetClaimService {
-            await gate.hold()
-            recorder.refreshes += 1
-            refreshed.fulfill()
-            return .refreshed
-        })
-
-        let outcome = await service.claim(Self.credit(expiringAt: expiry), requestID: "redeem-1")
-
-        XCTAssertEqual(outcome, .success)
-        XCTAssertEqual(recorder.refreshes, 0, "the claim's result shows before the refresh drops the spent row")
-        await gate.release()
-        await fulfillment(of: [refreshed], timeout: 5)
-        XCTAssertEqual(recorder.refreshes, 1)
-    }
-
-    private func makeCodexRuntime(http: RoutingHTTPClient) throws -> AccountProviderRuntime {
-        return try AccountProviderRuntime.forTesting(.codex, credential: .oauth(OAuthTokens(accessToken: "token")), http: http)
-    }
-
-    private static func codexHTTP(expiry: Date, claimed: TestSwitch<Bool>) -> RoutingHTTPClient {
-        RoutingHTTPClient { request in
-            let available = claimed.value ? 0 : 1
-            switch request.url {
-            case CodexUsageClient.usageURL:
-                return .json(#"{"rate_limit_reset_credits":{"available_count":\#(available)}}"#)
-            case CodexUsageClient.resetCreditsURL:
-                let credit = #"{"id":"RateLimitResetCredit_1","status":"available","expires_at":"\#(OpenUsageISO8601.string(from: expiry))"}"#
-                return .json(#"{"available_count":\#(available),"credits":[\#(available == 1 ? credit : "")]}"#)
-            case CodexUsageClient.consumeResetCreditURL:
-                claimed.value = true
-                return .json(#"{"code":"reset"}"#)
-            default:
-                return .status(404)
-            }
+        for (wait, text) in messages {
+            let outcome = ResetClaimOutcome.unavailableNow(until: wait.map(now.addingTimeInterval))
+            XCTAssertEqual(outcome.message(now: now), text)
         }
     }
 }

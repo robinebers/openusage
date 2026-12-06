@@ -40,29 +40,36 @@ final class OAuthRefreshPersistenceTests: XCTestCase {
     }
 
     func testOutageWhileRenewingEarlyKeepsTheStillValidToken() async throws {
-        let now = Date()
-        let stored = AccountCredential.oauth(
-            OAuthTokens(accessToken: "old-access", refreshToken: "grok-refresh", expiresAt: now.addingTimeInterval(120))
-        )
-        let http = RoutingHTTPClient { request in
-            switch request.url {
-            case GrokLogin.tokenURL:
-                return .status(503)
-            case GrokUsageClient.creditsConfigURL:
-                return .json(Self.grokCredits)
-            default:
-                return .json("{}")
+        let cases: [(kind: ProviderKind, tokenURL: URL, usageURL: URL, usage: String)] = [
+            (.grok, GrokLogin.tokenURL, GrokUsageClient.creditsConfigURL, Self.grokCredits),
+            (.claude, ClaudeLogin.tokenURL, ClaudeUsageClient.usageURL, ProviderFixtures.claudeUsage)
+        ]
+        for (kind, tokenURL, usageURL, usage) in cases {
+            let now = Date()
+            let stored = AccountCredential.oauth(
+                OAuthTokens(accessToken: "old-access", refreshToken: "old-refresh", expiresAt: now.addingTimeInterval(120))
+            )
+            let http = RoutingHTTPClient { request in
+                switch request.url {
+                case tokenURL:
+                    return .status(503)
+                case usageURL:
+                    return .json(usage)
+                default:
+                    return .json("{}")
+                }
             }
+            let runtime = try AccountProviderRuntime.forTesting(kind, credential: stored, http: http, now: { now })
+
+            _ = try await runtime.refresh().get()
+
+            XCTAssertEqual(http.requests.first?.url, tokenURL, "\(kind): a token inside the margin is renewed before the usage read")
+            XCTAssertEqual(http.requests.filter { $0.url == tokenURL }.count, 1, "\(kind)")
+            let usageRequests = http.requests.filter { $0.url == usageURL }
+            XCTAssertFalse(usageRequests.isEmpty, "\(kind)")
+            XCTAssertTrue(usageRequests.allSatisfy { $0.headers["Authorization"] == "Bearer old-access" }, "\(kind): \(usageRequests)")
+            XCTAssertEqual(try runtime.vault.load(runtime.account.id), stored, "\(kind)")
         }
-        let runtime = try AccountProviderRuntime.forTesting(.grok, label: "Grok", credential: stored, http: http, now: { now })
-
-        _ = try await runtime.refresh().get()
-
-        XCTAssertEqual(http.requests.filter { $0.url == GrokLogin.tokenURL }.count, 1)
-        let quotaRequests = http.requests.filter { $0.url == GrokUsageClient.creditsConfigURL }
-        XCTAssertFalse(quotaRequests.isEmpty)
-        XCTAssertTrue(quotaRequests.allSatisfy { $0.headers["Authorization"] == "Bearer old-access" }, "\(quotaRequests)")
-        XCTAssertEqual(try runtime.vault.load(runtime.account.id), stored)
     }
 
     func testAFailedRenewalKeepsTheStoredSignInAndReadsAsItsCause() async throws {

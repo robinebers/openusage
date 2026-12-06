@@ -39,26 +39,6 @@ final class ClaudeResetGrantsTests: XCTestCase {
         ])
     }
 
-    /// Robin's Max 20x login on Nov 10 (handoffs/SCO-150/claude-login-5): one Weekly grant Anthropic spends
-    /// next, then three Fable launch grants that say `type: "full"`.
-    private nonisolated static let maxLogin = """
-    { "cedar_ember": { "eligible": true, "at_limit": false, "exhausted": [], "next_grant_id": "free_reset_oct_2026",
-      "grants": [
-        { "id": "free_reset_oct_2026", "label": "Free limit reset", "type": "weekly", "gives_back_weekly": false,
-          "clears": ["seven_day", "seven_day_overage_included"], "resets_total": 1, "resets_left": 1,
-          "ends_at": "2026-12-16T04:59:00+00:00", "paused": false, "usable_now": true, "use_requires_limit": false },
-        { "id": "launch-2610-fable", "label": "New model launch: one Fable reset for Max, Team Premium and Enterprise Premium",
-          "type": "full", "gives_back_weekly": true, "clears": ["seven_day_overage_included"], "resets_total": 1,
-          "resets_left": 1, "ends_at": "2027-03-09T07:59:00+00:00", "paused": false, "usable_now": true },
-        { "id": "launch-2610-fable-12mo", "label": "New model launch: one more Fable reset at 12 months' tenure",
-          "type": "full", "gives_back_weekly": true, "clears": ["seven_day_overage_included"], "resets_total": 1,
-          "resets_left": 1, "ends_at": "2027-03-09T07:59:00+00:00", "paused": false, "usable_now": true },
-        { "id": "launch-2610-fable-6mo", "label": "New model launch: one more Fable reset at 6 months' tenure",
-          "type": "full", "gives_back_weekly": true, "clears": ["seven_day_overage_included"], "resets_total": 1,
-          "resets_left": 1, "ends_at": "2027-03-09T07:59:00+00:00", "paused": false, "usable_now": true }
-      ] } }
-    """
-
     /// A Team login's Fable launch grant (claude-login-1): the session and Fable limits.
     private nonisolated static let teamFable = #"{ "id": "launch-2610-fable", "type": "full", "gives_back_weekly": true, "clears": ["five_hour", "seven_day_overage_included"], "resets_left": 1, "ends_at": "2027-03-09T07:59:00+00:00", "usable_now": true }"#
 
@@ -96,7 +76,7 @@ final class ClaudeResetGrantsTests: XCTestCase {
     }
 
     func testMaxLoginListsItsWeeklyResetThenThreeFableResetsEachClaimingItsOwnGrant() throws {
-        let status = try status(Self.maxLogin)
+        let status = try status(#"{"cedar_ember":\#(ClaudeFixtures.maxLoginGrants)}"#)
         let items = status.items(now: now)
         XCTAssertEqual(items.map(\.kind), [.weekly, .fable, .fable, .fable])
         guard case .values(_, let values, _) = status.line(now: now) else { return XCTFail("expected the resets row") }
@@ -112,7 +92,7 @@ final class ClaudeResetGrantsTests: XCTestCase {
     }
 
     func testConfirmationSaysWhatEachLiveGrantRefills() throws {
-        let max = try status(Self.maxLogin).items(now: now)
+        let max = try status(#"{"cedar_ember":\#(ClaudeFixtures.maxLoginGrants)}"#).items(now: now)
         XCTAssertEqual(max.first?.confirmDetail, "Refills your weekly and Fable limits now. This can't be undone.")
         XCTAssertEqual(max.last?.confirmDetail,
                        "Refills your Fable limit now and gives back what Fable used of your weekly limit. This can't be undone.")
@@ -147,27 +127,31 @@ final class ClaudeResetGrantsTests: XCTestCase {
         XCTAssertEqual(spent.entries.count, 1)
     }
 
-    func testGrantWithoutDeadlineCountsWithNoExpiry() throws {
-        let line = try resetsLine(#"{"cedar_ember":{"eligible":true,"grants":[{"id":"g","resets_left":1,"ends_at":null}]}}"#)
-        let (count, expiries) = try XCTUnwrap(countAndExpiries(line))
-        XCTAssertEqual(count, 1)
-        XCTAssertEqual(expiries, [])
+    func testTheRowCountsWhatTheBlockLists() throws {
+        let cases: [(name: String, json: String, count: Int?)] = [
+            ("a grant without a deadline counts, with no expiry",
+             #"{"cedar_ember":{"eligible":true,"grants":[{"id":"g","resets_left":1,"ends_at":null}]}}"#, 1),
+            ("an ineligible account reads zero available",
+             #"{"cedar_ember":{"eligible":false,"ineligible_reason":"tier","grants":[{"id":"g","resets_left":1}]}}"#, 0),
+            ("a null block emits no row", #"{"cedar_ember":null}"#, nil),
+            ("a missing block emits no row", #"{"five_hour":{"utilization":3}}"#, nil)
+        ]
+        for entry in cases {
+            XCTAssertEqual(try resetsLine(entry.json), entry.count.map { .resets(count: $0, expiriesAt: []) }, entry.name)
+        }
     }
 
-    func testIneligibleAccountReadsZeroAvailable() throws {
-        let line = try resetsLine(#"{"cedar_ember":{"eligible":false,"ineligible_reason":"tier","grants":[{"id":"g","resets_left":1}]}}"#)
-        let (count, expiries) = try XCTUnwrap(countAndExpiries(line))
-        XCTAssertEqual(count, 0)
-        XCTAssertEqual(expiries, [])
-    }
-
-    func testMissingOrNullBlockEmitsNoRow() throws {
-        XCTAssertNil(try resetsLine(#"{"cedar_ember":null}"#))
-        XCTAssertNil(try resetsLine(#"{"five_hour":{"utilization":3}}"#))
-    }
-
-    func testAGrantCountTooLargeForAnIntDropsTheBlock() {
-        XCTAssertNil(ClaudeResetGrantStatus.parse(["eligible": true, "grants": [["id": "g", "resets_left": 1e300]]]))
+    func testAMalformedGrantDropsTheBlock() {
+        let malformed: [(name: String, grant: Any)] = [
+            ("no id", ["resets_left": 1]),
+            ("no count", ["id": "g"]),
+            ("not an object", "g"),
+            ("a count too large for an Int", ["id": "g", "resets_left": 1e300])
+        ]
+        for entry in malformed {
+            XCTAssertNil(ClaudeResetGrantStatus.parse(["eligible": true, "grants": [entry.grant]]), entry.name)
+        }
+        XCTAssertNotNil(ClaudeResetGrantStatus.parse(["eligible": true, "grants": [["id": "g", "resets_left": 1]]]))
     }
 
     func testAnUnreadableCheckThrows() {

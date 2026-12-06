@@ -87,13 +87,9 @@ final class SignInAgainTests: XCTestCase {
 }
 
 @MainActor
-final class PR1535ClaudeTests: XCTestCase {
+final class SignInAgainClaudeTests: XCTestCase {
     private func login(token: String, identity: String) -> AccountCredential {
         .oauth(.init(accessToken: token, extras: [OAuthTokens.identityKey: identity]))
-    }
-
-    private nonisolated static func successfulUsage() -> HTTPResponse {
-        .json(#"{"five_hour":{"utilization":42}}"#)
     }
 
     func testARejectedSignInCantPassOnTheSavedTokensRequest() async throws {
@@ -106,7 +102,7 @@ final class PR1535ClaudeTests: XCTestCase {
         let http = RoutingHTTPClient { request in
             guard request.headers["Authorization"] == "Bearer saved" else { return .status(401) }
             await savedRead.hold()
-            return Self.successfulUsage()
+            return .json(ProviderFixtures.claudeUsage)
         }
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: http)
 
@@ -132,7 +128,7 @@ final class PR1535ClaudeTests: XCTestCase {
         let vault = InMemoryCredentialVault()
         let accounts = AccountStore(defaults: defaults, vault: vault)
         let account = accounts.add(kind: .claude, label: "Work", credential: login(token: "old", identity: identity))
-        let http = RoutingHTTPClient { _ in Self.successfulUsage() }
+        let http = RoutingHTTPClient { _ in .json(ProviderFixtures.claudeUsage) }
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: http)
         _ = await container.dataStore.refresh(providerID: account.cardID, force: true)
         XCTAssertTrue(http.requests.isEmpty, "Control: the original runtime must observe the saved hold.")
@@ -149,7 +145,7 @@ final class PR1535ClaudeTests: XCTestCase {
         let limited = TestSwitch(false)
         let http = RoutingHTTPClient { _ in
             if limited.value { return .status(429, headers: ["retry-after":"3600"]) }
-            return Self.successfulUsage()
+            return .json(ProviderFixtures.claudeUsage)
         }
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: http)
         try await container.replaceCredential(login(token: "new", identity: identity), for: account.cardID)
@@ -168,7 +164,7 @@ final class PR1535ClaudeTests: XCTestCase {
         let accounts = AccountStore(defaults: defaults, vault: vault)
         let old = login(token: "work-token", identity: "claude-work-user/work-org")
         let account = accounts.add(kind: .claude, label: "work@example.test", credential: old)
-        let http = RoutingHTTPClient { _ in Self.successfulUsage() }
+        let http = RoutingHTTPClient { _ in .json(ProviderFixtures.claudeUsage) }
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: http)
         let personal = login(token: "personal-token", identity: "claude-personal-user/personal-org")
         _ = try? await container.replaceCredential(personal, for: account.cardID)
@@ -200,41 +196,9 @@ final class AlertLevelTests: XCTestCase {
     }
 }
 
+/// What the runtime a new sign-in replaces may still be doing when it is retired.
 @MainActor
-final class PR1535DetailsTests: XCTestCase {
-    func testASecondRecordWithoutAttributionKeepsTheFirstRecordsNamedTurnShare() throws {
-        let named = #"{"date":"2026-10-30","totals":{"turns":3,"text_total_tokens":9},"models":[{"model":"A","turns":3}]}"#
-        let unnamed = #"{"date":"2026-10-30","totals":{"turns":1,"text_total_tokens":1}}"#
-        let date = try XCTUnwrap(OpenUsageISO8601.date(from: "2026-10-30T00:00:00Z"))
-        for records in [[named, unnamed], [unnamed, named]] {
-            let source = "{\"data\":[" + records.joined(separator: ",") + "]}"
-            let report = try XCTUnwrap(CodexUsageReports.counts(Data(source.utf8)))
-            let day = try XCTUnwrap(report.days["2026-10-30"])
-            let history = UsageHistory(calendar: Calendar.utc, asOf: date, days: [date: day])
-            let details = try XCTUnwrap(UsageBreakdown(.today, in: history))
-            XCTAssertEqual(details.totals[.turns], 4)
-            XCTAssertEqual(details.totals[.tokens], 10)
-            XCTAssertEqual(details.models(by: .share).map(\.name), ["A"])
-            XCTAssertEqual(details.models(by: .share).first?.share, 0.75)
-        }
-    }
-
-}
-
-final class CodexModelTotalsTests: XCTestCase {
-    func testModelThatReportsTokensWithoutTurnsRetainsItsTokenRanking() throws {
-        let source = #"{"data":[{"date":"2026-10-30","totals":{"turns":2,"text_total_tokens":50},"models":[{"model":"A","credits":0,"text_total_tokens":50}]}]}"#
-        let report = try XCTUnwrap(CodexUsageReports.counts(Data(source.utf8)))
-        let date = try XCTUnwrap(OpenUsageISO8601.date(from: "2026-10-30T00:00:00Z"))
-        let day = try XCTUnwrap(report.days["2026-10-30"])
-        let history = UsageHistory(calendar: Calendar.utc, asOf: date, days: [date: day])
-        let details = try XCTUnwrap(UsageBreakdown(.today, in: history))
-        XCTAssertEqual(details.models(by: .tokens).first?.tokens, 50)
-    }
-}
-
-@MainActor
-final class PR1535CancelTests: XCTestCase {
+final class SignInAgainRetiredRuntimeTests: XCTestCase {
     func testCancelledSignInAgainDoesNotCommitWhileRetiringOldRuntime() async throws {
         try await exercise(rejectCandidate: false)
     }
@@ -295,9 +259,7 @@ final class PR1535CancelTests: XCTestCase {
         guard case .oauth(let kept)? = try vault.load(account.id) else { return XCTFail("The retained grant was lost.") }
         XCTAssertEqual(kept.refreshToken, "rotated-r", "The grant kept while renewals were stopped was not saved once they resumed.")
     }
-}
 
-extension PR1535CancelTests {
     func testAlreadyStartedCursorKeychainWriteCannotReplaceNewSignIn() async throws {
         let defaults = isolatedDefaults()
         let vault = HookedVault()

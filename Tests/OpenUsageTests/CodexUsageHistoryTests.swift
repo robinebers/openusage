@@ -384,4 +384,31 @@ final class CodexUsageReportsTests: XCTestCase {
         XCTAssertEqual(report.days["2026-10-30"]?.totals.values, [.credits: 12.5])
         XCTAssertEqual(report.days["2026-10-30"]?.byModel, ["a": UsageTotals(values: [.credits: 2])])
     }
+
+    func testASecondRecordWithoutAttributionKeepsTheFirstRecordsNamedTurnShare() throws {
+        let named = #"{"date":"2026-10-30","totals":{"turns":3,"text_total_tokens":9},"models":[{"model":"A","turns":3}]}"#
+        let unnamed = #"{"date":"2026-10-30","totals":{"turns":1,"text_total_tokens":1}}"#
+        for records in [[named, unnamed], [unnamed, named]] {
+            let details = try october30("{\"data\":[" + records.joined(separator: ",") + "]}")
+            XCTAssertEqual(details.totals[.turns], 4)
+            XCTAssertEqual(details.totals[.tokens], 10)
+            XCTAssertEqual(details.models(by: .share).map(\.name), ["A"])
+            XCTAssertEqual(details.models(by: .share).first?.share, 0.75)
+        }
+    }
+
+    func testModelThatReportsTokensWithoutTurnsRetainsItsTokenRanking() throws {
+        let details = try october30(
+            #"{"data":[{"date":"2026-10-30","totals":{"turns":2,"text_total_tokens":50},"models":[{"model":"A","credits":0,"text_total_tokens":50}]}]}"#
+        )
+        XCTAssertEqual(details.models(by: .tokens).first?.tokens, 50)
+    }
+
+    /// The Today breakdown of a counts report, read on Oct 30.
+    private func october30(_ source: String) throws -> UsageBreakdown {
+        let report = try XCTUnwrap(CodexUsageReports.counts(Data(source.utf8)))
+        let date = try XCTUnwrap(OpenUsageISO8601.date(from: "2026-10-30T00:00:00Z"))
+        let day = try XCTUnwrap(report.days["2026-10-30"])
+        return try XCTUnwrap(UsageBreakdown(.today, in: UsageHistory(calendar: Calendar.utc, asOf: date, days: [date: day])))
+    }
 }
