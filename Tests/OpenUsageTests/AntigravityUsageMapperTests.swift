@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import OpenUsage
 
@@ -39,6 +40,35 @@ final class AntigravityUsageMapperTests: XCTestCase {
         XCTAssertEqual(descriptors.map(\.key), ["geminiPro", "geminiWeekly", "argonWeekly", "claude", "claudeWeekly"])
         XCTAssertEqual(descriptors.map(\.metricLabel), usage.lines.map(\.label))
         XCTAssertEqual(descriptors.map(\.sample.sessionStartSignal), [.missingResetDate, nil, nil, .missingResetDate, nil])
+    }
+
+    @MainActor
+    func testWeeklyWindowIsReadableInTheDashboardColumn() throws {
+        let descriptors = AccountProviderRuntime.widgetDescriptors(for: Account(kind: .antigravity, label: "Work"))
+        let metric = try XCTUnwrap(descriptors.first { $0.key == "claudeWeekly" })
+        let row = DashboardMetricRow(model: metric.sample.dashboardRow(now: Date()))
+            .frame(width: PanelMetrics.width).padding().background(.white).environment(\.colorScheme, .light)
+        let renderer = ImageRenderer(content: row)
+        renderer.scale = 4
+        let text = try recognizedLines(in: XCTUnwrap(renderer.cgImage)).joined(separator: " ")
+        XCTAssertTrue(text.contains("Weekly"), text)
+    }
+
+    func testIgnoresUnknownAndDisabledPayloadsButValidatesEnabledOnes() throws {
+        let valid = #"{"id":"gemini-5h","window":"5h","remaining_fraction":1,"reset_time":"2028-02-29T03:02:03.123456+02:00"}"#
+        let reset = try XCTUnwrap(OpenUsageISO8601.date(from: "2028-02-29T01:02:03.123Z"))
+        for extra in [
+            #"{"id":"future","window":{},"disabled":"unknown"}"#,
+            #"{"id":"3p-weekly","disabled":true,"remaining_fraction":"unavailable"}"#
+        ] {
+            XCTAssertEqual(try AntigravityUsageMapper.map(response("\(valid),\(extra)")).lines, [
+                .percent("Session", 0, resetsAt: reset, periodMs: MetricPeriod.sessionMs)
+            ])
+        }
+        for date in ["2026-02-31T10:30:00Z", "2026-12-06T10:30:00Zgarbage", "2026-12-06T24:15:00Z"] {
+            let invalid = #"{"id":"3p-5h","window":"5h","remaining_fraction":0,"reset_time":"\#(date)"}"#
+            XCTAssertThrowsError(try AntigravityUsageMapper.map(response("\(valid),\(invalid)")), date)
+        }
     }
 
     func testOnlyReportsAvailableQuotasAndKeepsRealResetsAtZeroUsage() throws {

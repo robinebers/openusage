@@ -143,6 +143,59 @@ final class AntigravityCLITests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: cli.root.path), [])
     }
 
+    func testLinkedRootCannotCreateReadOrDeleteOutsideProfiles() async throws {
+        let cli = try fixture("echo outside")
+        let fm = FileManager.default
+        let outside = cli.root.deletingLastPathComponent().appending(path: "outside")
+        let id = UUID()
+        let foreign = outside.appending(path: id.uuidString)
+        try fm.createDirectory(at: foreign, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        try fm.createSymbolicLink(at: cli.root, withDestinationURL: outside)
+        XCTAssertThrowsError(try cli.create(profile: UUID()))
+        do {
+            _ = try await cli.usage(profile: id)
+            XCTFail("Used a linked root")
+        } catch {}
+        XCTAssertThrowsError(try cli.remove(profile: id))
+        XCTAssertTrue(fm.fileExists(atPath: foreign.path))
+    }
+
+    func testCLIRefusesLinksInsideThePrivateHome() async throws {
+        let cli = try fixture("echo outside")
+        let id = UUID()
+        try cli.create(profile: id)
+        let home = cli.root.appending(path: id.uuidString)
+        let fm = FileManager.default
+        for path in [".gemini", ".gemini/antigravity-cli", ".gemini/antigravity-cli/file"] {
+            let link = home.appending(path: path)
+            try fm.createDirectory(at: link.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try fm.createSymbolicLink(at: link, withDestinationURL: cli.root.deletingLastPathComponent())
+            do {
+                _ = try await cli.usage(profile: id)
+                XCTFail("Followed \(path)")
+            } catch {}
+            try fm.removeItem(at: link)
+        }
+    }
+
+    @MainActor
+    func testLaunchRemovesOnlyAnInterruptedSignIn() async throws {
+        let cli = try fixture("echo '\(Self.authorization)'; read code; echo 'Logged in.'")
+        let defaults = isolatedDefaults()
+        let store = AccountStore(defaults: defaults, vault: InMemoryCredentialVault(), removeProfile: cli.remove(profile:))
+        let saved = UUID()
+        try cli.create(profile: saved)
+        store.add(kind: .antigravity, label: "Saved", credential: .antigravity(.init(id: saved, email: nil)))
+        let unrelated = UUID()
+        try FileManager.default.createDirectory(at: cli.root.appending(path: unrelated.uuidString), withIntermediateDirectories: false)
+        _ = try await AntigravityLogin(cli: cli).login(prompt: { _ in }, pastedCode: AsyncStream {
+            $0.yield("code")
+            $0.finish()
+        })
+        _ = AccountStore(defaults: defaults, vault: InMemoryCredentialVault(), removeProfile: cli.remove(profile:))
+        XCTAssertEqual(Set(try FileManager.default.contentsOfDirectory(atPath: cli.root.path)), [saved.uuidString, unrelated.uuidString])
+    }
+
     func testRemovalStopsAnActiveReadAndLaterReadsCannotRecreateTheProfile() async throws {
         let cli = try fixture("touch running; exec sleep 30")
         let profile = UUID()

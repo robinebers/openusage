@@ -15,6 +15,18 @@ final class DevelopmentDemoTests: XCTestCase {
         XCTAssertNotEqual(other, first, "another seed must draw other data")
     }
 
+    func testAntigravityDemoUsesTheReportedWindows() throws {
+        let account = Account(kind: .antigravity, label: "Demo")
+        var random = DemoRandom(seed: 1)
+        let sample = try XCTUnwrap(DemoFactory.snapshots(for: [account], now: now, using: &random)[account.id])
+        for metric in AntigravityMetric.all {
+            guard case .progress(_, _, _, _, _, let period) = sample.line(label: metric.label) else {
+                return XCTFail("Missing \(metric.label)")
+            }
+            XCTAssertEqual(period, metric.window.periodMs, metric.label)
+        }
+    }
+
     func testSampleResetsShowEveryKind() async throws {
         let fable = "Refills your Fable limit now and gives back what Fable used of your weekly limit. This can't be undone."
         let weekly = "Refills your weekly and Fable limits now. This can't be undone."

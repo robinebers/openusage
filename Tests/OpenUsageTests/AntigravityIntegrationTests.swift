@@ -120,6 +120,11 @@ final class AntigravityIntegrationTests: XCTestCase {
         XCTAssertTrue(app.dataStore.problem(for: account.cardID)?.contains("Sign in again") == true)
         XCTAssertEqual(reads.value, [])
         let profile = AntigravityProfile(id: UUID(), email: "work@example.test")
+        let sync = accounts.didChange
+        accounts.didChange = {
+            sync?()
+            XCTAssertEqual(try? UsageReader.read(defaults, providerID: account.cardID).hasSnapshots, false)
+        }
         let flow = signIn(Login(profile: profile), to: account, in: app)
         try await waitUntil { flow.isFinished }
         XCTAssertEqual(reads.value, [profile.id])
@@ -130,6 +135,37 @@ final class AntigravityIntegrationTests: XCTestCase {
         XCTAssertTrue(try UsageReader.read(defaults, providerID: account.cardID).hasSnapshots)
         vault.loadError.value = nil
         XCTAssertNil(try vault.load(account.id))
+    }
+
+    func testSharedProfileRequiresBothAccountsToSignInAgain() throws {
+        let defaults = isolatedDefaults()
+        let profile = AntigravityProfile(id: UUID(), email: nil)
+        var first = Account(kind: .antigravity, label: "First")
+        var second = Account(kind: .antigravity, label: "Second")
+        first.antigravityProfile = profile
+        second.antigravityProfile = profile
+        defaults.set(try JSONEncoder().encode([first, second]), forKey: AccountStore.storageKey)
+        let store = AccountStore(defaults: defaults, vault: InMemoryCredentialVault(), removeProfile: { _ in XCTFail() })
+        XCTAssertEqual(store.accounts.map(\.id), [first.id, second.id])
+        XCTAssertNil(try store.credential(for: first.id))
+        XCTAssertNil(try store.credential(for: second.id))
+        store.remove(second.id)
+        XCTAssertNil(AccountStore.load(from: defaults).accounts.first?.antigravityProfile)
+    }
+
+    func testForeignProfileFieldCannotRedirectKeychainRemoval() throws {
+        let defaults = isolatedDefaults()
+        let vault = InMemoryCredentialVault()
+        var google = Account(kind: .antigravity, label: "Google")
+        google.antigravityProfile = .init(id: UUID(), email: nil)
+        var ollama = Account(kind: .ollama, label: "Ollama")
+        ollama.antigravityProfile = google.antigravityProfile
+        try vault.save(.apiKey("test"), for: ollama.id)
+        defaults.set(try JSONEncoder().encode([google, ollama]), forKey: AccountStore.storageKey)
+        let store = AccountStore(defaults: defaults, vault: vault, removeProfile: { _ in XCTFail() })
+        store.remove(ollama.id)
+        XCTAssertNil(try vault.load(ollama.id))
+        XCTAssertEqual(store.accounts, [google])
     }
 
     func testRejectedDuplicateAndFailedReplacementDiscardOnlyTheCandidate() async throws {
