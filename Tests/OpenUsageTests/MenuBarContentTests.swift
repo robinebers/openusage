@@ -54,16 +54,16 @@ final class MenuBarContentTests: XCTestCase {
         XCTAssertFalse(single.requiresRankingClock(at: now))
     }
 
-    func testIconOnlyShowsNoLimitsAndNoOverflow() {
-        let strip = content(.iconOnly, sevenLimits())
-        XCTAssertTrue(strip.isEmpty)
-        XCTAssertEqual(strip.overflow, 0)
-        XCTAssertNil(MenuBarStripRenderer.image(for: strip), "the status item falls back to the app icon")
-    }
-
-    func testNothingNeedingAttentionShowsTheAppIcon() {
-        let strip = content(.upToThree, DashboardAccount(personal, limit("Quiet", used: 10)))
-        XCTAssertEqual(strip, MenuBarContent(items: []))
+    func testAnEmptyStripFallsBackToTheAppIcon() {
+        let cases: [(name: String, strip: MenuBarContent)] = [
+            ("icon only", content(.iconOnly, sevenLimits())),
+            ("nothing needs attention", content(.upToThree, DashboardAccount(personal, limit("Quiet", used: 10)))),
+            ("no accounts, even with pins", content(.upToThree, pinned: ["claude@1.Weekly"], alwaysShows: true))
+        ]
+        for (name, strip) in cases {
+            XCTAssertEqual(strip, MenuBarContent(items: []), name)
+            XCTAssertNil(MenuBarStripRenderer.image(for: strip), "\(name): the status item falls back to the app icon")
+        }
     }
 
     func testUsedUpLimitsNeverShowAndNeverCountTowardTheOverflow() {
@@ -158,12 +158,6 @@ final class MenuBarContentTests: XCTestCase {
 
         let off = content(.upToFive, pinned: pinned, accounts[0])
         XCTAssertEqual(off.items.map(\.shortLabel), ["Lower", "Low"], "off, everything running out, pinned or not, most urgent first")
-    }
-
-    func testNoAccountsShowTheAppIconEvenWithPins() {
-        let strip = content(.upToThree, pinned: ["claude@1.Weekly"], alwaysShows: true)
-        XCTAssertEqual(strip, MenuBarContent(items: []))
-        XCTAssertNil(MenuBarStripRenderer.image(for: strip), "the status item falls back to the app icon")
     }
 
     func testEveryItemNamesItsLimitAndCarriesItsValue() {
