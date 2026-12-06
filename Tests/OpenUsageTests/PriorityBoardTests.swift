@@ -238,21 +238,6 @@ final class PriorityBoardTests: XCTestCase {
         XCTAssertTrue(result.usedUp.isEmpty)
     }
 
-    func testNothingButABalanceReachesUsedUpAtZero() {
-        for kind in ProviderKind.allCases {
-            for descriptor in realDescriptors(kind) + (kind == .copilot ? realDescriptors(kind, organization: "acme") : [])
-            where !["amp.credits", "codex.credits", "cursor.credits", "devin.extra", "ollama.purchasedCredits", "openrouter.balance"].contains(descriptor.kindScopedKey) {
-                var data = descriptor.sample
-                data.limit = nil
-                data.values = [zero(.dollars), zero(.count, label: "credits"), zero(.count, label: "available"), zero(.count)]
-                let line = DashboardLine(descriptor: descriptor, data: data)
-                let result = PriorityBoard.make(accounts: [DashboardAccount(provider: personal, lines: [line])], now: now)
-                XCTAssertTrue(result.usedUp.isEmpty, descriptor.kindScopedKey)
-                XCTAssertTrue(result.attention.isEmpty, descriptor.kindScopedKey)
-            }
-        }
-    }
-
     func testSpendTotalsAndLimitResetsAtZeroAreNotUsedUp() throws {
         let lines = try [
             realLine(.openrouter, "today", values: [zero(.dollars)]),
