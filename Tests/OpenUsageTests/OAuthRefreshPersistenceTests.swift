@@ -194,15 +194,15 @@ final class OAuthRefreshPersistenceTests: XCTestCase {
         ]
         for (kind, expiresIn, renew) in renewals {
             let start = Date()
-            let clock = TestSwitch(start)
+            let clock = TestClock(start)
             let current = OAuthTokens(accessToken: "old-access", refreshToken: "old-refresh", expiresAt: start.addingTimeInterval(expiresIn))
             let http = RoutingHTTPClient { _ in .status(429, headers: ["retry-after": "60"]) }
-            let runtime = try AccountProviderRuntime.forTesting(kind, label: "Personal", credential: .oauth(current), http: http, now: { clock.value })
+            let runtime = try AccountProviderRuntime.forTesting(kind, label: "Personal", credential: .oauth(current), http: http, now: { clock.now })
 
             _ = try await renew(runtime, current)
             _ = try await renew(runtime, current)
             XCTAssertEqual(http.requests.count, 1, "\(kind): no early renewal inside the Retry-After")
-            clock.value = start.addingTimeInterval(61)
+            clock.set(start.addingTimeInterval(61))
             let tokens = try await renew(runtime, current)
 
             XCTAssertEqual(tokens, current, "\(kind)")

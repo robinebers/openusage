@@ -11,7 +11,10 @@ final class AddAccountSheetTests: QuietWindowTestCase {
         let url = try XCTUnwrap(URL(string: "https://example.com/authorize"))
         var opened: [URL] = []
         let flow = AddAccountFlow(store: AccountStore(defaults: defaults, vault: InMemoryCredentialVault()), openURL: { opened.append($0) }) { _, _, _, _ in
-            SlowLogin(prompt: .browser(url, acceptsPastedCode: false))
+            StubLogin(prompt: .browser(url, acceptsPastedCode: false)) { _ in
+                try await Task.sleep(for: .seconds(30))
+                return ("late", .oauth(OAuthTokens(accessToken: "access")))
+            }
         }
         let presentation = SheetPresentation()
         let window = show(SheetHost(presentation: presentation, flow: flow), in: .titled, size: CGSize(width: 400, height: 700)).window
@@ -104,15 +107,5 @@ private struct SheetHost: View {
             .sheet(isPresented: $presentation.isPresented) {
                 AddAccountSheet(flow: flow)
             }
-    }
-}
-
-private struct SlowLogin: ProviderLogin {
-    let prompt: LoginPrompt
-
-    func login(prompt show: @Sendable (LoginPrompt) async -> Void, pastedCode: AsyncStream<String>) async throws -> (label: String, credential: AccountCredential) {
-        await show(prompt)
-        try await Task.sleep(for: .seconds(30))
-        return ("late", .oauth(OAuthTokens(accessToken: "access")))
     }
 }

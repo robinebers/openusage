@@ -1,5 +1,4 @@
 import Foundation
-import os
 import XCTest
 @testable import OpenUsage
 
@@ -15,8 +14,8 @@ final class ProviderLoginTests: XCTestCase {
                 .json("{}", status: 404)
             }
         }
-        let prompt = PromptCapture()
-        let callback = CallbackStatus()
+        let prompt = TestSwitch<LoginPrompt?>(nil)
+        let callback = TestSwitch<Int?>(nil)
 
         let result = try await ClaudeLogin(http: http).login(
             prompt: Self.browserPrompt(prompt, callback: callback),
@@ -53,7 +52,7 @@ final class ProviderLoginTests: XCTestCase {
             }
             do {
                 let result = try await ClaudeLogin(http: http).login(
-                    prompt: Self.browserPrompt(PromptCapture(), callback: CallbackStatus()),
+                    prompt: Self.browserPrompt(TestSwitch<LoginPrompt?>(nil), callback: TestSwitch<Int?>(nil)),
                     pastedCode: emptyInput()
                 )
                 XCTFail("signed in as \(result.label) without the profile that identifies the account (HTTP \(profile.statusCode))")
@@ -72,8 +71,8 @@ final class ProviderLoginTests: XCTestCase {
             {"access_token":"\(accessToken)","refresh_token":"codex-refresh","id_token":"\(idToken)","expires_in":3600}
             """)
         }
-        let prompt = PromptCapture()
-        let callback = CallbackStatus()
+        let prompt = TestSwitch<LoginPrompt?>(nil)
+        let callback = TestSwitch<Int?>(nil)
 
         let result = try await CodexLogin(http: http).login(
             prompt: Self.browserPrompt(prompt, callback: callback),
@@ -112,10 +111,10 @@ final class ProviderLoginTests: XCTestCase {
                 .json("{}", status: 404)
             }
         }
-        let prompt = PromptCapture()
+        let prompt = TestSwitch<LoginPrompt?>(nil)
 
         let result = try await CopilotLogin(http: http).login(
-            prompt: { prompt.store($0) },
+            prompt: { prompt.value = $0 },
             pastedCode: emptyInput()
         )
 
@@ -142,10 +141,10 @@ final class ProviderLoginTests: XCTestCase {
                 .json("{}", status: 404)
             }
         }
-        let prompt = PromptCapture()
+        let prompt = TestSwitch<LoginPrompt?>(nil)
 
         let result = try await GrokLogin(http: http).login(
-            prompt: { prompt.store($0) },
+            prompt: { prompt.value = $0 },
             pastedCode: emptyInput()
         )
 
@@ -173,10 +172,10 @@ final class ProviderLoginTests: XCTestCase {
                 .json("{}", status: 404)
             }
         }
-        let prompt = PromptCapture()
+        let prompt = TestSwitch<LoginPrompt?>(nil)
 
         let result = try await MuseLogin(http: http).login(
-            prompt: { prompt.store($0) },
+            prompt: { prompt.value = $0 },
             pastedCode: emptyInput()
         )
 
@@ -211,9 +210,9 @@ final class ProviderLoginTests: XCTestCase {
                 .json("{}", status: 404)
             }
         }
-        let prompt = PromptCapture()
+        let prompt = TestSwitch<LoginPrompt?>(nil)
 
-        let result = try await AmpLogin(http: http).login(prompt: { prompt.store($0) }, pastedCode: emptyInput())
+        let result = try await AmpLogin(http: http).login(prompt: { prompt.value = $0 }, pastedCode: emptyInput())
 
         XCTAssertEqual(result.label, "amp@example.com")
         XCTAssertEqual(result.credential, .oauth(OAuthTokens(
@@ -249,9 +248,9 @@ final class ProviderLoginTests: XCTestCase {
                 .json("{}", status: 404)
             }
         }
-        let prompt = PromptCapture()
+        let prompt = TestSwitch<LoginPrompt?>(nil)
 
-        let result = try await OpenCodeLogin(http: http).login(prompt: { prompt.store($0) }, pastedCode: emptyInput())
+        let result = try await OpenCodeLogin(http: http).login(prompt: { prompt.value = $0 }, pastedCode: emptyInput())
 
         XCTAssertEqual(result.label, "dev@example.com")
         guard case .oauth(let tokens) = result.credential else { return XCTFail("expected a sign-in") }
@@ -275,10 +274,10 @@ final class ProviderLoginTests: XCTestCase {
         let http = RoutingHTTPClient { _ in
             .json(#"{"accessToken":"\#(unsignedJWT(#"{"sub":"auth0|user_abc"}"#))","refreshToken":"cursor-refresh","authId":"auth0|user_abc"}"#)
         }
-        let prompt = PromptCapture()
+        let prompt = TestSwitch<LoginPrompt?>(nil)
 
         let result = try await CursorLogin(http: http).login(
-            prompt: { prompt.store($0) },
+            prompt: { prompt.value = $0 },
             pastedCode: emptyInput()
         )
 
@@ -372,46 +371,13 @@ final class ProviderLoginTests: XCTestCase {
     }
 
     private static func browserPrompt(
-        _ prompt: PromptCapture,
-        callback: CallbackStatus
+        _ prompt: TestSwitch<LoginPrompt?>,
+        callback: TestSwitch<Int?>
     ) -> @Sendable (LoginPrompt) async -> Void {
         { value in
-            prompt.store(value)
+            prompt.value = value
             guard case .browser(let authorizeURL, _) = value else { return }
-            callback.store(await completeLoopbackCallback(authorizeURL))
+            callback.value = await completeLoopbackCallback(authorizeURL)
         }
-    }
-
-}
-
-private final class PromptCapture: @unchecked Sendable {
-    private let prompt = OSAllocatedUnfairLock<LoginPrompt?>(initialState: nil)
-
-    var value: LoginPrompt? { prompt.withLock { $0 } }
-
-    func store(_ value: LoginPrompt) {
-        prompt.withLock { $0 = value }
-    }
-}
-
-private extension LoginPrompt {
-    var browserURL: URL? {
-        guard case .browser(let url, _) = self else { return nil }
-        return url
-    }
-
-    var deviceCode: (userCode: String, verificationURL: URL)? {
-        guard case .deviceCode(let userCode, let verificationURL) = self else { return nil }
-        return (userCode, verificationURL)
-    }
-}
-
-private final class CallbackStatus: @unchecked Sendable {
-    private let status = OSAllocatedUnfairLock<Int?>(initialState: nil)
-
-    var value: Int? { status.withLock { $0 } }
-
-    func store(_ value: Int?) {
-        status.withLock { $0 = value }
     }
 }

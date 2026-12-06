@@ -148,10 +148,10 @@ final class ResetClaimServiceTests: XCTestCase {
         let expiry = Date(timeIntervalSince1970: 1_800_000_000)
         let runtime = try makeCodexRuntime(http: Self.codexHTTP(expiry: expiry, claimed: TestSwitch(false)))
         let recorder = Recorder()
-        let gate = Gate()
+        let gate = HeldResponse()
         let refreshed = expectation(description: "the post-claim refresh")
         let service = try XCTUnwrap(runtime.resetClaimService {
-            await gate.wait()
+            await gate.hold()
             recorder.refreshes += 1
             refreshed.fulfill()
             return .refreshed
@@ -161,26 +161,9 @@ final class ResetClaimServiceTests: XCTestCase {
 
         XCTAssertEqual(outcome, .success)
         XCTAssertEqual(recorder.refreshes, 0, "the claim's result shows before the refresh drops the spent row")
-        gate.open()
+        await gate.release()
         await fulfillment(of: [refreshed], timeout: 5)
         XCTAssertEqual(recorder.refreshes, 1)
-    }
-
-    @MainActor
-    private final class Gate {
-        private var isOpen = false
-        private var waiting: CheckedContinuation<Void, Never>?
-
-        func wait() async {
-            guard !isOpen else { return }
-            await withCheckedContinuation { waiting = $0 }
-        }
-
-        func open() {
-            isOpen = true
-            waiting?.resume()
-            waiting = nil
-        }
     }
 
     private func makeCodexRuntime(http: RoutingHTTPClient) throws -> AccountProviderRuntime {

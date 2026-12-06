@@ -58,16 +58,17 @@ final class OpenCodeProviderTests: XCTestCase {
     }
 
     func testAFailedPlanReadKeepsTheUsageAndDropsThePlan() async throws {
-        let clock = Clock()
+        let clock = TestClock(Date(timeIntervalSince1970: 1_800_000_000))
+        let planReads = TestSwitch(0)
         let (runtime, _) = try runtime(Self.signIn, now: { clock.now }) { request in
             guard request.url == OpenCodeUsageClient.goStatusURL else { return .json(Self.usage) }
-            return clock.planReads == 0 ? .json(#"{"product":"go"}"#) : .json("{}", status: 500)
+            return planReads.value == 0 ? .json(#"{"product":"go"}"#) : .json("{}", status: 500)
         }
         let first = try await runtime.refresh().get()
         XCTAssertEqual(first.plan, "Go")
 
-        clock.planReads = 1
-        clock.now += RefreshSetting.secondaryReadInterval
+        planReads.value = 1
+        clock.set(clock.now.addingTimeInterval(RefreshSetting.secondaryReadInterval))
         let snapshot = try await runtime.refresh().get()
 
         XCTAssertNil(snapshot.plan)
@@ -100,9 +101,4 @@ final class OpenCodeProviderTests: XCTestCase {
         let stillOnKey = await container.signsInWithKey(account.cardID)
         XCTAssertFalse(stillOnKey)
     }
-}
-
-private final class Clock: @unchecked Sendable {
-    var now = Date(timeIntervalSince1970: 1_800_000_000)
-    var planReads = 0
 }

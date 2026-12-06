@@ -73,6 +73,18 @@ extension HTTPRequest {
     }
 }
 
+extension LoginPrompt {
+    var browserURL: URL? {
+        guard case .browser(let url, _) = self else { return nil }
+        return url
+    }
+
+    var deviceCode: (userCode: String, verificationURL: URL)? {
+        guard case .deviceCode(let userCode, let verificationURL) = self else { return nil }
+        return (userCode, verificationURL)
+    }
+}
+
 /// An unsigned JWT carrying `payload`.
 func unsignedJWT(_ payload: String) -> String {
     let encoded = Data(payload.utf8).base64EncodedString()
@@ -137,6 +149,22 @@ final class StubRuntime: ProviderRuntime {
 extension Result where Success == ProviderSnapshot, Failure == RefreshFailure {
     var failure: RefreshFailure? {
         if case .failure(let failure) = self { failure } else { nil }
+    }
+}
+
+/// A sign-in that shows `prompt`, when it has one, and then answers with `finish`.
+struct StubLogin: ProviderLogin {
+    var prompt: LoginPrompt?
+    let finish: @Sendable (AsyncStream<String>) async throws -> (label: String, credential: AccountCredential)
+
+    init(prompt: LoginPrompt? = nil, finish: @escaping @Sendable (AsyncStream<String>) async throws -> (label: String, credential: AccountCredential)) {
+        self.prompt = prompt
+        self.finish = finish
+    }
+
+    func login(prompt show: @Sendable (LoginPrompt) async -> Void, pastedCode: AsyncStream<String>) async throws -> (label: String, credential: AccountCredential) {
+        if let prompt { await show(prompt) }
+        return try await finish(pastedCode)
     }
 }
 

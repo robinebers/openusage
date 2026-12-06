@@ -39,9 +39,9 @@ final class CopilotEnterpriseTests: XCTestCase {
 
     func testEnterpriseSignInUsesTheDomainsHostsAndChecksTheSeatOnce() async throws {
         let http = Self.gitHub(usage: .json(Self.usage))
-        let prompt = DeviceCodeCapture()
+        let prompt = TestSwitch<LoginPrompt?>(nil)
 
-        let result = try await CopilotLogin(domain: Self.enterprise, http: http).login(prompt: { prompt.store($0) }, pastedCode: AsyncStream { $0.finish() })
+        let result = try await CopilotLogin(domain: Self.enterprise, http: http).login(prompt: { prompt.value = $0 }, pastedCode: AsyncStream { $0.finish() })
 
         XCTAssertEqual(result.label, "robin")
         XCTAssertEqual(result.credential.identity, "github:octocorp.ghe.com:42")
@@ -52,7 +52,7 @@ final class CopilotEnterpriseTests: XCTestCase {
             "https://api.octocorp.ghe.com/copilot_internal/user"
         ])
         XCTAssertEqual(Self.clientID(http.requests[0]), CopilotLogin.clientID, "the same client id as github.com")
-        XCTAssertEqual(prompt.verificationURL?.host(), "octocorp.ghe.com")
+        XCTAssertEqual(prompt.value?.deviceCode?.verificationURL.host(), "octocorp.ghe.com")
     }
 
     func testRefreshReadsUsageFromTheAccountsDomain() async throws {
@@ -228,17 +228,5 @@ final class CopilotEnterpriseTests: XCTestCase {
     private static func clientID(_ request: HTTPRequest) -> String? {
         let body = request.body.flatMap { String(data: $0, encoding: .utf8) } ?? ""
         return URLComponents(string: "https://example.invalid/?\(body)")?.queryItems?.first { $0.name == "client_id" }?.value
-    }
-}
-
-private final class DeviceCodeCapture: @unchecked Sendable {
-    private let lock = NSLock()
-    private var url: URL?
-
-    var verificationURL: URL? { lock.withLock { url } }
-
-    func store(_ prompt: LoginPrompt) {
-        guard case .deviceCode(_, let verificationURL) = prompt else { return }
-        lock.withLock { url = verificationURL }
     }
 }

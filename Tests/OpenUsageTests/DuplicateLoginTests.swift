@@ -126,7 +126,7 @@ final class DuplicateLoginTests: XCTestCase {
     }
 
     private func flow(_ store: AccountStore, credential: @escaping @Sendable () -> AccountCredential) -> AddAccountFlow {
-        AddAccountFlow(store: store, openURL: { _ in }) { _, _, _, _ in IdentityLogin(credential: credential) }
+        AddAccountFlow(store: store, openURL: { _ in }) { _, _, _, _ in StubLogin { _ in ("new@example.com", credential()) } }
     }
 
     /// Every sign-in is issued a new API key, so only the account's identity can tell it was added before.
@@ -143,13 +143,5 @@ final class DuplicateLoginTests: XCTestCase {
         flow.choose(.devin)
         try await waitUntil { flow.isFinished || flow.errorMessage != nil }
         return flow
-    }
-}
-
-private struct IdentityLogin: ProviderLogin {
-    let credential: @Sendable () -> AccountCredential
-
-    func login(prompt: @Sendable (LoginPrompt) async -> Void, pastedCode: AsyncStream<String>) async throws -> (label: String, credential: AccountCredential) {
-        ("new@example.com", credential())
     }
 }

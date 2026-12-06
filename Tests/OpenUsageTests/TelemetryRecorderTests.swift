@@ -3,15 +3,13 @@ import XCTest
 
 @MainActor
 final class TelemetryRecorderTests: XCTestCase {
-    private typealias FakeSink = RecordingTelemetrySink
-
     private let snapshot = TelemetryConfigSnapshot(
         accounts: [Account(kind: .claude, label: "Claude"), Account(kind: .codex, label: "Codex")],
         enabledMetricIDs: ["claude.session", "codex.weekly"],
     )
 
     func testProviderAccountsEmitOncePerDayAcrossRestartsAndReflectCurrentAccounts() throws {
-        let sink = FakeSink()
+        let sink = RecordingTelemetrySink()
         let defaults = isolatedDefaults()
         var clock = day(25)
         let recorder = TelemetryRecorder(sink: sink, defaults: defaults, snapshot: { self.snapshot }, now: { clock })
@@ -39,7 +37,7 @@ final class TelemetryRecorderTests: XCTestCase {
 
     func testDailyActiveEmitsOncePerDayRegardlessOfAnalyticsOptOut() {
         for analyticsEnabled in [true, false] {
-            let sink = FakeSink()
+            let sink = RecordingTelemetrySink()
             let defaults = isolatedDefaults()
             var clock = day(25)
             let recorder = TelemetryRecorder(sink: sink, defaults: defaults, snapshot: { self.snapshot }, now: { clock })
@@ -67,7 +65,7 @@ final class TelemetryRecorderTests: XCTestCase {
     }
 
     func testProviderAccountsCanStartAfterTheDailyPingWithoutSendingTwice() {
-        let sink = FakeSink()
+        let sink = RecordingTelemetrySink()
         let defaults = isolatedDefaults()
         let recorder = TelemetryRecorder(sink: sink, defaults: defaults, snapshot: { self.snapshot }, now: { self.day(25) })
         recorder.setEnabled(false)
@@ -82,7 +80,7 @@ final class TelemetryRecorderTests: XCTestCase {
     }
 
     func testAnalyticsOffDoesNotEmitProviderAccountCounts() {
-        let sink = FakeSink()
+        let sink = RecordingTelemetrySink()
         let defaults = isolatedDefaults()
         var clock = day(25)
         let recorder = TelemetryRecorder(sink: sink, defaults: defaults, snapshot: { self.snapshot }, now: { clock })
@@ -103,7 +101,7 @@ final class TelemetryRecorderTests: XCTestCase {
     func testExistingAnalyticsOptOutIsNotFlippedOn() {
         let defaults = isolatedDefaults()
         defaults.set(false, forKey: "enabled")
-        let sink = FakeSink()
+        let sink = RecordingTelemetrySink()
         let recorder = TelemetryRecorder(sink: sink, defaults: defaults, snapshot: { self.snapshot }, now: { self.day(25) })
         XCTAssertFalse(recorder.isEnabled, "stored analytics-off must survive a new recorder")
         recorder.tick()
@@ -114,8 +112,8 @@ final class TelemetryRecorderTests: XCTestCase {
 
     func testInstallIDIsStableAcrossRecorders() {
         let defaults = isolatedDefaults()
-        let first = TelemetryRecorder(sink: FakeSink(), defaults: defaults, snapshot: { self.snapshot }).installID
-        let second = TelemetryRecorder(sink: FakeSink(), defaults: defaults, snapshot: { self.snapshot }).installID
+        let first = TelemetryRecorder(sink: RecordingTelemetrySink(), defaults: defaults, snapshot: { self.snapshot }).installID
+        let second = TelemetryRecorder(sink: RecordingTelemetrySink(), defaults: defaults, snapshot: { self.snapshot }).installID
         XCTAssertFalse(first.isEmpty)
         XCTAssertEqual(first, second)
     }

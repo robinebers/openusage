@@ -114,13 +114,13 @@ final class AddAccountFlowTests: XCTestCase {
     func testBackStopsTheSignInAndReturnsToTheListWithTheProviderSelected() async throws {
         let store = makeAccountStore()
         let url = try XCTUnwrap(URL(string: "https://example.com/authorize"))
-        let cancelled = CancellationFlag()
+        let cancelled = TestSwitch(false)
         let flow = AddAccountFlow(store: store, openURL: { _ in }) { _, _, _, _ in
             StubLogin(prompt: .browser(url, acceptsPastedCode: true)) { _ in
                 do {
                     try await Task.sleep(for: .seconds(30))
                 } catch {
-                    await cancelled.set()
+                    cancelled.value = true
                     throw error
                 }
                 return ("late", .oauth(OAuthTokens(accessToken: "access")))
@@ -139,11 +139,8 @@ final class AddAccountFlowTests: XCTestCase {
         XCTAssertFalse(flow.isWorking)
         XCTAssertEqual(flow.pastedCode, "")
         XCTAssertFalse(flow.isFinished)
-        for _ in 0..<200 where !(await cancelled.isSet) {
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        let loginWasCancelled = await cancelled.isSet
-        XCTAssertTrue(loginWasCancelled, "back() left the sign-in running")
+        try await waitUntil { cancelled.value }
+        XCTAssertTrue(cancelled.value, "back() left the sign-in running")
         XCTAssertNil(flow.errorMessage)
         XCTAssertFalse(flow.isFinished)
         XCTAssertTrue(store.accounts.isEmpty)
@@ -247,25 +244,5 @@ final class AddAccountFlowTests: XCTestCase {
         try await waitUntil { flow.isFinished }
         XCTAssertEqual(started, 1)
         XCTAssertEqual(store.accounts.map(\.label), ["key"])
-    }
-}
-
-private actor CancellationFlag {
-    private(set) var isSet = false
-    func set() { isSet = true }
-}
-
-private struct StubLogin: ProviderLogin {
-    var prompt: LoginPrompt?
-    let finish: @Sendable (AsyncStream<String>) async throws -> (label: String, credential: AccountCredential)
-
-    init(prompt: LoginPrompt? = nil, finish: @escaping @Sendable (AsyncStream<String>) async throws -> (label: String, credential: AccountCredential)) {
-        self.prompt = prompt
-        self.finish = finish
-    }
-
-    func login(prompt show: @Sendable (LoginPrompt) async -> Void, pastedCode: AsyncStream<String>) async throws -> (label: String, credential: AccountCredential) {
-        if let prompt { await show(prompt) }
-        return try await finish(pastedCode)
     }
 }
