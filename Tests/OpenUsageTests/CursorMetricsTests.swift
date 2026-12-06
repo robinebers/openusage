@@ -3,19 +3,6 @@ import XCTest
 
 @MainActor
 final class CursorMetricsTests: XCTestCase {
-    /// A JWT whose subject carries the user id the cursor.com cookie endpoints need.
-    nonisolated private static let accessToken = "e30." + Data(#"{"sub":"auth0|user_fake"}"#.utf8).base64EncodedString()
-        .replacingOccurrences(of: "=", with: "") + ".sig"
-
-    nonisolated private static let individualUsage = #"""
-    {"autoBucketModels":["fake-model"],"autoModelSelectedDisplayMessage":"fake","billingCycleEnd":"1764547200000",
-     "billingCycleStart":"1761955200000","displayMessage":"fake","displayThreshold":50,"enabled":true,
-     "namedModelSelectedDisplayMessage":"fake",
-     "planUsage":{"apiPercentUsed":40,"autoPercentUsed":20,"bonusTooltip":"fake","limit":40000,"remaining":30000,
-                  "remainingBonus":false,"totalPercentUsed":25},
-     "spendLimitUsage":{"individualLimit":50000,"individualRemaining":38000,"limitType":"user"}}
-    """#
-
     nonisolated private static let planInfo = #"""
     {"planInfo":{"billingCycleEnd":"1764547200000","includedUsagePeriod":"fake","planName":"Ultra","planOwner":"fake","price":"fake"}}
     """#
@@ -66,36 +53,16 @@ final class CursorMetricsTests: XCTestCase {
         requests: String? = nil,
         events: String? = nil
     ) async throws -> (plan: String?, data: [String: WidgetData], paths: [String]) {
-        let account = Account(kind: .cursor, label: "Cursor")
-        let vault = InMemoryCredentialVault()
-        try vault.save(.oauth(OAuthTokens(accessToken: Self.accessToken, refreshToken: "refresh")), for: account.id)
-        let plan = Self.planInfo.replacingOccurrences(of: "Ultra", with: planName)
-        let http = RoutingHTTPClient { request in
-            let body: String? = switch request.url.path {
-            case CursorUsageClient.usageURL.path: usage
-            case CursorUsageClient.planURL.path: plan
-            case CursorUsageClient.creditsURL.path: Self.creditGrants
-            case CursorUsageClient.stripeURL.path: Self.stripe
-            case CursorUsageClient.grokBotUsageURL.path: Self.grokBot
-            case CursorUsageClient.usageSummaryURL.path: summary
-            case CursorUsageClient.restUsageURL.path: requests
-            case CursorUsageClient.usageEventsURL.path: events
-            default: nil
-            }
-            guard let body else { return HTTPResponse(statusCode: 404, headers: [:], body: Data()) }
-            return HTTPResponse(statusCode: 200, headers: [:], body: Data(body.utf8))
-        }
-        let runtime = AccountProviderRuntime(account: account, vault: vault, http: http)
-        let defaults = isolatedDefaults()
-        let store = WidgetDataStore.forTesting([runtime], defaults: defaults)
-        _ = await store.refresh(providerID: runtime.provider.id, force: true)
-        XCTAssertNil(store.errorMessage(for: runtime.provider.id))
-        var data: [String: WidgetData] = [:]
-        for descriptor in runtime.widgetDescriptors {
-            let widget = store.data(for: descriptor)
-            if widget.hasData { data[widget.title] = widget }
-        }
-        return (store.plan(for: runtime.provider.id), data, http.requests.map(\.url.path))
+        try await refreshCursor(routes: [
+            CursorUsageClient.usageURL: usage,
+            CursorUsageClient.planURL: Self.planInfo.replacingOccurrences(of: "Ultra", with: planName),
+            CursorUsageClient.creditsURL: Self.creditGrants,
+            CursorUsageClient.stripeURL: Self.stripe,
+            CursorUsageClient.grokBotUsageURL: Self.grokBot,
+            CursorUsageClient.usageSummaryURL: summary,
+            CursorUsageClient.restUsageURL: requests,
+            CursorUsageClient.usageEventsURL: events
+        ])
     }
 
     func testTheCardHasEveryOriginalMetricTitle() throws {
@@ -108,7 +75,7 @@ final class CursorMetricsTests: XCTestCase {
     }
 
     func testAnIndividualSeatShowsUsagePoolsExtraUsageGrokBotAndCredits() async throws {
-        let (plan, data, paths) = try await refresh(usage: Self.individualUsage, planName: "Ultra")
+        let (plan, data, paths) = try await refresh(usage: CursorFixtures.individualUsage, planName: "Ultra")
 
         XCTAssertEqual(plan, "Ultra")
         XCTAssertEqual(Set(data.keys), ["Total Usage", "Build Models", "Other Models", "Extra Usage", "Grok Bot", "Credits",
@@ -143,9 +110,46 @@ final class CursorMetricsTests: XCTestCase {
             XCTAssertEqual(data["Requests"]?.used, 120)
             XCTAssertEqual(data["Requests"]?.limit, 500)
             XCTAssertEqual(data["Total Usage"]?.used, 120)
+            XCTAssertEqual(data["Extra Usage"]?.kind, .dollars, planName)
             XCTAssertEqual(data["Extra Usage"]?.used, 25, planName)
             XCTAssertEqual(data["Extra Usage"]?.limit, 100, planName)
         }
+    }
+
+    /// A token that names no user has no session cookie, so only the dashboard's RPCs are read. Grok Bot
+    /// here reports no reset.
+    func testTopLevelUsageFillsEveryCursorTile() async throws {
+        let (plan, data, _) = try await refreshCursor(accessToken: "access", routes: [
+            CursorUsageClient.usageURL: CursorFixtures.individualUsage,
+            CursorUsageClient.planURL: #"{"planInfo":{"planName":"Pro"}}"#,
+            CursorUsageClient.creditsURL: #"{"hasCreditGrants":false}"#,
+            CursorUsageClient.grokBotUsageURL: Self.grokBot.replacingOccurrences(of: #""nextResetTimestampUtc":"2026-10-27T00:00:00Z","#, with: "")
+        ])
+
+        XCTAssertEqual(plan, "Pro")
+        XCTAssertEqual(data["Total Usage"]?.used, 25)
+        XCTAssertEqual(data["Total Usage"]?.limit, 100)
+        XCTAssertEqual(data["Total Usage"]?.resetsAt, Date(timeIntervalSince1970: 1_764_547_200))
+        for title in ["Total Usage", "Build Models", "Other Models", "Extra Usage", "Grok Bot"] {
+            XCTAssertNotNil(data[title], "\(title) has no row")
+        }
+        XCTAssertNil(data["Grok Bot"]?.resetsAt)
+    }
+
+    /// #1424: a team's pooled spend limit must not read like a personal Extra Usage cap.
+    func testATeamPoolReadsAsTeamSpendAndAPersonalCapStaysExtraUsage() async throws {
+        let team = CursorFixtures.individualUsage.replacingOccurrences(
+            of: #""individualLimit":50000,"individualRemaining":38000,"limitType":"user""#,
+            with: #""pooledLimit":50000,"pooledUsed":12000,"pooledRemaining":38000,"limitType":"team""#
+        )
+        let teamRows = try await refresh(usage: team, planName: "Pro").data
+        XCTAssertEqual(teamRows["Team Spend"]?.used, 120)
+        XCTAssertEqual(teamRows["Team Spend"]?.limit, 500)
+        XCTAssertNil(teamRows["Extra Usage"])
+
+        let personalRows = try await refresh(usage: CursorFixtures.individualUsage, planName: "Pro").data
+        XCTAssertEqual(personalRows["Extra Usage"]?.limit, 500)
+        XCTAssertNil(personalRows["Team Spend"])
     }
 
     func testAPersonalSeatOnTheGenericRequestFallbackShowsItsRequestsAsTotalUsage() async throws {
@@ -207,7 +211,7 @@ final class CursorMetricsTests: XCTestCase {
     }
 
     func testTheTwoAccountShapesTogetherFillEveryCursorMetric() async throws {
-        let individual = try await refresh(usage: Self.individualUsage, planName: "Ultra", events: #"{"totalUsageEventsCount":0}"#)
+        let individual = try await refresh(usage: CursorFixtures.individualUsage, planName: "Ultra", events: #"{"totalUsageEventsCount":0}"#)
         let enterprise = try await refresh(
             usage: Self.enterpriseUsage, planName: "Enterprise",
             summary: Self.enterpriseSummary, requests: Self.requestUsage

@@ -68,13 +68,7 @@ final class CursorUsageEventsParserTests: XCTestCase {
 
 @MainActor
 final class CursorUsageHistoryTests: XCTestCase {
-    nonisolated private static let accessToken = "e30." + Data(#"{"sub":"auth0|user_fake"}"#.utf8).base64EncodedString()
-        .replacingOccurrences(of: "=", with: "") + ".sig"
-    nonisolated private static let usage = #"""
-    {"autoBucketModels":["fake-model"],"billingCycleEnd":"1764547200000","billingCycleStart":"1761955200000","enabled":true,
-     "planUsage":{"apiPercentUsed":40,"autoPercentUsed":20,"limit":40000,"remaining":30000,"totalPercentUsed":25},
-     "spendLimitUsage":{"individualLimit":50000,"individualRemaining":38000,"limitType":"user"}}
-    """#
+    nonisolated private static let accessToken = CursorFixtures.accessToken
     nonisolated private static let planInfo = #"{"planInfo":{"planName":"Ultra"}}"#
     private let now = Date(timeIntervalSince1970: 1_793_000_000)
 
@@ -107,7 +101,7 @@ final class CursorUsageHistoryTests: XCTestCase {
         let http = RoutingHTTPClient { request in
             switch request.url.path {
             case CursorUsageClient.usageURL.path:
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data(Self.usage.utf8))
+                return .json(CursorFixtures.individualUsage)
             case CursorUsageClient.planURL.path:
                 return HTTPResponse(statusCode: 200, headers: [:], body: Data(Self.planInfo.utf8))
             case CursorUsageClient.usageEventsURL.path:
@@ -253,13 +247,10 @@ final class CursorHistorySourceTests: XCTestCase {
         calendar.timeZone = TimeZone(identifier: "Asia/Dubai")!
         return calendar
     }()
-    private let accessToken = "e30." + Data(#"{"sub":"auth0|user_fake"}"#.utf8).base64EncodedString()
-        .replacingOccurrences(of: "=", with: "") + ".sig"
-
     private var span: [Date] { UsageHistory.dayStarts(0..<30, now: now, calendar: calendar) }
 
     private func source(_ http: RoutingHTTPClient) -> CursorHistorySource {
-        CursorHistorySource(client: CursorUsageClient(http: http), accessToken: accessToken, accountID: "cursor@1", calendar: calendar)
+        CursorHistorySource(client: CursorUsageClient(http: http), accessToken: CursorFixtures.accessToken, accountID: "cursor@1", calendar: calendar)
     }
 
     private static func page(_ request: HTTPRequest) -> (start: Int, page: Int) {
