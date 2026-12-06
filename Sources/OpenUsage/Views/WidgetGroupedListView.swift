@@ -9,6 +9,8 @@ struct WidgetGroupedListView: View {
     @Environment(PopoverState.self) private var popover
     @Environment(\.colorScheme) private var colorScheme
     @Binding var reorderLift: ReorderLift?
+    /// Where Share Screenshot puts the card.
+    var pasteboard: NSPasteboard = .general
 
     @State private var frameStore = ReorderFrameStore()
 
@@ -171,7 +173,7 @@ struct WidgetGroupedListView: View {
         let card = ShareCardView(
             family: family, plans: plans(for: family), appearance: colorScheme, blursAccountNames: container.hideFromScreenShare.isEnabled
         )
-        guard ShareCardRenderer.copy(card, named: family.id) else { return false }
+        guard ShareCardRenderer.copy(card, named: family.id, to: pasteboard) else { return false }
         popover.shareNotice.present()
         return true
     }

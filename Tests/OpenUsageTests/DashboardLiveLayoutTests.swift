@@ -5,9 +5,17 @@ import XCTest
 
 @MainActor
 final class DashboardLiveLayoutTests: QuietWindowTestCase {
+    /// Where the hosted list copies a card, so no test writes the clipboard of whoever is using the Mac.
+    private lazy var pasteboard: NSPasteboard = {
+        let pasteboard = NSPasteboard.withUniqueName()
+        let name = pasteboard.name
+        addTeardownBlock { NSPasteboard(name: name).releaseGlobally() }
+        return pasteboard
+    }()
+
     private func hostList(_ container: AppContainer) -> (window: NSWindow, host: NSView, frames: ReorderFrames) {
         let frames = ReorderFrames()
-        let view = WidgetGroupedListView(reorderLift: .constant(nil))
+        let view = WidgetGroupedListView(reorderLift: .constant(nil), pasteboard: pasteboard)
             .coordinateSpace(name: ReorderSpace.name)
             .onPreferenceChange(ReorderFramePreferenceKey.self) { frames.byID = $0 }
             .frame(width: PanelMetrics.width - 2 * PanelMetrics.margin)
@@ -108,36 +116,14 @@ final class DashboardLiveLayoutTests: QuietWindowTestCase {
             return image != original
         }
 
-        let clipboard = Clipboard.save()
-        defer { clipboard.restore() }
         click(button, window, host)
         try await waitUntil { container.popover.shareNotice.value }
-        let data = try XCTUnwrap(NSPasteboard.general.data(forType: .png))
+        let data = try XCTUnwrap(pasteboard.data(forType: .png))
         let image = try XCTUnwrap(NSBitmapImageRep(data: data))
         XCTAssertGreaterThan(image.pixelsWide, 0)
         XCTAssertEqual(image.pixelsWide % Int(ShareCardView.width), 0)
 
         container.popover.popoverShown = false
         try await waitUntil(timeout: .seconds(4)) { (try? self.pixels(of: host)) == original }
-    }
-}
-
-private struct Clipboard {
-    let items: [[(NSPasteboard.PasteboardType, Data)]]
-
-    static func save() -> Clipboard {
-        Clipboard(items: (NSPasteboard.general.pasteboardItems ?? []).map { item in
-            item.types.compactMap { type in item.data(forType: type).map { (type, $0) } }
-        })
-    }
-
-    func restore() {
-        let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-        pasteboard.writeObjects(items.map { data in
-            let item = NSPasteboardItem()
-            for (type, bytes) in data { item.setData(bytes, forType: type) }
-            return item
-        })
     }
 }
