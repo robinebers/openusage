@@ -170,15 +170,15 @@ final class OAuthRefreshPersistenceTests: XCTestCase {
         ]
         for (kind, renew) in renewals {
             let account = Account(kind: kind, label: "Personal")
-            let vault = FailingVault()
+            let vault = HookedVault()
             let old = OAuthTokens(accessToken: "old-access", refreshToken: "old-refresh", expiresAt: .distantPast)
             try vault.save(.oauth(old), for: account.id)
             let http = RoutingHTTPClient { _ in .json(#"{"access_token":"new-access","refresh_token":"rotated-refresh","expires_in":3600}"#) }
             let runtime = AccountProviderRuntime(account: account, vault: vault, http: http)
 
-            vault.updateError.value = KeychainVaultError.status(errSecInteractionNotAllowed)
+            vault.onUpdate.value = { _ in throw KeychainVaultError.status(errSecInteractionNotAllowed) }
             let renewed = try await renew(runtime, old)
-            vault.updateError.value = nil
+            vault.onUpdate.value = nil
             let next = try await runtime.loadCredential()
 
             XCTAssertEqual(renewed.accessToken, "new-access", "\(kind)")

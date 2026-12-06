@@ -28,8 +28,8 @@ final class DuplicateLoginTests: XCTestCase {
     }
 
     func testAnUnreadableStoredSignInDoesNotAllowADuplicateAccount() async throws {
-        let vault = FailingVault()
-        vault.loadError.value = CocoaError(.fileReadNoPermission)
+        let vault = HookedVault()
+        vault.onLoad.value = { _ in throw CocoaError(.fileReadNoPermission) }
         let store = makeAccountStore(vault: vault)
         store.add(kind: .claude, label: "Work", credential: Self.claude(identity: "acct/org"))
 

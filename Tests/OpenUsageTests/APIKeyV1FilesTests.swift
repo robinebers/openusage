@@ -126,8 +126,8 @@ final class APIKeyV1FilesTests: XCTestCase {
 
     func testAKeyTheKeychainRefusedIsAddedOnTheNextLaunch() async throws {
         let home = try makeHome(openRouter: #"{"apiKey":"sk-or-saved"}"#)
-        let vault = FailingVault()
-        vault.saveError.value = KeychainVaultError.status(errSecInteractionNotAllowed)
+        let vault = HookedVault()
+        vault.onSave.value = { _ in throw KeychainVaultError.status(errSecInteractionNotAllowed) }
         let store = makeAccountStore(vault: vault)
         let defaults = isolatedDefaults()
         let http = acceptingHTTP()
@@ -135,7 +135,7 @@ final class APIKeyV1FilesTests: XCTestCase {
         await APIKeyV1Files.importOnce(into: store, defaults: defaults, home: home, http: http)
         XCTAssertTrue(store.accounts.isEmpty)
 
-        vault.saveError.value = nil
+        vault.onSave.value = nil
         await APIKeyV1Files.importOnce(into: store, defaults: defaults, home: home, http: http)
 
         let account = try XCTUnwrap(store.accounts.first)

@@ -126,8 +126,8 @@ final class CLIProxyHubHardeningTests: XCTestCase {
     }
 
     func testAFailedKeychainWriteLeavesTheHubUnreadSoTheNextSyncRetries() async throws {
-        let vault = FailingVault()
-        vault.saveError.value = CredentialVaultError.missingCredential
+        let vault = HookedVault()
+        vault.onSave.value = { _ in throw CredentialVaultError.missingCredential }
         let store = makeAccountStore(vault: vault)
         let listing = #"{"files":[{"id":"a","auth_index":"index-a","provider":"claude","account_type":"oauth"}]}"#
         let http = RoutingHTTPClient { _ in .json(listing) }
@@ -140,7 +140,7 @@ final class CLIProxyHubHardeningTests: XCTestCase {
             sync.status(of: hub.id), .failed("OpenUsage couldn’t save this hub’s logins in the Keychain. It tries again when Accounts opens.")
         )
 
-        vault.saveError.value = nil
+        vault.onSave.value = nil
         await sync.syncDue()
         XCTAssertEqual(http.requests.count, 2, "the hub is read again at the next sync, not an hour later")
         XCTAssertEqual(store.accounts.map(\.hub?.loginID), ["a"])
@@ -148,16 +148,16 @@ final class CLIProxyHubHardeningTests: XCTestCase {
     }
 
     func testAFailedRemovalIsTriedAgainAtTheNextRead() throws {
-        let vault = FailingVault()
+        let vault = HookedVault()
         let store = makeAccountStore(vault: vault)
         let hub = CLIProxyHub(url: hubURL)
         try store.addHub(hub, key: "mgmt-key")
         try store.mirror([Self.login("a", "claude")], from: hub.id)
 
-        vault.deleteError.value = CredentialVaultError.missingCredential
+        vault.onDelete.value = { _ in throw CredentialVaultError.missingCredential }
         XCTAssertThrowsError(try store.mirror([], from: hub.id))
         XCTAssertEqual(store.accounts.count, 1)
-        vault.deleteError.value = nil
+        vault.onDelete.value = nil
         try store.mirror([], from: hub.id)
 
         XCTAssertTrue(store.accounts.isEmpty, "the gone login is removed once the Keychain lets it go")

@@ -107,10 +107,10 @@ final class TestSwitch<Value: Sendable>: @unchecked Sendable {
 final class StubRuntime: ProviderRuntime {
     let provider: Provider
     let widgetDescriptors: [WidgetDescriptor]
-    var answer: @MainActor (Int) -> Result<ProviderSnapshot, RefreshFailure>
+    var answer: @MainActor (Int) async -> Result<ProviderSnapshot, RefreshFailure>
     private(set) var refreshCount = 0
 
-    init(provider: Provider, descriptors: [WidgetDescriptor], answer: @escaping @MainActor (Int) -> Result<ProviderSnapshot, RefreshFailure>) {
+    init(provider: Provider, descriptors: [WidgetDescriptor], answer: @escaping @MainActor (Int) async -> Result<ProviderSnapshot, RefreshFailure>) {
         self.provider = provider
         self.widgetDescriptors = descriptors
         self.answer = answer
@@ -130,34 +130,13 @@ final class StubRuntime: ProviderRuntime {
 
     func refresh() async -> Result<ProviderSnapshot, RefreshFailure> {
         defer { refreshCount += 1 }
-        return answer(refreshCount)
+        return await answer(refreshCount)
     }
 }
 
 extension Result where Success == ProviderSnapshot, Failure == RefreshFailure {
     var failure: RefreshFailure? {
         if case .failure(let failure) = self { failure } else { nil }
-    }
-}
-
-@MainActor
-final class HangingProviderRuntime: ProviderRuntime {
-    let provider: Provider
-    let widgetDescriptors: [WidgetDescriptor]
-    private(set) var wasCancelled = false
-
-    init(provider: Provider, descriptors: [WidgetDescriptor]) {
-        self.provider = provider
-        self.widgetDescriptors = descriptors
-    }
-
-    func refresh() async -> Result<ProviderSnapshot, RefreshFailure> {
-        do {
-            try await Task.sleep(for: .seconds(60))
-        } catch {
-            wasCancelled = true
-        }
-        return .failure(RefreshFailure("hung", kind: .refused))
     }
 }
 
@@ -225,30 +204,32 @@ extension WidgetDataStore {
     }
 }
 
-final class FailingVault: CredentialVault, @unchecked Sendable {
-    let loadError = TestSwitch<(any Error)?>(nil)
-    let saveError = TestSwitch<(any Error)?>(nil)
-    let updateError = TestSwitch<(any Error)?>(nil)
-    let deleteError = TestSwitch<(any Error)?>(nil)
+/// An in-memory vault a test can intercept: a hook runs before its operation, and may throw or block.
+final class HookedVault: CredentialVault, @unchecked Sendable {
+    typealias Hook = @Sendable (AccountCredential?) throws -> Void
+    let onLoad = TestSwitch<Hook?>(nil)
+    let onSave = TestSwitch<Hook?>(nil)
+    let onUpdate = TestSwitch<Hook?>(nil)
+    let onDelete = TestSwitch<Hook?>(nil)
     private let stored = InMemoryCredentialVault()
 
     func load(_ id: UUID) throws -> AccountCredential? {
-        if let error = loadError.value { throw error }
+        try onLoad.value?(nil)
         return try stored.load(id)
     }
 
     func save(_ credential: AccountCredential, for id: UUID) throws {
-        if let error = saveError.value { throw error }
+        try onSave.value?(credential)
         try stored.save(credential, for: id)
     }
 
     func update(_ credential: AccountCredential, for id: UUID) throws {
-        if let error = updateError.value { throw error }
+        try onUpdate.value?(credential)
         try stored.update(credential, for: id)
     }
 
     func delete(_ id: UUID) throws {
-        if let error = deleteError.value { throw error }
+        try onDelete.value?(nil)
         try stored.delete(id)
     }
 }

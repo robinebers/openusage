@@ -44,8 +44,8 @@ final class AccountRemovalTests: XCTestCase {
     }
 
     func testAFailedRemovalKeepsTheAccountAndExplainsTheKeychainError() throws {
-        let vault = FailingVault()
-        vault.deleteError.value = KeychainVaultError.status(errSecInteractionNotAllowed)
+        let vault = HookedVault()
+        vault.onDelete.value = { _ in throw KeychainVaultError.status(errSecInteractionNotAllowed) }
         let accounts = makeAccountStore(vault: vault)
         let account = accounts.add(kind: .ollama, label: "Ollama", credential: .apiKey("key"))
 
