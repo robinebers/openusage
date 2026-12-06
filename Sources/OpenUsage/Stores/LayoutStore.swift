@@ -7,7 +7,7 @@ final class LayoutStore {
     /// A key 0.7.x never reads, so its own layout stays as it left it for a downgrade.
     static let storageKey = "openusage.layout.v2"
 
-    var state = LayoutState()
+    private(set) var state = LayoutState()
 
     static let maxUndoDepth = 40
     private var undoSnapshots: [LayoutState] = []
@@ -96,11 +96,13 @@ final class LayoutStore {
     /// One undo step for them all, such as every account's copy of a unified limit.
     @discardableResult
     func setMetrics(_ descriptorIDs: [String], shown: Bool) -> Bool {
-        recordingUndoStep {
-            descriptorIDs.filter { registry.descriptor(id: $0) != nil }.reduce(false) { changed, id in
-                if shown { return state.hiddenMetricIDs.remove(id) != nil || changed }
-                state.priorityPinIDs.remove(id)
-                return state.hiddenMetricIDs.insert(id).inserted || changed
+        let ids = descriptorIDs.filter { registry.descriptor(id: $0) != nil }
+        return edit { next in
+            if shown {
+                next.hiddenMetricIDs.subtract(ids)
+            } else {
+                next.hiddenMetricIDs.formUnion(ids)
+                next.priorityPinIDs.subtract(ids)
             }
         }
     }
@@ -117,10 +119,12 @@ final class LayoutStore {
 
     @discardableResult
     func setMetrics(_ descriptorIDs: [String], pinned: Bool) -> Bool {
-        recordingUndoStep {
-            descriptorIDs.filter { registry.descriptor(id: $0) != nil }.reduce(false) { changed, id in
-                if !pinned { return state.priorityPinIDs.remove(id) != nil || changed }
-                return (isMetricShown(id) && state.priorityPinIDs.insert(id).inserted) || changed
+        let ids = descriptorIDs.filter { registry.descriptor(id: $0) != nil }
+        return edit { next in
+            if pinned {
+                next.priorityPinIDs.formUnion(ids.filter(isMetricShown))
+            } else {
+                next.priorityPinIDs.subtract(ids)
             }
         }
     }
@@ -132,19 +136,26 @@ final class LayoutStore {
 
     @discardableResult
     func setUnifiesAccounts(_ unifies: Bool, of kind: ProviderKind) -> Bool {
-        recordingUndoStep {
-            unifies ? state.unifiedProviderKinds.insert(kind).inserted : state.unifiedProviderKinds.remove(kind) != nil
+        edit { next in
+            if unifies {
+                next.unifiedProviderKinds.insert(kind)
+            } else {
+                next.unifiedProviderKinds.remove(kind)
+            }
         }
     }
 
     var canUndo: Bool { !undoSnapshots.isEmpty }
 
-    func recordingUndoStep(_ reorder: () -> Bool) -> Bool {
-        let before = state
-        guard reorder() else { return false }
-        undoSnapshots.append(before)
+    /// One undo step, published and saved once, and only when `change` changes the layout.
+    func edit(_ change: (inout LayoutState) -> Void) -> Bool {
+        var next = state
+        change(&next)
+        guard next != state else { return false }
+        undoSnapshots.append(state)
         if undoSnapshots.count > Self.maxUndoDepth { undoSnapshots.removeFirst() }
-        save(state)
+        state = next
+        save(next)
         return true
     }
 

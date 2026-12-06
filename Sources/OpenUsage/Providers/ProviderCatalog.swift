@@ -27,7 +27,7 @@ enum ProviderCatalog {
                 }
                 return AccountProviderRuntime(account: account, vault: vault, http: client, claudeSessions: claudeSessions)
             }
-            runtime.update(account)
+            runtime.account = account
             return runtime
         }
     }

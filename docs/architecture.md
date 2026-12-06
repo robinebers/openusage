@@ -22,7 +22,7 @@ It uses Swift 6 with strict concurrency, and SwiftUI inside an AppKit status ite
 | `CLIProxyHubSync` | The reads that keep each hub's accounts in step with its logins. |
 | `LayoutStore` | Provider order, metric order, and undo history. |
 | `PopoverState` | The popover's screen and sheets. |
-| `WidgetDataStore` | The latest snapshot per account, refresh errors, and display settings. |
+| `WidgetDataStore` | Each account's runtime and latest snapshot, refresh errors, and display settings. |
 | `AccountRenameStore` | Which account name is being edited. |
 | `TelemetryRecorder` | The daily ping and optional daily provider account counts. |
 | `HideFromScreenShareSetting` | The Privacy Mode switch. |

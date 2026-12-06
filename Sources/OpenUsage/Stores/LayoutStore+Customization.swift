@@ -27,41 +27,29 @@ extension LayoutStore {
     @discardableResult
     func reorderProvider(dragged: String, target: String) -> Bool {
         guard let from = provider(id: dragged)?.kind, let to = provider(id: target)?.kind,
-              from == to || registry.providers.count(where: { $0.kind == from || $0.kind == to }) == 2
+              from == to || registry.providers.count(where: { $0.kind == from || $0.kind == to }) == 2,
+              let next = Self.reordered(orderedProviderIDs(), dragged: dragged, target: target)
         else { return false }
-        return recordingUndoStep {
-            let ordered = orderedProviderIDs()
-            guard let next = Self.reordered(ordered, dragged: dragged, target: target) else { return false }
-            state.providerOrder = next
-            return true
-        }
+        return edit { $0.providerOrder = next }
     }
 
     @discardableResult
     func reorderFamily(dragged: String, target: String) -> Bool {
-        recordingUndoStep {
-            var families: [String] = []
-            var members: [String: [String]] = [:]
-            for provider in orderedProviders() {
-                let family = provider.kind.rawValue
-                if members[family] == nil { families.append(family) }
-                members[family, default: []].append(provider.id)
-            }
-            guard let next = Self.reordered(families, dragged: dragged, target: target) else { return false }
-            state.providerOrder = next.flatMap { members[$0] ?? [] }
-            return true
+        var families: [String] = []
+        var members: [String: [String]] = [:]
+        for provider in orderedProviders() {
+            let family = provider.kind.rawValue
+            if members[family] == nil { families.append(family) }
+            members[family, default: []].append(provider.id)
         }
+        guard let next = Self.reordered(families, dragged: dragged, target: target) else { return false }
+        return edit { $0.providerOrder = next.flatMap { members[$0] ?? [] } }
     }
 
     @discardableResult
     func reorderMetric(dragged: String, target: String, in providerID: String) -> Bool {
-        recordingUndoStep {
-            guard let next = Self.reordered(metricOrder(for: providerID), dragged: dragged, target: target) else {
-                return false
-            }
-            state.metricOrderByProvider[providerID] = next
-            return true
-        }
+        guard let next = Self.reordered(metricOrder(for: providerID), dragged: dragged, target: target) else { return false }
+        return edit { $0.metricOrderByProvider[providerID] = next }
     }
 
     /// Pure reorder: remove `dragged`, reinsert it adjacent to `target` (after it when moving down, before

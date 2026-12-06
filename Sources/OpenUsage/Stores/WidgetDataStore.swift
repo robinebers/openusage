@@ -5,7 +5,8 @@ import Observation
 @Observable
 final class WidgetDataStore {
     @ObservationIgnored private var registry: WidgetRegistry
-    @ObservationIgnored private var providersByID: [String: ProviderRuntime]
+    /// Every account's runtime. The container swaps them in place on an account change.
+    @ObservationIgnored private(set) var providersByID: [String: ProviderRuntime]
     private let cache: ProviderSnapshotCache
     private let defaults: UserDefaults
     private let now: () -> Date
