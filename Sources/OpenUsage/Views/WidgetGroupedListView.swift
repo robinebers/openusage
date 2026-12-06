@@ -40,13 +40,19 @@ struct WidgetGroupedListView: View {
     /// A unified account shows the first of its accounts that needs the user, and Fix opens that one.
     private func status(for account: DashboardAccount) -> AccountStatus {
         let ids = account.accountIDs
-        let noticed = ids.first { dataStore.notice(for: $0) != nil }
-        let stale = ids.first { dataStore.stalenessHint(for: $0) != nil }
+        func first(_ read: (String) -> String?) -> (id: String, text: String)? {
+            for id in ids {
+                if let text = read(id) { return (id, text) }
+            }
+            return nil
+        }
+        let notice = first(dataStore.notice(for:))
+        let staleness = first(dataStore.stalenessHint(for:))
         return AccountStatus(
             refreshing: ids.contains(where: dataStore.refreshingProviderIDs.contains),
-            notice: noticed.flatMap(dataStore.notice(for:)),
-            staleness: stale.flatMap(dataStore.stalenessHint(for:)),
-            onFix: { popover.openAccounts(noticed ?? stale ?? ids[0]) }
+            notice: notice?.text,
+            staleness: staleness?.text,
+            onFix: { popover.openAccounts(notice?.id ?? staleness?.id ?? ids[0]) }
         )
     }
 
@@ -113,7 +119,7 @@ struct WidgetGroupedListView: View {
         DashboardLineStack(account: account) { line in
             DashboardLiveRow(
                 line: line,
-                resetClaim: container.resetClaim(for: account.id),
+                resetClaim: { container.resetClaim(for: account.id) },
                 breakdown: dataStore.usageBreakdown(for: line.descriptor),
                 accountStatus: status,
                 snapshotDate: dataStore.snapshots[account.id]?.refreshedAt,

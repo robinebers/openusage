@@ -2,7 +2,8 @@ import SwiftUI
 
 struct DashboardLiveRow: View {
     let line: DashboardLine
-    var resetClaim: ResetClaimService?
+    /// Read only by the resets row, when it builds its detail.
+    var resetClaim: () -> ResetClaimService? = { nil }
     var breakdown: UsageBreakdown?
     var accountStatus = AccountStatus()
     var snapshotDate: Date?
@@ -77,13 +78,14 @@ struct DashboardLiveRow: View {
     }
 
     private var resetsDetail: some View {
-        RateLimitResetsDetail(
+        let service = resetClaim()
+        return RateLimitResetsDetail(
             count: line.data.resetCreditCount,
             expiries: line.data.expiriesAt,
-            items: resetClaim?.items ?? [],
+            items: service?.items ?? [],
             showsActions: hover.openedExplicitly,
             onPinChange: { pinned in hover.setPinned(pinned) },
-            claim: resetClaim.map { service in
+            claim: service.map { service in
                 { item, requestID in await service.claim(item, requestID: requestID) }
             }
         )
