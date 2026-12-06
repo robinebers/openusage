@@ -1626,16 +1626,6 @@
         }
       }
     },
-    "Invalid HTTP response." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "HTTP 响应无效。"
-          }
-        }
-      }
-    },
     "Its ^[%lld account](inflect: true) and its management key are deleted from this Mac. Nothing changes on the hub." : {
       "localizations" : {
         "zh-Hans" : {

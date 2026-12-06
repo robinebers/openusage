@@ -60,9 +60,7 @@ struct URLSessionHTTPClient: HTTPClient {
 
         let start = ContinuousClock.now
         let (data, response) = try await Self.session.data(for: urlRequest)
-        guard let http = response as? HTTPURLResponse else {
-            throw HTTPClientError.invalidResponse
-        }
+        guard let http = response as? HTTPURLResponse else { throw ProviderError.invalidResponse }
 
         var headers: [String: String] = [:]
         for (key, value) in http.allHeaderFields {
@@ -78,10 +76,4 @@ struct URLSessionHTTPClient: HTTPClient {
         let endpoint = (request.url.host() ?? "") + request.url.path()
         return "\(request.method) \(endpoint) -> \(response.statusCode) (\(milliseconds) ms)"
     }
-}
-
-enum HTTPClientError: Error, UserFacingError {
-    case invalidResponse
-
-    var message: LocalizedStringResource { "Invalid HTTP response." }
 }
