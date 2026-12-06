@@ -9,7 +9,7 @@ enum AddAccountChoice: Hashable {
     case cliproxyHub
 
     static var all: [AddAccountChoice] {
-        ProviderKind.allCases.map(AddAccountChoice.provider) + (CLIProxyHub.isEnabled ? [.cliproxyHub] : [])
+        ProviderKind.allCases.map(AddAccountChoice.provider) + [.cliproxyHub]
     }
 }
 

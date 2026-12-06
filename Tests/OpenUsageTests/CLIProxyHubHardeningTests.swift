@@ -25,9 +25,9 @@ final class CLIProxyHubHardeningTests: XCTestCase {
 
         let rewritten = AccountStore(defaults: defaults, vault: vault, hubKeys: hubKeys)
         let http = RoutingHTTPClient { _ in HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"files":[]}"#.utf8)) }
-        let sync = CLIProxyHubSync(accounts: rewritten, client: CLIProxyHubClient(http: http, gate: gate), isEnabled: true)
+        let sync = CLIProxyHubSync(accounts: rewritten, client: CLIProxyHubClient(http: http, gate: gate))
         await sync.syncDue(maxAge: 0)
-        let runtimes = ProviderCatalog.make(accounts: rewritten.accounts, vault: vault, hubKeys: hubKeys, http: http, hubsEnabled: true)
+        let runtimes = ProviderCatalog.make(accounts: rewritten.accounts, vault: vault, hubKeys: hubKeys, http: http)
         let failure = await runtimes[0].refresh().failure
 
         XCTAssertTrue(http.requests.isEmpty, "the key never goes to a rewritten address")
@@ -39,7 +39,7 @@ final class CLIProxyHubHardeningTests: XCTestCase {
     func testTheKeyGoesOverHttpOnlyWhenTypedAndOnlyToThisMacOrTheLocalNetwork() async throws {
         let http = RoutingHTTPClient { _ in HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"files":[]}"#.utf8)) }
         let store = AccountStore(defaults: isolatedDefaults(), vault: InMemoryCredentialVault(), hubKeys: InMemoryHubKeyVault())
-        let sync = CLIProxyHubSync(accounts: store, client: CLIProxyHubClient(http: http, gate: gate), isEnabled: true)
+        let sync = CLIProxyHubSync(accounts: store, client: CLIProxyHubClient(http: http, gate: gate))
 
         do {
             try await sync.connect(url: "http://hub.example.com:8317", key: "mgmt-key")
@@ -83,7 +83,7 @@ final class CLIProxyHubHardeningTests: XCTestCase {
             return HTTPResponse(statusCode: status, headers: [:], body: Data("CLIProxyAPI Server".utf8))
         }
         let store = AccountStore(defaults: isolatedDefaults(), vault: InMemoryCredentialVault(), hubKeys: InMemoryHubKeyVault())
-        let sync = CLIProxyHubSync(accounts: store, client: CLIProxyHubClient(http: http, gate: gate), isEnabled: true)
+        let sync = CLIProxyHubSync(accounts: store, client: CLIProxyHubClient(http: http, gate: gate))
 
         for (input, message) in [
             ("https://10.0.0.9:8317", "Can’t reach the CLIProxyAPI hub at 10.0.0.9:8317."),
@@ -131,7 +131,7 @@ final class CLIProxyHubHardeningTests: XCTestCase {
         let store = AccountStore(defaults: isolatedDefaults(), vault: vault, hubKeys: InMemoryHubKeyVault())
         let listing = #"{"files":[{"id":"a","auth_index":"index-a","provider":"claude","account_type":"oauth"}]}"#
         let http = RoutingHTTPClient { _ in HTTPResponse(statusCode: 200, headers: [:], body: Data(listing.utf8)) }
-        let sync = CLIProxyHubSync(accounts: store, client: CLIProxyHubClient(http: http, gate: gate), isEnabled: true)
+        let sync = CLIProxyHubSync(accounts: store, client: CLIProxyHubClient(http: http, gate: gate))
 
         try await sync.connect(url: "http://mini.local:8317", key: "mgmt-key")
         let hub = try XCTUnwrap(store.hubs.first)

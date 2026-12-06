@@ -660,16 +660,6 @@
         }
       }
     },
-    "CLIProxyAPI hubs are turned off in this version of OpenUsage." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此版本的 OpenUsage 已关闭 CLIProxyAPI Hub。"
-          }
-        }
-      }
-    },
     "Cache Read" : {
       "localizations" : {
         "zh-Hans" : {

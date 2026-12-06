@@ -18,15 +18,13 @@ final class CLIProxyHubSync {
     @ObservationIgnored private var inFlight: [UUID: Task<Void, Never>] = [:]
     @ObservationIgnored private let accounts: AccountStore
     @ObservationIgnored private let client: CLIProxyHubClient
-    @ObservationIgnored private let isEnabled: Bool
 
-    init(accounts: AccountStore, client: CLIProxyHubClient, isEnabled: Bool = CLIProxyHub.isEnabled) {
+    init(accounts: AccountStore, client: CLIProxyHubClient) {
         self.accounts = accounts
         self.client = client
-        self.isEnabled = isEnabled
     }
 
-    func status(of hubID: UUID) -> Status { isEnabled ? statuses[hubID] ?? .checking : .failed(String(localized: CLIProxyHub.offMessage)) }
+    func status(of hubID: UUID) -> Status { statuses[hubID] ?? .checking }
 
     /// Connects a hub once its login list answers to the key, so a wrong URL or key saves nothing.
     func connect(url input: String, key: String) async throws {
@@ -54,7 +52,6 @@ final class CLIProxyHubSync {
 
     /// Saves a new management key only once the hub accepts it, then lets the hub be called again.
     func replaceKey(_ key: String, for hubID: UUID) async throws {
-        guard isEnabled else { throw ProviderError.unavailable(CLIProxyHub.offMessage) }
         guard let hub = accounts.hubs.first(where: { $0.id == hubID }) else { return }
         let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
         let logins = try await client.logins(hubID: UUID(), url: hub.url, key: key)
@@ -73,25 +70,20 @@ final class CLIProxyHubSync {
 
     /// Re-reads every hub not read within `maxAge`.
     func syncDue(maxAge: TimeInterval = RefreshSetting.secondaryReadInterval) async {
-        guard isEnabled else { return }
         let due = accounts.hubs.filter { hub in syncedAt[hub.id].map { Date().timeIntervalSince($0) >= maxAge } ?? true }
         await withTaskGroup(of: Void.self) { group in
-            for hub in due { group.addTask { await self.sync(hub.id) } }
+            for hub in due { group.addTask { await self.relist(hub.id) } }
         }
     }
 
-    private func sync(_ hubID: UUID) async {
+    /// Re-reads a hub at once, joining a read already under way: it is due, or one of its accounts was
+    /// told by the hub that its login is gone.
+    func relist(_ hubID: UUID) async {
         if let running = inFlight[hubID] { return await running.value }
         let task = Task { await self.read(hubID) }
         inFlight[hubID] = task
         defer { inFlight[hubID] = nil }
         await task.value
-    }
-
-    /// Re-reads a hub at once: one of its accounts was told by the hub that its login is gone.
-    func relist(_ hubID: UUID) async {
-        guard isEnabled else { return }
-        await sync(hubID)
     }
 
     /// A listing that found no network path is tried again like a usage read that found none, and the hub

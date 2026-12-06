@@ -2,12 +2,11 @@ import Foundation
 import XCTest
 @testable import OpenUsage
 
-/// With hubs on, a forged hub record that reuses a direct account's id, and a forged hub link, send
+/// A forged hub record that reuses a direct account's id, and a forged hub link, send
 /// nothing from the real container: the account's key is never read as the hub's management key.
 @MainActor
 final class CLIProxyHubForgedRecordTests: XCTestCase {
     func testAForgedHubAndHubLinkSendNothingFromTheContainer() async throws {
-        XCTAssertTrue(CLIProxyHub.isEnabled)
         let defaults = isolatedDefaults()
         let vault = InMemoryCredentialVault()
         let direct = Account(kind: .openrouter, label: "Direct")

@@ -6,10 +6,6 @@ import Foundation
 struct CLIProxyHub: Codable, Identifiable, Hashable, Sendable {
     /// The bundled mark (`ProviderIcons/cliproxyapi.svg`) on the hub's row and on its accounts' badge.
     static let markID = "cliproxyapi"
-    /// The hub's off switch: while false, Add Account offers no hub, and a stored hub or an account's hub
-    /// link reads no key and sends nothing.
-    static let isEnabled = true
-    static var offMessage: LocalizedStringResource { "CLIProxyAPI hubs are turned off in this version of OpenUsage." }
 
     let id: UUID
     let url: URL

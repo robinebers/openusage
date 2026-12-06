@@ -3,15 +3,13 @@ import Foundation
 @MainActor
 enum ProviderCatalog {
     /// One runtime per account, reusing each account's runtime when it still fits. An account mirrored
-    /// from a hub gets a runtime whose HTTP client tunnels through that hub, rebuilt when its link changes;
-    /// while hubs are off, its client sends nothing.
+    /// from a hub gets a runtime whose HTTP client tunnels through that hub, rebuilt when its link changes.
     static func make(
         accounts: [Account],
         vault: any CredentialVault,
         hubKeys: any HubKeyVault = KeychainHubKeyVault(),
         http: any HTTPClient = URLSessionHTTPClient(),
         hubGate: CLIProxyHubGate = CLIProxyHubGate(),
-        hubsEnabled: Bool = CLIProxyHub.isEnabled,
         hubLoginMissing: @escaping @Sendable (UUID) async -> Void = { _ in },
         claudeSessions: ClaudeSessions = ClaudeSessions(),
         reusing existing: [AccountProviderRuntime] = []
@@ -21,12 +19,11 @@ enum ProviderCatalog {
             guard let runtime = existingByID[account.id], runtime.account.hub == account.hub else {
                 let client: any HTTPClient = switch account.hub {
                 case nil: http
-                case let link? where hubsEnabled:
+                case let link?:
                     HubTunnel(
                         link: link, kind: account.kind, keys: hubKeys,
                         client: CLIProxyHubClient(http: http, gate: hubGate, loginMissing: hubLoginMissing)
                     )
-                case _?: HubOff()
                 }
                 return AccountProviderRuntime(account: account, vault: vault, http: client, claudeSessions: claudeSessions)
             }
