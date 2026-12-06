@@ -41,7 +41,9 @@ struct PriorityBoardList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: PanelMetrics.margin) {
-            if !board.pinned.isEmpty { pinnedSection }
+            if !board.pinned.isEmpty {
+                limitSection("Pinned", board.pinned.map { ($0.provider, $0.line, $0.item) }, pinned: true)
+            }
             summary
             if !board.waiting.isEmpty { waitingSection }
             if !board.usedUp.isEmpty { usedUpSection }
@@ -64,8 +66,12 @@ struct PriorityBoardList: View {
             accountNotices
         case .allClear, .listed:
             VStack(alignment: .leading, spacing: PanelMetrics.margin) {
-                if !board.attention.isEmpty || board.showsClearRow { attentionSection }
-                if !board.useItOrLoseIt.isEmpty { useItOrLoseItSection }
+                if !board.attention.isEmpty || board.showsClearRow {
+                    limitSection("Running Out", board.attention.map { ($0.provider, $0.line, $0) }, showsClearRow: board.attention.isEmpty)
+                }
+                if !board.useItOrLoseIt.isEmpty {
+                    limitSection("Use It or Lose It", board.useItOrLoseIt.map { ($0.provider, $0.line, $0) })
+                }
                 if !board.notices.isEmpty { accountNotices }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -110,8 +116,7 @@ struct PriorityBoardList: View {
                     Text(account)
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
-                        .truncationMode(notice.provider.isNamedByEmail ? .middle : .tail)
-                        .concealingAccountName(of: notice.provider)
+                        .accountNameStyle(of: notice.provider)
                 }
             }
             .lineLimit(1)
@@ -125,27 +130,22 @@ struct PriorityBoardList: View {
         .accessibilityValue(notice.message)
     }
 
-    private var pinnedSection: some View {
+    /// A section of gauge rows. `item` is why a limit is listed, or for a pin, why it would be without the pin.
+    private func limitSection(
+        _ title: LocalizedStringKey, _ limits: [(provider: Provider, line: DashboardLine, item: PriorityItem?)],
+        pinned: Bool = false, showsClearRow: Bool = false
+    ) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            sectionLabel("Pinned")
-            ForEach(board.pinned) { pin in
-                limitRow(pin.provider, pin.data, severity: pin.item?.reason.severity ?? .normal, callout: pin.item.flatMap(callout))
-                    .padding(.horizontal, 4)
-                    .contentShape(Rectangle())
-                    .contextMenu { metricMenu(pin.line.metricIDs, pinned: true) }
-            }
-        }
-    }
-
-    private var attentionSection: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            sectionLabel("Running Out")
-            if board.attention.isEmpty { clearRow }
-            ForEach(board.attention) { item in
-                limitRow(item.provider, item.data, severity: item.reason.severity, callout: callout(item))
-                    .padding(.horizontal, 4)
-                    .contentShape(Rectangle())
-                    .contextMenu { metricMenu(item.line.metricIDs, pinned: item.isPinned) }
+            sectionLabel(title)
+            if showsClearRow { clearRow }
+            ForEach(limits, id: \.line.id) { limit in
+                limitRow(
+                    limit.provider, limit.line.data,
+                    severity: limit.item?.reason.severity ?? .normal, callout: limit.item.flatMap(callout)
+                )
+                .padding(.horizontal, 4)
+                .contentShape(Rectangle())
+                .contextMenu { metricMenu(limit.line.metricIDs, pinned: pinned) }
             }
         }
     }
@@ -161,18 +161,6 @@ struct PriorityBoardList: View {
             }
         }
         .opacity(0.5)
-    }
-
-    private var useItOrLoseItSection: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            sectionLabel("Use It or Lose It")
-            ForEach(board.useItOrLoseIt) { item in
-                limitRow(item.provider, item.data, severity: item.reason.severity, callout: callout(item))
-                    .padding(.horizontal, 4)
-                    .contentShape(Rectangle())
-                    .contextMenu { metricMenu(item.line.metricIDs, pinned: item.isPinned) }
-            }
-        }
     }
 
     @ViewBuilder
@@ -210,19 +198,14 @@ struct PriorityBoardList: View {
     /// `callout` takes the reset's place: when a limit listed only for burning fast runs out, or when one listed to
     /// use it or lose it resets.
     private func limitRow(
-        _ provider: Provider, _ data: WidgetData, severity: WidgetData.MeterSeverity, callout: (text: String, color: Color)? = nil
+        _ provider: Provider, _ data: WidgetData, severity: WidgetData.MeterSeverity, callout: (text: String, color: Color)?
     ) -> some View {
         HStack(spacing: 10) {
             PriorityGauge(fraction: data.fraction, severity: severity, icon: provider.icon, paceMark: data.paceMark(now: now))
             VStack(alignment: .leading, spacing: 1) {
                 Text(data.title)
                     .font(.system(size: 13, weight: .medium))
-                Text(provider.accountName)
-                    .accessibilityLabel(provider.fullName)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .truncationMode(provider.isNamedByEmail ? .middle : .tail)
-                    .concealingAccountName(of: provider)
+                accountSubtitle(provider)
             }
             .lineLimit(1)
             Spacer(minLength: 0)
@@ -252,6 +235,14 @@ struct PriorityBoardList: View {
         .frame(height: 46)
     }
 
+    private func accountSubtitle(_ provider: Provider) -> some View {
+        Text(provider.accountName)
+            .accessibilityLabel(provider.fullName)
+            .font(.system(size: 11))
+            .foregroundStyle(.secondary)
+            .accountNameStyle(of: provider)
+    }
+
     private func usedUpRow(_ item: PriorityItem) -> some View {
         HStack(spacing: 8) {
             ProviderIcon(id: item.provider.icon, side: 15, inset: 0.04)
@@ -259,12 +250,7 @@ struct PriorityBoardList: View {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(item.data.title)
                     .font(.system(size: 13))
-                Text(item.provider.accountName)
-                    .accessibilityLabel(item.provider.fullName)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .truncationMode(item.provider.isNamedByEmail ? .middle : .tail)
-                    .concealingAccountName(of: item.provider)
+                accountSubtitle(item.provider)
             }
             .lineLimit(1)
             Spacer(minLength: 0)

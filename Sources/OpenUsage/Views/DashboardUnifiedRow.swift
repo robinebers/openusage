@@ -8,7 +8,6 @@ struct DashboardUnifiedRow: View {
     var onToggleMeterStyle: (() -> Void)?
     var onToggleResetDisplay: (() -> Void)?
 
-    @Environment(\.reduceAnimations) private var reduceAnimations
     @State private var hover = HoverPopoverState()
 
     var body: some View {
@@ -24,27 +23,17 @@ struct DashboardUnifiedRow: View {
         .contentShape(Rectangle())
         .onTapGesture { hover.openDetails() }
         .hoverHighlight(hover.overInline || hover.isPresented)
-        .onContinuousHover { phase in
-            if case .active = phase { hover.inlineHover(true) } else { hover.inlineHover(false) }
-        }
+        .onContinuousHover { hover.inlineHover($0.isActive) }
         .accessibilityAddTraits(.isButton)
         .accessibilityHint("Show each account")
-        .motionAwareHoverPopover(
-            isPresented: Binding(get: { hover.isPresented }, set: { if !$0 { hover.dismiss() } }),
-            reduceAnimations: reduceAnimations
-        ) {
-            Group {
-                if line.data.showsResetExpiries {
-                    UnifiedResetsDetail(
-                        line: line, resetClaim: resetClaim, showsActions: hover.openedExplicitly,
-                        onPinChange: { hover.setPinned($0) }
-                    )
-                } else {
-                    UnifiedLimitDetail(line: line)
-                }
-            }
-            .onContinuousHover { phase in
-                if case .active = phase { hover.detailHover(true) } else { hover.detailHover(false) }
+        .motionAwareHoverPopover(hover) {
+            if line.data.showsResetExpiries {
+                UnifiedResetsDetail(
+                    line: line, resetClaim: resetClaim, showsActions: hover.openedExplicitly,
+                    onPinChange: { hover.setPinned($0) }
+                )
+            } else {
+                UnifiedLimitDetail(line: line)
             }
         }
         .onDisappear { hover.dismiss() }
@@ -66,7 +55,7 @@ struct UnifiedLimitDetail: View {
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                 }
-                .padding(.bottom, Theme.Spacing.xs)
+                .padding(.bottom, 4)
                 ForEach(line.members) { member in
                     DashboardMetricRow(model: row(of: member, now: context.date), account: member.provider)
                 }
@@ -98,8 +87,7 @@ struct UnifiedResetsDetail: View {
                     .font(DashboardGrid.captionFont)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
-                    .truncationMode(member.provider.isNamedByEmail ? .middle : .tail)
-                    .concealingAccountName(of: member.provider)
+                    .accountNameStyle(of: member.provider)
                     .padding(.horizontal, 14)
                     .padding(.top, 12)
                     .padding(.bottom, 8)

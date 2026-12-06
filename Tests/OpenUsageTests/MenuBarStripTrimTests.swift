@@ -13,14 +13,13 @@ final class MenuBarStripTrimTests: XCTestCase {
         let bounds = try XCTUnwrap(MenuBarStripRenderer.visibleBounds(of: image))
         XCTAssertEqual(bounds, CGRect(x: 4, y: 1, width: 3, height: 2))
 
-        let trimmed = try XCTUnwrap(MenuBarStripRenderer.trimmedToVisibleContent(image))
+        let trimmed = try XCTUnwrap(image.cropping(to: bounds))
         XCTAssertEqual(MenuBarStripRenderer.visibleBounds(of: trimmed), CGRect(x: 0, y: 0, width: 3, height: 2))
     }
 
     func testVisibleBoundsNilForFullyTransparentImage() throws {
         let image = try makeImage(width: 8, height: 8, opaqueRect: nil)
         XCTAssertNil(MenuBarStripRenderer.visibleBounds(of: image))
-        XCTAssertNil(MenuBarStripRenderer.trimmedToVisibleContent(image))
     }
 
     func testTextImageHasNoTransparentMargins() throws {

@@ -11,8 +11,8 @@ final class DashboardLiveLayoutTests: QuietWindowTestCase {
 
     private func hostList(_ container: AppContainer) -> (window: NSWindow, host: NSView, frames: Frames) {
         let frames = Frames()
-        let view = WidgetGroupedListView(reorderSpaceName: "test", reorderLift: .constant(nil))
-            .coordinateSpace(name: "test")
+        let view = WidgetGroupedListView(reorderLift: .constant(nil))
+            .coordinateSpace(name: ReorderSpace.name)
             .onPreferenceChange(ReorderFramePreferenceKey.self) { frames.byID = $0 }
             .frame(width: PanelMetrics.width - 2 * PanelMetrics.margin)
             .environment(container)
@@ -106,7 +106,7 @@ final class DashboardLiveLayoutTests: QuietWindowTestCase {
         let rowID = "\(account.cardID).weekly"
         try await waitUntil { frames.byID[rowID] != nil }
         let row = try XCTUnwrap(frames.byID[rowID])
-        let button = CGPoint(x: host.bounds.maxX - DashboardGrid.cardPadding - 1.5 * DashboardGrid.iconSize - Theme.Spacing.s,
+        let button = CGPoint(x: host.bounds.maxX - DashboardGrid.cardPadding - 1.5 * DashboardGrid.iconSize - 6,
                              y: DashboardGrid.headerHeight / 2)
         container.popover.popoverShown = true
         let original = try pixels(of: host)

@@ -83,7 +83,7 @@ final class PriorityDashboardTests: QuietWindowTestCase {
         for tab in DashboardTab.allCases {
             let popover = PopoverState()
             popover.dashboardTab = tab
-            let view = DashboardContentView(reorderSpaceName: "reorder", reorderLift: .constant(nil), scrollPosition: .constant(ScrollPosition(edge: .top)))
+            let view = DashboardContentView(reorderLift: .constant(nil), scrollPosition: .constant(ScrollPosition(edge: .top)))
                 .environment(LayoutStore(registry: registry, defaults: defaults))
                 .environment(popover)
                 .environment(UpdaterController())

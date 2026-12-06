@@ -34,7 +34,7 @@ extension WidgetData {
                 severity: severity,
                 value: valueText,
                 reset: compactResetText(now: now),
-                isUsedUp: meterState(now: now) == .spent
+                isUsedUp: isSpent
             ),
             showsClockTimes: resetDisplayMode == .absolute,
             paceMark: paceMark(now: now)
@@ -46,14 +46,14 @@ extension WidgetData {
         hasMeterStyleToggle ? "\(valueText) \(displayMode.label.lowercased())" : valueText
     }
 
-    func compactResetText(now: Date = Date()) -> String? {
-        guard hasData, let resetsAt, !isFreshSessionWindow(now: now) else { return nil }
+    func compactResetText(now: Date) -> String? {
+        guard hasData, let resetsAt, !isFreshSessionWindow else { return nil }
         guard resetsAt.timeIntervalSince(now) > 0 else { return Formatters.imminent }
         return Self.resetReading(resetsAt, as: resetDisplayMode, now: now)
     }
 
-    func resetTooltip(now: Date = Date()) -> String? {
-        guard hasData, let resetsAt, !isFreshSessionWindow(now: now), resetsAt.timeIntervalSince(now) > 0 else { return nil }
+    func resetTooltip(now: Date) -> String? {
+        guard hasData, let resetsAt, !isFreshSessionWindow, resetsAt.timeIntervalSince(now) > 0 else { return nil }
         return Self.resetReading(resetsAt, as: resetDisplayMode == .relative ? .absolute : .relative, now: now)
     }
 

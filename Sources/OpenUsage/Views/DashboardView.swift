@@ -15,7 +15,7 @@ struct DashboardView: View {
     @State private var animatedHeight: CGFloat = 0
     @State private var slideStartHeight: CGFloat = 0
     @State private var didEstablishHeight = false
-    @State private var measuredIdeal = MeasuredPanelHeights()
+    @State private var measuredIdeal: [PanelPage: CGFloat] = [:]
     @State private var isOpening = false
     /// The `popover.screenSlideID` the panel opened on. A screen chosen while the panel was closed, like
     /// Settings from the status item's menu, slides as the panel opens and keeps the opening window.
@@ -28,7 +28,6 @@ struct DashboardView: View {
     /// the outgoing screen on the slide's first frame and leave it fading in place over the incoming one.
     @State private var settledSlideID = 0
     @State private var dashboardScrollPosition = ScrollPosition(edge: .top)
-    private static let reorderSpace = "popoverReorderSpace"
 
     var body: some View {
         @Bindable var popover = popover
@@ -42,7 +41,7 @@ struct DashboardView: View {
                     ReorderLiftPreview(lift: reorderLift)
                 }
             }
-            .coordinateSpace(name: Self.reorderSpace)
+            .coordinateSpace(name: ReorderSpace.name)
             .environment(\.concealsAccountNames, container.hideFromScreenShare.isConcealing)
             .sheet(isPresented: $popover.isAddingAccount, onDismiss: { popover.signingInAgainProviderID = nil }) {
                 AddAccountSheet(flow: AddAccountFlow(
@@ -120,7 +119,7 @@ struct DashboardView: View {
             }
             // A page measures again as it lays out, and the first report of a page the slide mounts comes
             // before its bars are inset. Each report only moves where the panel is headed.
-            .onChange(of: measuredIdeal[popover.screen, popover.dashboardTab]) { _, _ in
+            .onChange(of: measuredIdeal[PanelPage(popover.screen, tab: popover.dashboardTab)]) { _, _ in
                 guard let target = heightTarget(for: popover.screen) else { return }
                 setHeightTarget(target, immediately: isOpening)
             }
@@ -193,6 +192,9 @@ struct DashboardView: View {
         let pages = slidePages
         let pagerOffset = slideOffset(pages)
         let keepSettings = isSettingsKeptAlive
+        // Settings rides its pager slot during a slide and parks off screen otherwise.
+        let settingsOffset = pages.firstIndex(of: .settings).map { CGFloat($0) * PanelMetrics.width + pagerOffset }
+            ?? PanelMetrics.width * 2
         return ZStack(alignment: .topLeading) {
             HStack(alignment: .top, spacing: 0) {
                 ForEach(pages, id: \.self) { screen in
@@ -205,14 +207,10 @@ struct DashboardView: View {
             .offset(x: pagerOffset)
 
             if keepSettings {
-                screenView(.settings, includeChrome: Self.settingsChromeIsVisible(pages: pages))
+                screenView(.settings, includeChrome: pages.contains(.settings))
                     .frame(width: PanelMetrics.width)
                     .frame(maxHeight: .infinity, alignment: .top)
-                    .offset(x: Self.settingsOverlayOffset(
-                        pages: pages,
-                        slideOffset: pagerOffset,
-                        pageWidth: PanelMetrics.width
-                    ))
+                    .offset(x: settingsOffset)
                     .allowsHitTesting(popover.screen == .settings)
                     .accessibilityHidden(popover.screen != .settings)
             }
@@ -235,37 +233,8 @@ struct DashboardView: View {
         }
     }
 
-    static func settingsOverlayOffset(
-        pages: [PopoverScreen],
-        slideOffset: CGFloat,
-        pageWidth: CGFloat
-    ) -> CGFloat {
-        if let index = pages.firstIndex(of: .settings) {
-            return CGFloat(index) * pageWidth + slideOffset
-        }
-        return pageWidth * 2
-    }
-
-    static func settingsChromeIsVisible(pages: [PopoverScreen]) -> Bool {
-        pages.contains(.settings)
-    }
-
     private var isSliding: Bool {
-        Self.screenTransitionIsActive(
-            reduceAnimations: reduceAnimations,
-            screenSlideID: popover.screenSlideID,
-            settledSlideID: settledSlideID
-        )
-    }
-
-    static func screenTransitionIsActive(
-        reduceAnimations: Bool,
-        screenSlideID: Int,
-        settledSlideID: Int
-    ) -> Bool {
-        !reduceAnimations
-            && screenSlideID != 0
-            && screenSlideID != settledSlideID
+        !reduceAnimations && popover.screenSlideID != 0 && popover.screenSlideID != settledSlideID
     }
 
     private var slidePages: [PopoverScreen] {
@@ -289,7 +258,7 @@ struct DashboardView: View {
             .onScrollGeometryChange(for: CGFloat.self) { geometry in
                 geometry.contentSize.height + geometry.contentInsets.top + geometry.contentInsets.bottom
             } action: { _, height in
-                if includeChrome, height > 0 { measuredIdeal[screen, popover.dashboardTab] = height }
+                if includeChrome, height > 0 { measuredIdeal[PanelPage(screen, tab: popover.dashboardTab)] = height }
             }
             .panelBars {
                 if includeChrome {
@@ -312,24 +281,16 @@ struct DashboardView: View {
     }
 
     private func heightTarget(for screen: PopoverScreen) -> CGFloat? {
-        measuredIdeal[screen, popover.dashboardTab].map { MenuBarPopover.clampHeight?($0) ?? $0 }
+        measuredIdeal[PanelPage(screen, tab: popover.dashboardTab)].map { MenuBarPopover.clampHeight?($0) ?? $0 }
     }
 
     @ViewBuilder
     private func scrollBody(for screen: PopoverScreen) -> some View {
         switch screen {
         case .dashboard:
-            DashboardContentView(
-                reorderSpaceName: Self.reorderSpace,
-                reorderLift: $reorderLift,
-                scrollPosition: $dashboardScrollPosition
-            )
+            DashboardContentView(reorderLift: $reorderLift, scrollPosition: $dashboardScrollPosition)
         case .accounts:
-            AccountsView(
-                reorderSpaceName: Self.reorderSpace,
-                reorderLift: $reorderLift,
-                pageAnimation: pageAnimation
-            )
+            AccountsView(reorderLift: $reorderLift, pageAnimation: pageAnimation)
         case .settings:
             SettingsScreen()
         }

@@ -94,7 +94,7 @@ final class StatusItemController: NSObject {
     private let container: AppContainer
     private let updater: UpdaterController
     private let statusItem: NSStatusItem
-    private var stripGate = StripGate()
+    private var shownStrip: MenuBarContent?
     private var rankingTick: Task<Void, Never>?
     private let panel: MenuBarPanel
     private let heightController: PanelHeightController
@@ -117,12 +117,7 @@ final class StatusItemController: NSObject {
             rootView: AnyView(
                 DashboardView()
                     .reduceAnimationsWhenRequested()
-                    .environment(container)
-                    .environment(container.layout)
-                    .environment(container.dataStore)
-                    .environment(container.renaming)
-                    .environment(container.popover)
-                    .environment(updater)
+                    .openUsageEnvironment(container, updater: updater)
             )
         )
         self.host = host
@@ -136,8 +131,7 @@ final class StatusItemController: NSObject {
         self.panel = panel
         self.heightController = PanelHeightController(
             panel: panel,
-            currentScreen: { container.popover.screen },
-            currentTab: { container.popover.dashboardTab }
+            currentPage: { PanelPage(container.popover.screen, tab: container.popover.dashboardTab) }
         )
 
         super.init()
@@ -190,55 +184,41 @@ final class StatusItemController: NSObject {
         button.sendAction(on: [.leftMouseUp, .rightMouseUp])
     }
 
-    /// Shows a strip only when its content changed: setting even an identical image costs a full
-    /// status-item redraw through WindowServer on macOS 26+.
-    struct StripGate {
-        private var shown: MenuBarContent?
-
-        mutating func show(_ content: MenuBarContent, using show: (MenuBarContent) -> Void) {
-            guard content != shown else { return }
-            shown = content
-            show(content)
-        }
-    }
-
     private func updateImage() {
-        let (accounts, pinned, burningFast, useItOrLoseIt, limit, alwaysShows, updateAvailable) = withObservationTracking {
-            let limit = container.hideFromScreenShare.isConcealing ? .iconOnly : container.dataStore.menuBarLimit
-            let accounts = limit == .iconOnly ? [] : container.dataStore.accounts(in: container.layout.displayGroups)
-            return (accounts, container.layout.state.priorityPinIDs, container.dataStore.burningFast, container.dataStore.showsUseItOrLoseIt,
-                    limit, container.dataStore.menuBarAlwaysShows, updater.availableUpdateVersion != nil)
+        rankingTick?.cancel()
+        withObservationTracking {
+            showStrip()
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 try? await Task.sleep(for: .milliseconds(50))
                 self?.updateImage()
             }
         }
-        rankingTick?.cancel()
-        showStrip(accounts: accounts, pinned: pinned, burningFast: burningFast, useItOrLoseIt: useItOrLoseIt, limit: limit,
-                  alwaysShows: alwaysShows, updateAvailable: updateAvailable)
     }
 
-    private func showStrip(
-        accounts: [DashboardAccount], pinned: Set<String>, burningFast: BurningFast?, useItOrLoseIt: Bool, limit: MenuBarLimit,
-        alwaysShows: Bool, updateAvailable: Bool
-    ) {
+    private func showStrip() {
+        let limit = container.hideFromScreenShare.isConcealing ? .iconOnly : container.dataStore.menuBarLimit
+        let accounts = limit == .iconOnly ? [] : container.dataStore.accounts(in: container.layout.displayGroups)
         let now = Date()
-        let board = PriorityBoard.make(accounts: accounts, pinned: pinned, burningFast: burningFast, useItOrLoseIt: useItOrLoseIt, now: now)
-        var content = MenuBarContentBuilder.build(board: board, limit: limit, alwaysShows: alwaysShows)
-        content.updateAvailable = updateAvailable
-        stripGate.show(content) { content in
+        let board = PriorityBoard.make(
+            accounts: accounts, pinned: container.layout.state.priorityPinIDs, burningFast: container.dataStore.burningFast,
+            useItOrLoseIt: container.dataStore.showsUseItOrLoseIt, now: now
+        )
+        var content = MenuBarContentBuilder.build(board: board, limit: limit, alwaysShows: container.dataStore.menuBarAlwaysShows)
+        content.updateAvailable = updater.availableUpdateVersion != nil
+        // Setting even an identical image costs a full status-item redraw through WindowServer on macOS 26+.
+        if content != shownStrip {
+            shownStrip = content
             statusItem.button?.image = MenuBarStripRenderer.image(for: content)
                 ?? MenuBarStripRenderer.appIcon
         }
-        // The pace order can change between provider reads. A tick only reuses the current data;
-        // registering another observation here would multiply subscriptions on every tick.
+        // The pace order can change between provider reads. A tick shows the strip outside the
+        // observation; registering another one here would multiply subscriptions on every tick.
         guard board.requiresRankingClock(at: now) else { return }
         rankingTick = Task { [weak self] in
             try? await Task.sleep(for: .seconds(30), tolerance: .seconds(1))
             guard !Task.isCancelled else { return }
-            self?.showStrip(accounts: accounts, pinned: pinned, burningFast: burningFast, useItOrLoseIt: useItOrLoseIt, limit: limit,
-                            alwaysShows: alwaysShows, updateAvailable: updateAvailable)
+            self?.showStrip()
         }
     }
 
@@ -295,7 +275,7 @@ final class StatusItemController: NSObject {
             return
         }
         let buttonRectOnScreen = buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
-        heightController.prepareForOpening(below: buttonRectOnScreen, tab: dashboardTab)
+        heightController.prepareForOpening(below: buttonRectOnScreen, page: PanelPage(container.popover.screen, tab: dashboardTab))
         container.popover.show(dashboardTab: dashboardTab)
 
         host.layoutSubtreeIfNeeded()
@@ -318,5 +298,16 @@ final class StatusItemController: NSObject {
         statusItem.button?.highlight(false)
         heightController.finishClosing()
     }
+}
 
+extension View {
+    /// Everything the popover's views read from the environment.
+    func openUsageEnvironment(_ container: AppContainer, updater: UpdaterController) -> some View {
+        environment(container)
+            .environment(container.layout)
+            .environment(container.dataStore)
+            .environment(container.renaming)
+            .environment(container.popover)
+            .environment(updater)
+    }
 }

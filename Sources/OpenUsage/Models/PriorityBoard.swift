@@ -23,7 +23,7 @@ struct PriorityItem: Identifiable {
                 return
             }
             guard data.hasData, data.isBounded else { return nil }
-            if data.meterState(now: now) == .spent {
+            if data.isSpent {
                 self = .usedUp(resetsAt: data.resetsAt)
                 return
             }
@@ -107,7 +107,6 @@ struct PinnedMetric: Identifiable {
     var item: PriorityItem?
 
     var id: String { line.id }
-    var data: WidgetData { line.data }
 }
 
 /// The limits that need the user, most urgent first, for the menu bar and the Priority tab.

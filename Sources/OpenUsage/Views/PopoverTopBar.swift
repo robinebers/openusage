@@ -16,13 +16,13 @@ struct PopoverTopBar: View {
                 .padding(.bottom, DashboardContentView.barGap)
         case .accounts:
             if let providerID = popover.customizeProviderID, let provider = layout.provider(id: providerID) {
-                navigationBar(back: { popover.back() }) {
+                navigationBar {
                     AccountTitle(provider: provider)
                 } trailing: {
                     logo(for: provider)
                 }
             } else if let hubID = popover.customizeHubID, let hub = container.accounts.hubs.first(where: { $0.id == hubID }) {
-                navigationBar(back: { popover.back() }) {
+                navigationBar {
                     Text(hub.host)
                         .truncationMode(.middle)
                 } trailing: {
@@ -31,7 +31,7 @@ struct PopoverTopBar: View {
                         .accessibilityHidden(true)
                 }
             } else {
-                navigationBar(back: { popover.back() }) {
+                navigationBar {
                     Text("Accounts")
                 } trailing: {
                     EmptyView()
@@ -43,7 +43,7 @@ struct PopoverTopBar: View {
                     Text("Settings")
                         .font(.headline)
                     HStack(spacing: 0) {
-                        backButton { popover.back() }
+                        backButton
                         Spacer(minLength: 0)
                     }
                 }
@@ -57,7 +57,6 @@ struct PopoverTopBar: View {
     }
 
     private func navigationBar<Title: View, Trailing: View>(
-        back: @escaping () -> Void,
         @ViewBuilder title: () -> Title,
         @ViewBuilder trailing: () -> Trailing
     ) -> some View {
@@ -69,7 +68,7 @@ struct PopoverTopBar: View {
                 .frame(maxWidth: .infinity)
 
             HStack(spacing: 0) {
-                backButton(action: back)
+                backButton
                 Spacer(minLength: 8)
                 trailing()
             }
@@ -79,8 +78,10 @@ struct PopoverTopBar: View {
         .frame(maxWidth: .infinity)
     }
 
-    private func backButton(action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+    private var backButton: some View {
+        Button {
+            popover.back()
+        } label: {
             Label("Back", systemImage: "chevron.backward")
                 .labelStyle(.iconOnly)
                 .font(.system(size: 15, weight: .semibold))

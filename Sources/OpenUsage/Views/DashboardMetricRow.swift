@@ -62,8 +62,7 @@ struct DashboardMetricRow: View {
         if let account {
             Text(model.label)
                 .lineLimit(1)
-                .truncationMode(account.isNamedByEmail ? .middle : .tail)
-                .concealingAccountName(of: account)
+                .accountNameStyle(of: account)
         } else {
             Text(model.label)
                 .lineLimit(1)

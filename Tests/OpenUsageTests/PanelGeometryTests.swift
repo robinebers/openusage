@@ -43,6 +43,24 @@ final class PanelGeometryTests: XCTestCase {
         XCTAssertTrue(frames.allSatisfy { $0.minY == $0.minY.rounded() && $0.height == $0.height.rounded() })
     }
 
+    func testEachDashboardTabKeepsItsOwnHeight() {
+        var heights: [PanelPage: CGFloat] = [:]
+        heights[PanelPage(.dashboard, tab: .allUsage)] = 700
+
+        XCTAssertNil(heights[PanelPage(.dashboard, tab: .priority)], "Priority would open at All Usage's height")
+
+        heights[PanelPage(.dashboard, tab: .priority)] = 400
+        XCTAssertEqual(heights[PanelPage(.dashboard, tab: .allUsage)], 700)
+        XCTAssertEqual(heights[PanelPage(.dashboard, tab: .priority)], 400)
+    }
+
+    func testOtherScreensIgnoreTheTab() {
+        var heights: [PanelPage: CGFloat] = [:]
+        heights[PanelPage(.settings, tab: .priority)] = 500
+
+        XCTAssertEqual(heights[PanelPage(.settings, tab: .allUsage)], 500)
+    }
+
     func testAttachedSheetRaisesThePanelUntilItEnds() {
         XCTAssertEqual(PanelGeometry.height(content: 250, attachedSheet: nil), 250)
         XCTAssertEqual(PanelGeometry.height(content: 250, attachedSheet: 394), 394 + PanelGeometry.sheetMargin)

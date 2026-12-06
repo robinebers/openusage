@@ -2,7 +2,8 @@ import SwiftUI
 
 struct DashboardLiveRow: View {
     let line: DashboardLine
-    var resetClaim: ResetClaimService?
+    /// Read only by the resets row, when it builds its detail.
+    var resetClaim: () -> ResetClaimService? = { nil }
     var breakdown: UsageBreakdown?
     var accountStatus = AccountStatus()
     var snapshotDate: Date?
@@ -48,8 +49,7 @@ struct DashboardLiveRow: View {
                             ?? .saved(window, figures: line.data.unboundedFigures, status: accountStatus, date: snapshotDate),
                         provider: provider,
                         animates: !reduceAnimations,
-                        onCopy: copy,
-                        onHoverChange: { inside in hover.detailHover(inside) }
+                        onCopy: copy
                     )
                 })
             }
@@ -73,35 +73,22 @@ struct DashboardLiveRow: View {
             .accessibilityHint("Show details")
             .hoverHighlight(lit)
             .contentShape(Rectangle())
-            .onContinuousHover { phase in
-                if case .active = phase { hover.inlineHover(true) } else { hover.inlineHover(false) }
-            }
-            .motionAwareHoverPopover(
-                isPresented: Binding(
-                    get: { hover.isPresented },
-                    // A click-outside dismiss removes the detail view without an `.ended` hover event,
-                    // so a plain assignment would strand the hover bookkeeping and block future hides.
-                    set: { if !$0 { hover.dismiss() } }
-                ),
-                reduceAnimations: reduceAnimations,
-                content: detail
-            )
+            .onContinuousHover { hover.inlineHover($0.isActive) }
+            .motionAwareHoverPopover(hover, detail: detail)
     }
 
     private var resetsDetail: some View {
-        RateLimitResetsDetail(
+        let service = resetClaim()
+        return RateLimitResetsDetail(
             count: line.data.resetCreditCount,
             expiries: line.data.expiriesAt,
-            items: resetClaim?.items ?? [],
+            items: service?.items ?? [],
             showsActions: hover.openedExplicitly,
             onPinChange: { pinned in hover.setPinned(pinned) },
-            claim: resetClaim.map { service in
+            claim: service.map { service in
                 { item, requestID in await service.claim(item, requestID: requestID) }
             }
         )
         .padding(.vertical, 14)
-        .onContinuousHover { phase in
-            if case .active = phase { hover.detailHover(true) } else { hover.detailHover(false) }
-        }
     }
 }

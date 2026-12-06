@@ -221,7 +221,7 @@ final class PanelContentHeightTests: QuietWindowTestCase {
         let hosted = try await hostPopover(accounts: accounts)
         let popover = hosted.popover
         let controller = PanelHeightController(
-            panel: hosted.panel, defaults: hosted.defaults, currentScreen: { popover.screen }, currentTab: { .priority }
+            panel: hosted.panel, defaults: hosted.defaults, currentPage: { PanelPage(popover.screen, tab: .priority) }
         )
         controller.installBridge()
         addTeardownBlock { withExtendedLifetime(controller) {} }
@@ -230,7 +230,7 @@ final class PanelContentHeightTests: QuietWindowTestCase {
         // The closed popover draws first, as it does from launch, so the view sees the panel open.
         hosted.host.layoutSubtreeIfNeeded()
         if let screen { popover.screen = screen }
-        controller.prepareForOpening(below: button, tab: .priority)
+        controller.prepareForOpening(below: button, page: PanelPage(popover.screen, tab: .priority))
         log?.watch(hosted.panel)
         hosted.open()
         XCTAssertEqual(hosted.panel.frame.maxY, (button.minY - PanelGeometry.topGap).rounded(.down))

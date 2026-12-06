@@ -362,8 +362,8 @@ struct RateLimitResetsDetail: View {
         banner = Self.banner(for: outcome)
     }
 
-    static func banner(for outcome: ResetClaimOutcome, now: Date = Date()) -> Banner {
-        let text = outcome.message(now: now)
+    static func banner(for outcome: ResetClaimOutcome) -> Banner {
+        let text = outcome.message()
         switch outcome {
         case .success:
             return Banner(text: text, icon: "checkmark.circle.fill", tint: .green)
