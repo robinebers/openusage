@@ -32,6 +32,11 @@ enum ProviderParse {
         abs(value) < Double(Int.max) ? Int(value) : nil
     }
 
+    /// An ISO 8601 timestamp string; nil for any other value.
+    static func date(_ value: Any?) -> Date? {
+        (value as? String).flatMap(OpenUsageISO8601.date(from:))
+    }
+
     static func bool(_ value: Any?) -> Bool? {
         if let bool = value as? Bool { return bool }
         if let number = value as? NSNumber { return number.boolValue }

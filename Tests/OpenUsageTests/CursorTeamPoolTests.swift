@@ -29,9 +29,7 @@ final class CursorTeamPoolTests: XCTestCase {
             "spendLimitUsage": ["limitType": "team"]
         ]
         for name: String? in ["Team", "Enterprise", nil] {
-            XCTAssertFalse(CursorUsageMapper.shouldUseRequestBasedFallback(
-                facts: CursorPlanUsageFacts(usage: usage), planName: name
-            ).shouldFallback)
+            XCTAssertNil(CursorUsageMapper.requestFallbackMessage(facts: CursorPlanUsageFacts(usage: usage), planName: name))
         }
         XCTAssertFalse(CursorPlanUsageFacts(usage: usage).shouldTryGenericRequestFallback)
         let mapped = try CursorUsageMapper.mapUsage(

@@ -4,18 +4,27 @@ extension AccountProviderRuntime {
     func cursorUsage(_ usage: [String: Any], client: CursorUsageClient, accessToken: String) async throws -> ProviderUsage {
         let historySource = CursorHistorySource(client: client, accessToken: accessToken, accountID: account.cardID)
         async let history = refreshHistory(using: historySource)
+        func rpc(_ label: String, _ url: URL) async -> [String: Any]? {
+            await optionalJSON(label) { try await client.connectPost(url, accessToken: accessToken) }
+        }
+        func page(_ label: String, _ url: URL) async -> [String: Any]? {
+            await optionalJSON(label) { try await client.sessionGet(url, accessToken: accessToken) }
+        }
+        func requestUsage() async -> [String: Any]? {
+            await optionalJSON("request-based usage") { try await client.requestBasedUsage(accessToken: accessToken) }
+        }
         var summary: [String: Any]?
         var summaryWasRead = false
         func readSummary() async -> [String: Any]? {
             if !summaryWasRead {
                 summaryWasRead = true
-                summary = await optionalJSON("usage-summary") { try await client.sessionGet(CursorUsageClient.usageSummaryURL, accessToken: accessToken) }
+                summary = await page("usage-summary", CursorUsageClient.usageSummaryURL)
             }
             return summary
         }
 
         if planRead.isDue(at: now()) {
-            let plan = await optionalJSON("plan") { try await client.connectPost(CursorUsageClient.planURL, accessToken: accessToken) }
+            let plan = await rpc("plan", CursorUsageClient.planURL)
             let fresh = plan
                 .flatMap { ($0["planInfo"] as? [String: Any])?["planName"] as? String }
                 .flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty }
@@ -31,58 +40,49 @@ extension AccountProviderRuntime {
         let isOrgSeat = membership.map(CursorUsageMapper.orgMembershipTypes.contains) ?? false
         let displayPlanName = CursorUsageMapper.resolvedPlanName(planInfoName: planName, membershipType: membership)
         let facts = CursorPlanUsageFacts(usage: usage)
-        let fallback = CursorUsageMapper.shouldUseRequestBasedFallback(facts: facts, planName: isOrgSeat ? membership : planName)
 
         var mapped: ProviderUsage
-        if fallback.shouldFallback {
+        if let unavailable = CursorUsageMapper.requestFallbackMessage(facts: facts, planName: isOrgSeat ? membership : planName) {
             mapped = try CursorUsageSummaryMapper.map(
-                summary: await readSummary(),
-                requestUsage: await optionalJSON("request-based usage") { try await client.requestBasedUsage(accessToken: accessToken) },
-                planName: displayPlanName,
-                unavailableMessage: fallback.message
+                summary: await readSummary(), requestUsage: await requestUsage(),
+                planName: displayPlanName, unavailableMessage: unavailable
             )
-        } else if facts.shouldTryGenericRequestFallback,
-                  let requestUsage = await optionalJSON("request-based usage", { try await client.requestBasedUsage(accessToken: accessToken) }),
-                  let requestBased = try? CursorUsageSummaryMapper.map(
-                      summary: nil, requestUsage: requestUsage, planName: displayPlanName
-                  ) {
+        } else if facts.shouldTryGenericRequestFallback, let requestUsage = await requestUsage(),
+                  let requestBased = try? CursorUsageSummaryMapper.map(summary: nil, requestUsage: requestUsage, planName: displayPlanName) {
             mapped = requestBased
-        } else if isMerged {
-            mapped = try CursorUsageMapper.mapUsage(
-                usage: usage,
-                planName: planName,
-                creditGrants: nil,
-                stripeBalanceCents: 0,
-                unified: CursorUnifiedBilling(
-                    creditBalance: await optionalJSON("credit balance") {
-                        try await client.connectPost(CursorUsageClient.complatCreditBalanceURL, accessToken: accessToken)
-                    },
-                    usageStatus: await optionalJSON("usage status") { try await client.sessionGet(CursorUsageClient.usageStatusURL, accessToken: accessToken) }
-                )
-            )
-            mapped.plan = CursorUsageMapper.resolvedPlanLabel(planInfoName: planName, membershipType: membership)
         } else {
-            let stripe = await optionalJSON("prepaid-balance") { try await client.sessionGet(CursorUsageClient.stripeURL, accessToken: accessToken) }
-            mapped = try CursorUsageMapper.mapUsage(
-                usage: usage,
-                planName: planName,
-                creditGrants: await optionalJSON("credit-grants") { try await client.connectPost(CursorUsageClient.creditsURL, accessToken: accessToken) },
-                stripeBalanceCents: CursorUsageMapper.stripeBalanceCents(from: stripe)
-            )
-            mapped.plan = CursorUsageMapper.resolvedPlanLabel(planInfoName: planName, membershipType: membership)
-            let needsOnDemand = !mapped.lines.contains { $0.label == "On-demand" }
-            if isOrgSeat ? needsOnDemand : facts.isTeamByShape,
-               let summary = await readSummary(),
-               CursorUsageSummaryMapper.hasUsableSummaryPayload(summary) {
-                CursorUsageSummaryMapper.appendMissingOnDemand(from: summary, to: &mapped.lines)
-                mapped.plan = CursorUsageMapper.resolvedPlanLabel(
-                    planInfoName: planName,
-                    membershipType: CursorUsageMapper.membershipType(in: summary) ?? membership
-                ) ?? mapped.plan
+            var planMembership = membership
+            if isMerged {
+                mapped = try CursorUsageMapper.mapUsage(
+                    usage: usage,
+                    planName: planName,
+                    creditGrants: nil,
+                    stripeBalanceCents: 0,
+                    unified: CursorUnifiedBilling(
+                        creditBalance: await rpc("credit balance", CursorUsageClient.complatCreditBalanceURL),
+                        usageStatus: await page("usage status", CursorUsageClient.usageStatusURL)
+                    )
+                )
+            } else {
+                let stripe = await page("prepaid-balance", CursorUsageClient.stripeURL)
+                mapped = try CursorUsageMapper.mapUsage(
+                    usage: usage,
+                    planName: planName,
+                    creditGrants: await rpc("credit-grants", CursorUsageClient.creditsURL),
+                    stripeBalanceCents: CursorUsageMapper.stripeBalanceCents(from: stripe)
+                )
+                let needsOnDemand = !mapped.lines.contains { $0.label == "On-demand" }
+                if isOrgSeat ? needsOnDemand : facts.isTeamByShape,
+                   let summary = await readSummary(),
+                   CursorUsageSummaryMapper.hasUsableSummaryPayload(summary) {
+                    CursorUsageSummaryMapper.appendMissingOnDemand(from: summary, to: &mapped.lines)
+                    planMembership = CursorUsageMapper.membershipType(in: summary) ?? membership
+                }
             }
+            mapped.plan = CursorUsageMapper.resolvedPlanLabel(planInfoName: planName, membershipType: planMembership)
         }
 
-        if !isMerged, let grokBot = await optionalJSON("Grok Bot usage", { try await client.connectPost(CursorUsageClient.grokBotUsageURL, accessToken: accessToken) }),
+        if !isMerged, let grokBot = await rpc("Grok Bot usage", CursorUsageClient.grokBotUsageURL),
            let line = CursorUsageMapper.mapGrokBotUsage(grokBot) {
             mapped.lines.append(line)
         }
