@@ -9,13 +9,13 @@ extension AccountProviderRuntime {
         func readSummary() async -> [String: Any]? {
             if !summaryWasRead {
                 summaryWasRead = true
-                summary = await optionalJSON("usage-summary") { try await client.fetchUsageSummary(accessToken: accessToken) }
+                summary = await optionalJSON("usage-summary") { try await client.sessionGet(CursorUsageClient.usageSummaryURL, accessToken: accessToken) }
             }
             return summary
         }
 
         if planRead.isDue(at: now()) {
-            let plan = await optionalJSON("plan") { try await client.fetchPlan(accessToken: accessToken) }
+            let plan = await optionalJSON("plan") { try await client.connectPost(CursorUsageClient.planURL, accessToken: accessToken) }
             let fresh = plan
                 .flatMap { ($0["planInfo"] as? [String: Any])?["planName"] as? String }
                 .flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty }
@@ -37,12 +37,12 @@ extension AccountProviderRuntime {
         if fallback.shouldFallback {
             mapped = try CursorUsageSummaryMapper.map(
                 summary: await readSummary(),
-                requestUsage: await optionalJSON("request-based usage") { try await client.fetchRequestBasedUsage(accessToken: accessToken) },
+                requestUsage: await optionalJSON("request-based usage") { try await client.requestBasedUsage(accessToken: accessToken) },
                 planName: displayPlanName,
                 unavailableMessage: fallback.message
             )
         } else if facts.shouldTryGenericRequestFallback,
-                  let requestUsage = await optionalJSON("request-based usage", { try await client.fetchRequestBasedUsage(accessToken: accessToken) }),
+                  let requestUsage = await optionalJSON("request-based usage", { try await client.requestBasedUsage(accessToken: accessToken) }),
                   let requestBased = try? CursorUsageSummaryMapper.map(
                       summary: nil, requestUsage: requestUsage, planName: displayPlanName
                   ) {
@@ -55,18 +55,18 @@ extension AccountProviderRuntime {
                 stripeBalanceCents: 0,
                 unified: CursorUnifiedBilling(
                     creditBalance: await optionalJSON("credit balance") {
-                        try await client.fetchComplatCreditBalance(accessToken: accessToken)
+                        try await client.connectPost(CursorUsageClient.complatCreditBalanceURL, accessToken: accessToken)
                     },
-                    usageStatus: await optionalJSON("usage status") { try await client.fetchUsageStatus(accessToken: accessToken) }
+                    usageStatus: await optionalJSON("usage status") { try await client.sessionGet(CursorUsageClient.usageStatusURL, accessToken: accessToken) }
                 )
             )
             mapped.plan = CursorUsageMapper.resolvedPlanLabel(planInfoName: planName, membershipType: membership)
         } else {
-            let stripe = await optionalJSON("prepaid-balance") { try await client.fetchStripeBalance(accessToken: accessToken) }
+            let stripe = await optionalJSON("prepaid-balance") { try await client.sessionGet(CursorUsageClient.stripeURL, accessToken: accessToken) }
             mapped = try CursorUsageMapper.mapUsage(
                 usage: usage,
                 planName: planName,
-                creditGrants: await optionalJSON("credit-grants") { try await client.fetchCredits(accessToken: accessToken) },
+                creditGrants: await optionalJSON("credit-grants") { try await client.connectPost(CursorUsageClient.creditsURL, accessToken: accessToken) },
                 stripeBalanceCents: CursorUsageMapper.stripeBalanceCents(from: stripe)
             )
             mapped.plan = CursorUsageMapper.resolvedPlanLabel(planInfoName: planName, membershipType: membership)
@@ -82,7 +82,7 @@ extension AccountProviderRuntime {
             }
         }
 
-        if !isMerged, let grokBot = await optionalJSON("Grok Bot usage", { try await client.fetchGrokBotUsage(accessToken: accessToken) }),
+        if !isMerged, let grokBot = await optionalJSON("Grok Bot usage", { try await client.connectPost(CursorUsageClient.grokBotUsageURL, accessToken: accessToken) }),
            let line = CursorUsageMapper.mapGrokBotUsage(grokBot) {
             mapped.lines.append(line)
         }

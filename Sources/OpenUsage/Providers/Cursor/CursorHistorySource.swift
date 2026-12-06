@@ -75,7 +75,7 @@ struct CursorHistorySource: UsageHistorySource {
         for page in 1... {
             let response: HTTPResponse
             do {
-                guard let sent = try await client.fetchUsageEventsPage(
+                guard let sent = try await client.usageEventsPage(
                     accessToken: accessToken, start: start, end: end, page: page, pageSize: pageSize
                 ) else { return .failed("request could not be prepared from the current session") }
                 response = sent
