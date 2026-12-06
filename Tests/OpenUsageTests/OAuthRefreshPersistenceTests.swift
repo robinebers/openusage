@@ -173,7 +173,7 @@ final class OAuthRefreshPersistenceTests: XCTestCase {
     func testARenewalTheKeychainRefusesIsUsedAndSavedOnTheNextLoad() async throws {
         let renewals: [(ProviderKind, @MainActor (AccountProviderRuntime, OAuthTokens) async throws -> OAuthTokens)] = [
             (.claude, { try await $0.freshTokens(.oauth($1), grant: ClaudeLogin.refresh) }),
-            (.cursor, { try await $0.refreshCursorTokens($1) })
+            (.cursor, { try await $0.freshTokens(.oauth($1), grant: CursorLogin.refresh, renewWithin: CursorLogin.renewalLead) })
         ]
         for (kind, renew) in renewals {
             let account = Account(kind: kind, label: "Personal")
@@ -197,7 +197,7 @@ final class OAuthRefreshPersistenceTests: XCTestCase {
     func testAnEarlyRenewalTheProviderRateLimitsWaitsOutItsRetryAfter() async throws {
         let renewals: [(ProviderKind, TimeInterval, @MainActor (AccountProviderRuntime, OAuthTokens) async throws -> OAuthTokens)] = [
             (.claude, 120, { try await $0.freshTokens(.oauth($1), grant: ClaudeLogin.refresh) }),
-            (.cursor, 86_400, { try await $0.cursorTokens(.oauth($1)) })
+            (.cursor, 86_400, { try await $0.freshTokens(.oauth($1), grant: CursorLogin.refresh, renewWithin: CursorLogin.renewalLead) })
         ]
         for (kind, expiresIn, renew) in renewals {
             let start = Date()

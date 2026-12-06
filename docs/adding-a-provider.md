@@ -35,8 +35,9 @@ return `kind.displayName`; the account is then saved as "<Name> Account".
 
 Create `Sources/OpenUsage/Providers/<Name>/` with:
 
-- `<Name>UsageClient`: a struct with `var http: any HTTPClient`. The injected client applies the
-  user's [proxy](proxy.md). Never log a credential or a response body.
+- `<Name>UsageClient`: a struct with `var http: any HTTPClient`. Send each request with its `get`,
+  `post`, or `postForm`; a sign-in sends its own the same way. The injected client applies the user's
+  [proxy](proxy.md). Never log a credential or a response body.
 - `<Name>UsageMapper`: a pure function from the response to `ProviderUsage`. Validate the response
   here and throw a `ProviderError`.
 
@@ -48,7 +49,8 @@ Then wire up the runtime:
   response to `ProviderError.requireSuccess`, and return what the mapper makes of it.
 - A sign-in whose token expires: give the login a `static func refresh(_:http:now:)` that returns an
   `OAuthGrant`, in the provider folder, and read usage through `authorizedRead(_:grant:read:)`. It
-  renews the token before it expires, and once more when the provider answers 401.
+  renews the token before it expires, and once more when the provider answers 401. `renewWithin:`
+  renews earlier, and `renewsOn:` names another answer that refuses the token.
 - Write user-facing text as a string literal where it is declared (`String(localized:)`, a descriptor's
   `title`, a `MetricValue` unit). Metric labels a provider's lines match on stay English. Then follow
   [Localization](../AGENTS.md#localization).

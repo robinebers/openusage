@@ -194,35 +194,43 @@ final class AccountProviderRuntime: ProviderRuntime {
         }
     }
 
+    /// The sign-in's tokens, renewed first when they lapse within `renewWithin`. An early renewal that fails
+    /// keeps the current token.
     func freshTokens(
         _ credential: AccountCredential,
-        grant: @escaping @Sendable (String, any HTTPClient, Date) async throws -> OAuthGrant
+        grant: @escaping @Sendable (String, any HTTPClient, Date) async throws -> OAuthGrant,
+        renewWithin: TimeInterval = OAuthTokens.refreshMargin
     ) async throws -> OAuthTokens {
         guard case .oauth(let tokens) = credential else { throw ProviderError.invalidResponse }
-        guard tokens.needsRefresh(at: now()), let expiresAt = tokens.expiresAt else { return tokens }
+        guard tokens.needsRefresh(at: now(), within: renewWithin), let expiresAt = tokens.expiresAt else { return tokens }
         guard !earlyRenewalIsHeld(expiresAt: expiresAt) else { return tokens }
         do {
             return try await renewedTokens(tokens, grant: grant)
         } catch let error where expiresAt > now() {
             holdEarlyRenewal(after: error)
-            AppLog.warn(.auth, "\(account.cardID) early token renewal failed; keeping the current token: \(error.logDescription)")
+            // Cursor's line keeps the tag and wording it had while Cursor renewed on a path of its own.
+            let (tag, renewal) = account.kind == .cursor ? (LogTag.plugin("cursor"), "refresh") : (LogTag.auth.rawValue, "renewal")
+            AppLog.warn(tag, "\(account.cardID) early token \(renewal) failed; keeping the current token: \(error.logDescription)")
             return tokens
         }
     }
 
-    /// The usage read with the sign-in renewed once when the provider refuses the access token (401):
-    /// a token whose expiry the login never reported, or one the provider cut short, is renewed through
-    /// the account's own refresh token and the read retried; a second 401 is the expired sign-in. No
-    /// other answer renews.
+    /// The usage read with the sign-in renewed once when the provider refuses the access token (`renewsOn`,
+    /// a 401 unless the provider says otherwise): a token whose expiry the login never reported, or one the
+    /// provider cut short, is renewed through the account's own refresh token and the read retried; a second
+    /// refusal is the expired sign-in. No other answer renews.
     func authorizedRead(
         _ credential: AccountCredential,
         grant: @escaping @Sendable (String, any HTTPClient, Date) async throws -> OAuthGrant,
+        renewWithin: TimeInterval = OAuthTokens.refreshMargin,
+        renewsOn: (HTTPResponse) -> Bool = { $0.statusCode == 401 },
         read: (OAuthTokens) async throws -> HTTPResponse
     ) async throws -> (tokens: OAuthTokens, response: HTTPResponse) {
-        var tokens = try await freshTokens(credential, grant: grant)
+        var tokens = try await freshTokens(credential, grant: grant, renewWithin: renewWithin)
         var response = try await read(tokens)
-        guard response.statusCode == 401, tokens.refreshToken != nil else { return (tokens, response) }
-        AppLog.debug(.auth, "\(account.cardID) usage read unauthorized; renewing the sign-in once")
+        guard renewsOn(response), tokens.refreshToken != nil else { return (tokens, response) }
+        // Cursor's own path never logged this line.
+        if account.kind != .cursor { AppLog.debug(.auth, "\(account.cardID) usage read unauthorized; renewing the sign-in once") }
         tokens = try await renewedTokens(tokens, grant: grant)
         response = try await read(tokens)
         return (tokens, response)
@@ -328,15 +336,13 @@ final class AccountProviderRuntime: ProviderRuntime {
     }
 
     private func refreshCursor(_ credential: AccountCredential) async throws -> ProviderUsage {
-        let tokens = try await cursorTokens(credential)
-        var client = CursorUsageClient(http: http, accessToken: tokens.accessToken)
-        var usageResponse = try await client.connectPost(CursorUsageClient.usageURL)
-        if ProviderError.isAuthFailure(usageResponse) {
-            client = CursorUsageClient(http: http, accessToken: try await refreshCursorTokens(tokens).accessToken)
-            usageResponse = try await client.connectPost(CursorUsageClient.usageURL)
+        let (tokens, response) = try await authorizedRead(
+            credential, grant: CursorLogin.refresh, renewWithin: CursorLogin.renewalLead, renewsOn: ProviderError.isAuthFailure
+        ) { tokens in
+            try await CursorUsageClient(http: http, accessToken: tokens.accessToken).connectPost(CursorUsageClient.usageURL)
         }
-        let usage = try ProviderError.requireSuccessJSON(usageResponse, kind: .cursor)
-        return try await cursorUsage(usage, client: client)
+        let usage = try ProviderError.requireSuccessJSON(response, kind: .cursor)
+        return try await cursorUsage(usage, client: CursorUsageClient(http: http, accessToken: tokens.accessToken))
     }
 
     private func refreshOllama(_ credential: AccountCredential) async throws -> ProviderUsage {
@@ -420,11 +426,11 @@ final class AccountProviderRuntime: ProviderRuntime {
         if case .oauth(let saved) = credential, saved.accessToken == unsavedRenewal?.accessToken { unsavedRenewal = nil }
     }
 
-    func earlyRenewalIsHeld(expiresAt: Date) -> Bool {
+    private func earlyRenewalIsHeld(expiresAt: Date) -> Bool {
         expiresAt > now() && now() < earlyRenewalNotBefore
     }
 
-    func holdEarlyRenewal(after error: Error) {
+    private func holdEarlyRenewal(after error: Error) {
         guard case ProviderError.rateLimited(let retryAfter?) = error else { return }
         earlyRenewalNotBefore = now().addingTimeInterval(retryAfter)
     }

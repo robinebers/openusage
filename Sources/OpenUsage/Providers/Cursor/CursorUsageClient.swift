@@ -1,5 +1,28 @@
 import Foundation
 
+extension CursorLogin {
+    /// Cursor's access token is a 60-day JWT that is also its refresh token, so the sign-in dies at that
+    /// JWT's `exp`. Renewing a week early keeps the account alive when the Mac is off around expiry.
+    static let renewalLead: TimeInterval = 7 * 86_400
+
+    /// Trades the refresh token at `/oauth/token` for a new 60-day access token. Cursor answers with
+    /// `access_token` and no `refresh_token`. The new JWT then works as the next refresh token, the same
+    /// way the login poll pairs them. `shouldLogout` means Cursor ended the session.
+    static func refresh(_ refreshToken: String, http: any HTTPClient, now: Date) async throws -> OAuthGrant {
+        let response = try await http.post(CursorUsageClient.refreshURL, json: [
+            "grant_type": "refresh_token",
+            "client_id": CursorUsageClient.clientID,
+            "refresh_token": refreshToken
+        ])
+        if ProviderParse.jsonObject(response.body)?["shouldLogout"] as? Bool == true { throw ProviderError.signInExpired(.cursor) }
+        let token = try OAuthTokenResponse(renewal: response, kind: .cursor)
+        return OAuthGrant(
+            accessToken: token.accessToken, refreshToken: token.refreshToken ?? token.accessToken,
+            expiresAt: ProviderParse.jwtExpiry(token.accessToken)
+        )
+    }
+}
+
 struct CursorUsageClient: Sendable {
     static let usageURL = URL(string: "https://api2.cursor.sh/aiserver.v1.DashboardService/GetCurrentPeriodUsage")!
     static let grokBotUsageURL = URL(string: "https://api2.cursor.sh/aiserver.v1.DashboardService/GetSandUsageStatus")!
