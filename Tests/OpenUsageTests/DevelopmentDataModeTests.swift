@@ -6,21 +6,35 @@ import XCTest
 @MainActor
 final class DevelopmentDataModeTests: XCTestCase {
     private let appDirectory = URL(fileURLWithPath: "/private/tmp/openusage-dev-fixture/dist", isDirectory: true)
+    private let normal = DevelopmentDataMode.normalBundleID
+    private let demo = DevelopmentDataMode.demoBundleID
+
+    private var launches: [URL] = []
+    private var terminations = 0
+
+    /// A mode running as `source` from `bundle`, beside an app that identifies as `destination`. It counts
+    /// what it opens and whether it quits, and `open` stands in for the launch itself.
+    private func makeMode(
+        from source: String? = DevelopmentDataMode.normalBundleID,
+        to destination: String? = DevelopmentDataMode.demoBundleID,
+        bundle: String = "OpenUsage.app",
+        open: @escaping @MainActor () async throws -> Void = {}
+    ) -> DevelopmentDataMode {
+        DevelopmentDataMode(
+            bundleIdentifier: source,
+            bundleURL: appDirectory.appendingPathComponent(bundle, isDirectory: true),
+            identifierOfBundle: { _ in destination },
+            openApplication: { url in
+                self.launches.append(url)
+                try await open()
+            },
+            terminate: { self.terminations += 1 }
+        )
+    }
 
     func testSwitchingToSampleDataOpensTheDemoBeforeTerminatingTheCurrentApp() async {
         let held = HeldResponse()
-        var launches: [URL] = []
-        var terminations = 0
-        let mode = DevelopmentDataMode(
-            bundleIdentifier: DevelopmentDataMode.normalBundleID,
-            bundleURL: appDirectory.appendingPathComponent("OpenUsage.app", isDirectory: true),
-            identifierOfBundle: { _ in DevelopmentDataMode.demoBundleID },
-            openApplication: { url in
-                launches.append(url)
-                await held.hold()
-            },
-            terminate: { terminations += 1 }
-        )
+        let mode = makeMode(open: { await held.hold() })
 
         XCTAssertTrue(mode.isAvailable)
         XCTAssertFalse(mode.isOn)
@@ -28,8 +42,7 @@ final class DevelopmentDataModeTests: XCTestCase {
         await held.waitUntilHeld()
 
         XCTAssertTrue(mode.isSwitching)
-        XCTAssertEqual(launches.count, 1)
-        XCTAssertEqual(launches.first, appDirectory.appendingPathComponent("OpenUsage Demo.app", isDirectory: true))
+        XCTAssertEqual(launches, [appDirectory.appendingPathComponent("OpenUsage Demo.app", isDirectory: true)])
         XCTAssertEqual(terminations, 0, "the current app must survive until its replacement opens")
 
         await held.release()
@@ -41,111 +54,64 @@ final class DevelopmentDataModeTests: XCTestCase {
     }
 
     func testSwitchingOffReturnsToTheNormalDevelopmentAppWithoutADemoArgument() async {
-        var launches: [URL] = []
-        var terminations = 0
-        let mode = DevelopmentDataMode(
-            bundleIdentifier: DevelopmentDataMode.demoBundleID,
-            bundleURL: appDirectory.appendingPathComponent("OpenUsage Demo.app", isDirectory: true),
-            identifierOfBundle: { _ in DevelopmentDataMode.normalBundleID },
-            openApplication: { launches.append($0) },
-            terminate: { terminations += 1 }
-        )
+        let mode = makeMode(from: demo, to: normal, bundle: "OpenUsage Demo.app")
 
         XCTAssertTrue(mode.isOn)
         await mode.switchToSampleData(false)
 
-        XCTAssertEqual(launches.count, 1)
-        XCTAssertEqual(launches.first, appDirectory.appendingPathComponent("OpenUsage.app", isDirectory: true))
+        XCTAssertEqual(launches, [appDirectory.appendingPathComponent("OpenUsage.app", isDirectory: true)])
         XCTAssertEqual(terminations, 1)
         XCTAssertNil(mode.errorMessage)
     }
 
-    func testAMissingOrWrongDestinationKeepsTheSourceAppOpen() async {
-        for destinationID in [nil, "com.robinebers.openusage", DevelopmentDataMode.normalBundleID] as [String?] {
-            var launches = 0
-            var terminations = 0
-            let mode = DevelopmentDataMode(
-                bundleIdentifier: DevelopmentDataMode.normalBundleID,
-                bundleURL: appDirectory.appendingPathComponent("OpenUsage.app", isDirectory: true),
-                identifierOfBundle: { _ in destinationID },
-                openApplication: { _ in launches += 1 },
-                terminate: { terminations += 1 }
-            )
+    func testARequestThatCannotOrNeedNotSwitchOpensAndQuitsNothing() async {
+        let production = "com.robinebers.openusage"
+        let cases: [(name: String, source: String?, destination: String?, sampleData: Bool, isAvailable: Bool, reportsAnError: Bool)] = [
+            ("no app at the destination", normal, nil, true, true, true),
+            ("the production app at the destination", normal, production, true, true, true),
+            ("this app at the destination", normal, normal, true, true, true),
+            ("running with no identity", nil, demo, true, false, true),
+            ("running as the production app", production, demo, true, false, true),
+            ("running as another app", "org.example.other", demo, true, false, true),
+            ("already on real data", normal, nil, false, true, false),
+            ("already on sample data", demo, nil, true, true, false)
+        ]
+        for item in cases {
+            launches = []
+            terminations = 0
+            let mode = makeMode(from: item.source, to: item.destination)
 
-            await mode.switchToSampleData(true)
+            XCTAssertEqual(mode.isAvailable, item.isAvailable, item.name)
+            await mode.switchToSampleData(item.sampleData)
 
-            XCTAssertEqual(launches, 0, "the destination identifier must be checked before launch")
-            XCTAssertEqual(terminations, 0)
-            XCTAssertFalse(mode.isSwitching)
-            XCTAssertNotNil(mode.errorMessage)
+            XCTAssertEqual(launches, [], "\(item.name): the source and destination identifiers must be checked before launch")
+            XCTAssertEqual(terminations, 0, item.name)
+            XCTAssertFalse(mode.isSwitching, item.name)
+            XCTAssertEqual(mode.errorMessage != nil, item.reportsAnError, item.name)
         }
     }
 
     func testAFailedLaunchKeepsTheSourceAppOpenAndShowsAnError() async {
-        var launches = 0
-        var terminations = 0
-        let mode = DevelopmentDataMode(
-            bundleIdentifier: DevelopmentDataMode.normalBundleID,
-            bundleURL: appDirectory.appendingPathComponent("OpenUsage.app", isDirectory: true),
-            identifierOfBundle: { _ in DevelopmentDataMode.demoBundleID },
-            openApplication: { _ in
-                launches += 1
-                throw LaunchFailure.refused
-            },
-            terminate: { terminations += 1 }
-        )
+        let mode = makeMode(open: { throw LaunchFailure.refused })
 
         await mode.switchToSampleData(true)
 
-        XCTAssertEqual(launches, 1)
+        XCTAssertEqual(launches.count, 1)
         XCTAssertEqual(terminations, 0)
         XCTAssertFalse(mode.isSwitching)
         XCTAssertFalse(mode.isOn)
         XCTAssertNotNil(mode.errorMessage)
     }
 
-    func testProductionAndUnknownAppIdentitiesCannotStartTheDemo() async {
-        for sourceID in [nil, "com.robinebers.openusage", "org.example.other"] as [String?] {
-            var launches = 0
-            var terminations = 0
-            let mode = DevelopmentDataMode(
-                bundleIdentifier: sourceID,
-                bundleURL: appDirectory.appendingPathComponent("OpenUsage.app", isDirectory: true),
-                identifierOfBundle: { _ in DevelopmentDataMode.demoBundleID },
-                openApplication: { _ in launches += 1 },
-                terminate: { terminations += 1 }
-            )
-
-            XCTAssertFalse(mode.isAvailable)
-            await mode.switchToSampleData(true)
-
-            XCTAssertEqual(launches, 0)
-            XCTAssertEqual(terminations, 0)
-            XCTAssertFalse(mode.isSwitching)
-            XCTAssertNotNil(mode.errorMessage)
-        }
-    }
-
     func testASecondRequestCannotStartAnotherLaunchWhileTheFirstIsPending() async {
         let held = HeldResponse()
-        var launches = 0
-        var terminations = 0
-        let mode = DevelopmentDataMode(
-            bundleIdentifier: DevelopmentDataMode.normalBundleID,
-            bundleURL: appDirectory.appendingPathComponent("OpenUsage.app", isDirectory: true),
-            identifierOfBundle: { _ in DevelopmentDataMode.demoBundleID },
-            openApplication: { _ in
-                launches += 1
-                await held.hold()
-            },
-            terminate: { terminations += 1 }
-        )
+        let mode = makeMode(open: { await held.hold() })
 
         let first = Task { await mode.switchToSampleData(true) }
         await held.waitUntilHeld()
         await mode.switchToSampleData(true)
         await mode.switchToSampleData(false)
-        XCTAssertEqual(launches, 1)
+        XCTAssertEqual(launches.count, 1)
         XCTAssertEqual(terminations, 0)
 
         await held.release()
@@ -153,41 +119,13 @@ final class DevelopmentDataModeTests: XCTestCase {
         XCTAssertEqual(terminations, 1)
     }
 
-    func testRequestsForTheCurrentModeDoNothing() async {
-        for (sourceID, enabled) in [(DevelopmentDataMode.normalBundleID, false), (DevelopmentDataMode.demoBundleID, true)] {
-            var launches = 0
-            var terminations = 0
-            let mode = DevelopmentDataMode(
-                bundleIdentifier: sourceID,
-                bundleURL: appDirectory.appendingPathComponent("OpenUsage.app", isDirectory: true),
-                identifierOfBundle: { _ in nil },
-                openApplication: { _ in launches += 1 },
-                terminate: { terminations += 1 }
-            )
-
-            await mode.switchToSampleData(enabled)
-
-            XCTAssertEqual(launches, 0)
-            XCTAssertEqual(terminations, 0)
-            XCTAssertNil(mode.errorMessage)
-        }
-    }
-
     func testTheSettingsBindingStartsTheValidatedSwitch() async throws {
-        var launches = 0
-        var terminations = 0
-        let mode = DevelopmentDataMode(
-            bundleIdentifier: DevelopmentDataMode.normalBundleID,
-            bundleURL: appDirectory.appendingPathComponent("OpenUsage.app", isDirectory: true),
-            identifierOfBundle: { _ in DevelopmentDataMode.demoBundleID },
-            openApplication: { _ in launches += 1 },
-            terminate: { terminations += 1 }
-        )
+        let mode = makeMode()
 
         mode.setSampleData(true)
-        try await waitUntil { terminations == 1 }
+        try await waitUntil { self.terminations == 1 }
 
-        XCTAssertEqual(launches, 1)
+        XCTAssertEqual(launches.count, 1)
         XCTAssertNil(mode.errorMessage)
     }
 

@@ -4,40 +4,55 @@ import XCTest
 
 @MainActor
 final class CommandLineToolInstallerTests: XCTestCase {
-    private func fixture() throws -> (root: URL, source: String, destination: String) {
+    private typealias Fixture = (root: URL, source: String, destination: String)
+
+    /// Every privileged step an installer from `installer(_:privileged:)` asked for.
+    private var operations: [CommandLineToolInstaller.Operation] = []
+
+    /// A bundled helper and the path its link goes to, in a folder of their own that the test removes.
+    private func fixture() throws -> Fixture {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let source = root.appendingPathComponent("OpenUsage.app/Contents/Helpers/openusage")
         let destination = root.appendingPathComponent("bin/openusage")
         try FileManager.default.createDirectory(at: source.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data().write(to: source)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: source.path)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
         return (root, source.path, destination.path)
     }
 
-    func testInstallAndUninstallOwnSymlink() throws {
-        let fixture = try fixture()
-        defer { try? FileManager.default.removeItem(at: fixture.root) }
-        let installer = CommandLineToolInstaller(
-            sourcePath: fixture.source,
-            destinationPath: fixture.destination,
-            performPrivileged: { operation, source, destination in
-                do {
-                    switch operation {
-                    case .install:
-                        try FileManager.default.createDirectory(
-                            atPath: (destination as NSString).deletingLastPathComponent,
-                            withIntermediateDirectories: true
-                        )
-                        try FileManager.default.createSymbolicLink(atPath: destination, withDestinationPath: source)
-                    case .uninstall:
-                        try FileManager.default.removeItem(atPath: destination)
-                    }
-                    return .success
-                } catch {
-                    return .failure("\(error.localizedDescription)")
+    /// An installer whose privileged step is `privileged`: by default, what the script does as root, done with
+    /// the test's own permissions.
+    private func installer(
+        _ fixture: Fixture,
+        privileged: @escaping @MainActor (CommandLineToolInstaller.Operation, String, String) -> CommandLineToolInstaller.OperationResult = { operation, source, destination in
+            do {
+                switch operation {
+                case .install(let replacing):
+                    try FileManager.default.createDirectory(atPath: (destination as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+                    if replacing != nil { try FileManager.default.removeItem(atPath: destination) }
+                    try FileManager.default.createSymbolicLink(atPath: destination, withDestinationPath: source)
+                case .uninstall:
+                    try FileManager.default.removeItem(atPath: destination)
                 }
+                return .success
+            } catch {
+                return .failure("\(error.localizedDescription)")
             }
-        )
+        }
+    ) -> CommandLineToolInstaller {
+        CommandLineToolInstaller(sourcePath: fixture.source, destinationPath: fixture.destination) { operation, source, destination in
+            self.operations.append(operation)
+            return privileged(operation, source, destination)
+        }
+    }
+
+    private func makeBinDirectory(_ fixture: Fixture) throws {
+        try FileManager.default.createDirectory(atPath: (fixture.destination as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+    }
+
+    func testInstallAndUninstallOwnSymlink() throws {
+        let installer = installer(try fixture())
 
         XCTAssertEqual(installer.status, .notInstalled)
         installer.install()
@@ -49,34 +64,15 @@ final class CommandLineToolInstallerTests: XCTestCase {
     func testALinkFromAnotherCopyOfOpenUsageIsReplacedOnInstall() throws {
         for other in ["Applications/OpenUsage.app", "Downloads/OpenUsage 0.7.16.app", "moved-away/OpenUsage.app"] {
             let fixture = try fixture()
-            defer { try? FileManager.default.removeItem(at: fixture.root) }
             let otherHelper = fixture.root.appendingPathComponent("\(other)/Contents/Helpers/openusage").path
             if !other.hasPrefix("moved-away") {
                 try FileManager.default.createDirectory(atPath: (otherHelper as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
                 try Data().write(to: URL(fileURLWithPath: otherHelper))
             }
-            try FileManager.default.createDirectory(atPath: (fixture.destination as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+            try makeBinDirectory(fixture)
             try FileManager.default.createSymbolicLink(atPath: fixture.destination, withDestinationPath: otherHelper)
-            var operations: [CommandLineToolInstaller.Operation] = []
-            let installer = CommandLineToolInstaller(
-                sourcePath: fixture.source,
-                destinationPath: fixture.destination,
-                performPrivileged: { operation, source, destination in
-                    operations.append(operation)
-                    do {
-                        switch operation {
-                        case .install(let replacing):
-                            if replacing != nil { try FileManager.default.removeItem(atPath: destination) }
-                            try FileManager.default.createSymbolicLink(atPath: destination, withDestinationPath: source)
-                        case .uninstall:
-                            try FileManager.default.removeItem(atPath: destination)
-                        }
-                        return .success
-                    } catch {
-                        return .failure("\(error.localizedDescription)")
-                    }
-                }
-            )
+            operations = []
+            let installer = installer(fixture)
 
             XCTAssertEqual(installer.status, .linkedToAnotherCopy(otherHelper), other)
             installer.install()
@@ -89,11 +85,10 @@ final class CommandLineToolInstallerTests: XCTestCase {
 
     func testAFailedInstallOverAnotherCopysLinkKeepsTheStatusAndReportsTheError() throws {
         let fixture = try fixture()
-        defer { try? FileManager.default.removeItem(at: fixture.root) }
         let otherHelper = fixture.root.appendingPathComponent("Applications/OpenUsage.app/Contents/Helpers/openusage").path
-        try FileManager.default.createDirectory(atPath: (fixture.destination as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+        try makeBinDirectory(fixture)
         try FileManager.default.createSymbolicLink(atPath: fixture.destination, withDestinationPath: otherHelper)
-        let installer = CommandLineToolInstaller(sourcePath: fixture.source, destinationPath: fixture.destination) { _, _, _ in .failure("x") }
+        let installer = installer(fixture) { _, _, _ in .failure("x") }
 
         installer.install()
 
@@ -101,64 +96,49 @@ final class CommandLineToolInstallerTests: XCTestCase {
         XCTAssertEqual(installer.errorMessage, "Couldn't install the terminal helper: x")
     }
 
-    func testAForeignLinkIsAConflictNeverClaimedOrRemoved() throws {
+    func testAForeignLinkOrFileIsAConflictNeverClaimedOverwrittenOrRemoved() throws {
         let fixture = try fixture()
-        defer { try? FileManager.default.removeItem(at: fixture.root) }
-        try FileManager.default.createDirectory(atPath: (fixture.destination as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
-        for foreign in [fixture.root.appendingPathComponent("Applications/Usage.app/Contents/Helpers/openusage").path, "/tmp/another-openusage"] {
-            try? FileManager.default.removeItem(atPath: fixture.destination)
-            try FileManager.default.createSymbolicLink(atPath: fixture.destination, withDestinationPath: foreign)
-            var operationRan = false
-            let installer = CommandLineToolInstaller(
-                sourcePath: fixture.source,
-                destinationPath: fixture.destination,
-                performPrivileged: { _, _, _ in
-                    operationRan = true
-                    return .success
-                }
-            )
+        try makeBinDirectory(fixture)
+        let files = FileManager.default
+        func link(to target: String) -> (name: String, plant: () throws -> Void, found: () throws -> String) {
+            (target, { try files.createSymbolicLink(atPath: fixture.destination, withDestinationPath: target) },
+             { try files.destinationOfSymbolicLink(atPath: fixture.destination) })
+        }
+        let cases = [
+            link(to: fixture.root.appendingPathComponent("Applications/Usage.app/Contents/Helpers/openusage").path),
+            link(to: "/tmp/another-openusage"),
+            ("foreign", { try Data("foreign".utf8).write(to: URL(fileURLWithPath: fixture.destination)) },
+             { try String(contentsOfFile: fixture.destination, encoding: .utf8) })
+        ]
+        for (name, plant, found) in cases {
+            try? files.removeItem(atPath: fixture.destination)
+            try plant()
+            operations = []
+            let installer = installer(fixture)
 
-            XCTAssertEqual(installer.status, .conflict, foreign)
+            XCTAssertEqual(installer.status, .conflict, name)
             installer.install()
+            XCTAssertNotNil(installer.errorMessage, name)
             installer.uninstall()
-            XCTAssertFalse(operationRan, foreign)
-            XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: fixture.destination), foreign, foreign)
+            XCTAssertEqual(operations, [], name)
+            XCTAssertEqual(try found(), name, name)
         }
     }
 
     func testTheHelperRuleNamesOnlyOpenUsageBundles() {
-        XCTAssertTrue(CommandLineToolInstaller.isOpenUsageHelper("/Applications/OpenUsage.app/Contents/Helpers/openusage"))
-        XCTAssertTrue(CommandLineToolInstaller.isOpenUsageHelper("/Users/me/Dev/openusage/dist/OpenUsage.app/Contents/Helpers/openusage"))
-        XCTAssertTrue(CommandLineToolInstaller.isOpenUsageHelper("/Applications/OpenUsage Beta.app/Contents/Helpers/openusage"))
-        XCTAssertFalse(CommandLineToolInstaller.isOpenUsageHelper("/Applications/OpenUsage.app/Contents/MacOS/openusage"))
-        XCTAssertFalse(CommandLineToolInstaller.isOpenUsageHelper("/Applications/Usage.app/Contents/Helpers/openusage"))
-        XCTAssertFalse(CommandLineToolInstaller.isOpenUsageHelper("/opt/homebrew/bin/openusage"))
-        XCTAssertFalse(CommandLineToolInstaller.isOpenUsageHelper("Contents/Helpers/openusage"))
-    }
-
-    func testForeignPathIsNeverOverwritten() throws {
-        let fixture = try fixture()
-        defer { try? FileManager.default.removeItem(at: fixture.root) }
-        try FileManager.default.createDirectory(
-            atPath: (fixture.destination as NSString).deletingLastPathComponent,
-            withIntermediateDirectories: true
-        )
-        try Data("foreign".utf8).write(to: URL(fileURLWithPath: fixture.destination))
-        var operationRan = false
-        let installer = CommandLineToolInstaller(
-            sourcePath: fixture.source,
-            destinationPath: fixture.destination,
-            performPrivileged: { _, _, _ in
-                operationRan = true
-                return .success
-            }
-        )
-
-        XCTAssertEqual(installer.status, .conflict)
-        installer.install()
-        XCTAssertFalse(operationRan)
-        XCTAssertNotNil(installer.errorMessage)
-        XCTAssertEqual(try String(contentsOfFile: fixture.destination, encoding: .utf8), "foreign")
+        let helpers = [
+            "/Applications/OpenUsage.app/Contents/Helpers/openusage",
+            "/Users/me/Dev/openusage/dist/OpenUsage.app/Contents/Helpers/openusage",
+            "/Applications/OpenUsage Beta.app/Contents/Helpers/openusage"
+        ]
+        let others = [
+            "/Applications/OpenUsage.app/Contents/MacOS/openusage",
+            "/Applications/Usage.app/Contents/Helpers/openusage",
+            "/opt/homebrew/bin/openusage",
+            "Contents/Helpers/openusage"
+        ]
+        for path in helpers { XCTAssertTrue(CommandLineToolInstaller.isOpenUsageHelper(path), path) }
+        for path in others { XCTAssertFalse(CommandLineToolInstaller.isOpenUsageHelper(path), path) }
     }
 
     func testTheScriptLinksRefusesAnExistingPathOrAChangedLinkAndNeverWritesThroughAPlantedLink() throws {
@@ -204,20 +184,11 @@ final class CommandLineToolInstallerTests: XCTestCase {
 
     func testMissingHelperIsReportedWithoutAskingForAuthorization() throws {
         let fixture = try fixture()
-        defer { try? FileManager.default.removeItem(at: fixture.root) }
         try FileManager.default.removeItem(atPath: fixture.source)
-        var operationRan = false
-        let installer = CommandLineToolInstaller(
-            sourcePath: fixture.source,
-            destinationPath: fixture.destination,
-            performPrivileged: { _, _, _ in
-                operationRan = true
-                return .success
-            }
-        )
+        let installer = installer(fixture)
 
         installer.install()
-        XCTAssertFalse(operationRan)
+        XCTAssertEqual(operations, [])
         XCTAssertEqual(installer.status, .notInstalled)
         XCTAssertNotNil(installer.errorMessage)
     }
