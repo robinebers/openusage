@@ -52,12 +52,7 @@ final class PanelContentHeightTests: QuietWindowTestCase {
         let from = hosted.popover.dashboardTab
         let to: DashboardTab = from == .priority ? .allUsage : .priority
         let start = hosted.panel.frame.height
-        nonisolated(unsafe) var heights: [CGFloat] = []
-        let panel = hosted.panel
-        let observer = NotificationCenter.default.addObserver(forName: NSWindow.didResizeNotification, object: panel, queue: nil) { _ in
-            MainActor.assumeIsolated { heights.append(panel.frame.height) }
-        }
-        defer { NotificationCenter.default.removeObserver(observer) }
+        let log = HeightLog(hosted.panel)
 
         let segmentWidth = (PanelMetrics.width - 2 * PanelMetrics.margin) / 2
         let index = CGFloat(DashboardTab.allCases.firstIndex(of: to) ?? 0)
@@ -66,7 +61,7 @@ final class PanelContentHeightTests: QuietWindowTestCase {
         try await Task.sleep(for: .milliseconds(700))
         try await waitUntil { self.fitsContent(hosted) }
 
-        XCTAssertEqual(heights.count, 1, "the panel animated through \(heights)")
+        XCTAssertEqual(log.heights.count, 1, "the panel animated through \(log.heights)")
     }
 
     /// A screen switch slides at AppKit's 0.25 s pace and drops the outgoing screen when it ends. The
