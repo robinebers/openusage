@@ -11,10 +11,10 @@ extension WidgetDescriptor {
         metricLabel: String? = nil,
         export: String? = nil,
         periodDurationMs: Int? = nil,
-        sessionStartSignal: WidgetData.SessionStartSignal? = nil
+        startsOnFirstUse: Bool = false
     ) -> WidgetDescriptor {
         WidgetDescriptor(provider, key, title, metricLabel, kind: .percent, limit: 100,
-                         periodDurationMs: periodDurationMs, sessionStartSignal: sessionStartSignal)
+                         periodDurationMs: periodDurationMs, startsOnFirstUse: startsOnFirstUse)
             .exportingLimit(export ?? key, unit: "percent")
     }
 
@@ -65,12 +65,12 @@ extension WidgetDescriptor {
     private init(
         _ provider: Provider, _ key: String, _ title: LocalizedStringResource, _ metricLabel: String?,
         kind: MetricKind, limit: Double?, valueWord: LocalizedStringResource? = nil, periodDurationMs: Int? = nil,
-        sessionStartSignal: WidgetData.SessionStartSignal? = nil, showsResetExpiries: Bool = false
+        startsOnFirstUse: Bool = false, showsResetExpiries: Bool = false
     ) {
         let sample = WidgetData(
             title: String(localized: title), kind: kind, used: 0, limit: limit, showsResetExpiries: showsResetExpiries,
             periodDurationMs: periodDurationMs, unboundedValueWord: valueWord.map { String(localized: $0) },
-            sessionStartSignal: sessionStartSignal
+            startsOnFirstUse: startsOnFirstUse
         )
         self.init(provider: provider, key: key, metricLabel: metricLabel ?? title.english, sample: sample)
     }

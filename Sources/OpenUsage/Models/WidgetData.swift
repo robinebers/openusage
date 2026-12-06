@@ -20,18 +20,15 @@ struct WidgetData: Hashable {
     var unboundedValueWord: String?
     var hasData: Bool = true
     var values: [MetricValue] = []
-    var sessionStartSignal: SessionStartSignal?
+    /// A missing reset date is the fresh signal: by the time a row carries one, a reset instant
+    /// means the window started. Claude's five-hour block is created by the first message, so it
+    /// simply reports no `resets_at` until then; OpenCode does report a placeholder for an untouched
+    /// window, which `OpenCodeUsageMapper` drops at capture time. Zero usage is NOT trusted here:
+    /// both APIs report utilization in whole percents, so an in-flight window under 1% also reads
+    /// 0 — the reset date is what tells the two apart.
+    var startsOnFirstUse = false
     var showsPaceMarks = true
 
-    enum SessionStartSignal: Hashable {
-        /// A missing reset date is the fresh signal: by the time a row carries one, a reset instant
-        /// means the window started. Claude's five-hour block is created by the first message, so it
-        /// simply reports no `resets_at` until then; OpenCode does report a placeholder for an untouched
-        /// window, which `OpenCodeUsageMapper` drops at capture time. Zero usage is NOT trusted here:
-        /// both APIs report utilization in whole percents, so an in-flight window under 1% also reads
-        /// 0 — the reset date is what tells the two apart.
-        case missingResetDate
-    }
     var isBounded: Bool { limit != nil }
 
     var hasMeterStyleToggle: Bool {
@@ -207,21 +204,6 @@ extension WidgetData {
     }
 
     var isFreshSessionWindow: Bool {
-        guard let signal = sessionStartSignal, hasData, limit != nil, used <= 0 else { return false }
-        switch signal {
-        case .missingResetDate:
-            return resetsAt == nil
-        }
-    }
-}
-
-extension MetricKind {
-    /// How many steps of a row's figure make one unit: whole percents, tenths of a count, cents.
-    var displaySteps: Double {
-        switch self {
-        case .percent: 1
-        case .count: 10
-        case .dollars: 100
-        }
+        startsOnFirstUse && hasData && limit != nil && used <= 0 && resetsAt == nil
     }
 }

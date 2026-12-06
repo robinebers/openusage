@@ -68,7 +68,7 @@ extension WidgetData {
     static func pooling(_ readings: [WidgetData]) -> WidgetData {
         var data = readings[0]
         data.periodDurationMs = nil
-        data.sessionStartSignal = nil
+        data.startsOnFirstUse = false
         guard readings.allSatisfy({ $0.isBounded && $0.kind == data.kind && $0.currencyCode == data.currencyCode }) else {
             data = readings.first { !$0.isBounded } ?? data
             data.limit = nil

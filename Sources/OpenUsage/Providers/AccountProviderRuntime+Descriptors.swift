@@ -10,7 +10,7 @@ extension AccountProviderRuntime {
         return switch account.kind {
         case .claude:
             [
-                .percent(key: "session", provider: provider, title: "Session", sessionStartSignal: .missingResetDate),
+                .percent(key: "session", provider: provider, title: "Session", startsOnFirstUse: true),
                 .percent(key: "weekly", provider: provider, title: "Weekly"),
                 .percent(key: "sonnet", provider: provider, title: "Sonnet"),
                 .percent(key: "fable", provider: provider, title: "Fable"),
@@ -65,7 +65,7 @@ extension AccountProviderRuntime {
             AntigravityMetric.all.map { metric in
                 .percent(key: metric.key, provider: provider, title: metric.title, metricLabel: metric.label,
                          export: metric.exportKey, periodDurationMs: metric.window.periodMs,
-                         sessionStartSignal: metric.window == .session ? .missingResetDate : nil)
+                         startsOnFirstUse: metric.window == .session)
             }
         case .copilot where account.organization != nil:
             [
@@ -101,7 +101,7 @@ extension AccountProviderRuntime {
             ]
         case .muse:
             [
-                .percent(key: "session", provider: provider, title: "Session", sessionStartSignal: .missingResetDate),
+                .percent(key: "session", provider: provider, title: "Session", startsOnFirstUse: true),
                 .percent(key: "weekly", provider: provider, title: "Weekly")
             ]
         case .ollama:
@@ -118,7 +118,7 @@ extension AccountProviderRuntime {
             ]
         case .opencodeGo:
             [
-                .percent(key: "session", provider: provider, title: "Session", sessionStartSignal: .missingResetDate),
+                .percent(key: "session", provider: provider, title: "Session", startsOnFirstUse: true),
                 .percent(key: "weekly", provider: provider, title: "Weekly"),
                 .percent(key: "monthly", provider: provider, title: "Monthly")
             ]
