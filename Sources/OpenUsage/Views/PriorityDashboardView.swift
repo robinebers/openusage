@@ -110,8 +110,7 @@ struct PriorityBoardList: View {
                     Text(account)
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
-                        .truncationMode(notice.provider.isNamedByEmail ? .middle : .tail)
-                        .concealingAccountName(of: notice.provider)
+                        .accountNameStyle(of: notice.provider)
                 }
             }
             .lineLimit(1)
@@ -221,8 +220,7 @@ struct PriorityBoardList: View {
                     .accessibilityLabel(provider.fullName)
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
-                    .truncationMode(provider.isNamedByEmail ? .middle : .tail)
-                    .concealingAccountName(of: provider)
+                    .accountNameStyle(of: provider)
             }
             .lineLimit(1)
             Spacer(minLength: 0)
@@ -263,8 +261,7 @@ struct PriorityBoardList: View {
                     .accessibilityLabel(item.provider.fullName)
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
-                    .truncationMode(item.provider.isNamedByEmail ? .middle : .tail)
-                    .concealingAccountName(of: item.provider)
+                    .accountNameStyle(of: item.provider)
             }
             .lineLimit(1)
             Spacer(minLength: 0)

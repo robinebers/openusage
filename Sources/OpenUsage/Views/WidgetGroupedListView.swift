@@ -52,7 +52,7 @@ struct WidgetGroupedListView: View {
 
     private func section(_ family: DashboardFamily) -> some View {
         DashboardProviderSection(family: family) { isHovered in
-            DashboardProviderHeader(family: family, isRevealed: isHovered, onCopyScreenshot: { shareScreenshot(family.accounts.map(\.id)) })
+            DashboardProviderHeader(provider: family.provider, isRevealed: isHovered, onCopyScreenshot: { shareScreenshot(family.accounts.map(\.id)) })
             .highPriorityGesture(familyDragGesture(for: family))
         } account: { account in
             accountSection(account, in: family)
@@ -162,9 +162,10 @@ struct WidgetGroupedListView: View {
         guard let live = liveFamilies().first(where: { $0.accounts.contains { accountIDs.contains($0.id) } }) else { return false }
         let accounts = live.accounts.filter { accountIDs.contains($0.id) }
         let family = DashboardFamily(id: live.id, provider: accounts[0].provider, accounts: accounts)
-        guard ShareCardRenderer.share(
+        let card = ShareCardView(
             family: family, plans: plans(for: family), appearance: colorScheme, blursAccountNames: container.hideFromScreenShare.isEnabled
-        ) else { return false }
+        )
+        guard ShareCardRenderer.copy(card, named: family.id) else { return false }
         popover.shareNotice.present(true)
         return true
     }

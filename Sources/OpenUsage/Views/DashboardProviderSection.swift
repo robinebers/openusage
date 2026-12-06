@@ -30,18 +30,14 @@ struct DashboardProviderSection<Header: View, Account: View>: View {
 
 extension DashboardProviderSection where Header == DashboardProviderHeader {
     init(family: DashboardFamily, @ViewBuilder account: @escaping (DashboardAccount) -> Account) {
-        self.init(family: family, header: { _ in DashboardProviderHeader(family: family) }, account: account)
+        self.init(family: family, header: { _ in DashboardProviderHeader(provider: family.provider) }, account: account)
     }
 }
 
 struct DashboardProviderHeader: View {
-    let family: DashboardFamily
+    let provider: Provider
     var isRevealed = false
     var onCopyScreenshot: (() -> Bool)?
-
-    @State private var copied = false
-
-    private var provider: Provider { family.provider }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -53,7 +49,6 @@ struct DashboardProviderHeader: View {
                 CopyFeedbackButton(
                     accessibilityLabel: String(localized: "Copy \(provider.displayName) Screenshot"),
                     isRevealed: isRevealed,
-                    copied: $copied,
                     action: onCopyScreenshot
                 )
                 .padding(.trailing, Theme.Spacing.s)
@@ -91,7 +86,7 @@ struct DashboardAccountCaption: View {
     private var caption: some View {
         HStack(spacing: Theme.Spacing.s) {
             if showsName {
-                AccountNameLabel(account: account, font: DashboardGrid.captionFont)
+                AccountNameLabel(account: account)
                     .foregroundStyle(.secondary)
             }
             if let domain = account.provider.domain {
@@ -129,39 +124,33 @@ private struct PlanBadge: View {
 }
 
 /// An account's name, marked when it's mirrored from a CLIProxyAPI hub.
-struct AccountNameLabel: View {
+private struct AccountNameLabel: View {
     let account: DashboardAccount
-    let font: Font
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 0) {
-            AccountName(account: account, font: font)
-            if account.provider.hubHost != nil {
-                Text(" \(Image(nsImage: ProviderMarks.image(for: CLIProxyHub.markID, side: DashboardGrid.planNSFont.capHeight, inset: 0)).renderingMode(.template))")
-                    .font(font)
-                    .fixedSize()
-            }
-        }
-    }
-}
-
-struct AccountName: View {
-    let account: DashboardAccount
-    let font: Font
 
     @Environment(AccountRenameStore.self) private var renaming: AccountRenameStore?
 
     var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            name
+            if account.provider.hubHost != nil {
+                Text(" \(Image(nsImage: ProviderMarks.image(for: CLIProxyHub.markID, side: DashboardGrid.planNSFont.capHeight, inset: 0)).renderingMode(.template))")
+                    .font(DashboardGrid.captionFont)
+                    .fixedSize()
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var name: some View {
         if let renaming, let edit = renaming.edit, edit.providerID == account.id {
             InlineRenameField(renaming: renaming, edit: edit)
-                .font(font)
+                .font(DashboardGrid.captionFont)
                 .fixedSize()
         } else {
             Text(account.name)
-                .font(font)
+                .font(DashboardGrid.captionFont)
                 .lineLimit(1)
-                .truncationMode(account.provider.isNamedByEmail ? .middle : .tail)
-                .concealingAccountName(of: account.provider)
+                .accountNameStyle(of: account.provider)
                 .onTapGesture(count: 2) { renaming?.begin(account.id) }
         }
     }

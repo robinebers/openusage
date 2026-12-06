@@ -8,7 +8,7 @@ enum MenuBarStripRenderer {
         let renderer = ImageRenderer(content: MenuBarTextStrip(content: content))
         renderer.scale = 2
         guard let rendered = renderer.cgImage else { return nil }
-        let cgImage = trimmedToVisibleContent(rendered) ?? rendered
+        let cgImage = visibleBounds(of: rendered).flatMap(rendered.cropping(to:)) ?? rendered
         let image = NSImage(
             cgImage: cgImage,
             size: NSSize(width: CGFloat(cgImage.width) / renderer.scale, height: CGFloat(cgImage.height) / renderer.scale)
@@ -40,11 +40,6 @@ enum MenuBarStripRenderer {
         image.isTemplate = true
         image.accessibilityDescription = String(localized: "Update available")
         return image
-    }
-
-    nonisolated static func trimmedToVisibleContent(_ image: CGImage) -> CGImage? {
-        guard let bounds = visibleBounds(of: image) else { return nil }
-        return image.cropping(to: bounds)
     }
 
     nonisolated static func visibleBounds(of image: CGImage) -> CGRect? {

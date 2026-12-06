@@ -14,7 +14,6 @@ struct UsageBreakdownDetail: View {
     var onHoverChange: (Bool) -> Void
 
     @AppStorage(ModelFigure.key) private var figure = ModelFigure.cost
-    @State private var copied = false
 
     static let width: CGFloat = 288
     static let padding: CGFloat = 14
@@ -26,7 +25,7 @@ struct UsageBreakdownDetail: View {
             .fixedSize(horizontal: false, vertical: true)
             .overlay(alignment: .topTrailing) {
                 if case .reported(let breakdown) = content, !breakdown.isEmpty {
-                    CopyFeedbackButton(accessibilityLabel: String(localized: "Copy \(breakdown.archivedTitle() ?? String(localized: breakdown.window.title)) Usage"), copied: $copied, action: { onCopy(breakdown, figure) })
+                    CopyFeedbackButton(accessibilityLabel: String(localized: "Copy \(breakdown.archivedTitle() ?? String(localized: breakdown.window.title)) Usage"), action: { onCopy(breakdown, figure) })
                         .padding(4)
                         .background(Theme.controlFill, in: Circle())
                         .padding(10)

@@ -31,15 +31,7 @@ struct UsageBreakdownShareCard: View {
     var body: some View {
         ShareCardFrame(appearance: appearance) {
             VStack(alignment: .leading, spacing: DashboardGrid.headerGap) {
-                HStack(spacing: 0) {
-                    Text(provider.displayName)
-                        .font(DashboardGrid.headerFont)
-                        .lineLimit(1)
-                    Spacer(minLength: DashboardGrid.columnGap)
-                    ProviderIcon(id: provider.icon, side: DashboardGrid.iconSize, inset: 0.04)
-                }
-                .padding(.horizontal, DashboardGrid.cardPadding)
-                .frame(height: DashboardGrid.headerHeight)
+                DashboardProviderHeader(provider: provider)
                 UsageBreakdownContent(breakdown: breakdown, provider: provider, figure: figure)
                     .padding(DashboardGrid.cardPadding)
                     .frame(maxWidth: .infinity, alignment: .leading)
