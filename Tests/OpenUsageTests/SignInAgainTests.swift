@@ -92,10 +92,6 @@ final class SignInAgainClaudeTests: XCTestCase {
         .oauth(.init(accessToken: token, extras: [OAuthTokens.identityKey: identity]))
     }
 
-    private nonisolated static func successfulUsage() -> HTTPResponse {
-        .json(#"{"five_hour":{"utilization":42}}"#)
-    }
-
     func testARejectedSignInCantPassOnTheSavedTokensRequest() async throws {
         let defaults = isolatedDefaults()
         let vault = InMemoryCredentialVault()
@@ -106,7 +102,7 @@ final class SignInAgainClaudeTests: XCTestCase {
         let http = RoutingHTTPClient { request in
             guard request.headers["Authorization"] == "Bearer saved" else { return .status(401) }
             await savedRead.hold()
-            return Self.successfulUsage()
+            return .json(ProviderFixtures.claudeUsage)
         }
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: http)
 
@@ -132,7 +128,7 @@ final class SignInAgainClaudeTests: XCTestCase {
         let vault = InMemoryCredentialVault()
         let accounts = AccountStore(defaults: defaults, vault: vault)
         let account = accounts.add(kind: .claude, label: "Work", credential: login(token: "old", identity: identity))
-        let http = RoutingHTTPClient { _ in Self.successfulUsage() }
+        let http = RoutingHTTPClient { _ in .json(ProviderFixtures.claudeUsage) }
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: http)
         _ = await container.dataStore.refresh(providerID: account.cardID, force: true)
         XCTAssertTrue(http.requests.isEmpty, "Control: the original runtime must observe the saved hold.")
@@ -149,7 +145,7 @@ final class SignInAgainClaudeTests: XCTestCase {
         let limited = TestSwitch(false)
         let http = RoutingHTTPClient { _ in
             if limited.value { return .status(429, headers: ["retry-after":"3600"]) }
-            return Self.successfulUsage()
+            return .json(ProviderFixtures.claudeUsage)
         }
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: http)
         try await container.replaceCredential(login(token: "new", identity: identity), for: account.cardID)
@@ -168,7 +164,7 @@ final class SignInAgainClaudeTests: XCTestCase {
         let accounts = AccountStore(defaults: defaults, vault: vault)
         let old = login(token: "work-token", identity: "claude-work-user/work-org")
         let account = accounts.add(kind: .claude, label: "work@example.test", credential: old)
-        let http = RoutingHTTPClient { _ in Self.successfulUsage() }
+        let http = RoutingHTTPClient { _ in .json(ProviderFixtures.claudeUsage) }
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: http)
         let personal = login(token: "personal-token", identity: "claude-personal-user/personal-org")
         _ = try? await container.replaceCredential(personal, for: account.cardID)
