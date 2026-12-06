@@ -31,10 +31,10 @@ Create `Sources/OpenUsage/Providers/<Name>/` with:
 
 Then wire up the runtime:
 
-- Add the kind's `widgetDescriptors` in `AccountProviderRuntime+Descriptors.swift`. Chain
-  `.exportingLimit(...)` on each metric the [command line](cli.md) exports.
-- Add a `refresh<Name>` function and its case in `AccountProviderRuntime.swift`, and add the kind
-  to the `nil` case of `resetClaimService`.
+- Add the kind's `widgetDescriptors` in `AccountProviderRuntime+Descriptors.swift`. A `.percent` row
+  exports to the [command line](cli.md) under its key (`export:` names another); chain
+  `.exportingLimit(...)` on every other metric it exports.
+- Add a `refresh<Name>` function and its case in `AccountProviderRuntime.swift`.
 - Put any token refresh in an extension in the provider folder.
 - Write user-facing text as a string literal where it is declared (`String(localized:)`, a descriptor's
   `title`, a `MetricValue` unit). Metric labels a provider's lines match on stay English. Run

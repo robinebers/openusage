@@ -10,50 +10,38 @@ extension AccountProviderRuntime {
         return switch account.kind {
         case .claude:
             [
-                .percent(key: "session", provider: provider, title: "Session", sessionStartSignal: .missingResetDate)
-                    .exportingLimit("session", unit: "percent"),
-                .percent(key: "weekly", provider: provider, title: "Weekly")
-                    .exportingLimit("weekly", unit: "percent"),
-                .percent(key: "sonnet", provider: provider, title: "Sonnet")
-                    .exportingLimit("sonnet", unit: "percent"),
-                .percent(key: "fable", provider: provider, title: "Fable")
-                    .exportingLimit("fable", unit: "percent"),
+                .percent(key: "session", provider: provider, title: "Session", sessionStartSignal: .missingResetDate),
+                .percent(key: "weekly", provider: provider, title: "Weekly"),
+                .percent(key: "sonnet", provider: provider, title: "Sonnet"),
+                .percent(key: "fable", provider: provider, title: "Fable"),
                 .boundedDollars(key: "extra", provider: provider, title: "Extra Usage", metricLabel: "Extra usage spent",
                                 limit: 100, valueWord: "spent")
                     .exportingLimit("extraUsage", unit: "usd", source: .progressOrValue(kind: .dollars)),
-                rateLimitResets(key: "rateLimitResets", provider: provider)
+                rateLimitResets(provider)
             ]
         case .codex:
             [
-                .percent(key: "session", provider: provider, title: "Session")
-                    .exportingLimit("session", unit: "percent"),
-                .percent(key: "weekly", provider: provider, title: "Weekly")
-                    .exportingLimit("weekly", unit: "percent"),
-                .percent(key: "spark", provider: provider, title: "Spark")
-                    .exportingLimit("spark", unit: "percent"),
-                .percent(key: "sparkWeekly", provider: provider, title: "Spark Weekly")
-                    .exportingLimit("sparkWeekly", unit: "percent"),
+                .percent(key: "session", provider: provider, title: "Session"),
+                .percent(key: "weekly", provider: provider, title: "Weekly"),
+                .percent(key: "spark", provider: provider, title: "Spark"),
+                .percent(key: "sparkWeekly", provider: provider, title: "Spark Weekly"),
                 .values(key: "credits", provider: provider, title: "Extra Usage", metricLabel: "Credits")
                     .exportingLimit("credits", kind: .balance, unit: "credits", source: .value(kind: .count, label: "credits")),
                 .boundedCount(key: "creditLimit", provider: provider, title: "Credit Limit", limit: 0),
-                rateLimitResets(key: "rateLimitResets", provider: provider),
+                rateLimitResets(provider),
                 .history(key: "today", provider: provider, .window(.today, .tokens)),
                 .history(key: "yesterday", provider: provider, .window(.yesterday, .tokens)),
                 .history(key: "last30", provider: provider, .window(.lastDays(30), .tokens))
             ]
         case .cursor:
             [
-                .percent(key: "usage", provider: provider, title: "Total Usage", metricLabel: "Total usage")
-                    .exportingLimit("totalUsage", unit: "percent"),
-                .percent(key: "auto", provider: provider, title: "Build Models", metricLabel: "Cursor Models")
-                    .exportingLimit("autoUsage", unit: "percent"),
-                .percent(key: "api", provider: provider, title: "Other Models")
-                    .exportingLimit("apiUsage", unit: "percent"),
+                .percent(key: "usage", provider: provider, title: "Total Usage", metricLabel: "Total usage", export: "totalUsage"),
+                .percent(key: "auto", provider: provider, title: "Build Models", metricLabel: "Cursor Models", export: "autoUsage"),
+                .percent(key: "api", provider: provider, title: "Other Models", export: "apiUsage"),
                 .boundedDollars(key: "onDemand", provider: provider, title: "Extra Usage", metricLabel: "On-demand",
                                 limit: 100, valueWord: "spent")
                     .exportingLimit("onDemand", unit: "usd", source: .progressOrValue(kind: .dollars)),
-                .percent(key: "grokBot", provider: provider, title: "Grok Bot", metricLabel: "Grok Bot usage")
-                    .exportingLimit("grokBot", unit: "percent"),
+                .percent(key: "grokBot", provider: provider, title: "Grok Bot", metricLabel: "Grok Bot usage"),
                 .boundedCount(key: "requests", provider: provider, title: "Requests", limit: 500,
                               periodDurationMs: CursorUsageMapper.billingPeriodMs)
                     .exportingLimit("requests", unit: "requests"),
@@ -69,16 +57,15 @@ extension AccountProviderRuntime {
                     .exportingLimit("agentUsage", unit: "usd"),
                 .boundedCount(key: "orbHours", provider: provider, title: "Orb Hours", limit: 750)
                     .exportingLimit("orbHours", unit: "hours"),
-                .percent(key: "free", provider: provider, title: "Amp Free")
-                    .exportingLimit("free", unit: "percent"),
+                .percent(key: "free", provider: provider, title: "Amp Free"),
                 .values(key: "credits", provider: provider, title: "Credits", metricLabel: "Individual Credits", valueWord: "left")
                     .exportingLimit("credits", kind: .balance, unit: "usd", source: .value(kind: .dollars))
             ]
         case .antigravity:
             AntigravityMetric.all.map { metric in
                 .percent(key: metric.key, provider: provider, title: metric.title, metricLabel: metric.label,
-                         periodDurationMs: metric.window.periodMs, sessionStartSignal: metric.window == .session ? .missingResetDate : nil)
-                    .exportingLimit(metric.exportKey, unit: "percent")
+                         export: metric.exportKey, periodDurationMs: metric.window.periodMs,
+                         sessionStartSignal: metric.window == .session ? .missingResetDate : nil)
             }
         case .copilot where account.organization != nil:
             [
@@ -100,36 +87,28 @@ extension AccountProviderRuntime {
             ]
         case .devin:
             [
-                .percent(key: "daily", provider: provider, title: "Daily", metricLabel: "Daily quota")
-                    .exportingLimit("daily", unit: "percent"),
-                .percent(key: "weekly", provider: provider, title: "Weekly", metricLabel: "Weekly quota")
-                    .exportingLimit("weekly", unit: "percent"),
+                .percent(key: "daily", provider: provider, title: "Daily", metricLabel: "Daily quota"),
+                .percent(key: "weekly", provider: provider, title: "Weekly", metricLabel: "Weekly quota"),
                 .values(key: "extra", provider: provider, title: "Extra Usage", metricLabel: "Extra usage balance", valueWord: "left")
                     .exportingLimit("extraUsageBalance", kind: .balance, unit: "usd", source: .value(kind: .dollars))
             ]
         case .grok:
             [
-                .percent(key: "weekly", provider: provider, title: "Weekly", metricLabel: "Weekly limit")
-                    .exportingLimit("weekly", unit: "percent"),
+                .percent(key: "weekly", provider: provider, title: "Weekly", metricLabel: "Weekly limit"),
                 // The badge holds the amount and the descriptor its word. The label differs from the one saved
                 // readings carried with "cap" in the text, so those never show it twice.
                 .badge(key: "payAsYouGo", provider: provider, title: "Extra Usage", metricLabel: "Pay-as-you-go cap", valueWord: "cap")
             ]
         case .muse:
             [
-                .percent(key: "session", provider: provider, title: "Session", sessionStartSignal: .missingResetDate)
-                    .exportingLimit("session", unit: "percent"),
+                .percent(key: "session", provider: provider, title: "Session", sessionStartSignal: .missingResetDate),
                 .percent(key: "weekly", provider: provider, title: "Weekly")
-                    .exportingLimit("weekly", unit: "percent")
             ]
         case .ollama:
             [
-                .percent(key: "session", provider: provider, title: "Session")
-                    .exportingLimit("session", unit: "percent"),
-                .percent(key: "weekly", provider: provider, title: "Weekly")
-                    .exportingLimit("weekly", unit: "percent"),
-                .percent(key: "monthly", provider: provider, title: "Monthly")
-                    .exportingLimit("monthly", unit: "percent"),
+                .percent(key: "session", provider: provider, title: "Session"),
+                .percent(key: "weekly", provider: provider, title: "Weekly"),
+                .percent(key: "monthly", provider: provider, title: "Monthly"),
                 .values(key: "purchasedCredits", provider: provider, title: "Extra Usage", metricLabel: "Purchased Credits", valueWord: "left")
                     .exportingLimit("purchasedCredits", kind: .balance, unit: "usd", source: .value(kind: .dollars)),
                 .history(key: "today", provider: provider, .window(.today, .usageValue, then: .tokens)),
@@ -139,12 +118,9 @@ extension AccountProviderRuntime {
             ]
         case .opencodeGo:
             [
-                .percent(key: "session", provider: provider, title: "Session", sessionStartSignal: .missingResetDate)
-                    .exportingLimit("session", unit: "percent"),
-                .percent(key: "weekly", provider: provider, title: "Weekly")
-                    .exportingLimit("weekly", unit: "percent"),
+                .percent(key: "session", provider: provider, title: "Session", sessionStartSignal: .missingResetDate),
+                .percent(key: "weekly", provider: provider, title: "Weekly"),
                 .percent(key: "monthly", provider: provider, title: "Monthly")
-                    .exportingLimit("monthly", unit: "percent")
             ]
         case .openrouter:
             [
@@ -162,19 +138,17 @@ extension AccountProviderRuntime {
             ]
         case .zai:
             [
-                .percent(key: "session", provider: provider, title: "Session")
-                    .exportingLimit("session", unit: "percent"),
-                .percent(key: "weekly", provider: provider, title: "Weekly")
-                    .exportingLimit("weekly", unit: "percent"),
+                .percent(key: "session", provider: provider, title: "Session"),
+                .percent(key: "weekly", provider: provider, title: "Weekly"),
                 .boundedCount(key: "webSearches", provider: provider, title: "Web Searches", limit: 0)
                     .exportingLimit("webSearches", unit: "searches"),
-                rateLimitResets(key: "rateLimitResets", provider: provider)
+                rateLimitResets(provider)
             ]
         }
     }
 
-    private static func rateLimitResets(key: String, provider: Provider) -> WidgetDescriptor {
-        .values(key: key, provider: provider, title: "Limit Resets", metricLabel: "Rate Limit Resets",
+    private static func rateLimitResets(_ provider: Provider) -> WidgetDescriptor {
+        .values(key: "rateLimitResets", provider: provider, title: "Limit Resets", metricLabel: "Rate Limit Resets",
                 showsResetExpiries: true)
             .exportingLimit("rateLimitResets", kind: .balance, unit: "resets", source: .value(kind: .count, label: "available"))
     }

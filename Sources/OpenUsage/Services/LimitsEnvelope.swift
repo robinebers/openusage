@@ -54,12 +54,9 @@ enum LimitsEnvelope {
 
             var resources: [String: WireResource] = [:]
             for descriptor in descriptors {
-                guard let line = snapshot.line(label: descriptor.metricLabel) else { continue }
-                for resource in descriptor.limitResources {
-                    if let value = WireResource(resource: resource, line: line) {
-                        resources[resource.key] = value
-                    }
-                }
+                guard let resource = descriptor.limitResource, let line = snapshot.line(label: descriptor.metricLabel),
+                      let value = WireResource(resource: resource, line: line) else { continue }
+                resources[resource.key] = value
             }
             self.resources = resources
         }

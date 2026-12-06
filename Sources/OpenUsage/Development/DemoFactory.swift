@@ -92,7 +92,7 @@ enum DemoFactory {
 
     private static func fits(_ scenario: Scenario, _ descriptor: WidgetDescriptor) -> Bool {
         guard scenario != .emptyBalance else {
-            return !descriptor.sample.showsResetExpiries && descriptor.limitResources.contains { $0.kind == .balance }
+            return !descriptor.sample.showsResetExpiries && descriptor.limitResource?.kind == .balance
         }
         guard descriptor.sample.limit != nil else { return false }
         switch scenario {
@@ -113,7 +113,7 @@ enum DemoFactory {
                            expiriesAt: expiries)
         }
         guard let sampleLimit = descriptor.sample.limit else {
-            guard let resource = descriptor.limitResources.first else { return .badge(label: label, text: "Enabled") }
+            guard let resource = descriptor.limitResource else { return .badge(label: label, text: "Enabled") }
             return .values(label: label, values: values(for: descriptor, resource: resource, isEmpty: scenario == .emptyBalance, using: &random))
         }
         let period = period(of: descriptor)
