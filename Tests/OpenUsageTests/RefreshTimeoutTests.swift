@@ -7,14 +7,18 @@ import XCTest
 final class RefreshTimeoutTests: XCTestCase {
     func testHungProviderRefreshFailsAndStopsTheSpinner() async throws {
         let (provider, descriptor) = makeProvider()
-        let runtime = HangingProviderRuntime(provider: provider, descriptors: [descriptor])
+        let wasCancelled = TestSwitch(false)
+        let runtime = StubRuntime(provider: provider, descriptors: [descriptor]) { _ in
+            do { try await Task.sleep(for: .seconds(60)) } catch { wasCancelled.value = true }
+            return .failure(RefreshFailure("hung", kind: .refused))
+        }
         let store = makeStore(runtime: runtime, timeout: 0.05)
 
         let outcome = await store.refresh(providerID: provider.id, force: true)
 
         XCTAssertEqual(outcome, .failed)
-        try await waitUntil { runtime.wasCancelled }
-        XCTAssertTrue(runtime.wasCancelled, "a refresh the store gave up on must be cancelled, or the hung work runs forever")
+        try await waitUntil { wasCancelled.value }
+        XCTAssertTrue(wasCancelled.value, "a refresh the store gave up on must be cancelled, or the hung work runs forever")
         XCTAssertTrue(store.refreshingProviderIDs.isEmpty, "the spinner must stop when the deadline wins")
         XCTAssertEqual(store.errorMessage(for: provider.id)?.hasPrefix("Refresh timed out after"), true)
         let next = await store.refresh(providerID: provider.id)
@@ -24,13 +28,8 @@ final class RefreshTimeoutTests: XCTestCase {
     func testRefreshInsideTheDeadlineStillSucceeds() async {
         let (provider, descriptor) = makeProvider()
         let runtime = StubRuntime(
-            provider: provider,
-            descriptors: [descriptor],
-            snapshot: ProviderSnapshot(
-                providerID: provider.id,
-                displayName: provider.displayName,
-                lines: [.progress(label: "Session", used: 42, limit: 100, format: .percent)]
-            )
+            provider: provider, descriptors: [descriptor],
+            lines: [.progress(label: "Session", used: 42, limit: 100, format: .percent)]
         )
         let store = makeStore(runtime: runtime, timeout: 0.05)
 
@@ -108,7 +107,7 @@ final class RefreshTimeoutTests: XCTestCase {
         let account = Account(kind: .claude, label: "Work")
         try vault.save(.oauth(OAuthTokens(accessToken: "token", refreshToken: "refresh")), for: account.id)
         let http = RoutingHTTPClient { _ in
-            HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"five_hour":{"utilization":42,"resets_at":"2099-01-01T00:00:00.000Z"}}"#.utf8))
+            .json(ProviderFixtures.claudeUsage)
         }
         return AccountProviderRuntime(account: account, vault: vault, http: http, now: now)
     }

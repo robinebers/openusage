@@ -24,14 +24,15 @@ extension XCTestCase {
     func refreshCursor(
         accessToken: String = CursorFixtures.accessToken, routes: [URL: String?]
     ) async throws -> (plan: String?, data: [String: WidgetData], paths: [String]) {
-        let account = Account(kind: .cursor, label: "Cursor")
-        let vault = InMemoryCredentialVault()
-        try vault.save(.oauth(OAuthTokens(accessToken: accessToken, refreshToken: "refresh")), for: account.id)
         let bodies = Dictionary(uniqueKeysWithValues: routes.compactMap { url, body in body.map { (url.path, $0) } })
         let http = RoutingHTTPClient { request in
             bodies[request.url.path].map { .json($0) } ?? .json("", status: 404)
         }
-        let runtime = AccountProviderRuntime(account: account, vault: vault, http: http)
+        let runtime = try AccountProviderRuntime.forTesting(
+            .cursor, label: "Cursor",
+            credential: .oauth(OAuthTokens(accessToken: accessToken, refreshToken: "refresh")),
+            http: http
+        )
         let store = WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults())
         _ = await store.refresh(providerID: runtime.provider.id, force: true)
         XCTAssertNil(store.errorMessage(for: runtime.provider.id))

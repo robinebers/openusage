@@ -9,33 +9,20 @@ final class PopoverTopBarTests: QuietWindowTestCase {
     /// that a mouse-up sent after `sendEvent` returns never reaches, so there the test presses it with
     /// `performClick`.
     func testTheAddNewAccountButtonOpensAddAccount() async throws {
-        let defaults = isolatedDefaults()
-        let container = AppContainer.forTesting(
-            accounts: AccountStore(defaults: defaults, vault: InMemoryCredentialVault()),
-            defaults: defaults
-        )
+        let container = makeContainer()
         let popover = container.popover
 
         popover.screen = .accounts
         let view = DashboardView()
             .environment(\.reduceAnimations, true)
-            .environment(container)
-            .environment(container.layout)
-            .environment(popover)
-            .environment(container.dataStore)
-            .environment(container.renaming)
-            .environment(UpdaterController())
+            .openUsageEnvironment(container, updater: UpdaterController())
         let (window, host) = show(view, in: .titled, size: CGSize(width: PanelMetrics.width, height: 300))
         XCTAssertNil(window.attachedSheet)
 
         let point = NSPoint(x: host.bounds.midX, y: PanelMetrics.margin + 14)
         if #available(macOS 26, *) {
             for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-                window.sendEvent(NSEvent.mouseEvent(
-                    with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                    windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
-                    pressure: type == .leftMouseDown ? 1 : 0
-                )!)
+                send(type, atWindowPoint: point, window)
                 try await Task.sleep(for: .milliseconds(50))
             }
         } else {

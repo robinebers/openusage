@@ -7,7 +7,7 @@ enum ProviderCatalog {
     static func make(
         accounts: [Account],
         vault: any CredentialVault,
-        hubKeys: any HubKeyVault = KeychainHubKeyVault(),
+        hubKeys: any HubKeyVault,
         http: any HTTPClient = URLSessionHTTPClient(),
         hubGate: CLIProxyHubGate = CLIProxyHubGate(),
         hubLoginMissing: @escaping @Sendable (UUID) async -> Void = { _ in },

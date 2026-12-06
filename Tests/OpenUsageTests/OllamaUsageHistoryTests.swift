@@ -70,19 +70,20 @@ final class OllamaUsageHistoryTests: XCTestCase {
         usage status: TestSwitch<Int?> = TestSwitch(nil), legacy: Bool = false
     ) throws -> (WidgetDataStore, AccountProviderRuntime, RoutingHTTPClient, TestClock) {
         try makeAccount(OllamaFixtures.route(balance: Self.balance, account: #"{"Plan":"pro"}"#) { request in
-            status.value.map { HTTPResponse(statusCode: $0, headers: [:], body: Data()) } ?? OllamaFixtures.usage(request, legacy: legacy)
+            status.value.map { .status($0) } ?? OllamaFixtures.usage(request, legacy: legacy)
         })
     }
 
     private func makeAccount(
         _ route: @escaping @Sendable (HTTPRequest) async throws -> HTTPResponse
     ) throws -> (WidgetDataStore, AccountProviderRuntime, RoutingHTTPClient, TestClock) {
-        let account = Account(kind: .ollama, label: "Ollama")
-        let vault = InMemoryCredentialVault()
-        try vault.save(.apiKey("ollama-key"), for: account.id)
         let clock = TestClock(Self.now)
         let http = RoutingHTTPClient(handler: route)
-        let runtime = AccountProviderRuntime(account: account, vault: vault, http: http, now: { clock.now })
+        let runtime = try AccountProviderRuntime.forTesting(
+            .ollama, label: "Ollama",
+            credential: .apiKey("ollama-key"),
+            http: http, now: { clock.now }
+        )
         return (WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults(), now: { clock.now }), runtime, http, clock)
     }
 
@@ -165,7 +166,7 @@ final class OllamaUsageHistoryTests: XCTestCase {
         XCTAssertEqual(read.days[dates[0]], UsageDay(totals: UsageTotals()))
         XCTAssertEqual(read.days[dates[1]]?.totals.values, [.requests: 3])
 
-        answer.value = HTTPResponse(statusCode: 500, headers: [:], body: Data())
+        answer.value = HTTPResponse.status(500)
         let failed = await source.read(dates, asOf: Self.now)
         XCTAssertTrue(failed.days.isEmpty)
     }

@@ -21,18 +21,15 @@ final class OpenRouterUsageHistoryTests: XCTestCase {
         let query = URLComponents(url: request.url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         let dates = query.first { $0.name == "date" }?.value.map { [$0] }
             ?? (1...30).map { ISO8601DateFormatter.string(from: now.addingTimeInterval(Double(-$0) * 86_400), timeZone: .gmt, formatOptions: .withFullDate) }
-        return OpenRouterFixtures.response(200, #"{"data":["# + dates.flatMap(activityRows).joined(separator: ",") + "]}")
+        return .json(#"{"data":["# + dates.flatMap(activityRows).joined(separator: ",") + "]}")
     }
 
     private func makeAccount(activity: TestSwitch<Int?>, clock: TestClock) throws -> (WidgetDataStore, AccountProviderRuntime, RoutingHTTPClient) {
-        let account = Account(kind: .openrouter, label: "Work")
-        let vault = InMemoryCredentialVault()
-        try vault.save(.apiKey("key"), for: account.id)
         let http = RoutingHTTPClient { request in
             guard request.url.path() == "/api/v1/activity" else { return OpenRouterFixtures.managementAccount(request) }
-            return activity.value.map { OpenRouterFixtures.response($0) } ?? Self.activity(request)
+            return activity.value.map { .status($0) } ?? Self.activity(request)
         }
-        let runtime = AccountProviderRuntime(account: account, vault: vault, http: http, now: { clock.now })
+        let runtime = try AccountProviderRuntime.forTesting(.openrouter, credential: .apiKey("key"), http: http, now: { clock.now })
         return (WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults(), now: { clock.now }), runtime, http)
     }
 

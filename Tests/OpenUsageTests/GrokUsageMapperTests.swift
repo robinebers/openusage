@@ -6,11 +6,7 @@ import XCTest
 /// not move forward, or a body without the config as `ProviderError.invalidResponse`.
 final class GrokUsageMapperTests: XCTestCase {
     func testGrokMapperMapsWeeklyPoolAndPayAsYouGoCap() throws {
-        let response = HTTPResponse(
-            statusCode: 200,
-            headers: [:],
-            body: Data(#"{"config":{"currentPeriod":{"type":"USAGE_PERIOD_TYPE_WEEKLY","start":"2026-07-03T04:01:09Z","end":"2026-07-10T04:01:09Z"},"creditUsagePercent":37.5,"onDemandCap":{"val":2500}}}"#.utf8)
-        )
+        let response = HTTPResponse.json(#"{"config":{"currentPeriod":{"type":"USAGE_PERIOD_TYPE_WEEKLY","start":"2026-07-03T04:01:09Z","end":"2026-07-10T04:01:09Z"},"creditUsagePercent":37.5,"onDemandCap":{"val":2500}}}"#)
 
         let mapped = try GrokUsageMapper.mapCreditsConfig(response)
 
@@ -20,7 +16,7 @@ final class GrokUsageMapperTests: XCTestCase {
     }
 
     func testA412OtherThanTheTeamPrincipalsRefusalIsARequestFailure() throws {
-        let other = HTTPResponse(statusCode: 412, headers: [:], body: Data(#"{"error":"precondition failed"}"#.utf8))
+        let other = HTTPResponse.json(#"{"error":"precondition failed"}"#, status: 412)
         XCTAssertThrowsError(try GrokUsageMapper.mapCreditsConfig(other)) { error in
             XCTAssertEqual(error as? ProviderError, .requestFailed(412))
         }
@@ -31,7 +27,7 @@ final class GrokUsageMapperTests: XCTestCase {
         {"config":{"currentPeriod":{"type":"USAGE_PERIOD_TYPE_WEEKLY","start":"2026-06-30T21:36:52Z",
          "end":"2026-07-07T21:36:52Z"},"onDemandCap":{"val":1e300}}}
         """#
-        XCTAssertThrowsError(try GrokUsageMapper.mapCreditsConfig(HTTPResponse(statusCode: 200, headers: [:], body: Data(body.utf8)))) { error in
+        XCTAssertThrowsError(try GrokUsageMapper.mapCreditsConfig(.json(body))) { error in
             XCTAssertEqual(error as? ProviderError, .invalidResponse)
         }
     }
@@ -61,7 +57,7 @@ final class GrokUsageMapperTests: XCTestCase {
 
     func testRejectsMissingConfigFields() {
         for body in ["{}", #"{"config":{}}"#, #"{"config":{"currentPeriod":{}}}"#, "not json"] {
-            let response = HTTPResponse(statusCode: 200, headers: [:], body: Data(body.utf8))
+            let response = HTTPResponse.json(body)
             XCTAssertThrowsError(try GrokUsageMapper.mapCreditsConfig(response), body) { error in
                 XCTAssertEqual(error as? ProviderError, .invalidResponse)
             }

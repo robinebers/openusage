@@ -8,14 +8,13 @@ import XCTest
 @MainActor
 final class CLIProxyHubTunnelTests: XCTestCase {
     nonisolated private static let hubURL = URL(string: "http://mini.local:8317")!
-    nonisolated private static let claudeUsage = #"{"five_hour":{"utilization":42,"resets_at":"2099-01-01T00:00:00.000Z"}}"#
     nonisolated private static let claudeGrants = #"{"cedar_ember":{"eligible":true,"grants":[{"id":"w","type":"weekly","clears":["seven_day"],"resets_left":1,"ends_at":"2099-01-01T00:00:00Z","usable_now":true},{"id":"f","type":"full","gives_back_weekly":true,"clears":["seven_day_overage_included"],"resets_left":1,"ends_at":"2099-02-01T00:00:00Z","usable_now":true}],"next_grant_id":"w"}}"#
     nonisolated private static let devinStatus = #"{"userStatus":{"planStatus":{"planInfo":{"planName":"Max"},"weeklyQuotaRemainingPercent":40}}}"#
     nonisolated private static let grokCredits = #"{"config":{"currentPeriod":{"type":"USAGE_PERIOD_TYPE_WEEKLY","start":"2099-01-01T00:00:00Z","end":"2099-01-08T00:00:00Z"},"creditUsagePercent":25}}"#
 
     func testClaudeAndChatGPTReadUsageThroughTheHubWithTheirClientsUnchanged() async throws {
         let http = Self.hub { url, _ in
-            url == ClaudeUsageClient.usageURL.absoluteString ? (200, Self.claudeUsage, [:]) : (200, #"{"rate_limit":{}}"#, [:])
+            url == ClaudeUsageClient.usageURL.absoluteString ? (200, ProviderFixtures.claudeUsage, [:]) : (200, #"{"rate_limit":{}}"#, [:])
         }
         let (runtimes, _, _) = try makeRuntimes(http: http, logins: [Self.login("a", "claude"), Self.login("b", "codex")])
 
@@ -63,7 +62,7 @@ final class CLIProxyHubTunnelTests: XCTestCase {
 
     func testAWrongManagementKeyReachesTheHubOnceUntilTheKeyIsReplaced() async throws {
         let logins = (1...6).map { Self.login("l\($0)", "claude") }
-        let http = Self.hub(key: "right-key", listing: Self.listing(logins)) { _, _ in (200, Self.claudeUsage, [:]) }
+        let http = Self.hub(key: "right-key", listing: Self.listing(logins)) { _, _ in (200, ProviderFixtures.claudeUsage, [:]) }
         let (runtimes, store, hub) = try makeRuntimes(http: http, logins: logins, key: "wrong-key")
 
         let messages = await withTaskGroup(of: String?.self) { group in
@@ -96,7 +95,7 @@ final class CLIProxyHubTunnelTests: XCTestCase {
         let (started, didStart) = AsyncStream.makeStream(of: Void.self)
         let (released, release) = AsyncStream.makeStream(of: Void.self)
         let logins = [Self.login("a", "claude")]
-        let hub = Self.hub(key: "right-key", listing: Self.listing(logins)) { _, _ in (200, Self.claudeUsage, [:]) }
+        let hub = Self.hub(key: "right-key", listing: Self.listing(logins)) { _, _ in (200, ProviderFixtures.claudeUsage, [:]) }
         let http = RoutingHTTPClient { request in
             if request.headers["Authorization"] == "Bearer wrong-key" {
                 didStart.yield()
@@ -170,7 +169,7 @@ final class CLIProxyHubTunnelTests: XCTestCase {
 
     func testAHubClaudeAccountShowsItsPlanOnItsFirstRefresh() async throws {
         let profile = #"{"account":{"uuid":"acc-1"},"organization":{"uuid":"6a9f1c2e-1b4d-4c3a-9e8f-0123456789ab","organization_type":"claude_max","rate_limit_tier":"default_claude_max_20x"}}"#
-        let http = Self.hub { url, _ in (200, url == ClaudeUsageClient.profileURL.absoluteString ? profile : Self.claudeUsage, [:]) }
+        let http = Self.hub { url, _ in (200, url == ClaudeUsageClient.profileURL.absoluteString ? profile : ProviderFixtures.claudeUsage, [:]) }
         let (runtimes, _, _) = try makeRuntimes(http: http, logins: [Self.login("a", "claude")])
 
         let snapshot = try await runtimes[0].refresh().get()
@@ -192,7 +191,7 @@ final class CLIProxyHubTunnelTests: XCTestCase {
         let clock = TestClock(Date())
         let unreachable = TestSwitch(true)
         let hub = Self.hub { url, _ in
-            (200, url == ClaudeUsageClient.resetGrantsURL.absoluteString ? Self.claudeGrants : Self.claudeUsage, [:])
+            (200, url == ClaudeUsageClient.resetGrantsURL.absoluteString ? Self.claudeGrants : ProviderFixtures.claudeUsage, [:])
         }
         let http = RoutingHTTPClient { request in
             if unreachable.value { throw URLError(.notConnectedToInternet) }
@@ -223,7 +222,7 @@ final class CLIProxyHubTunnelTests: XCTestCase {
         let launch = Date()
         let calls = TestSwitch(0)
         let hub = Self.hub { url, _ in
-            (200, url == ClaudeUsageClient.resetGrantsURL.absoluteString ? Self.claudeGrants : Self.claudeUsage, [:])
+            (200, url == ClaudeUsageClient.resetGrantsURL.absoluteString ? Self.claudeGrants : ProviderFixtures.claudeUsage, [:])
         }
         let http = RoutingHTTPClient { request in
             calls.value += 1
@@ -239,7 +238,7 @@ final class CLIProxyHubTunnelTests: XCTestCase {
         let groups = [ProviderMetrics(provider: account, metrics: WidgetRegistry.from(runtimes).descriptors(for: account.id))]
 
         async let launchPass: Void = store.refreshAll()
-        while calls.value < 1 { try await Task.sleep(for: .milliseconds(5)) }
+        try await waitUntil { calls.value >= 1 }
         try await Task.sleep(for: .milliseconds(50))
         XCTAssertEqual(calls.value, 1, "the launch read failed before it left the Mac, and the retry waits")
         XCTAssertNil(store.problem(for: account.id), "a read that never left the Mac flags nothing")
@@ -256,7 +255,7 @@ final class CLIProxyHubTunnelTests: XCTestCase {
     /// A ⌘R that finds no network path keeps asking for Claude's profile when its retry gets through.
     func testAForcedRefreshKeepsItsRereadsWhenItsOfflineRetryGetsThrough() async throws {
         let offline = TestSwitch(false)
-        let hub = Self.hub { url, _ in (200, url == ClaudeUsageClient.profileURL.absoluteString ? "{}" : Self.claudeUsage, [:]) }
+        let hub = Self.hub { url, _ in (200, url == ClaudeUsageClient.profileURL.absoluteString ? "{}" : ProviderFixtures.claudeUsage, [:]) }
         let http = RoutingHTTPClient { request in
             if offline.value { offline.value = false; throw URLError(.notConnectedToInternet) }
             return try await hub.send(request)
@@ -293,7 +292,7 @@ final class CLIProxyHubTunnelTests: XCTestCase {
     }
 
     func testARelinkedLoginGetsAFreshRuntimeAndARenameKeepsIt() throws {
-        let http = Self.hub { _, _ in (200, Self.claudeUsage, [:]) }
+        let http = Self.hub { _, _ in (200, ProviderFixtures.claudeUsage, [:]) }
         let (runtimes, store, hub) = try makeRuntimes(http: http, logins: [Self.login("a", "claude")])
         let account = store.accounts[0]
 
@@ -329,7 +328,7 @@ final class CLIProxyHubTunnelTests: XCTestCase {
 
     func testConnectingSavesNothingUntilTheHubAcceptsTheKey() async throws {
         let http = Self.hub(key: "right-key") { _, _ in (200, "{}", [:]) }
-        let store = AccountStore(defaults: isolatedDefaults(), vault: InMemoryCredentialVault(), hubKeys: InMemoryHubKeyVault())
+        let store = makeAccountStore()
         let sync = CLIProxyHubSync(accounts: store, client: CLIProxyHubClient(http: http, gate: gate))
 
         do {
@@ -360,7 +359,7 @@ final class CLIProxyHubTunnelTests: XCTestCase {
         http: any HTTPClient, logins: [HubLogin], key: String = "mgmt-key"
     ) throws -> ([AccountProviderRuntime], AccountStore, CLIProxyHub) {
         let vault = InMemoryCredentialVault()
-        let store = AccountStore(defaults: isolatedDefaults(), vault: vault, hubKeys: InMemoryHubKeyVault())
+        let store = makeAccountStore(vault: vault)
         let hub = CLIProxyHub(url: Self.hubURL)
         try store.addHub(hub, key: key)
         try store.mirror(logins, from: hub.id)
@@ -403,7 +402,7 @@ final class CLIProxyHubTunnelTests: XCTestCase {
     }
 
     nonisolated private static func apiCall(_ request: HTTPRequest) throws -> (authIndex: String, method: String, url: String, header: [String: String], data: String) {
-        let payload = try XCTUnwrap(try JSONSerialization.jsonObject(with: request.body ?? Data()) as? [String: Any])
+        let payload = try XCTUnwrap(request.jsonBody)
         return (
             payload["auth_index"] as? String ?? "", payload["method"] as? String ?? "", payload["url"] as? String ?? "",
             payload["header"] as? [String: String] ?? [:], payload["data"] as? String ?? ""
@@ -411,7 +410,7 @@ final class CLIProxyHubTunnelTests: XCTestCase {
     }
 
     nonisolated private static func json(_ status: Int, _ body: String) -> HTTPResponse {
-        HTTPResponse(statusCode: status, headers: ["x-cpa-version": "v8.0.47"], body: Data(body.utf8))
+        .json(body, status: status, headers: ["x-cpa-version": "v8.0.47"])
     }
 
     /// An `api-call` answer in the shape CLIProxyAPI v8.0.47 sends: Go-cased header names with value lists.

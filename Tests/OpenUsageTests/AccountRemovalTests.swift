@@ -17,11 +17,7 @@ final class AccountRemovalTests: XCTestCase {
         let network = HeldResponse()
         let http = RoutingHTTPClient { _ in
             await network.hold()
-            return HTTPResponse(
-                statusCode: 200,
-                headers: [:],
-                body: Data(#"{"access_token":"new-access","refresh_token":"rotated-refresh","expires_in":3600}"#.utf8)
-            )
+            return .json(#"{"access_token":"new-access","refresh_token":"rotated-refresh","expires_in":3600}"#)
         }
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: http)
         let dataStore = container.dataStore
@@ -48,9 +44,9 @@ final class AccountRemovalTests: XCTestCase {
     }
 
     func testAFailedRemovalKeepsTheAccountAndExplainsTheKeychainError() throws {
-        let vault = FailingVault()
-        vault.deleteError.value = KeychainVaultError.status(errSecInteractionNotAllowed)
-        let accounts = AccountStore(defaults: isolatedDefaults(), vault: vault)
+        let vault = HookedVault()
+        vault.onDelete.value = { _ in throw KeychainVaultError.status(errSecInteractionNotAllowed) }
+        let accounts = makeAccountStore(vault: vault)
         let account = accounts.add(kind: .ollama, label: "Ollama", credential: .apiKey("key"))
 
         accounts.remove(account.id)

@@ -24,7 +24,7 @@ final class CLIProxyHubHardeningTests: XCTestCase {
         defaults.set(try JSONEncoder().encode([account]), forKey: AccountStore.storageKey)
 
         let rewritten = AccountStore(defaults: defaults, vault: vault, hubKeys: hubKeys)
-        let http = RoutingHTTPClient { _ in HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"files":[]}"#.utf8)) }
+        let http = RoutingHTTPClient { _ in .json(#"{"files":[]}"#) }
         let sync = CLIProxyHubSync(accounts: rewritten, client: CLIProxyHubClient(http: http, gate: gate))
         await sync.syncDue(maxAge: 0)
         let runtimes = ProviderCatalog.make(accounts: rewritten.accounts, vault: vault, hubKeys: hubKeys, http: http)
@@ -37,8 +37,8 @@ final class CLIProxyHubHardeningTests: XCTestCase {
     }
 
     func testTheKeyGoesOverHttpOnlyWhenTypedAndOnlyToThisMacOrTheLocalNetwork() async throws {
-        let http = RoutingHTTPClient { _ in HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"files":[]}"#.utf8)) }
-        let store = AccountStore(defaults: isolatedDefaults(), vault: InMemoryCredentialVault(), hubKeys: InMemoryHubKeyVault())
+        let http = RoutingHTTPClient { _ in .json(#"{"files":[]}"#) }
+        let store = makeAccountStore()
         let sync = CLIProxyHubSync(accounts: store, client: CLIProxyHubClient(http: http, gate: gate))
 
         do {
@@ -80,9 +80,9 @@ final class CLIProxyHubHardeningTests: XCTestCase {
         let http = RoutingHTTPClient { request in
             guard request.url.scheme == "http" else { throw URLError(.secureConnectionFailed) }
             let status = request.url.host() == "10.0.0.9" ? 400 : 200
-            return HTTPResponse(statusCode: status, headers: [:], body: Data("CLIProxyAPI Server".utf8))
+            return .json("CLIProxyAPI Server", status: status)
         }
-        let store = AccountStore(defaults: isolatedDefaults(), vault: InMemoryCredentialVault(), hubKeys: InMemoryHubKeyVault())
+        let store = makeAccountStore()
         let sync = CLIProxyHubSync(accounts: store, client: CLIProxyHubClient(http: http, gate: gate))
 
         for (input, message) in [
@@ -109,7 +109,7 @@ final class CLIProxyHubHardeningTests: XCTestCase {
     }
 
     func testALoginMissingFromAListingIsRemovedAtOnce() throws {
-        let store = AccountStore(defaults: isolatedDefaults(), vault: InMemoryCredentialVault(), hubKeys: InMemoryHubKeyVault())
+        let store = makeAccountStore()
         let hub = CLIProxyHub(url: hubURL)
         try store.addHub(hub, key: "mgmt-key")
         try store.mirror([Self.login("a", "claude"), Self.login("b", "codex")], from: hub.id)
@@ -126,11 +126,11 @@ final class CLIProxyHubHardeningTests: XCTestCase {
     }
 
     func testAFailedKeychainWriteLeavesTheHubUnreadSoTheNextSyncRetries() async throws {
-        let vault = FailingVault()
-        vault.saveError.value = CredentialVaultError.missingCredential
-        let store = AccountStore(defaults: isolatedDefaults(), vault: vault, hubKeys: InMemoryHubKeyVault())
+        let vault = HookedVault()
+        vault.onSave.value = { _ in throw CredentialVaultError.missingCredential }
+        let store = makeAccountStore(vault: vault)
         let listing = #"{"files":[{"id":"a","auth_index":"index-a","provider":"claude","account_type":"oauth"}]}"#
-        let http = RoutingHTTPClient { _ in HTTPResponse(statusCode: 200, headers: [:], body: Data(listing.utf8)) }
+        let http = RoutingHTTPClient { _ in .json(listing) }
         let sync = CLIProxyHubSync(accounts: store, client: CLIProxyHubClient(http: http, gate: gate))
 
         try await sync.connect(url: "http://mini.local:8317", key: "mgmt-key")
@@ -140,7 +140,7 @@ final class CLIProxyHubHardeningTests: XCTestCase {
             sync.status(of: hub.id), .failed("OpenUsage couldn’t save this hub’s logins in the Keychain. It tries again when Accounts opens.")
         )
 
-        vault.saveError.value = nil
+        vault.onSave.value = nil
         await sync.syncDue()
         XCTAssertEqual(http.requests.count, 2, "the hub is read again at the next sync, not an hour later")
         XCTAssertEqual(store.accounts.map(\.hub?.loginID), ["a"])
@@ -148,16 +148,16 @@ final class CLIProxyHubHardeningTests: XCTestCase {
     }
 
     func testAFailedRemovalIsTriedAgainAtTheNextRead() throws {
-        let vault = FailingVault()
-        let store = AccountStore(defaults: isolatedDefaults(), vault: vault, hubKeys: InMemoryHubKeyVault())
+        let vault = HookedVault()
+        let store = makeAccountStore(vault: vault)
         let hub = CLIProxyHub(url: hubURL)
         try store.addHub(hub, key: "mgmt-key")
         try store.mirror([Self.login("a", "claude")], from: hub.id)
 
-        vault.deleteError.value = CredentialVaultError.missingCredential
+        vault.onDelete.value = { _ in throw CredentialVaultError.missingCredential }
         XCTAssertThrowsError(try store.mirror([], from: hub.id))
         XCTAssertEqual(store.accounts.count, 1)
-        vault.deleteError.value = nil
+        vault.onDelete.value = nil
         try store.mirror([], from: hub.id)
 
         XCTAssertTrue(store.accounts.isEmpty, "the gone login is removed once the Keychain lets it go")

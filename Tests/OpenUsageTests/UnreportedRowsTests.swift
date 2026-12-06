@@ -7,8 +7,7 @@ final class UnreportedRowsTests: XCTestCase {
     private func refreshed(_ kind: ProviderKind, lines: [MetricLine] = []) async -> (WidgetDataStore, StubRuntime) {
         let account = Account(kind: kind, label: kind.displayName)
         let provider = AccountProviderRuntime.provider(for: account)
-        let runtime = StubRuntime(provider: provider, descriptors: AccountProviderRuntime.widgetDescriptors(for: account),
-                                  snapshot: ProviderSnapshot(provider: provider, plan: nil, lines: lines))
+        let runtime = StubRuntime(provider: provider, descriptors: AccountProviderRuntime.widgetDescriptors(for: account), lines: lines)
         let store = WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults())
         await store.refreshAll()
         return (store, runtime)

@@ -25,7 +25,7 @@ final class CLIProxyHubNestingTests: QuietWindowTestCase {
     }
 
     func testTwoHubsConnectSyncAndRemoveIndependently() async throws {
-        let store = AccountStore(defaults: isolatedDefaults(), vault: InMemoryCredentialVault(), hubKeys: InMemoryHubKeyVault())
+        let store = makeAccountStore()
         let http = hubs(["mac-mini.local": listing("mini", ["claude", "codex", "cursor"]), "hub.example.com": listing("office", ["claude", "devin"])])
         let sync = CLIProxyHubSync(accounts: store, client: CLIProxyHubClient(http: http, gate: CLIProxyHubGate()))
 
@@ -127,12 +127,7 @@ final class CLIProxyHubNestingTests: QuietWindowTestCase {
     private func screenText(_ container: AppContainer) async throws -> String {
         let view = DashboardView()
             .environment(\.reduceAnimations, true)
-            .environment(container)
-            .environment(container.layout)
-            .environment(container.popover)
-            .environment(container.dataStore)
-            .environment(container.renaming)
-            .environment(UpdaterController())
+            .openUsageEnvironment(container, updater: UpdaterController())
             .environment(\.colorScheme, .light)
         let (window, host) = show(view, in: .borderless, size: CGSize(width: PanelMetrics.width, height: 640))
         defer { window.close() }

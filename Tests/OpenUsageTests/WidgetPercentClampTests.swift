@@ -27,13 +27,8 @@ final class WidgetPercentClampTests: XCTestCase {
         let provider = Provider(id: "test", kind: .codex)
         let descriptor = WidgetDescriptor.percent(key: "metric", provider: provider, title: "Metric")
         let runtime = StubRuntime(
-            provider: provider,
-            descriptors: [descriptor],
-            snapshot: ProviderSnapshot(
-                providerID: provider.id,
-                displayName: provider.displayName,
-                lines: [.progress(label: "Metric", used: used, limit: 100, format: .percent)]
-            )
+            provider: provider, descriptors: [descriptor],
+            lines: [.progress(label: "Metric", used: used, limit: 100, format: .percent)]
         )
         let defaults = isolatedDefaults()
         let store = WidgetDataStore.forTesting([runtime], defaults: defaults)

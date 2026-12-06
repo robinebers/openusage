@@ -38,14 +38,10 @@ final class UpdateControlsTests: QuietWindowTestCase {
     /// Clicks the footer's round Options button and reads the menu AppKit tracks. The click blocks in the
     /// menu's tracking loop, so the menu closes itself on that loop's next pass.
     private func optionsMenuItems(updater: UpdaterController) async throws -> [NSMenuItem] {
-        let container = testContainer()
+        let container = makeContainer()
         let footer = PopoverFooter(screen: .dashboard)
             .frame(width: PanelMetrics.width)
-            .environment(container)
-            .environment(container.layout)
-            .environment(container.popover)
-            .environment(container.dataStore)
-            .environment(updater)
+            .openUsageEnvironment(container, updater: updater)
         let (window, host) = show(footer)
         nonisolated(unsafe) var items: [NSMenuItem]?
         let observer = NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: nil) { note in
@@ -63,11 +59,7 @@ final class UpdateControlsTests: QuietWindowTestCase {
         try await Task.sleep(for: .milliseconds(300))
         let button = NSPoint(x: host.bounds.maxX - PanelMetrics.margin - 4 - 13, y: PanelMetrics.margin + 13)
         for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-            window.sendEvent(NSEvent.mouseEvent(
-                with: type, location: button, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
-                pressure: type == .leftMouseDown ? 1 : 0
-            )!)
+            send(type, atWindowPoint: button, window)
             try await Task.sleep(for: .milliseconds(50))
         }
         try await waitUntil { items != nil }
@@ -77,16 +69,12 @@ final class UpdateControlsTests: QuietWindowTestCase {
 
     /// The General tab's switches, in order.
     private func settingsSwitches(updaterActive: Bool) async throws -> [NSControl] {
-        let container = testContainer()
+        let container = makeContainer()
         let updater = UpdaterController()
         updater.isActive = updaterActive
         container.popover.screen = .settings
         let settings = SettingsScreen()
-            .environment(container)
-            .environment(container.layout)
-            .environment(container.popover)
-            .environment(container.dataStore)
-            .environment(updater)
+            .openUsageEnvironment(container, updater: updater)
         let (window, host) = show(settings, size: CGSize(width: PanelMetrics.width, height: 500))
         defer { window.close() }
         func controls(in view: NSView) -> [NSControl] {
@@ -102,17 +90,12 @@ final class UpdateControlsTests: QuietWindowTestCase {
     }
 
     private func dashboardHeight(availableUpdate: String?) async throws -> CGFloat {
-        let container = testContainer()
+        let container = makeContainer()
         let updater = UpdaterController()
         updater.availableUpdateVersion = availableUpdate
         let dashboard = DashboardView()
             .environment(\.reduceAnimations, true)
-            .environment(container)
-            .environment(container.layout)
-            .environment(container.popover)
-            .environment(container.dataStore)
-            .environment(container.renaming)
-            .environment(updater)
+            .openUsageEnvironment(container, updater: updater)
         return try await documentHeight(of: dashboard)
     }
 
@@ -128,10 +111,5 @@ final class UpdateControlsTests: QuietWindowTestCase {
         try await Task.sleep(for: .milliseconds(200))
         host.layoutSubtreeIfNeeded()
         return scrollViews(in: host).first?.documentView?.frame.height ?? height
-    }
-
-    private func testContainer() -> AppContainer {
-        let defaults = isolatedDefaults()
-        return AppContainer.forTesting(accounts: AccountStore(defaults: defaults, vault: InMemoryCredentialVault()), defaults: defaults)
     }
 }

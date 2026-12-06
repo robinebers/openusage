@@ -5,16 +5,6 @@ import XCTest
 
 @MainActor
 final class DisplaySettingsTests: QuietWindowTestCase {
-    override func setUp() {
-        super.setUp()
-        MainActor.assumeIsolated { NSApplication.shared.setValue(true, forKey: "accessibilityEnhancedUserInterface") }
-    }
-
-    override func tearDown() {
-        MainActor.assumeIsolated { NSApplication.shared.setValue(false, forKey: "accessibilityEnhancedUserInterface") }
-        super.tearDown()
-    }
-
     func testGeneralEndsWithAppearanceThenUpdates() async throws {
         try await assertHeadingsAndPickers(.general, [
             DashboardTab.priority.label, "Appearance", AppearanceSetting.system.label, TimeFormatSetting.auto.label, "Updates",
@@ -58,7 +48,7 @@ final class DisplaySettingsTests: QuietWindowTestCase {
         let (container, window, host) = showSettings(.display, defaults: defaults)
         defer { window.close() }
         func unifySwitches() -> [(label: String, isOn: Bool, node: NSObject)] {
-            let all = nodes(in: host)
+            let all = accessibilityNodes(in: host)
             guard let heading = all.firstIndex(where: { $0.value(forKey: "accessibilityLabel") as? String == "Unify Accounts" }) else { return [] }
             let rows = all[(heading + 1)...]
             return zip(rows, rows.dropFirst()).compactMap { title, control in
@@ -85,7 +75,7 @@ final class DisplaySettingsTests: QuietWindowTestCase {
         let (_, window, host) = showSettings(.alerts, defaults: defaults, notifications: AppNotifications(authorizationStatus: { .authorized }))
         defer { window.close() }
         func switches() -> [String: NSObject] {
-            Dictionary(nodes(in: host).compactMap { node in
+            Dictionary(accessibilityNodes(in: host).compactMap { node in
                 guard node.value(forKey: "accessibilityRole") as? String == NSAccessibility.Role.checkBox.rawValue,
                       let label = node.value(forKey: "accessibilityLabel") as? String else { return nil }
                 return (label, node)
@@ -126,11 +116,6 @@ final class DisplaySettingsTests: QuietWindowTestCase {
         }
     }
 
-    private func nodes(in element: Any) -> [NSObject] {
-        guard let node = element as? NSObject else { return [] }
-        return [node] + (node.value(forKey: "accessibilityChildren") as? [Any] ?? []).flatMap(nodes)
-    }
-
     private func assertHeadingsAndPickers(_ tab: SettingsTab, _ expected: [String], line: UInt = #line) async throws {
         let (_, window, host) = showSettings(tab)
         defer { window.close() }
@@ -142,11 +127,8 @@ final class DisplaySettingsTests: QuietWindowTestCase {
     private func assertExplainedByInfoIcons(_ tab: SettingsTab, _ explainers: [String], line: UInt = #line) async throws {
         let (_, window, host) = showSettings(tab)
         defer { window.close() }
-        func tips(in element: Any) -> [String] {
-            guard let node = element as? NSObject else { return [] }
-            let tip = node.value(forKey: "accessibilityHelp") as? String
-            return [tip].compactMap { $0 }.filter { !$0.isEmpty }
-                + (node.value(forKey: "accessibilityChildren") as? [Any] ?? []).flatMap(tips)
+        func tips(in view: NSView) -> [String] {
+            accessibilityNodes(in: view).compactMap { $0.value(forKey: "accessibilityHelp") as? String }.filter { !$0.isEmpty }
         }
         try await waitUntil { Set(explainers).isSubset(of: tips(in: host)) }
         XCTAssertEqual(tips(in: host).filter(explainers.contains), explainers, "each row's info icon carries what it does, in order", line: line)
@@ -156,17 +138,14 @@ final class DisplaySettingsTests: QuietWindowTestCase {
     private func showSettings(
         _ tab: SettingsTab, defaults: UserDefaults? = nil, notifications: AppNotifications = .shared
     ) -> (AppContainer, NSWindow, NSView) {
+        useAccessibilityTree()
         let defaults = defaults ?? isolatedDefaults()
-        let container = AppContainer.forTesting(accounts: AccountStore(defaults: defaults, vault: InMemoryCredentialVault()), defaults: defaults)
+        let container = makeContainer(defaults: defaults)
         container.popover.screen = .settings
         container.popover.settingsTab = tab
         let settings = SettingsScreen(notifications: notifications)
             .defaultAppStorage(defaults)
-            .environment(container)
-            .environment(container.layout)
-            .environment(container.popover)
-            .environment(container.dataStore)
-            .environment(UpdaterController())
+            .openUsageEnvironment(container, updater: UpdaterController())
         let (window, host) = show(settings, size: CGSize(width: PanelMetrics.width, height: 900))
         return (container, window, host)
     }

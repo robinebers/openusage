@@ -23,7 +23,7 @@ final class CLIProxyHubRefreshTests: XCTestCase {
     func testRefreshDropsALoginTurnedOffOnTheHubBeforeReadingUsage() async throws {
         let disabled = OSAllocatedUnfairLock(initialState: false)
         let http = RoutingHTTPClient { _ in .json(Self.listing(Self.claude(disabled: disabled.withLock { $0 }))) }
-        let store = AccountStore(defaults: isolatedDefaults(), vault: InMemoryCredentialVault(), hubKeys: InMemoryHubKeyVault())
+        let store = makeAccountStore()
         let hub = CLIProxyHub(url: Self.hubURL)
         try store.addHub(hub, key: "mgmt-key")
         try store.mirror(try HubLogin.listing(from: Data(Self.listing(Self.claude(disabled: false)).utf8)), from: hub.id)
@@ -45,7 +45,7 @@ final class CLIProxyHubRefreshTests: XCTestCase {
             if request.url.path() == "/v0/management/auth-files" { try await Task.sleep(for: .milliseconds(200)) }
             return .json(Self.listing(Self.claude(disabled: false)))
         }
-        let store = AccountStore(defaults: isolatedDefaults(), vault: InMemoryCredentialVault(), hubKeys: InMemoryHubKeyVault())
+        let store = makeAccountStore()
         let hub = CLIProxyHub(url: Self.hubURL)
         try store.addHub(hub, key: "mgmt-key")
         try store.mirror(try HubLogin.listing(from: Data(Self.listing(Self.claude(disabled: false)).utf8)), from: hub.id)
@@ -58,8 +58,7 @@ final class CLIProxyHubRefreshTests: XCTestCase {
         await first
 
         let usageReads = http.requests.filter { request in
-            let call = (try? JSONSerialization.jsonObject(with: request.body ?? Data())) as? [String: Any]
-            return call?["url"] as? String == ClaudeUsageClient.usageURL.absoluteString
+            request.jsonBody?["url"] as? String == ClaudeUsageClient.usageURL.absoluteString
         }
         XCTAssertEqual(usageReads.count, 1, "the second press joined nothing and read nothing")
         XCTAssertFalse(container.isRefreshingNow)
@@ -69,7 +68,7 @@ final class CLIProxyHubRefreshTests: XCTestCase {
         let codex = Self.codex
         let body = OSAllocatedUnfairLock(initialState: Self.listing(Self.claude(disabled: false), codex))
         let http = RoutingHTTPClient { _ in .json(body.withLock { $0 }) }
-        let store = AccountStore(defaults: isolatedDefaults(), vault: InMemoryCredentialVault(), hubKeys: InMemoryHubKeyVault())
+        let store = makeAccountStore()
         let sync = CLIProxyHubSync(accounts: store, client: CLIProxyHubClient(http: http, gate: CLIProxyHubGate()))
         try await sync.connect(url: "http://mini.local:8317", key: "mgmt-key")
         let hub = try XCTUnwrap(store.hubs.first)
@@ -94,7 +93,7 @@ final class CLIProxyHubRefreshTests: XCTestCase {
             if offline.value { offline.value = false; throw URLError(.notConnectedToInternet) }
             return .json(body.withLock { $0 })
         }
-        let store = AccountStore(defaults: isolatedDefaults(), vault: InMemoryCredentialVault(), hubKeys: InMemoryHubKeyVault())
+        let store = makeAccountStore()
         let sync = CLIProxyHubSync(accounts: store, client: CLIProxyHubClient(http: http, gate: CLIProxyHubGate()))
         try await sync.connect(url: "http://mini.local:8317", key: "mgmt-key")
         let hub = try XCTUnwrap(store.hubs.first)
@@ -111,7 +110,7 @@ final class CLIProxyHubRefreshTests: XCTestCase {
         let failing = TestSwitch(false)
         let body = OSAllocatedUnfairLock(initialState: Self.listing(Self.claude(disabled: false), Self.codex))
         let http = RoutingHTTPClient { _ in failing.value ? .json("{}", status: 500) : .json(body.withLock { $0 }) }
-        let store = AccountStore(defaults: isolatedDefaults(), vault: InMemoryCredentialVault(), hubKeys: InMemoryHubKeyVault())
+        let store = makeAccountStore()
         let sync = CLIProxyHubSync(accounts: store, client: CLIProxyHubClient(http: http, gate: CLIProxyHubGate()))
         try await sync.connect(url: "http://mini.local:8317", key: "mgmt-key")
         let hub = try XCTUnwrap(store.hubs.first)
@@ -134,7 +133,7 @@ final class CLIProxyHubRefreshTests: XCTestCase {
                 ? .json(Self.listing(Self.codex))
                 : .json(#"{"error":"auth credential not found for auth_index"}"#, status: 400)
         }
-        let store = AccountStore(defaults: isolatedDefaults(), vault: InMemoryCredentialVault(), hubKeys: InMemoryHubKeyVault())
+        let store = makeAccountStore()
         let hub = CLIProxyHub(url: Self.hubURL)
         try store.addHub(hub, key: "mgmt-key")
         try store.mirror(try HubLogin.listing(from: Data(Self.listing(Self.claude(disabled: false), Self.codex).utf8)), from: hub.id)
@@ -148,7 +147,7 @@ final class CLIProxyHubRefreshTests: XCTestCase {
 
     func testTheHubCountsOnlyEnabledLoginsOpenUsageCantMirror() async throws {
         let http = RoutingHTTPClient { _ in .json(Self.listing(Self.claude(disabled: false), Self.unsupportedEntries)) }
-        let store = AccountStore(defaults: isolatedDefaults(), vault: InMemoryCredentialVault(), hubKeys: InMemoryHubKeyVault())
+        let store = makeAccountStore()
         let sync = CLIProxyHubSync(accounts: store, client: CLIProxyHubClient(http: http, gate: CLIProxyHubGate()))
 
         try await sync.connect(url: "http://mini.local:8317", key: "mgmt-key")

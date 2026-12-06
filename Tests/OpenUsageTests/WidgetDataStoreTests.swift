@@ -5,9 +5,6 @@ import os
 @MainActor
 final class WidgetDataStoreTests: XCTestCase {
     func testForcedRefreshesWaitingOnOneReadTakeTurns() async throws {
-        let account = Account(kind: .openrouter, label: "Work")
-        let vault = InMemoryCredentialVault()
-        try vault.save(.apiKey("key"), for: account.id)
         let firstRead = HeldResponse()
         let active = OSAllocatedUnfairLock(initialState: (now: 0, most: 0))
         let http = RoutingHTTPClient { _ in
@@ -15,9 +12,9 @@ final class WidgetDataStoreTests: XCTestCase {
             await firstRead.hold()
             try await Task.sleep(for: .milliseconds(20))
             active.withLock { $0.now -= 1 }
-            return HTTPResponse(statusCode: 401, headers: [:], body: Data())
+            return .status(401)
         }
-        let runtime = AccountProviderRuntime(account: account, vault: vault, http: http)
+        let runtime = try AccountProviderRuntime.forTesting(.openrouter, credential: .apiKey("key"), http: http)
         let store = WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults())
         let id = runtime.provider.id
 
@@ -40,15 +37,12 @@ final class WidgetDataStoreTests: XCTestCase {
     }
 
     func testAForcedRefreshWaitingOnARead429HoldsUntilRetryAfter() async throws {
-        let account = Account(kind: .openrouter, label: "Work")
-        let vault = InMemoryCredentialVault()
-        try vault.save(.apiKey("key"), for: account.id)
         let firstRead = HeldResponse()
         let http = RoutingHTTPClient { _ in
             await firstRead.hold()
-            return HTTPResponse(statusCode: 429, headers: ["retry-after": "600"], body: Data())
+            return .status(429, headers: ["retry-after": "600"])
         }
-        let runtime = AccountProviderRuntime(account: account, vault: vault, http: http)
+        let runtime = try AccountProviderRuntime.forTesting(.openrouter, credential: .apiKey("key"), http: http)
         let store = WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults())
         let id = runtime.provider.id
 
@@ -128,13 +122,8 @@ final class WidgetDataStoreTests: XCTestCase {
             key: "credits", provider: provider, title: "Extra Usage", metricLabel: "Credits"
         )
         let runtime = StubRuntime(
-            provider: provider,
-            descriptors: [descriptor],
-            snapshot: ProviderSnapshot(
-                providerID: provider.id,
-                displayName: provider.displayName,
-                lines: [.values(label: "Credits", values: CodexUsageMapper.creditValues(remaining: 1000))]
-            )
+            provider: provider, descriptors: [descriptor],
+            lines: [.values(label: "Credits", values: CodexUsageMapper.creditValues(remaining: 1000))]
         )
         let defaults = isolatedDefaults()
         let store = WidgetDataStore.forTesting([runtime], defaults: defaults)
@@ -256,13 +245,8 @@ final class WidgetDataStoreTests: XCTestCase {
             valueWord: "left"
         )
         let runtime = StubRuntime(
-            provider: provider,
-            descriptors: [descriptor],
-            snapshot: ProviderSnapshot(
-                providerID: provider.id,
-                displayName: provider.displayName,
-                lines: [.values(label: "Credits", values: [MetricValue(number: 7_909.64, kind: .dollars)])]
-            )
+            provider: provider, descriptors: [descriptor],
+            lines: [.values(label: "Credits", values: [MetricValue(number: 7_909.64, kind: .dollars)])]
         )
         let defaults = isolatedDefaults()
         let store = WidgetDataStore.forTesting([runtime], defaults: defaults)
@@ -281,13 +265,9 @@ final class WidgetDataStoreTests: XCTestCase {
     func testClaudesUncappedExtraUsageReadsCompactDollarsSpent() async throws {
         let account = Account(kind: .claude, label: "Max")
         let descriptor = try XCTUnwrap(AccountProviderRuntime.widgetDescriptors(for: account).first { $0.key == "extra" })
-        let lines = try ClaudeUsageMapper.mapUsageResponse(HTTPResponse(
-            statusCode: 200, headers: [:],
-            body: Data(#"{"extra_usage":{"is_enabled":true,"used_credits":123456,"monthly_limit":null}}"#.utf8)
-        ))
+        let lines = try ClaudeUsageMapper.mapUsageResponse(.json(#"{"extra_usage":{"is_enabled":true,"used_credits":123456,"monthly_limit":null}}"#))
         let provider = AccountProviderRuntime.provider(for: account)
-        let runtime = StubRuntime(provider: provider, descriptors: [descriptor],
-                                  snapshot: ProviderSnapshot(provider: provider, plan: nil, lines: lines))
+        let runtime = StubRuntime(provider: provider, descriptors: [descriptor], lines: lines)
         let store = WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults())
         await store.refreshAll()
 
@@ -300,11 +280,8 @@ final class WidgetDataStoreTests: XCTestCase {
         let descriptor = try XCTUnwrap(AccountProviderRuntime.widgetDescriptors(for: account).first { $0.key == "extra" })
         let provider = AccountProviderRuntime.provider(for: account)
         func data(_ extra: String) async throws -> WidgetData {
-            let lines = try ClaudeUsageMapper.mapUsageResponse(HTTPResponse(
-                statusCode: 200, headers: [:], body: Data(#"{"extra_usage":\#(extra)}"#.utf8)
-            ))
-            let runtime = StubRuntime(provider: provider, descriptors: [descriptor],
-                                      snapshot: ProviderSnapshot(provider: provider, plan: nil, lines: lines))
+            let lines = try ClaudeUsageMapper.mapUsageResponse(.json(#"{"extra_usage":\#(extra)}"#))
+            let runtime = StubRuntime(provider: provider, descriptors: [descriptor], lines: lines)
             let store = WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults())
             store.meterStyle = .used
             await store.refreshAll()
@@ -328,7 +305,7 @@ final class WidgetDataStoreTests: XCTestCase {
         let provider = AccountProviderRuntime.provider(for: account)
         for body in [#"{"five_hour":null,"seven_day":{"utilization":40,"resets_at":"2099-01-01T00:00:00.000Z"}}"#,
                      #"{"seven_day":{"utilization":40,"resets_at":"2099-01-01T00:00:00.000Z"}}"#] {
-            let lines = try ClaudeUsageMapper.mapUsageResponse(HTTPResponse(statusCode: 200, headers: [:], body: Data(body.utf8)))
+            let lines = try ClaudeUsageMapper.mapUsageResponse(.json(body))
             let runtime = StubRuntime(provider: provider, descriptors: [session, weekly],
                                       snapshot: ProviderSnapshot(provider: provider, plan: "Ultra", lines: lines))
             let store = WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults())
@@ -352,13 +329,8 @@ final class WidgetDataStoreTests: XCTestCase {
         return (
             provider,
             StubRuntime(
-                provider: provider,
-                descriptors: [],
-                snapshot: ProviderSnapshot(
-                    providerID: provider.id,
-                    displayName: provider.displayName,
-                    lines: [.progress(label: "Session", used: 1, limit: 100, format: .percent)]
-                )
+                provider: provider, descriptors: [],
+                lines: [.progress(label: "Session", used: 1, limit: 100, format: .percent)]
             )
         )
     }

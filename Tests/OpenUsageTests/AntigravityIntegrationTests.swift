@@ -17,7 +17,8 @@ final class AntigravityIntegrationTests: XCTestCase {
             accounts: accounts, defaults: defaults, telemetry: RecordingTelemetrySink(), telemetryDefaults: defaults
         ) { current, existing in
             let runtimes = ProviderCatalog.make(
-                accounts: current, vault: accounts.credentialVault, reusing: existing.compactMap { $0 as? AccountProviderRuntime }
+                accounts: current, vault: accounts.credentialVault, hubKeys: InMemoryHubKeyVault(),
+                reusing: existing.compactMap { $0 as? AccountProviderRuntime }
             )
             for runtime in runtimes { runtime.antigravityUsage = usage }
             return runtimes
@@ -101,13 +102,13 @@ final class AntigravityIntegrationTests: XCTestCase {
 
     func testLegacyRequiresSignInAndKeepsItsPlaceWithoutUsingOldTokensOrReadings() async throws {
         let defaults = isolatedDefaults()
-        let vault = FailingVault()
+        let vault = HookedVault()
         let accounts = AccountStore(defaults: defaults, vault: vault)
         let account = accounts.add(kind: .antigravity, label: "My Google", credential: .oauth(.init(accessToken: "old")))
         ProviderSnapshotCache(userDefaults: defaults).save([
             account.cardID: ProviderSnapshot(providerID: account.cardID, displayName: "Antigravity", lines: [.percent("Session", 94)])
         ])
-        vault.loadError.value = ProviderError.invalidResponse
+        vault.onLoad.value = { _ in throw ProviderError.invalidResponse }
         let reads = TestSwitch<[UUID]>([])
         let app = container(accounts, defaults) { id in
             reads.value.append(id)
@@ -133,7 +134,7 @@ final class AntigravityIntegrationTests: XCTestCase {
         XCTAssertFalse(try XCTUnwrap(app.layout.provider(id: account.cardID)).needsAntigravitySignIn)
         XCTAssertNil(app.dataStore.problem(for: account.cardID))
         XCTAssertTrue(try UsageReader.read(defaults, providerID: account.cardID).hasSnapshots)
-        vault.loadError.value = nil
+        vault.onLoad.value = nil
         XCTAssertNil(try vault.load(account.id))
     }
 

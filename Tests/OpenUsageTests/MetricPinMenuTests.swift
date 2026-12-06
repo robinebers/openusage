@@ -5,15 +5,11 @@ import XCTest
 
 @MainActor
 final class MetricPinMenuTests: QuietWindowTestCase {
-    private final class Frames {
-        var byID: [String: CGRect] = [:]
-    }
-
     private struct Hosted {
         let window: NSWindow
         let host: NSView
         let layout: LayoutStore
-        let frames: Frames
+        let frames: ReorderFrames
         let account: String
         let session: String
         let weekly: String
@@ -34,17 +30,12 @@ final class MetricPinMenuTests: QuietWindowTestCase {
             ]
         )
         let metrics = try XCTUnwrap(container.layout.displayGroups.first { $0.id == account }).metrics
-        let frames = Frames()
+        let frames = ReorderFrames()
         let view = DashboardView()
             .defaultAppStorage(defaults)
             .onPreferenceChange(ReorderFramePreferenceKey.self) { frames.byID = $0 }
             .environment(\.reduceAnimations, true)
-            .environment(container)
-            .environment(container.layout)
-            .environment(container.popover)
-            .environment(container.dataStore)
-            .environment(container.renaming)
-            .environment(UpdaterController())
+            .openUsageEnvironment(container, updater: UpdaterController())
             .environment(\.colorScheme, .light)
         let (window, host) = show(view, in: .titled, size: CGSize(width: PanelMetrics.width, height: 400))
         let hosted = Hosted(
@@ -75,17 +66,7 @@ final class MetricPinMenuTests: QuietWindowTestCase {
         }
         defer { NotificationCenter.default.removeObserver(observer) }
         for type in [NSEvent.EventType.rightMouseDown, .rightMouseUp] {
-            hosted.window.sendEvent(NSEvent.mouseEvent(
-                with: type,
-                location: NSPoint(x: point.x, y: hosted.host.bounds.height - point.y),
-                modifierFlags: [],
-                timestamp: ProcessInfo.processInfo.systemUptime,
-                windowNumber: hosted.window.windowNumber,
-                context: nil,
-                eventNumber: 0,
-                clickCount: 1,
-                pressure: type == .rightMouseDown ? 1 : 0
-            )!)
+            send(type, at: point, hosted.window, hosted.host)
         }
         return titles
     }

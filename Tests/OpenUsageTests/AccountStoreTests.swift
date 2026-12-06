@@ -4,7 +4,7 @@ import XCTest
 @MainActor
 final class AccountStoreTests: XCTestCase {
     func testAnAddedOrRenamedAccountAlwaysHasANameTheDashboardShows() {
-        let store = AccountStore(defaults: isolatedDefaults(), vault: InMemoryCredentialVault())
+        let store = makeAccountStore()
         let blank = store.add(kind: .openrouter, label: "  ", credential: .apiKey("first"))
         let bare = store.add(kind: .zai, label: "z.ai", credential: .apiKey("second"))
 

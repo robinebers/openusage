@@ -135,9 +135,7 @@ final class ZAIResetTests: XCTestCase {
         let outcome = await service.claim(try XCTUnwrap(service.items.first), requestID: "request-1")
 
         XCTAssertEqual(outcome, .success)
-        for _ in 0..<500 where container.dataStore.data(for: row).unboundedDetail != "0 available" {
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        try await waitUntil(timeout: .seconds(5)) { container.dataStore.data(for: row).unboundedDetail == "0 available" }
         XCTAssertEqual(container.dataStore.data(for: row).unboundedDetail, "0 available", "the post-claim refresh rereads the list")
         XCTAssertEqual(http.requests.filter { $0.url == ZAIUsageClient.useResetURL }.count, 1)
     }
@@ -176,10 +174,7 @@ final class ZAIResetTests: XCTestCase {
     }
 
     private func makeRuntime(_ http: RoutingHTTPClient) throws -> AccountProviderRuntime {
-        let account = Account(kind: .zai, label: "Personal")
-        let vault = InMemoryCredentialVault()
-        try vault.save(.apiKey("key"), for: account.id)
-        return AccountProviderRuntime(account: account, vault: vault, http: http, now: { Self.now })
+        return try AccountProviderRuntime.forTesting(.zai, label: "Personal", credential: .apiKey("key"), http: http, now: { Self.now })
     }
 
     private nonisolated static func route(_ request: HTTPRequest) -> HTTPResponse {

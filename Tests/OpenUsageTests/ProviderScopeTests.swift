@@ -12,24 +12,24 @@ final class ProviderScopeTests: XCTestCase {
         _ = try await ClaudeLogin.refresh("refresh", http: http, now: Date())
 
         let request = try XCTUnwrap(http.requests.first)
-        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request.body)) as? [String: Any])
+        let body = try XCTUnwrap(request.jsonBody)
         XCTAssertEqual(body["scope"] as? String, "user:profile user:inference")
         XCTAssertEqual(body["client_id"] as? String, ClaudeLogin.clientID)
     }
 
     func testClaudeRefreshOfAProfileOnlySignInFallsBackToItsOwnScopes() async throws {
         let http = RoutingHTTPClient { request in
-            let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request.body)) as? [String: Any])
+            let body = try XCTUnwrap(request.jsonBody)
             return body["scope"] as? String == "user:profile"
-                ? HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"access_token":"new","expires_in":3600}"#.utf8))
-                : HTTPResponse(statusCode: 400, headers: [:], body: Data(#"{"error":"invalid_scope"}"#.utf8))
+                ? .json(#"{"access_token":"new","expires_in":3600}"#)
+                : .json(#"{"error":"invalid_scope"}"#, status: 400)
         }
 
         let grant = try await ClaudeLogin.refresh("refresh", http: http, now: Date())
 
         XCTAssertEqual(grant.accessToken, "new")
         let scopes = try http.requests.map { request in
-            try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request.body)) as? [String: Any])["scope"] as? String
+            try XCTUnwrap(request.jsonBody)["scope"] as? String
         }
         XCTAssertEqual(scopes, ["user:profile user:inference", "user:profile"])
     }
@@ -39,20 +39,12 @@ final class ProviderScopeTests: XCTestCase {
 
         _ = try await GrokLogin.refresh("refresh", http: http, now: Date())
 
-        XCTAssertNil(Self.formFields(try XCTUnwrap(http.requests.first))["scope"])
+        XCTAssertNil(try XCTUnwrap(http.requests.first).formFields["scope"])
     }
 
     private static func tokenEndpoint() -> RoutingHTTPClient {
         RoutingHTTPClient { _ in
-            HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"access_token":"new","expires_in":3600}"#.utf8))
+            .json(#"{"access_token":"new","expires_in":3600}"#)
         }
-    }
-
-    private static func formFields(_ request: HTTPRequest) -> [String: String] {
-        guard
-            let body = request.body.flatMap({ String(data: $0, encoding: .utf8) }),
-            let items = URLComponents(string: "https://example.invalid/?\(body)")?.queryItems
-        else { return [:] }
-        return Dictionary(items.compactMap { item in item.value.map { (item.name, $0) } }, uniquingKeysWith: { _, last in last })
     }
 }

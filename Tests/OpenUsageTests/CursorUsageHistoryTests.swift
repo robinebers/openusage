@@ -79,7 +79,7 @@ final class CursorUsageHistoryTests: XCTestCase {
               let start = (body["startDate"] as? String).flatMap(Int.init),
               let end = (body["endDate"] as? String).flatMap(Int.init),
               body["page"] as? Int == 1
-        else { return HTTPResponse(statusCode: 400, headers: [:], body: Data()) }
+        else { return .status(400) }
         let timestamp = min(start + 3_600_000, end)
         let page = """
         {"totalUsageEventsCount":2,"usageEventsDisplay":[
@@ -88,33 +88,34 @@ final class CursorUsageHistoryTests: XCTestCase {
          {"timestamp":"\(timestamp)","model":"composer-2","kind":"USAGE_EVENT_KIND_INCLUDED_IN_PRO","isChargeable":false,
           "chargedCents":999,"tokenUsage":{"inputTokens":3000,"outputTokens":100,"totalCents":999}}]}
         """
-        return HTTPResponse(statusCode: 200, headers: [:], body: Data(page.utf8))
+        return .json(page)
     }
 
     private func makeAccount(
         events: TestSwitch<Int?>, retryAfter: String? = nil, clock: TestClock? = nil
     ) throws -> (WidgetDataStore, AccountProviderRuntime, RoutingHTTPClient) {
-        let account = Account(kind: .cursor, label: "Cursor")
-        let vault = InMemoryCredentialVault()
-        try vault.save(.oauth(OAuthTokens(accessToken: Self.accessToken, refreshToken: "refresh")), for: account.id)
         let clock = clock ?? TestClock(now)
         let http = RoutingHTTPClient { request in
             switch request.url.path {
             case CursorUsageClient.usageURL.path:
                 return .json(CursorFixtures.individualUsage)
             case CursorUsageClient.planURL.path:
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data(Self.planInfo.utf8))
+                return .json(Self.planInfo)
             case CursorUsageClient.usageEventsURL.path:
                 if let status = events.value {
                     if status == 429 { clock.set(clock.now.addingTimeInterval(15)) }
-                    return HTTPResponse(statusCode: status, headers: retryAfter.map { ["retry-after": $0] } ?? [:], body: Data())
+                    return .status(status, headers: retryAfter.map { ["retry-after": $0] } ?? [:])
                 }
                 return Self.eventsPage(request)
             default:
-                return HTTPResponse(statusCode: 404, headers: [:], body: Data())
+                return .status(404)
             }
         }
-        let runtime = AccountProviderRuntime(account: account, vault: vault, http: http, now: { clock.now })
+        let runtime = try AccountProviderRuntime.forTesting(
+            .cursor, label: "Cursor",
+            credential: .oauth(OAuthTokens(accessToken: Self.accessToken, refreshToken: "refresh")),
+            http: http, now: { clock.now }
+        )
         return (WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults(), now: { clock.now }), runtime, http)
     }
 
@@ -261,7 +262,7 @@ final class CursorHistorySourceTests: XCTestCase {
     private static func events(total: Int, at milliseconds: Int, cents: [Double]) -> HTTPResponse {
         let events = cents.map { #"{"timestamp":"\#(milliseconds)","kind":"USAGE_EVENT_KIND_USAGE_BASED","chargedCents":\#($0)}"# }
         let body = #"{"totalUsageEventsCount":\#(total),"usageEventsDisplay":[\#(events.joined(separator: ","))]}"#
-        return HTTPResponse(statusCode: 200, headers: [:], body: Data(body.utf8))
+        return .json(body)
     }
 
     @MainActor

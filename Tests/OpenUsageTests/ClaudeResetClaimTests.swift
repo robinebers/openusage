@@ -27,7 +27,7 @@ final class ClaudeResetClaimTests: XCTestCase {
         XCTAssertEqual(request.headers["anthropic-beta"], "oauth-2025-04-20")
         XCTAssertEqual(request.headers["Content-Type"], "application/json")
         XCTAssertEqual(request.headers["User-Agent"], "claude-cli/2.1.294 (external, cli)")
-        let payload = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request.body)) as? [String: String])
+        let payload = try XCTUnwrap(request.jsonBody as? [String: String])
         XCTAssertEqual(payload, [
             "program": "cedar_ember", "grant_id": "opus55-launch-promax-20260921", "request_id": Self.requestID
         ])
@@ -35,7 +35,7 @@ final class ClaudeResetClaimTests: XCTestCase {
 
     func testOutcomeTable() {
         func outcome(_ json: String, status: Int = 200) -> ResetClaimOutcome {
-            ClaudeUsageMapper.resetClaimOutcome(from: HTTPResponse(statusCode: status, headers: [:], body: Data(json.utf8)))
+            ClaudeUsageMapper.resetClaimOutcome(from: .json(json, status: status))
         }
         let cooldown = OpenUsageISO8601.date(from: "2026-10-18T13:00:00Z")!
         XCTAssertEqual(outcome(#"{"result":"reset","resets_left":0,"cleared":["five_hour","seven_day"]}"#), .success)
@@ -119,10 +119,10 @@ final class ClaudeResetClaimTests: XCTestCase {
     func testAClaimRefusedWithACutShortTokenRenewsTheSignInOnceAndRetries() async throws {
         let http = makeHTTP(claim: { request in
             request.headers["Authorization"] == "Bearer token-a"
-                ? HTTPResponse(statusCode: 401, headers: [:], body: Data())
+                ? .status(401)
                 : .json(#"{"result":"reset","resets_left":0}"#)
         })
-        let (runtime, vault, account) = try makeRuntimeWithVault(http: http)
+        let runtime = try makeRuntime(http: http)
         await prime(runtime)
 
         let outcome = await runtime.claimReset(.claudeGrant(Self.grantID), requestID: Self.requestID)
@@ -132,12 +132,12 @@ final class ClaudeResetClaimTests: XCTestCase {
         XCTAssertEqual(claims.map { $0.headers["Authorization"] }, ["Bearer token-a", "Bearer token-b"])
         XCTAssertEqual(try claims.map(requestID), [Self.requestID, Self.requestID])
         XCTAssertEqual(http.requests.filter { $0.url.path == "/v1/oauth/token" }.count, 1)
-        guard case .oauth(let saved)? = try vault.load(account.id) else { return XCTFail("expected saved tokens") }
+        guard case .oauth(let saved)? = try runtime.vault.load(runtime.account.id) else { return XCTFail("expected saved tokens") }
         XCTAssertEqual(saved.accessToken, "token-b")
     }
 
     func testAClaimStillRefusedAfterRenewingTheSignInSaysItCantUseResetsNotThatItExpired() async throws {
-        let http = makeHTTP(claim: { _ in HTTPResponse(statusCode: 401, headers: [:], body: Data()) })
+        let http = makeHTTP(claim: { _ in .status(401) })
         let runtime = try makeRuntime(http: http)
         await prime(runtime)
 
@@ -154,7 +154,7 @@ final class ClaudeResetClaimTests: XCTestCase {
 
     func testScopeRefusedClaimSaysTheSignInCantUseResets() async throws {
         let refusal = #"{"type":"error","error":{"type":"permission_error","message":"OAuth token does not meet scope requirement user:inference"}}"#
-        let http = makeHTTP(claim: { _ in HTTPResponse(statusCode: 403, headers: [:], body: Data(refusal.utf8)) })
+        let http = makeHTTP(claim: { _ in .json(refusal, status: 403) })
         let runtime = try makeRuntime(http: http)
         await prime(runtime)
 
@@ -168,11 +168,11 @@ final class ClaudeResetClaimTests: XCTestCase {
     func testRemovedCredentialFailsWithoutSendingAClaim() async throws {
         let http = makeHTTP(claim: { _ in
             XCTFail("must not claim")
-            return HTTPResponse(statusCode: 500, headers: [:], body: Data())
+            return .status(500)
         })
-        let (runtime, vault, account) = try makeRuntimeWithVault(http: http)
+        let runtime = try makeRuntime(http: http)
         await prime(runtime)
-        try vault.delete(account.id)
+        try runtime.vault.delete(runtime.account.id)
 
         let outcome = await runtime.claimReset(.claudeGrant(Self.grantID), requestID: Self.requestID)
 
@@ -183,8 +183,8 @@ final class ClaudeResetClaimTests: XCTestCase {
         let answer = TestSwitch("server down")
         let http = makeHTTP(claim: { _ in
             switch answer.value {
-            case "server down": HTTPResponse(statusCode: 502, headers: [:], body: Data())
-            case "throttled": HTTPResponse(statusCode: 429, headers: [:], body: Data())
+            case "server down": .status(502)
+            case "throttled": .status(429)
             default: .json(#"{"result":"already_used"}"#)
             }
         })
@@ -208,7 +208,7 @@ final class ClaudeResetClaimTests: XCTestCase {
     func testAnotherGrantsAnswerKeepsAnUnsettledClaimsRequestID() async throws {
         let lost = TestSwitch(true)
         let http = makeHTTP(grants: Self.maxLoginGrants, claim: { request in
-            let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request.body)) as? [String: String])
+            let body = try XCTUnwrap(request.jsonBody as? [String: String])
             if body["grant_id"] == "launch-2610-fable" {
                 if lost.value { throw URLError(.networkConnectionLost) }
                 return .json(#"{"result":"already_used"}"#)
@@ -255,7 +255,7 @@ final class ClaudeResetClaimTests: XCTestCase {
         ] {
             let http = makeHTTP(grants: grants, claim: { _ in
                 XCTFail("must not claim")
-                return HTTPResponse(statusCode: 500, headers: [:], body: Data())
+                return .status(500)
             })
             let runtime = try makeRuntime(http: http)
             await prime(runtime)
@@ -288,7 +288,7 @@ final class ClaudeResetClaimTests: XCTestCase {
 
         XCTAssertEqual(outcome, .success)
         let claims = http.requests.filter { $0.url.path.hasSuffix("/reset_rate_limits") }
-        let payload = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(claims.first?.body)) as? [String: String])
+        let payload = try XCTUnwrap(claims.first?.jsonBody as? [String: String])
         XCTAssertEqual(payload["grant_id"], "launch-2610-fable")
         XCTAssertEqual(runtime.resetClaimService { .refreshed }?.items.map(\.claim),
                        [.claudeGrant("free_reset_oct_2026"), .claudeGrant("launch-2610-fable-6mo")])
@@ -310,7 +310,7 @@ final class ClaudeResetClaimTests: XCTestCase {
     func testMalformedRequestIDIsRefusedBeforeSending() async throws {
         let http = makeHTTP(claim: { _ in
             XCTFail("must not claim")
-            return HTTPResponse(statusCode: 500, headers: [:], body: Data())
+            return .status(500)
         })
         let runtime = try makeRuntime(http: http)
         await prime(runtime)
@@ -336,7 +336,7 @@ final class ClaudeResetClaimTests: XCTestCase {
             case "/api/organizations/\(Self.orgUUID)/reset_rate_limits":
                 return try claim(request)
             default:
-                return HTTPResponse(statusCode: 404, headers: [:], body: Data())
+                return .status(404)
             }
         }
     }
@@ -347,20 +347,10 @@ final class ClaudeResetClaimTests: XCTestCase {
     }
 
     private func makeRuntime(http: RoutingHTTPClient) throws -> AccountProviderRuntime {
-        try makeRuntimeWithVault(http: http).runtime
-    }
-
-    private func makeRuntimeWithVault(
-        http: RoutingHTTPClient
-    ) throws -> (runtime: AccountProviderRuntime, vault: InMemoryCredentialVault, account: Account) {
-        let account = Account(kind: .claude, label: "Work")
-        let vault = InMemoryCredentialVault()
-        try vault.save(.oauth(OAuthTokens(accessToken: "token-a", refreshToken: "refresh-a")), for: account.id)
-        return (AccountProviderRuntime(account: account, vault: vault, http: http), vault, account)
+        try .forTesting(.claude, credential: .oauth(OAuthTokens(accessToken: "token-a", refreshToken: "refresh-a")), http: http)
     }
 
     private func requestID(_ request: HTTPRequest) throws -> String? {
-        let body = try XCTUnwrap(request.body)
-        return (try JSONSerialization.jsonObject(with: body) as? [String: Any])?["request_id"] as? String
+        try XCTUnwrap(request.jsonBody)["request_id"] as? String
     }
 }

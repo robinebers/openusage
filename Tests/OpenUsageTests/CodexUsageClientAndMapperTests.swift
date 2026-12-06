@@ -56,11 +56,10 @@ final class CodexUsageClientAndMapperTests: XCTestCase {
     }
 
     func testInvalidDedicatedResponsesFallBackToUsageBodyCount() throws {
-        let usage = HTTPResponse(statusCode: 200, headers: [:],
-                                 body: Data(#"{ "rate_limit_reset_credits": { "available_count": 3 } }"#.utf8))
+        let usage = HTTPResponse.json(#"{ "rate_limit_reset_credits": { "available_count": 3 } }"#)
         let cases: [(name: String, response: HTTPResponse?)] = [
             ("missing", nil),
-            ("null count", HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"available_count":null}"#.utf8)))
+            ("null count", .json(#"{"available_count":null}"#))
         ]
 
         for entry in cases {

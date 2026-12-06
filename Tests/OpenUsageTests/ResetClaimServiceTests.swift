@@ -58,10 +58,8 @@ final class ResetClaimServiceTests: XCTestCase {
     }
 
     func testContainerServesTheCardsClaimAndForcesItsRefreshPastTheBackoff() async throws {
-        let defaults = isolatedDefaults()
-        let accounts = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
-        let container = AppContainer.forTesting(accounts: accounts, defaults: defaults)
-        let codex = accounts.add(kind: .codex, label: "Work", credential: .apiKey("key"))
+        let container = makeContainer()
+        let codex = container.accounts.add(kind: .codex, label: "Work", credential: .apiKey("key"))
         var backedOff = false
         for _ in 0..<200 where !backedOff {
             backedOff = await container.dataStore.refresh(providerID: codex.cardID) == .backedOff
@@ -150,10 +148,10 @@ final class ResetClaimServiceTests: XCTestCase {
         let expiry = Date(timeIntervalSince1970: 1_800_000_000)
         let runtime = try makeCodexRuntime(http: Self.codexHTTP(expiry: expiry, claimed: TestSwitch(false)))
         let recorder = Recorder()
-        let gate = Gate()
+        let gate = HeldResponse()
         let refreshed = expectation(description: "the post-claim refresh")
         let service = try XCTUnwrap(runtime.resetClaimService {
-            await gate.wait()
+            await gate.hold()
             recorder.refreshes += 1
             refreshed.fulfill()
             return .refreshed
@@ -163,33 +161,13 @@ final class ResetClaimServiceTests: XCTestCase {
 
         XCTAssertEqual(outcome, .success)
         XCTAssertEqual(recorder.refreshes, 0, "the claim's result shows before the refresh drops the spent row")
-        gate.open()
+        await gate.release()
         await fulfillment(of: [refreshed], timeout: 5)
         XCTAssertEqual(recorder.refreshes, 1)
     }
 
-    @MainActor
-    private final class Gate {
-        private var isOpen = false
-        private var waiting: CheckedContinuation<Void, Never>?
-
-        func wait() async {
-            guard !isOpen else { return }
-            await withCheckedContinuation { waiting = $0 }
-        }
-
-        func open() {
-            isOpen = true
-            waiting?.resume()
-            waiting = nil
-        }
-    }
-
     private func makeCodexRuntime(http: RoutingHTTPClient) throws -> AccountProviderRuntime {
-        let account = Account(kind: .codex, label: "Work")
-        let vault = InMemoryCredentialVault()
-        try vault.save(.oauth(OAuthTokens(accessToken: "token")), for: account.id)
-        return AccountProviderRuntime(account: account, vault: vault, http: http)
+        return try AccountProviderRuntime.forTesting(.codex, credential: .oauth(OAuthTokens(accessToken: "token")), http: http)
     }
 
     private static func codexHTTP(expiry: Date, claimed: TestSwitch<Bool>) -> RoutingHTTPClient {
@@ -197,17 +175,15 @@ final class ResetClaimServiceTests: XCTestCase {
             let available = claimed.value ? 0 : 1
             switch request.url {
             case CodexUsageClient.usageURL:
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data(
-                    #"{"rate_limit_reset_credits":{"available_count":\#(available)}}"#.utf8))
+                return .json(#"{"rate_limit_reset_credits":{"available_count":\#(available)}}"#)
             case CodexUsageClient.resetCreditsURL:
                 let credit = #"{"id":"RateLimitResetCredit_1","status":"available","expires_at":"\#(OpenUsageISO8601.string(from: expiry))"}"#
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data(
-                    #"{"available_count":\#(available),"credits":[\#(available == 1 ? credit : "")]}"#.utf8))
+                return .json(#"{"available_count":\#(available),"credits":[\#(available == 1 ? credit : "")]}"#)
             case CodexUsageClient.consumeResetCreditURL:
                 claimed.value = true
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"code":"reset"}"#.utf8))
+                return .json(#"{"code":"reset"}"#)
             default:
-                return HTTPResponse(statusCode: 404, headers: [:], body: Data())
+                return .status(404)
             }
         }
     }

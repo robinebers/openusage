@@ -63,7 +63,7 @@ final class CopilotOrgBillingTests: XCTestCase {
     }
 
     func testGitHubsRateLimitOnAnOrganizationReadIsARateLimit() async {
-        let http = RoutingHTTPClient { _ in HTTPResponse(statusCode: 403, headers: ["retry-after": "60"], body: Data("{}".utf8)) }
+        let http = RoutingHTTPClient { _ in .json("{}", status: 403, headers: ["retry-after": "60"]) }
 
         do {
             _ = try await CopilotUsageClient(http: http).organizationUsage("acme", token: "good")

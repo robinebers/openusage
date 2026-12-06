@@ -92,7 +92,7 @@ final class ClaudeRequestCadenceTests: XCTestCase {
 
     func testARetryAfterOfZeroWaitsFiveMinutesThenTen() async throws {
         let clock = TestClock(Self.start)
-        let http = RoutingHTTPClient { _ in HTTPResponse(statusCode: 429, headers: ["retry-after": "0"], body: Data()) }
+        let http = RoutingHTTPClient { _ in .status(429, headers: ["retry-after": "0"]) }
         let runtime = try makeRuntime(http: http, clock: clock)
 
         _ = await runtime.refresh()
@@ -109,7 +109,7 @@ final class ClaudeRequestCadenceTests: XCTestCase {
 
     func testA429OnTheGrantsReadHoldsEveryRequestToTheLogin() async throws {
         let clock = TestClock(Self.start)
-        let http = Self.anthropic(grants: { HTTPResponse(statusCode: 429, headers: ["retry-after": "3000"], body: Data()) })
+        let http = Self.anthropic(grants: { .status(429, headers: ["retry-after": "3000"]) })
         let runtime = try makeRuntime(http: http, clock: clock)
 
         _ = try await runtime.refresh().get()
@@ -123,7 +123,7 @@ final class ClaudeRequestCadenceTests: XCTestCase {
     func testTheWindowHoldsAcrossARelaunch() async throws {
         let clock = TestClock(Self.start)
         let defaults = isolatedDefaults()
-        let http = RoutingHTTPClient { _ in HTTPResponse(statusCode: 429, headers: ["retry-after": "1800"], body: Data()) }
+        let http = RoutingHTTPClient { _ in .status(429, headers: ["retry-after": "1800"]) }
         let account = Account(kind: .claude, label: "Work")
         let vault = InMemoryCredentialVault()
         try vault.save(.oauth(OAuthTokens(accessToken: "token-a")), for: account.id)
@@ -184,7 +184,7 @@ final class ClaudeRequestCadenceTests: XCTestCase {
         }
         await slowRead.waitUntilHeld()
         do {
-            _ = try await session.send(at: Self.start) { HTTPResponse(statusCode: 429, headers: ["retry-after": "600"], body: Data()) }
+            _ = try await session.send(at: Self.start) { .status(429, headers: ["retry-after": "600"]) }
             XCTFail("a 429 was accepted")
         } catch {}
         await slowRead.release()
@@ -284,7 +284,7 @@ final class ClaudeRequestCadenceTests: XCTestCase {
         let clock = TestClock(Self.start)
         let down = TestSwitch(false)
         let http = Self.anthropic(grants: {
-            down.value ? HTTPResponse(statusCode: 500, headers: [:], body: Data()) : Self.grants(resetsLeft: 1)
+            down.value ? .status(500) : Self.grants(resetsLeft: 1)
         })
         let runtime = try makeRuntime(http: http, clock: clock)
         _ = try await runtime.refresh().get()
@@ -400,7 +400,7 @@ final class ClaudeRequestCadenceTests: XCTestCase {
     func testEachLoginReadsItsOwnGrants() async throws {
         let clock = TestClock(Self.start)
         let http = RoutingHTTPClient { request in
-            guard request.url.path == "/api/oauth/usage" else { return HTTPResponse(statusCode: 404, headers: [:], body: Data()) }
+            guard request.url.path == "/api/oauth/usage" else { return .status(404) }
             guard request.isClaudeResetGrantsCheck else { return Self.usage() }
             return Self.grants(resetsLeft: request.headers["Authorization"] == "Bearer token-a" ? 1 : 2)
         }
@@ -453,7 +453,7 @@ final class ClaudeRequestCadenceTests: XCTestCase {
 
     private nonisolated static func anthropic(
         grants: @escaping @Sendable () -> HTTPResponse = { grants(resetsLeft: 1) },
-        claim: @escaping @Sendable () -> HTTPResponse = { HTTPResponse(statusCode: 500, headers: [:], body: Data()) }
+        claim: @escaping @Sendable () -> HTTPResponse = { .status(500) }
     ) -> RoutingHTTPClient {
         RoutingHTTPClient { request in
             switch request.url.path {
@@ -464,13 +464,13 @@ final class ClaudeRequestCadenceTests: XCTestCase {
             case "/api/organizations/\(orgUUID)/reset_rate_limits":
                 return claim()
             default:
-                return HTTPResponse(statusCode: 404, headers: [:], body: Data())
+                return .status(404)
             }
         }
     }
 
     private nonisolated static func usage() -> HTTPResponse {
-        .json(#"{"five_hour":{"utilization":42,"resets_at":"2099-01-01T00:00:00.000Z"}}"#)
+        .json(ProviderFixtures.claudeUsage)
     }
 
     private nonisolated static func grants(resetsLeft: Int, endsAt: Date? = nil) -> HTTPResponse {

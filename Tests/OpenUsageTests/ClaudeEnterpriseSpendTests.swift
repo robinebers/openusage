@@ -19,12 +19,13 @@ final class ClaudeEnterpriseSpendTests: XCTestCase {
             let body = request.url.path == "/api/oauth/profile"
                 ? #"{"account":{"uuid":"acct"},"organization":{"uuid":"org","organization_type":"\#(organizationType)"}}"#
                 : #"{"five_hour":null,"seven_day":null,"extra_usage":{"is_enabled":true,"monthly_limit":120000,"used_credits":41800}}"#
-            return HTTPResponse(statusCode: 200, headers: [:], body: Data(body.utf8))
+            return .json(body)
         }
-        let account = Account(kind: .claude, label: "Work")
-        let vault = InMemoryCredentialVault()
-        try vault.save(.oauth(OAuthTokens(accessToken: "token", refreshToken: "refresh")), for: account.id)
-        let runtime = AccountProviderRuntime(account: account, vault: vault, http: http, now: { clock.now })
+        let runtime = try AccountProviderRuntime.forTesting(
+            .claude,
+            credential: .oauth(OAuthTokens(accessToken: "token", refreshToken: "refresh")),
+            http: http, now: { clock.now }
+        )
         let store = WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults(), now: { clock.now })
         func title() -> String? {
             store.accounts(in: [ProviderMetrics(provider: runtime.provider, metrics: runtime.widgetDescriptors)])

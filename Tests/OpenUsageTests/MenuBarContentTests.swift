@@ -12,15 +12,6 @@ final class MenuBarContentTests: XCTestCase {
         WidgetData(title: title, kind: kind, used: used, limit: 100)
     }
 
-    private func account(_ provider: Provider, _ lines: WidgetData...) -> DashboardAccount {
-        DashboardAccount(provider: provider, lines: lines.map { data in
-            DashboardLine(
-                descriptor: WidgetDescriptor(provider: provider, key: data.title, metricLabel: data.title, sample: data),
-                data: data
-            )
-        })
-    }
-
     private func content(
         _ limit: MenuBarLimit, pinned: Set<String> = [], alwaysShows: Bool = false, _ accounts: DashboardAccount...
     ) -> MenuBarContent {
@@ -28,7 +19,7 @@ final class MenuBarContentTests: XCTestCase {
     }
 
     private func sevenLimits() -> DashboardAccount {
-        account(personal, limit("A", used: 99), limit("B", used: 98), limit("C", used: 97), limit("D", used: 96),
+        DashboardAccount(personal, limit("A", used: 99), limit("B", used: 98), limit("C", used: 97), limit("D", used: 96),
                 limit("E", used: 95), limit("F", used: 94), limit("G", used: 93))
     }
 
@@ -51,7 +42,7 @@ final class MenuBarContentTests: XCTestCase {
         var session = limit("Session", used: 75)
         session.resetsAt = now.addingTimeInterval(20)
         session.periodDurationMs = 5 * 60 * 60 * 1_000
-        let accounts = [account(personal, session, limit("Budget", used: 95))]
+        let accounts = [DashboardAccount(personal, session, limit("Budget", used: 95))]
         let before = PriorityBoard.make(accounts: accounts, now: now)
         let after = PriorityBoard.make(accounts: accounts, now: now.addingTimeInterval(30))
 
@@ -59,7 +50,7 @@ final class MenuBarContentTests: XCTestCase {
         XCTAssertEqual(MenuBarContentBuilder.build(board: before, limit: .upToOne).items.first?.label, "Session")
         XCTAssertFalse(after.requiresRankingClock(at: now.addingTimeInterval(30)))
         XCTAssertEqual(MenuBarContentBuilder.build(board: after, limit: .upToOne).items.first?.label, "Budget")
-        let single = PriorityBoard.make(accounts: [account(personal, session)], now: now)
+        let single = PriorityBoard.make(accounts: [DashboardAccount(personal, session)], now: now)
         XCTAssertFalse(single.requiresRankingClock(at: now))
     }
 
@@ -71,19 +62,19 @@ final class MenuBarContentTests: XCTestCase {
     }
 
     func testNothingNeedingAttentionShowsTheAppIcon() {
-        let strip = content(.upToThree, account(personal, limit("Quiet", used: 10)))
+        let strip = content(.upToThree, DashboardAccount(personal, limit("Quiet", used: 10)))
         XCTAssertEqual(strip, MenuBarContent(items: []))
     }
 
     func testUsedUpLimitsNeverShowAndNeverCountTowardTheOverflow() {
-        let strip = content(.upToOne, account(personal, limit("Spent", used: 100), limit("Spent Too", used: 100),
+        let strip = content(.upToOne, DashboardAccount(personal, limit("Spent", used: 100), limit("Spent Too", used: 100),
                                               limit("Low", used: 95), limit("Lower", used: 90)))
         XCTAssertEqual(strip.items.map(\.shortLabel), ["Low"])
         XCTAssertEqual(strip.overflow, 1, "only Lower waits; Spent and Spent Too aren't running out")
     }
 
     func testAlwaysShowingListsUsedUpLimitsAfterRunningOutWithoutCountingThemTowardTheOverflow() {
-        let accounts = account(personal, limit("Spent", used: 100), limit("Spent Too", used: 100),
+        let accounts = DashboardAccount(personal, limit("Spent", used: 100), limit("Spent Too", used: 100),
                                limit("Low", used: 95), limit("Lower", used: 90))
         let one = content(.upToOne, alwaysShows: true, accounts)
         XCTAssertEqual(one.items.map(\.shortLabel), ["Low"])
@@ -96,12 +87,12 @@ final class MenuBarContentTests: XCTestCase {
 
         var left = limit("Spent", used: 100)
         left.displayMode = .remaining
-        XCTAssertEqual(content(.upToOne, alwaysShows: true, account(personal, left)).items.map(\.value), ["0%"])
+        XCTAssertEqual(content(.upToOne, alwaysShows: true, DashboardAccount(personal, left)).items.map(\.value), ["0%"])
     }
 
     func testAlwaysShowingWithTheStripFullOfRunningOutLeavesUsedUpOutOfTheCount() {
         let strip = content(.upToThree, alwaysShows: true,
-                            account(personal, limit("Low", used: 95), limit("Lower", used: 92), limit("Lowest", used: 90),
+                            DashboardAccount(personal, limit("Low", used: 95), limit("Lower", used: 92), limit("Lowest", used: 90),
                                     limit("Spent", used: 100), limit("Spent Too", used: 100), limit("Spent Three", used: 100)))
         XCTAssertEqual(strip.items.map(\.shortLabel), ["Low", "Lower", "Lowest"])
         XCTAssertEqual(strip.overflow, 0)
@@ -109,8 +100,8 @@ final class MenuBarContentTests: XCTestCase {
     }
 
     func testPinnedLimitsShowWithNothingRunningOutOnlyWhenAlwaysShowing() {
-        let accounts = [account(personal, limit("Session", used: 10), limit("Weekly", used: 40)),
-                        account(chatGPT, limit("Session", used: 20))]
+        let accounts = [DashboardAccount(personal, limit("Session", used: 10), limit("Weekly", used: 40)),
+                        DashboardAccount(chatGPT, limit("Session", used: 20))]
         let board = PriorityBoard.make(accounts: accounts, pinned: ["claude@1.Weekly", "codex@1.Session"], now: now)
 
         let strip = MenuBarContentBuilder.build(board: board, limit: .upToThree, alwaysShows: true)
@@ -134,7 +125,7 @@ final class MenuBarContentTests: XCTestCase {
     func testAPinnedLimitWithoutAReadingShowsADashAsItsRowDoes() {
         var weekly = limit("Weekly", used: 0)
         weekly.hasData = false
-        let strip = content(.upToOne, pinned: ["claude@1.Weekly"], alwaysShows: true, account(personal, weekly))
+        let strip = content(.upToOne, pinned: ["claude@1.Weekly"], alwaysShows: true, DashboardAccount(personal, weekly))
         XCTAssertEqual(strip.items.map(\.value), [WidgetData.noDataValue])
     }
 
@@ -142,8 +133,8 @@ final class MenuBarContentTests: XCTestCase {
         var reset = limit("Reset Soon", used: 20)
         reset.resetsAt = now.addingTimeInterval(6 * 3600)
         reset.periodDurationMs = 7 * 24 * 3600 * 1000
-        let accounts = [account(personal, limit("Spent", used: 100), reset, limit("Pin B", used: 20), limit("Low", used: 95)),
-                        account(chatGPT, limit("Pin A", used: 10))]
+        let accounts = [DashboardAccount(personal, limit("Spent", used: 100), reset, limit("Pin B", used: 20), limit("Low", used: 95)),
+                        DashboardAccount(chatGPT, limit("Pin A", used: 10))]
         let board = PriorityBoard.make(accounts: accounts, pinned: ["codex@1.Pin A", "claude@1.Pin B"], useItOrLoseIt: true, now: now)
 
         let five = MenuBarContentBuilder.build(board: board, limit: .upToFive, alwaysShows: true)
@@ -159,7 +150,7 @@ final class MenuBarContentTests: XCTestCase {
     }
 
     func testAPinnedLimitThatIsRunningOutShowsOnceUnderPinnedAndStillShowsAsRunningOut() {
-        let accounts = [account(personal, limit("Low", used: 95), limit("Quiet", used: 10), limit("Lower", used: 97))]
+        let accounts = [DashboardAccount(personal, limit("Low", used: 95), limit("Quiet", used: 10), limit("Lower", used: 97))]
         let pinned: Set<String> = ["claude@1.Low", "claude@1.Quiet"]
         let always = content(.upToFive, pinned: pinned, alwaysShows: true, accounts[0])
         XCTAssertEqual(always.items.map(\.shortLabel), ["Low", "Quiet", "Lower"], "Pinned in dashboard order, then Running Out")
@@ -178,7 +169,7 @@ final class MenuBarContentTests: XCTestCase {
     func testEveryItemNamesItsLimitAndCarriesItsValue() {
         var dollars = limit("Extra Usage", used: 95, kind: .dollars)
         dollars.displayMode = .remaining
-        let strip = content(.upToThree, account(personal, limit("Session", used: 96), dollars))
+        let strip = content(.upToThree, DashboardAccount(personal, limit("Session", used: 96), dollars))
 
         XCTAssertEqual(strip.items.map(\.id), ["claude@1.Session", "claude@1.Extra Usage"])
         XCTAssertEqual(strip.items.map(\.shortLabel), ["Session", "Extra"])
@@ -189,8 +180,8 @@ final class MenuBarContentTests: XCTestCase {
 
     func testAnAccountsLimitsKeepTheirRankRatherThanGathering() {
         let strip = content(.upToThree,
-                            account(personal, limit("A", used: 99), limit("C", used: 97)),
-                            account(chatGPT, limit("B", used: 98)))
+                            DashboardAccount(personal, limit("A", used: 99), limit("C", used: 97)),
+                            DashboardAccount(chatGPT, limit("B", used: 98)))
         XCTAssertEqual(strip.items.map(\.shortLabel), ["A", "B", "C"])
     }
 
@@ -235,10 +226,10 @@ final class MenuBarContentTests: XCTestCase {
     func testAccessibilityTextReadsEveryItemInFullAndTheOverflow() {
         var models = limit("Build Models", used: 96)
         models.displayMode = .used
-        let strip = content(.upToOne, account(chatGPT, models), account(personal, limit("Session", used: 90)))
+        let strip = content(.upToOne, DashboardAccount(chatGPT, models), DashboardAccount(personal, limit("Session", used: 90)))
         XCTAssertEqual(strip.accessibilityText, "\(chatGPT.fullName) Build Models 96%; 1 more")
 
-        XCTAssertEqual(content(.upToThree, account(personal, limit("Session", used: 96), limit("Weekly", used: 95))).accessibilityText,
+        XCTAssertEqual(content(.upToThree, DashboardAccount(personal, limit("Session", used: 96), limit("Weekly", used: 95))).accessibilityText,
                        "\(personal.fullName) Session 96%; \(personal.fullName) Weekly 95%")
     }
 

@@ -19,14 +19,12 @@ final class CLIProxyHubForgedRecordTests: XCTestCase {
         try vault.save(.oauth(OAuthTokens(accessToken: CLIProxyHubClient.tokenPlaceholder)), for: linked.id)
         defaults.set(try JSONEncoder().encode([direct, linked]), forKey: AccountStore.storageKey)
         defaults.set(try JSONEncoder().encode([forgedHub]), forKey: AccountStore.hubsStorageKey)
-        let http = RoutingHTTPClient { _ in HTTPResponse(statusCode: 200, headers: [:], body: Data("{}".utf8)) }
+        let http = RoutingHTTPClient { _ in .json("{}") }
         let accounts = AccountStore(defaults: defaults, vault: vault, hubKeys: InMemoryHubKeyVault())
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: http)
 
         container.startRefreshing()
-        for _ in 0..<400 where !http.requests.contains(where: { $0.url.host() == "openrouter.ai" }) {
-            try await Task.sleep(for: .milliseconds(5))
-        }
+        try await waitUntil { http.requests.contains { $0.url.host() == "openrouter.ai" } }
         await container.hubs.syncDue(maxAge: 0)
         await container.dataStore.refreshAll(force: true)
 

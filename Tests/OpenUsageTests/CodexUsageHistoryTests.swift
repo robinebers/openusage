@@ -75,10 +75,6 @@ final class CodexUsageHistoryTests: XCTestCase {
         reports: TestSwitch<Int?> = TestSwitch(nil), creditStatus: TestSwitch<Int?> = TestSwitch(nil),
         reportsToday: TestSwitch<Bool> = TestSwitch(true), clock: TestClock? = nil, defaults: UserDefaults? = nil
     ) throws -> (WidgetDataStore, AccountProviderRuntime, RoutingHTTPClient, TestClock) {
-        let account = Account(kind: .codex, label: "ChatGPT")
-        let vault = InMemoryCredentialVault()
-        try vault.save(.oauth(OAuthTokens(accessToken: "access", refreshToken: "refresh", extras: ["chatgpt_account_id": "acct-fake"])),
-                       for: account.id)
         let clock = clock ?? TestClock(now)
         let usage = CodexUsageFixtures.usage(planType: planType, individualLimit: individualLimit)
         let http = RoutingHTTPClient { request in
@@ -88,17 +84,21 @@ final class CodexUsageHistoryTests: XCTestCase {
             case "/backend-api/wham/analytics/daily-workspace-usage-counts": body = CodexUsageFixtures.counts(reportsToday: reportsToday.value)
             case "/backend-api/wham/usage/daily-workspace-user-token-usage-breakdown": body = workspaceBreakdown
             case "/backend-api/wham/usage/daily-workspace-user-credit-usage": body = CodexUsageFixtures.enterpriseCredits
-            default: return HTTPResponse(statusCode: 404, headers: [:], body: Data())
+            default: return .status(404)
             }
             if request.url.path.hasPrefix("/backend-api/wham/usage/"), let status = creditStatus.value {
-                return HTTPResponse(statusCode: status, headers: ["retry-after": "3600"], body: Data())
+                return .status(status, headers: ["retry-after": "3600"])
             }
             if request.url.path != CodexUsageClient.usageURL.path, let status = reports.value {
-                return HTTPResponse(statusCode: status, headers: [:], body: Data())
+                return .status(status)
             }
-            return HTTPResponse(statusCode: 200, headers: [:], body: Data(body.utf8))
+            return .json(body)
         }
-        let runtime = AccountProviderRuntime(account: account, vault: vault, http: http, now: { clock.now })
+        let runtime = try AccountProviderRuntime.forTesting(
+            .codex, label: "ChatGPT",
+            credential: .oauth(OAuthTokens(accessToken: "access", refreshToken: "refresh", extras: ["chatgpt_account_id": "acct-fake"])),
+            http: http, now: { clock.now }
+        )
         return (WidgetDataStore.forTesting([runtime], defaults: defaults ?? isolatedDefaults(), now: { clock.now }), runtime, http, clock)
     }
 
