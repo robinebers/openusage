@@ -17,8 +17,8 @@ enum TimeFormatSetting: String, Hashable, Sendable, CaseIterable {
         }
     }
 
-    func shortTime(_ date: Date, base: Locale = .current) -> String {
-        date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: locale(base)))
+    func shortTime(_ date: Date) -> String {
+        date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: locale(.current)))
     }
 
     func weekdayTime(_ date: Date, base: Locale = .current, timeZone: TimeZone = .current) -> String {

@@ -74,7 +74,7 @@ extension RateLimitResetsDetail {
             let base = Entry.Key(claim: row.item?.claim, date: row.date, ordinal: 0)
             let ordinal = seen[base, default: 0]
             seen[base] = ordinal + 1
-            let relative = Formatters.whenLabel(at: row.date, mode: .relative, now: now)
+            let relative = Formatters.whenLabel(at: row.date, now: now)
             return Entry(
                 id: index,
                 number: index + 1,

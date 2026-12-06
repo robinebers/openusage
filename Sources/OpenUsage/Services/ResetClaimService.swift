@@ -23,7 +23,7 @@ extension ResetClaimOutcome {
         case .unconfirmed:
             String(localized: "Your reset may still be going through. Check again in a minute.")
         case .unavailableNow(let until):
-            switch until.flatMap({ Formatters.whenLabel(at: $0, mode: .relative, now: now) }) {
+            switch until.flatMap({ Formatters.whenLabel(at: $0, now: now) }) {
             case nil: String(localized: "Resets can't be used right now.")
             case Formatters.imminent: String(localized: "Resets can't be used right now. Try again soon.")
             case let when?: String(localized: "Resets can't be used right now. Try again in \(when).")

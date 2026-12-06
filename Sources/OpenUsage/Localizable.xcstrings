@@ -4392,32 +4392,12 @@
         }
       }
     },
-    "today at %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今天 %@"
-          }
-        }
-      }
-    },
     "tokens" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Token"
-          }
-        }
-      }
-    },
-    "tomorrow at %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "明天 %@"
           }
         }
       }
