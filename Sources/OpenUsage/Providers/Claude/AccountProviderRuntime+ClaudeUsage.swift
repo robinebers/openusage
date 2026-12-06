@@ -4,9 +4,8 @@ struct ClaudeAccountState {
     let sessions: ClaudeSessions
     var session: ClaudeSession?
     var forcedReadsPending = false
-    var restoredPlan: String?
-    var restoredResets: MetricLine?
-    var restoredGrants: ClaudeResetGrantStatus?
+    /// The reading saved at the last quit, which stands in until this launch reads its own.
+    var restored: ProviderSnapshot?
 }
 
 extension AccountProviderRuntime {
@@ -38,12 +37,6 @@ extension AccountProviderRuntime {
         if let resets = claudeResetsLine(session) { lines.append(resets) }
         let plan = session.planRead.value
         return ProviderUsage(plan: plan, lines: lines, lineTitles: ClaudeUsageMapper.lineTitles(plan: plan))
-    }
-
-    func restoreClaude(_ snapshot: ProviderSnapshot) {
-        claude.restoredPlan = snapshot.plan
-        claude.restoredResets = snapshot.line(label: MetricLine.resetsLabel)
-        claude.restoredGrants = snapshot.resetGrants
     }
 
     /// Reads the plan once an hour, apart from the usage read. Every reason a due read doesn't go out is
@@ -101,7 +94,7 @@ extension AccountProviderRuntime {
 
     func claudeSession(for credential: AccountCredential) -> ClaudeSession {
         let session = claude.sessions.session(for: credential.identity ?? "card:\(account.cardID)")
-        if session.planRead.value == nil, let plan = claude.restoredPlan {
+        if session.planRead.value == nil, let plan = claude.restored?.plan {
             session.planRead.record(plan, at: now())
             session.planRead.forget()
         }
@@ -110,13 +103,13 @@ extension AccountProviderRuntime {
     }
 
     private func claudeResetsLine(_ session: ClaudeSession) -> MetricLine? {
-        guard let check = session.resetGrants.check else { return claude.restoredResets }
+        guard let check = session.resetGrants.check else { return claude.restored?.line(label: MetricLine.resetsLabel) }
         return check.status?.line(now: now())
     }
 
     /// The login's last grants answer, or the saved one until this launch reads its own.
     func claudeResetGrants(_ session: ClaudeSession?) -> ClaudeResetGrantStatus? {
-        guard let check = session?.resetGrants.check else { return claude.restoredGrants }
+        guard let check = session?.resetGrants.check else { return claude.restored?.resetGrants }
         return check.status
     }
 }

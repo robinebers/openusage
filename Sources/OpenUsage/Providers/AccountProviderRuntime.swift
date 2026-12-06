@@ -125,7 +125,7 @@ final class AccountProviderRuntime: ProviderRuntime {
 
     func restore(_ snapshot: ProviderSnapshot) {
         switch account.kind {
-        case .claude: restoreClaude(snapshot)
+        case .claude: claude.restored = snapshot
         case .muse: museLastKnown = snapshot.lines
         default: break
         }
