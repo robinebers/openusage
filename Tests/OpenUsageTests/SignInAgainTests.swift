@@ -6,13 +6,13 @@ import XCTest
 final class SignInAgainTests: XCTestCase {
     private nonisolated static func usage(_ request: HTTPRequest) -> HTTPResponse {
         if request.url == GrokUsageClient.settingsURL {
-            return .init(statusCode: 200, headers: [:], body: Data("{}".utf8))
+            return .json("{}")
         }
         if request.headers["Authorization"] == "Bearer rejected" || request.url == GrokLogin.tokenURL {
-            return .init(statusCode: 401, headers: [:], body: Data())
+            return .status(401)
         }
         // Grok's documented response for a valid team account.
-        return .init(statusCode: 412, headers: [:], body: Data(#"{"error":"principal has no personal team"}"#.utf8))
+        return .json(#"{"error":"principal has no personal team"}"#, status: 412)
     }
 
     func testRejectsNewOAuthCredentialWhenOnlyOldTokenCanReadUsage() async throws {
@@ -66,8 +66,7 @@ final class SignInAgainTests: XCTestCase {
         let http = RoutingHTTPClient { request in
             if request.url == GrokLogin.tokenURL {
                 await grant.hold()
-                return .init(statusCode: 200, headers: [:],
-                    body: Data(#"{"access_token":"rotated-old","refresh_token":"rotated-old-r","expires_in":7200}"#.utf8))
+                return .json(#"{"access_token":"rotated-old","refresh_token":"rotated-old-r","expires_in":7200}"#)
             }
             return Self.usage(request)
         }
@@ -261,7 +260,7 @@ final class PR1535CancelTests: XCTestCase {
         let http = RoutingHTTPClient { request in
             if request.url == GrokLogin.tokenURL {
                 if alreadyRotated.value {
-                    return .init(statusCode: 400, headers: [:], body: Data(#"{"error":"invalid_grant"}"#.utf8))
+                    return .json(#"{"error":"invalid_grant"}"#, status: 400)
                 }
                 await withTaskCancellationHandler {
                     await grant.hold()
@@ -270,10 +269,10 @@ final class PR1535CancelTests: XCTestCase {
                     stopping.value = true
                 }
                 alreadyRotated.value = true
-                return .init(statusCode: 200, headers: [:], body: Data(#"{"access_token":"rotated","refresh_token":"rotated-r","expires_in":7200}"#.utf8))
+                return .json(#"{"access_token":"rotated","refresh_token":"rotated-r","expires_in":7200}"#)
             }
-            if request.url == GrokUsageClient.settingsURL { return .init(statusCode: 200, headers: [:], body: Data("{}".utf8)) }
-            return .init(statusCode: 412, headers: [:], body: Data(#"{"error":"principal has no personal team"}"#.utf8))
+            if request.url == GrokUsageClient.settingsURL { return .json("{}") }
+            return .json(#"{"error":"principal has no personal team"}"#, status: 412)
         }
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: http)
         let oldRefresh = Task { await container.dataStore.refresh(providerID: account.cardID, force: true) }
@@ -316,12 +315,12 @@ extension PR1535CancelTests {
         let http = RoutingHTTPClient { request in
             switch request.url {
             case CursorUsageClient.refreshURL:
-                return .init(statusCode: 200, headers: [:], body: Data(#"{"access_token":"legacy-rotation"}"#.utf8))
+                return .json(#"{"access_token":"legacy-rotation"}"#)
             case CursorUsageClient.usageURL:
-                return .init(statusCode: 200, headers: [:], body: Data(#"{"billingCycleEnd":"1764547200000","billingCycleStart":"1761955200000","enabled":true,"planUsage":{"limit":2000,"remaining":1500,"totalPercentUsed":25}}"#.utf8))
+                return .json(#"{"billingCycleEnd":"1764547200000","billingCycleStart":"1761955200000","enabled":true,"planUsage":{"limit":2000,"remaining":1500,"totalPercentUsed":25}}"#)
             case CursorUsageClient.planURL:
-                return .init(statusCode: 200, headers: [:], body: Data(#"{"planInfo":{"planName":"Pro"}}"#.utf8))
-            default: return .init(statusCode: 404, headers: [:], body: Data("{}".utf8))
+                return .json(#"{"planInfo":{"planName":"Pro"}}"#)
+            default: return .json("{}", status: 404)
             }
         }
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: http)
