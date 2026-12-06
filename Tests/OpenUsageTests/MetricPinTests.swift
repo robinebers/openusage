@@ -11,7 +11,7 @@ final class MetricPinTests: QuietWindowTestCase {
             "metricOrderByProvider": [String: [String]](),
             "seededProviderIDs": ["claude", "codex", "cursor"],
         ]
-        defaults.set(try JSONSerialization.data(withJSONObject: oldStars), forKey: LayoutPersistence.key)
+        defaults.set(try JSONSerialization.data(withJSONObject: oldStars), forKey: LayoutStore.storageKey)
         let store = LayoutStore(registry: .mock, defaults: defaults)
         XCTAssertFalse(store.isMetricPinned("claude.session"), "a menu-bar star from an older build is not a pin")
 

@@ -248,9 +248,9 @@ final class UnifiedAccountsTests: QuietWindowTestCase {
         XCTAssertNil(plans(Array(repeating: nil, count: 5)), "no plan, no badge")
     }
 
-    func testOnlyClaudeAndChatGPTCanBeUnified() {
+    func testOnlyClaudeAndChatGPTCanBeUnified() throws {
         let defaults = isolatedDefaults()
-        LayoutPersistence(defaults: defaults).save(LayoutState(unifiedProviderKinds: [.claude, .cursor]))
+        defaults.set(try JSONEncoder().encode(LayoutState(unifiedProviderKinds: [.claude, .cursor])), forKey: LayoutStore.storageKey)
         XCTAssertEqual(LayoutStore(registry: .mock, defaults: defaults).state.unifiedProviderKinds, [.claude],
                        "a provider saved by an earlier build stops unifying")
     }

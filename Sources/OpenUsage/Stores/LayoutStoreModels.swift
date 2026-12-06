@@ -19,7 +19,9 @@ struct LayoutState: Codable, Equatable {
 }
 
 extension LayoutState {
-    /// A layout saved while this build had no hiding or pins has none.
+    /// A layout is saved only when it changes, so one an earlier build wrote is read as written: 0.8.0's
+    /// pre-release builds saved no hidden metrics or pins at first, and its betas 1 through 7 saved no unified
+    /// providers.
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         hiddenMetricIDs = try container.decodeIfPresent(Set<String>.self, forKey: .hiddenMetricIDs) ?? []

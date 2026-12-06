@@ -4,6 +4,9 @@ import Observation
 @MainActor
 @Observable
 final class LayoutStore {
+    /// A key 0.7.x never reads, so its own layout stays as it left it for a downgrade.
+    static let storageKey = "openusage.layout.v2"
+
     var state = LayoutState()
 
     static let maxUndoDepth = 40
@@ -11,12 +14,10 @@ final class LayoutStore {
 
     private(set) var registry: WidgetRegistry
     private let defaults: UserDefaults
-    private let persistence: LayoutPersistence
 
     init(registry: WidgetRegistry, defaults: UserDefaults) {
         self.registry = registry
         self.defaults = defaults
-        self.persistence = LayoutPersistence(defaults: defaults)
         loadLayout()
     }
 
@@ -27,12 +28,12 @@ final class LayoutStore {
     }
 
     private func loadLayout() {
-        var saved = persistence.load() ?? LayoutState()
+        var saved = savedLayout() ?? LayoutState()
         let unseeded = registry.providers.filter { !saved.seededProviderIDs.contains($0.id) }
         for provider in unseeded { seed(provider, into: &saved) }
         if !unseeded.isEmpty {
             saved.providerOrder = registry.orderedProviderIDs(savedOrder: saved.providerOrder)
-            persistence.save(saved)
+            save(saved)
         }
 
         state = LayoutState(
@@ -43,6 +44,24 @@ final class LayoutStore {
             seededProviderIDs: saved.seededProviderIDs.filter { registry.provider(id: $0) != nil },
             unifiedProviderKinds: saved.unifiedProviderKinds.filter(ProviderKind.unifiable.contains)
         )
+    }
+
+    private func savedLayout() -> LayoutState? {
+        guard let data = defaults.data(forKey: Self.storageKey) else { return nil }
+        do {
+            return try JSONDecoder().decode(LayoutState.self, from: data)
+        } catch {
+            AppLog.warn(.config, "saved layout failed to decode; starting a new one: \(error.logDescription)")
+            return nil
+        }
+    }
+
+    private func save(_ state: LayoutState) {
+        do {
+            defaults.set(try JSONEncoder().encode(state), forKey: Self.storageKey)
+        } catch {
+            AppLog.warn(.config, "failed to persist layout: \(error.logDescription)")
+        }
     }
 
     /// The only account of its provider takes that provider's 0.7.x hidden metrics and order.
@@ -125,7 +144,7 @@ final class LayoutStore {
         guard reorder() else { return false }
         undoSnapshots.append(before)
         if undoSnapshots.count > Self.maxUndoDepth { undoSnapshots.removeFirst() }
-        persistence.save(state)
+        save(state)
         return true
     }
 
@@ -133,7 +152,7 @@ final class LayoutStore {
     func undo() -> Bool {
         guard let snapshot = undoSnapshots.popLast() else { return false }
         state = snapshot
-        persistence.save(state)
+        save(state)
         return true
     }
 

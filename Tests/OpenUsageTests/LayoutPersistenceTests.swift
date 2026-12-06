@@ -12,7 +12,7 @@ final class LayoutPersistenceTests: XCTestCase {
             "metricOrderByProvider": ["claude": ["claude.today", "claude.session"]],
             "seededProviderIDs": ["claude", "codex", "cursor"],
         ]
-        defaults.set(try JSONSerialization.data(withJSONObject: saved), forKey: LayoutPersistence.key)
+        defaults.set(try JSONSerialization.data(withJSONObject: saved), forKey: LayoutStore.storageKey)
 
         let store = LayoutStore(registry: .mock, defaults: defaults)
 
@@ -29,7 +29,7 @@ final class LayoutPersistenceTests: XCTestCase {
             "metricOrderByProvider": ["claude": ["claude.today", "claude.session"]],
             "seededProviderIDs": ["claude", "codex", "cursor"],
         ]
-        defaults.set(try JSONSerialization.data(withJSONObject: saved), forKey: LayoutPersistence.key)
+        defaults.set(try JSONSerialization.data(withJSONObject: saved), forKey: LayoutStore.storageKey)
 
         let store = LayoutStore(registry: .mock, defaults: defaults)
 
@@ -53,7 +53,7 @@ final class LayoutPersistenceTests: XCTestCase {
          "seededProviderIDs":["claude@7b4d2e6a","cursor@3f2a9c1e"],"unifiedProviderKinds":["claude"]}
         """#.utf8)
         defaults.set(accounts, forKey: AccountStore.storageKey)
-        defaults.set(layout, forKey: LayoutPersistence.key)
+        defaults.set(layout, forKey: LayoutStore.storageKey)
 
         let store = AccountStore(defaults: defaults, vault: InMemoryCredentialVault(), hubKeys: InMemoryHubKeyVault())
         let registry = WidgetRegistry.from(ProviderCatalog.make(accounts: store.accounts, vault: store.credentialVault, hubKeys: store.hubKeys))
@@ -70,7 +70,7 @@ final class LayoutPersistenceTests: XCTestCase {
         XCTAssertTrue(layoutStore.unifiesAccounts(of: .claude))
         XCTAssertEqual(defaults.data(forKey: AccountStore.storageKey), accounts, "the saved accounts are not rewritten")
         XCTAssertEqual(
-            try JSONDecoder().decode(LayoutState.self, from: XCTUnwrap(defaults.data(forKey: LayoutPersistence.key))),
+            try JSONDecoder().decode(LayoutState.self, from: XCTUnwrap(defaults.data(forKey: LayoutStore.storageKey))),
             try JSONDecoder().decode(LayoutState.self, from: layout),
             "the saved layout is not rewritten"
         )
