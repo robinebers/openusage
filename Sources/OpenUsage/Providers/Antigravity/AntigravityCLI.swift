@@ -47,26 +47,21 @@ struct AntigravityCLI: Sendable {
     }
 
     func usage(profile: UUID) async throws -> Data {
-        try await checkVersion(profile)
-        return try await run(["usage", "--json"], profile: profile, timeout: .seconds(30))
+        try await run(["usage", "--json"], profile: profile, timeout: .seconds(30))
     }
 
     func signIn(
         profile: UUID, prompt: @Sendable (LoginPrompt) async -> Void, pastedCode: AsyncStream<String>
     ) async throws -> Data {
-        try await checkVersion(profile)
-        return try await run(
-            ["acp", "--login", "--disable-telemetry"], profile: profile, timeout: loginTimeout,
-            pastedCode: pastedCode, prompt: prompt
-        )
-    }
-
-    private func checkVersion(_ profile: UUID) async throws {
         let data = try await run(["--version"], profile: profile, timeout: .seconds(5))
         let parts = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
             .split(separator: ".", omittingEmptySubsequences: false)
         guard parts.count == 3, let major = Int(parts[0]), let minor = Int(parts[1]), let patch = Int(parts[2]),
               (major, minor, patch) >= (1, 5, 22) else { throw Self.install }
+        return try await run(
+            ["acp", "--login", "--disable-telemetry"], profile: profile, timeout: loginTimeout,
+            pastedCode: pastedCode, prompt: prompt
+        )
     }
 
     private func run(
@@ -133,7 +128,9 @@ struct AntigravityCLI: Sendable {
             try await Task.sleep(for: .milliseconds(50))
         }
         guard process.terminationStatus == 0 else {
-            if String(decoding: stderr, as: UTF8.self).contains("Please sign in to view account usage") {
+            let message = String(decoding: stderr, as: UTF8.self)
+            if message.contains(#"unexpected argument "usage""#) { throw Self.install }
+            if message.contains("Please sign in to view account usage") {
                 throw ProviderError.signInExpired(.antigravity)
             }
             if pastedCode != nil { throw LoginError.failed("Antigravity couldn’t sign you in. Try signing in again.") }

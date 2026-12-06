@@ -30,7 +30,7 @@ struct AccountDetailView: View {
                         signInAgainRow
                     }
                     metricsCard
-                    if provider.kind == .antigravity, dataStore.snapshots[providerID] != nil {
+                    if provider.kind == .antigravity, !provider.needsAntigravitySignIn {
                         infoRow(icon: provider.icon, String(localized: "Choose Refresh to update Antigravity usage."))
                     }
                     if let domain = provider.domain {

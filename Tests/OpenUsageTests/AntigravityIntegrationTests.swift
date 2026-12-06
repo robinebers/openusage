@@ -93,7 +93,7 @@ final class AntigravityIntegrationTests: XCTestCase {
         await store.refreshAll()
         XCTAssertEqual(reads.value, 0)
         XCTAssertNil(store.problem(for: account.cardID))
-        XCTAssertTrue(store.notice(for: account.cardID)?.contains("Refresh") == true)
+        XCTAssertTrue(store.stalenessHint(for: account.cardID)?.contains("Refresh") == true)
         await store.refreshAll(force: true)
         await store.refreshAll()
         XCTAssertEqual(reads.value, 1)

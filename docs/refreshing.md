@@ -3,7 +3,8 @@
 OpenUsage refreshes most accounts every 5 minutes. There is no setting for the interval.
 
 [Antigravity](providers.md#antigravity) updates only at sign-in and on manual refresh, including
-**⌘R**. Launch, wake, and automatic retries leave its last reading in place.
+**⌘R**. Launch and wake leave its last reading in place. If a signed-in account has no saved
+reading, choose **Refresh** to load it.
 
 ## When data updates
 

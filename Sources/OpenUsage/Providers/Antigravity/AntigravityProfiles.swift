@@ -58,19 +58,26 @@ extension AntigravityCLI {
 
     @MainActor
     func recoverInterruptedSignIns(defaults: UserDefaults) {
-        struct Saved: Decodable { let antigravityProfile: AntigravityProfile? }
         let fm = FileManager.default
         do {
             try checkRoot()
             let stored = defaults.object(forKey: AccountStore.storageKey) ?? Data("[]".utf8)
-            guard let data = stored as? Data else { throw ProviderError.invalidResponse }
-            let saved = try JSONDecoder().decode([Saved].self, from: data)
-            let ids = Set(saved.compactMap { $0.antigravityProfile?.id })
+            guard let data = stored as? Data, let entries = try JSONSerialization.jsonObject(with: data) as? [Any] else {
+                throw ProviderError.invalidResponse
+            }
+            let ids = Set(entries.compactMap { entry -> UUID? in
+                let profile = (entry as? [String: Any])?["antigravityProfile"] as? [String: Any]
+                return (profile?["id"] as? String).flatMap(UUID.init)
+            })
             for name in try fm.contentsOfDirectory(atPath: root.path) {
                 guard let id = UUID(uuidString: name), name == id.uuidString,
                       (try? fm.attributesOfItem(atPath: home(id).path)[.type] as? FileAttributeType) == .typeDirectory,
                       (try? fm.attributesOfItem(atPath: pending(id).path)[.type] as? FileAttributeType) == .typeRegular else { continue }
-                if ids.contains(id) { try accept(id) } else { try remove(profile: id) }
+                do {
+                    if ids.contains(id) { try accept(id) } else { try remove(profile: id) }
+                } catch {
+                    AppLog.error(LogTag.auth("antigravity"), "could not recover an interrupted sign-in")
+                }
             }
         } catch CocoaError.fileReadNoSuchFile {
             return
