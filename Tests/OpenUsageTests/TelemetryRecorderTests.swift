@@ -61,6 +61,11 @@ final class TelemetryRecorderTests: XCTestCase {
             clock = day(26)
             recorder.tick()
             XCTAssertEqual(sink.events(named: "app_daily_active").count, 2)
+            XCTAssertEqual(
+                sink.events(named: "provider_accounts_daily").count, analyticsEnabled ? 2 : 0,
+                "the recorder must not emit optional analytics while disabled"
+            )
+            XCTAssertEqual(recorder.isEnabled, analyticsEnabled, "optional-analytics opt-out must persist")
         }
     }
 
@@ -77,25 +82,6 @@ final class TelemetryRecorderTests: XCTestCase {
         recorder.setEnabled(true)
         recorder.tick()
         XCTAssertEqual(sink.events.map(\.name), ["app_daily_active", "provider_accounts_daily"])
-    }
-
-    func testAnalyticsOffDoesNotEmitProviderAccountCounts() {
-        let sink = RecordingTelemetrySink()
-        let defaults = isolatedDefaults()
-        var clock = day(25)
-        let recorder = TelemetryRecorder(sink: sink, defaults: defaults, snapshot: { self.snapshot }, now: { clock })
-
-        recorder.setEnabled(false)
-        recorder.tick()
-        clock = day(26)
-        recorder.tick()
-
-        XCTAssertEqual(
-            sink.events.map(\.name),
-            ["app_daily_active", "app_daily_active"],
-            "the recorder must not emit optional analytics while disabled"
-        )
-        XCTAssertFalse(recorder.isEnabled, "optional-analytics opt-out must persist")
     }
 
     func testExistingAnalyticsOptOutIsNotFlippedOn() {

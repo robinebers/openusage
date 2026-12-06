@@ -3,8 +3,8 @@ import SwiftUI
 import XCTest
 @testable import OpenUsage
 
-/// The places 0.7.16 offered updates: the Options menu's Check for Updates…, the Settings Updates
-/// section, and the dashboard's Update Available banner.
+/// Where the app offers updates: the Options menu's Check for Updates…, the Settings Updates section, and
+/// the dashboard's Update Available banner.
 @MainActor
 final class UpdateControlsTests: QuietWindowTestCase {
     /// Opens the real menu, which shows on a screen for one pass of its tracking loop.

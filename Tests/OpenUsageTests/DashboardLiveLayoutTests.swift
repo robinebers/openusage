@@ -5,9 +5,17 @@ import XCTest
 
 @MainActor
 final class DashboardLiveLayoutTests: QuietWindowTestCase {
+    /// Where the hosted list copies a card, so no test writes the clipboard of whoever is using the Mac.
+    private lazy var pasteboard: NSPasteboard = {
+        let pasteboard = NSPasteboard.withUniqueName()
+        let name = pasteboard.name
+        addTeardownBlock { NSPasteboard(name: name).releaseGlobally() }
+        return pasteboard
+    }()
+
     private func hostList(_ container: AppContainer) -> (window: NSWindow, host: NSView, frames: ReorderFrames) {
         let frames = ReorderFrames()
-        let view = WidgetGroupedListView(reorderLift: .constant(nil))
+        let view = WidgetGroupedListView(reorderLift: .constant(nil), pasteboard: pasteboard)
             .coordinateSpace(name: ReorderSpace.name)
             .onPreferenceChange(ReorderFramePreferenceKey.self) { frames.byID = $0 }
             .frame(width: PanelMetrics.width - 2 * PanelMetrics.margin)
@@ -15,6 +23,12 @@ final class DashboardLiveLayoutTests: QuietWindowTestCase {
             .environment(\.colorScheme, .light)
         let (window, host) = show(view)
         return (window, host, frames)
+    }
+
+    /// Finds a row's popover: the first visible window that was not showing when this was called.
+    private func windowOpenedFromNowOn() -> @MainActor () -> NSWindow? {
+        let shown = Set(NSApp.windows.filter(\.isVisible).map(ObjectIdentifier.init))
+        return { NSApp.windows.first { $0.isVisible && !shown.contains(ObjectIdentifier($0)) } }
     }
 
     func testCachedHistoryFigureOpensAndUpdatesItsPopoverWhenDetailsArrive() async throws {
@@ -45,8 +59,7 @@ final class DashboardLiveLayoutTests: QuietWindowTestCase {
         let rowID = "\(account.cardID).yesterday"
         try await waitUntil { frames.byID[rowID] != nil }
         let row = try XCTUnwrap(frames.byID[rowID])
-        let shown = Set(NSApp.windows.filter(\.isVisible).map(ObjectIdentifier.init))
-        func detail() -> NSWindow? { NSApp.windows.first { $0.isVisible && !shown.contains(ObjectIdentifier($0)) } }
+        let detail = windowOpenedFromNowOn()
 
         try hover(CGPoint(x: row.maxX - 12, y: row.midY), window, host)
         try await waitUntil { detail() != nil }
@@ -108,11 +121,9 @@ final class DashboardLiveLayoutTests: QuietWindowTestCase {
             return image != original
         }
 
-        let clipboard = Clipboard.save()
-        defer { clipboard.restore() }
         click(button, window, host)
         try await waitUntil { container.popover.shareNotice.value }
-        let data = try XCTUnwrap(NSPasteboard.general.data(forType: .png))
+        let data = try XCTUnwrap(pasteboard.data(forType: .png))
         let image = try XCTUnwrap(NSBitmapImageRep(data: data))
         XCTAssertGreaterThan(image.pixelsWide, 0)
         XCTAssertEqual(image.pixelsWide % Int(ShareCardView.width), 0)
@@ -120,24 +131,41 @@ final class DashboardLiveLayoutTests: QuietWindowTestCase {
         container.popover.popoverShown = false
         try await waitUntil(timeout: .seconds(4)) { (try? self.pixels(of: host)) == original }
     }
+
+    func testTheResetsPopoverStaysOpenWhenARefreshChangesTheExpiries() async throws {
+        let provider = Provider(id: "claude", kind: .claude)
+        var data = WidgetData(title: "Limit Resets", kind: .count, used: 2, limit: nil)
+        data.showsResetExpiries = true
+        data.values = [MetricValue(number: 2, kind: .count, label: "available")]
+        data.expiriesAt = [Date().addingTimeInterval(86_400), Date().addingTimeInterval(7 * 86_400)]
+        let descriptor = WidgetDescriptor(provider: provider, key: "resets", metricLabel: data.title, sample: data)
+        let live = LiveLine(DashboardLine(descriptor: descriptor, data: data))
+        let view = ResetRow(live: live).frame(width: PanelMetrics.width - 2 * PanelMetrics.margin).animationReduction(true)
+        let (window, host) = show(view)
+        let detail = windowOpenedFromNowOn()
+        defer {
+            HoverPopoverState.dismissAll()
+            ReducedMotionPopoverController.dismissAll()
+        }
+
+        try hover(CGPoint(x: host.bounds.maxX - 12, y: host.bounds.midY), window, host)
+        try await waitUntil { detail() != nil }
+        let opened = try XCTUnwrap(detail())
+        let oldHeight = opened.frame.height
+        data.expiriesAt.removeFirst()
+        data.values = [MetricValue(number: 1, kind: .count, label: "available")]
+        live.line = DashboardLine(descriptor: descriptor, data: data)
+        try await waitUntil { opened.frame.height < oldHeight }
+        XCTAssertTrue(opened.isVisible, "A refresh after a claim dismissed the reset list")
+    }
 }
 
-private struct Clipboard {
-    let items: [[(NSPasteboard.PasteboardType, Data)]]
+@MainActor @Observable private final class LiveLine {
+    var line: DashboardLine
+    init(_ line: DashboardLine) { self.line = line }
+}
 
-    static func save() -> Clipboard {
-        Clipboard(items: (NSPasteboard.general.pasteboardItems ?? []).map { item in
-            item.types.compactMap { type in item.data(forType: type).map { (type, $0) } }
-        })
-    }
-
-    func restore() {
-        let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-        pasteboard.writeObjects(items.map { data in
-            let item = NSPasteboardItem()
-            for (type, bytes) in data { item.setData(bytes, forType: type) }
-            return item
-        })
-    }
+private struct ResetRow: View {
+    let live: LiveLine
+    var body: some View { DashboardLiveRow(line: live.line) }
 }

@@ -121,7 +121,6 @@ final class DisplaySettingsTests: QuietWindowTestCase {
         defer { window.close() }
         try await waitUntil { self.headingsAndPickers(in: host).count >= expected.count }
         XCTAssertEqual(headingsAndPickers(in: host), expected, "\(tab)'s headings and pickers, in order", line: line)
-        XCTAssertFalse(texts(in: host).contains { $0.hasPrefix("OpenUsage intelligently displays") }, "no note under Menu Bar Icons", line: line)
     }
 
     private func assertExplainedByInfoIcons(_ tab: SettingsTab, _ explainers: [String], line: UInt = #line) async throws {

@@ -5,8 +5,8 @@ import XCTest
 /// `AppNotifications` wraps `UNUserNotificationCenter`, which can't be instantiated or subclassed in a
 /// unit test. The behavior we can pin without a live center is the test short-circuit: under XCTest,
 /// `post` never delivers (no prompt, no scheduled notification). The end-to-end "one post per fired
-/// milestone" check lives in `WidgetDataStoreNotificationTests`, which injects a recording sink into the
-/// store.
+/// milestone" check lives in `QuotaNotificationEvaluatorTests`, which gives the evaluator a recording
+/// sink.
 @MainActor
 final class AppNotificationsTests: XCTestCase {
     func testPostSkipsAuthorizationAndDeliveryUnderTests() async {

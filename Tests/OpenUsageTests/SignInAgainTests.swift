@@ -173,29 +173,6 @@ final class SignInAgainClaudeTests: XCTestCase {
     }
 }
 
-@MainActor
-final class AlertLevelTests: XCTestCase {
-    func testOnlyEnabledHalfAlertStillFiresWhenAReadCrossesBothThresholds() async {
-        let provider = Provider(id: "test", kind: .cursor)
-        let descriptor = WidgetDescriptor.percent(key: "weekly", provider: provider, title: "Weekly")
-        var sent: [String] = []
-        let evaluator = QuotaNotificationEvaluator { id, _, _, _ in
-            sent.append(id)
-            return true
-        }
-        for used in [40.0, 95.0, 95.0] {
-            await evaluator.evaluate(
-                [descriptor],
-                data: { _ in WidgetData(title: "Weekly", kind: .percent, used: used, limit: 100) },
-                isOn: { $0 == .warning },
-                now: Date(),
-                providerName: { _ in "Cursor" }
-            )
-        }
-        XCTAssertEqual(sent, ["test.\(PaceMilestone.warning.rawValue)"])
-    }
-}
-
 /// What the runtime a new sign-in replaces may still be doing when it is retired.
 @MainActor
 final class SignInAgainRetiredRuntimeTests: XCTestCase {

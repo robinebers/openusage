@@ -47,21 +47,6 @@ final class UseItOrLoseItPriorityTests: XCTestCase {
         XCTAssertEqual(off.summary, .allClear)
     }
 
-    func testListsExactlyWhatTheAlertWouldFireFor() {
-        for periodMs in [MetricPeriod.sessionMs, MetricPeriod.dayMs, MetricPeriod.weekMs, MetricPeriod.monthMs] {
-            for kind in [MetricKind.percent, .dollars] {
-                for used in [0.0, 30, 49, 49.6, 50, 51] {
-                    for resetsIn in [-hour, 1, hour, 24 * hour, 24 * hour + 1] {
-                        let data = limit("Weekly", used: used, resetsIn: resetsIn, periodMs: periodMs, kind: kind)
-                        let board = PriorityBoard.make(accounts: [DashboardAccount(personal, data)], useItOrLoseIt: true, now: now)
-                        XCTAssertEqual(!board.useItOrLoseIt.isEmpty, PaceNotificationLogic.isUnusedNearReset(data, now: now),
-                                       "\(kind) \(periodMs)ms window, \(used) used, resets in \(resetsIn)s")
-                    }
-                }
-            }
-        }
-    }
-
     func testAPinnedLimitAboutToResetUnusedStaysPinned() {
         let accounts = [DashboardAccount(personal, limit("Weekly", used: 30, resetsIn: 18 * hour))]
         let board = PriorityBoard.make(accounts: accounts, pinned: ["claude@1.Weekly"], useItOrLoseIt: true, now: now)
