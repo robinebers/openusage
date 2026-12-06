@@ -83,8 +83,7 @@ final class WidgetDataStore {
     init(
         registry: WidgetRegistry,
         providers: [ProviderRuntime],
-        cache: ProviderSnapshotCache = ProviderSnapshotCache(),
-        defaults: UserDefaults = .standard,
+        defaults: UserDefaults,
         now: @escaping () -> Date = Date.init,
         providerRefreshTimeout: TimeInterval = WidgetDataStore.defaultProviderRefreshTimeout,
         offlineRetryDelays: [TimeInterval] = RefreshSetting.offlineRetryDelays,
@@ -92,7 +91,7 @@ final class WidgetDataStore {
         precondition(providerRefreshTimeout > 0)
         self.registry = registry
         self.providersByID = Dictionary(uniqueKeysWithValues: providers.map { ($0.provider.id, $0) })
-        self.cache = cache
+        self.cache = ProviderSnapshotCache(userDefaults: defaults)
         self.defaults = defaults
         self.now = now
         self.providerRefreshTimeout = providerRefreshTimeout
@@ -105,9 +104,9 @@ final class WidgetDataStore {
             warning: defaults.object(forKey: Self.priorityWarningKey) as? Int ?? PriorityLimits.standard.warning,
             critical: defaults.object(forKey: Self.priorityCriticalKey) as? Int ?? PriorityLimits.standard.critical
         )
-        self.showsBurningFast = defaults.object(forKey: Self.priorityBurningFastKey) as? Bool ?? true
-        self.showsUseItOrLoseIt = defaults.object(forKey: Self.priorityUseItOrLoseItKey) as? Bool ?? true
-        self.showsPaceMarks = defaults.object(forKey: Self.paceMarksKey) as? Bool ?? false
+        self.showsBurningFast = defaults.bool(forKey: Self.priorityBurningFastKey, default: true)
+        self.showsUseItOrLoseIt = defaults.bool(forKey: Self.priorityUseItOrLoseItKey, default: true)
+        self.showsPaceMarks = defaults.bool(forKey: Self.paceMarksKey, default: false)
         self.snapshots = cache.load(for: registry.providers)
         for (id, snapshot) in snapshots { providersByID[id]?.restore(snapshot) }
     }

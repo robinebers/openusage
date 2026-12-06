@@ -164,7 +164,6 @@ extension WidgetDataStore {
     static func forTesting(
         _ runtimes: [ProviderRuntime],
         registry: WidgetRegistry? = nil,
-        cache: ProviderSnapshotCache? = nil,
         defaults: UserDefaults,
         now: @escaping () -> Date = Date.init,
         providerRefreshTimeout: TimeInterval = WidgetDataStore.defaultProviderRefreshTimeout,
@@ -174,7 +173,6 @@ extension WidgetDataStore {
         WidgetDataStore(
             registry: registry ?? .from(runtimes),
             providers: runtimes,
-            cache: cache ?? ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots"),
             defaults: defaults,
             now: now,
             providerRefreshTimeout: providerRefreshTimeout,

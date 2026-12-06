@@ -80,7 +80,7 @@ final class WidgetDataStoreTests: XCTestCase {
         for _ in 0..<1_000 where store.snapshots[fast.0.id] == nil { await Task.yield() }
         XCTAssertTrue(slow.didStart)
         XCTAssertNotNil(store.snapshots[fast.0.id], "a finished account shows without waiting for the pass")
-        XCTAssertNotNil(ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots").load()[fast.0.id], "and its snapshot is on disk")
+        XCTAssertNotNil(ProviderSnapshotCache(userDefaults: defaults).load()[fast.0.id], "and its snapshot is on disk")
 
         slow.complete()
         await refreshTask.value

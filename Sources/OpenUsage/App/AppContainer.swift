@@ -54,12 +54,7 @@ final class AppContainer {
         let providers = makeRuntimes(accounts.accounts, [])
         let registry = WidgetRegistry.from(providers)
         let layout = LayoutStore(registry: registry, defaults: defaults)
-        let dataStore = WidgetDataStore(
-            registry: registry,
-            providers: providers,
-            cache: ProviderSnapshotCache(userDefaults: defaults),
-            defaults: defaults
-        )
+        let dataStore = WidgetDataStore(registry: registry, providers: providers, defaults: defaults)
         self.providers = providers
         self.layout = layout
         self.dataStore = dataStore

@@ -233,9 +233,9 @@ final class CLIProxyHubTunnelTests: XCTestCase {
         let (runtimes, _, _) = try makeRuntimes(http: http, logins: [Self.login("a", "claude")])
         let account = runtimes[0].provider
         let defaults = isolatedDefaults()
-        let cache = ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots")
+        let cache = ProviderSnapshotCache(userDefaults: defaults)
         cache.save([account.id: ProviderSnapshot(provider: account, plan: nil, lines: [], refreshedAt: launch.addingTimeInterval(-3 * 3600))])
-        let store = WidgetDataStore.forTesting(runtimes, cache: cache, defaults: defaults, offlineRetryDelays: [0.3])
+        let store = WidgetDataStore.forTesting(runtimes, defaults: defaults, offlineRetryDelays: [0.3])
         let groups = [ProviderMetrics(provider: account, metrics: WidgetRegistry.from(runtimes).descriptors(for: account.id))]
 
         async let launchPass: Void = store.refreshAll()

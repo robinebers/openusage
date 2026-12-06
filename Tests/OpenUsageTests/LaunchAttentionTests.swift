@@ -19,13 +19,13 @@ final class LaunchAttentionTests: XCTestCase {
     /// A launch with Claude's reading from the last session, three hours old, and ChatGPT never read.
     private func launch(claude answers: [Result<ProviderSnapshot, RefreshFailure>]) -> WidgetDataStore {
         let defaults = isolatedDefaults()
-        let cache = ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots")
+        let cache = ProviderSnapshotCache(userDefaults: defaults)
         cache.save([claude.id: reading(claude, at: now.addingTimeInterval(-3 * 3600))])
         let runtimes = [
             StubRuntime(provider: claude, descriptors: [weekly(claude)], results: answers),
             StubRuntime(provider: chatGPT, descriptors: [weekly(chatGPT)], snapshot: reading(chatGPT, at: now)),
         ]
-        return WidgetDataStore.forTesting(runtimes, cache: cache, defaults: defaults, now: { self.now })
+        return WidgetDataStore.forTesting(runtimes, defaults: defaults, now: { self.now })
     }
 
     /// The accounts flagged anywhere: Priority's Needs Attention, the account page, and All Usage's warning.

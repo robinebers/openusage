@@ -44,10 +44,10 @@ final class CodexUsageClientAndMapperTests: XCTestCase {
             let usage = try CodexUsageMapper.mapUsageResponse(response)
             let snapshot = ProviderSnapshot(provider: provider, plan: usage.plan, lines: usage.lines)
             let defaults = isolatedDefaults()
-            let cache = ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots")
+            let cache = ProviderSnapshotCache(userDefaults: defaults)
             cache.save([provider.id: snapshot])
             let runtime = StubRuntime(provider: provider, descriptors: [descriptor], snapshot: snapshot)
-            let store = WidgetDataStore.forTesting([runtime], cache: cache, defaults: defaults)
+            let store = WidgetDataStore.forTesting([runtime], defaults: defaults)
             let accounts = store.accounts(in: [ProviderMetrics(provider: provider, metrics: [descriptor])])
 
             XCTAssertEqual(descriptor.balance(in: store.data(for: descriptor))?.number, balance, credits)

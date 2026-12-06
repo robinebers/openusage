@@ -48,7 +48,7 @@ final class RefreshSettingTests: XCTestCase {
     private func storeSnapshot(
         used: Double, age: TimeInterval, into suite: UserDefaults, now: Date
     ) {
-        ProviderSnapshotCache(userDefaults: suite, storageKey: "snapshots").save(["test": ProviderSnapshot(
+        ProviderSnapshotCache(userDefaults: suite).save(["test": ProviderSnapshot(
             providerID: "test",
             displayName: "Test",
             lines: [.progress(label: "Session", used: used, limit: 100, format: .percent)],
