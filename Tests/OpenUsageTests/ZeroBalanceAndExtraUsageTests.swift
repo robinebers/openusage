@@ -8,9 +8,7 @@ final class ZeroBalanceAndExtraUsageTests: XCTestCase {
         let account = Account(kind: kind, label: kind.displayName)
         let provider = AccountProviderRuntime.provider(for: account)
         let descriptors = AccountProviderRuntime.widgetDescriptors(for: account)
-        let runtime = StubRuntime(provider: provider, descriptors: descriptors, lines: lines)
-        let store = WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults())
-        await store.refreshAll()
+        let store = await refreshedStore(provider, descriptors, lines: lines)
         return store.accounts(in: [ProviderMetrics(provider: provider, metrics: descriptors)])
             .flatMap(\.lines).first { $0.descriptor.key == key }?.data
     }
