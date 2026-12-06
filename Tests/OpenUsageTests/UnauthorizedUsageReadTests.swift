@@ -25,6 +25,14 @@ final class UnauthorizedUsageReadTests: XCTestCase {
             kind: .grok, tokenURL: GrokLogin.tokenURL, usageURL: GrokUsageClient.creditsConfigURL,
             usage: #"{"config":{"currentPeriod":{"type":"USAGE_PERIOD_TYPE_WEEKLY","start":"2026-06-30T21:36:52+00:00","end":"2026-07-07T21:36:52+00:00"},"creditUsagePercent":40}}"#
         ),
+        OAuthProvider(
+            kind: .amp, tokenURL: AmpLogin.authenticateURL, usageURL: AmpUsageClient.balanceURL,
+            usage: #"{"ok":true,"result":{"displayText":"Signed in as amp@example.com (example)\nIndividual credits: $57.45 remaining - https://ampcode.com/settings"}}"#
+        ),
+        OAuthProvider(
+            kind: .opencodeGo, tokenURL: OpenCodeLogin.tokenURL, usageURL: OpenCodeUsageClient.usageURL,
+            usage: ProviderFixtures.openCodeUsage
+        )
     ]
 
     func testA401RenewsTheSignInOnceAndRetriesTheReadWithTheNewToken() async throws {
