@@ -3,6 +3,35 @@
     <channel>
         <title>OpenUsage</title>
         <item>
+            <title>0.8.2-beta.2</title>
+            <pubDate>Sun, 06 Dec 2026 10:14:50 +0000</pubDate>
+            <sparkle:channel>beta</sparkle:channel>
+            <sparkle:version>916</sparkle:version>
+            <sparkle:shortVersionString>0.8.2-beta.2</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[## v0.8.2-beta.2
+
+### New Features
+- Antigravity is back! Track usage through Google's official CLI. Press ⌘R to refresh your limits. ([#1767](https://github.com/robinebers/openusage/pull/1767)) by @robinebers
+- Cursor is now Grok Build. Existing accounts and layouts carry over automatically. ([#1763](https://github.com/robinebers/openusage/pull/1763)) by @robinebers
+
+### Chores
+- Update PostHog to 4.2.4. ([#1766](https://github.com/robinebers/openusage/pull/1766)) by @dependabot[bot]
+
+---
+
+### Changelog
+[Full changelog from v0.8.2-beta.1 to v0.8.2-beta.2](https://github.com/robinebers/openusage/compare/v0.8.2-beta.1...v0.8.2-beta.2)
+
+- [a22a1cf](https://github.com/robinebers/openusage/commit/a22a1cf6c15a50f2af8ebfa66c847ded49aa5073) feat(antigravity): restore quota tracking through the official CLI (#1767) by @robinebers
+- [98d8243](https://github.com/robinebers/openusage/commit/98d82435cfdd937386f1c5b8732a8dbd020fc73f) feat(cursor): show the Cursor provider as Grok Build (#1763) by @robinebers
+- [deb27a6](https://github.com/robinebers/openusage/commit/deb27a648f5c30356195a68bf94c35a6ef1300ad) Merge pull request #1766 from robinebers/dependabot/swift/github.com/posthog/posthog-ios-4.2.4 by @dependabot[bot]
+- [d92b2b6](https://github.com/robinebers/openusage/commit/d92b2b662a199572c655c96596a9bb360320cadb) chore(deps): bump github.com/posthog/posthog-ios from 4.0.9 to 4.2.4 by @dependabot[bot]
+
+]]></description>
+            <enclosure url="https://github.com/robinebers/openusage/releases/download/v0.8.2-beta.2/OpenUsage-0.8.2-beta.2.dmg" length="21589788" type="application/octet-stream" sparkle:edSignature="coem3fkTFRCcXFWWNAz/GqeXuigsuL8glFiVosrGl7ixpcNTHQ1leOTrqkM0O2/jHlk2iT4fF+Pv+c0MXHhiAQ=="/>
+        </item>
+        <item>
             <title>0.8.2-beta.1</title>
             <pubDate>Fri, 04 Dec 2026 07:37:42 +0000</pubDate>
             <sparkle:channel>beta</sparkle:channel>
