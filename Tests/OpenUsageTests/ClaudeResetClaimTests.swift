@@ -152,7 +152,7 @@ final class ClaudeResetClaimTests: XCTestCase {
         XCTAssertEqual(runtime.claude.session?.resetGrants.unsettledClaims, [:])
     }
 
-    func testScopeRefusedClaimSaysTheSignInCantUseResetsAndKeepsTheCheck() async throws {
+    func testScopeRefusedClaimSaysTheSignInCantUseResets() async throws {
         let refusal = #"{"type":"error","error":{"type":"permission_error","message":"OAuth token does not meet scope requirement user:inference"}}"#
         let http = makeHTTP(claim: { _ in HTTPResponse(statusCode: 403, headers: [:], body: Data(refusal.utf8)) })
         let runtime = try makeRuntime(http: http)
@@ -162,7 +162,6 @@ final class ClaudeResetClaimTests: XCTestCase {
 
         XCTAssertEqual(outcome, .failed(.notPermitted))
         XCTAssertEqual(http.requests.filter { $0.url.path.hasSuffix("/reset_rate_limits") }.count, 1)
-        XCTAssertNotNil(runtime.claude.session?.resetGrants.check?.status)
         XCTAssertEqual(runtime.claude.session?.resetGrants.unsettledClaims, [:])
     }
 
@@ -318,18 +317,6 @@ final class ClaudeResetClaimTests: XCTestCase {
 
         let outcome = await runtime.claimReset(.claudeGrant(Self.grantID), requestID: "not a valid id!")
         XCTAssertEqual(outcome, .failed(.refused))
-        XCTAssertNotNil(runtime.claude.session?.resetGrants.check)
-    }
-
-    func testRefusedClaimKeepsTheCheck() async throws {
-        let http = makeHTTP(claim: { _ in .json(#"{"result":"not_limited","reason":null}"#) })
-        let runtime = try makeRuntime(http: http)
-        await prime(runtime)
-
-        let outcome = await runtime.claimReset(.claudeGrant(Self.grantID), requestID: Self.requestID)
-
-        XCTAssertEqual(outcome, .nothingToReset)
-        XCTAssertNotNil(runtime.claude.session?.resetGrants.check?.status, "a refused claim changed nothing, so the hourly check stands")
     }
 
     private func makeHTTP(

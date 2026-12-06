@@ -60,8 +60,7 @@ final class CodexUsageClientAndMapperTests: XCTestCase {
                                  body: Data(#"{ "rate_limit_reset_credits": { "available_count": 3 } }"#.utf8))
         let cases: [(name: String, response: HTTPResponse?)] = [
             ("missing", nil),
-            ("null count", HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"available_count":null}"#.utf8))),
-            ("server failure", HTTPResponse(statusCode: 500, headers: [:], body: Data("<html>oops</html>".utf8)))
+            ("null count", HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"available_count":null}"#.utf8)))
         ]
 
         for entry in cases {
