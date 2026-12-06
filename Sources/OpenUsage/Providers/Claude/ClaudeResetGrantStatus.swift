@@ -116,8 +116,6 @@ struct ClaudeResetGrantStatus: Hashable, Sendable, Codable {
         }
     }
 
-    static let lineLabel = "Rate Limit Resets"
-
     func line(now: Date) -> MetricLine {
         var count = 0
         var expiries: [Date] = []
@@ -125,10 +123,6 @@ struct ClaudeResetGrantStatus: Hashable, Sendable, Codable {
             count += grant.resetsLeft
             if let endsAt = grant.endsAt { expiries += Array(repeating: endsAt, count: grant.resetsLeft) }
         }
-        return .values(
-            label: Self.lineLabel,
-            values: [MetricValue(number: Double(count), kind: .count, label: "available")],
-            expiriesAt: expiries.sorted()
-        )
+        return .resets(count: count, expiriesAt: expiries.sorted())
     }
 }

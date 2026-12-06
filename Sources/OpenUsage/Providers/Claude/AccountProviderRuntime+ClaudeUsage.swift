@@ -42,7 +42,7 @@ extension AccountProviderRuntime {
 
     func restoreClaude(_ snapshot: ProviderSnapshot) {
         claude.restoredPlan = snapshot.plan
-        claude.restoredResets = snapshot.line(label: ClaudeResetGrantStatus.lineLabel)
+        claude.restoredResets = snapshot.line(label: MetricLine.resetsLabel)
         claude.restoredGrants = snapshot.resetGrants
     }
 

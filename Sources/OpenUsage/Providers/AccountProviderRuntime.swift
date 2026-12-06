@@ -95,13 +95,32 @@ final class AccountProviderRuntime: ProviderRuntime {
         default:
             return nil
         }
-        return ResetClaimService(accountID: account.cardID, items: items, claimReset: { [self] claim, requestID in
-            switch claim {
-            case .claudeGrant(let id): await claimClaudeResetGrant(id, redeemRequestID: requestID)
-            case .codexCredit(let expiry): await claimCodexResetCredit(expiringAt: expiry, redeemRequestID: requestID)
-            case .zai(let reset): await claimZAIReset(reset, requestID: requestID)
+        return ResetClaimService(accountID: account.cardID, items: items, claimReset: claimReset, refreshAccount: refreshAccount)
+    }
+
+    /// Spends one reset. Whatever stops a claim by throwing is logged here and returned as the failure it means.
+    func claimReset(_ claim: ResetClaimRef, requestID: String) async -> ResetClaimOutcome {
+        do {
+            return switch claim {
+            case .claudeGrant(let id): try await claimClaudeResetGrant(id, redeemRequestID: requestID)
+            case .codexCredit(let expiry): try await claimCodexResetCredit(expiringAt: expiry, redeemRequestID: requestID)
+            case .zai(let reset): try await claimZAIReset(reset, requestID: requestID)
             }
-        }, refreshAccount: refreshAccount)
+        } catch {
+            AppLog.error(LogTag.plugin(account.kind.rawValue), "\(account.cardID) reset claim failed: \(error.logDescription)")
+            return .failed(ResetClaimFailure(error))
+        }
+    }
+
+    /// Logs what the provider answered a claim with.
+    func logged(_ outcome: ResetClaimOutcome, answering response: HTTPResponse) -> ResetClaimOutcome {
+        let tag = LogTag.plugin(account.kind.rawValue)
+        if outcome == .success {
+            AppLog.info(tag, "\(account.cardID) reset claim: claimed (HTTP \(response.statusCode))")
+        } else {
+            AppLog.warn(tag, "\(account.cardID) reset claim: \(outcome) (HTTP \(response.statusCode))")
+        }
+        return outcome
     }
 
     func restore(_ snapshot: ProviderSnapshot) {
@@ -378,7 +397,7 @@ final class AccountProviderRuntime: ProviderRuntime {
         }
         var usage = try ZAIUsageMapper.map(quotaBody: quota.body, subscriptionBody: planBodyRead.value)
         if let resets = await zaiResets(apiKey: key) {
-            usage.lines.append(ZAIResetsMapper.line(resets))
+            usage.lines.append(.resets(count: resets.count, expiriesAt: resets.map(\.expiresAt)))
         }
         return usage
     }

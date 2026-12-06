@@ -148,7 +148,7 @@ extension AccountProviderRuntime {
     }
 
     private static func rateLimitResets(_ provider: Provider) -> WidgetDescriptor {
-        .values(key: "rateLimitResets", provider: provider, title: "Limit Resets", metricLabel: "Rate Limit Resets",
+        .values(key: "rateLimitResets", provider: provider, title: "Limit Resets", metricLabel: MetricLine.resetsLabel,
                 showsResetExpiries: true)
             .exportingLimit("rateLimitResets", kind: .balance, unit: "resets", source: .value(kind: .count, label: "available"))
     }

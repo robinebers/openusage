@@ -85,7 +85,7 @@ final class AppContainer {
     func resetClaim(for providerID: String) -> ResetClaimService? {
         guard let runtime = providers.first(where: { $0.provider.id == providerID }) else { return nil }
         var expiries: [Date] = []
-        if case .values(_, _, let dates)? = dataStore.snapshots[providerID]?.line(label: ClaudeResetGrantStatus.lineLabel) {
+        if case .values(_, _, let dates)? = dataStore.snapshots[providerID]?.line(label: MetricLine.resetsLabel) {
             expiries = dates
         }
         let rereadsResets = runtime.provider.kind == .zai

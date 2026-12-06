@@ -62,7 +62,7 @@ final class CodexResetClaimTests: XCTestCase {
         let http = makeHTTP()
         let runtime = try makeRuntime(http: http)
 
-        let outcome = await runtime.claimCodexResetCredit(expiringAt: Self.expiry, redeemRequestID: "redeem-1")
+        let outcome = await runtime.claimReset(.codexCredit(Self.expiry), requestID: "redeem-1")
 
         XCTAssertEqual(outcome, .success)
         XCTAssertEqual(http.requests.map(\.url), [CodexUsageClient.resetCreditsURL, CodexUsageClient.consumeResetCreditURL])
@@ -92,7 +92,7 @@ final class CodexResetClaimTests: XCTestCase {
             accessToken: "token-123", refreshToken: "refresh-123", extras: ["chatgpt_account_id": "acct-456"]
         )))
 
-        let outcome = await runtime.claimCodexResetCredit(expiringAt: Self.expiry, redeemRequestID: "redeem-1")
+        let outcome = await runtime.claimReset(.codexCredit(Self.expiry), requestID: "redeem-1")
 
         XCTAssertEqual(outcome, .success)
         XCTAssertEqual(http.requests.map(\.url), [
@@ -115,7 +115,7 @@ final class CodexResetClaimTests: XCTestCase {
         ]
 
         for entry in cases {
-            let outcome = await entry.runtime.claimCodexResetCredit(expiringAt: Self.expiry, redeemRequestID: "redeem-1")
+            let outcome = await entry.runtime.claimReset(.codexCredit(Self.expiry), requestID: "redeem-1")
             XCTAssertEqual(outcome, entry.expected, entry.name)
         }
     }
@@ -140,8 +140,8 @@ final class CodexResetClaimTests: XCTestCase {
         }
         let runtime = try makeRuntime(http: http)
 
-        let first = await runtime.claimCodexResetCredit(expiringAt: Self.expiry, redeemRequestID: "redeem-1")
-        let retry = await runtime.claimCodexResetCredit(expiringAt: Self.expiry, redeemRequestID: "redeem-1")
+        let first = await runtime.claimReset(.codexCredit(Self.expiry), requestID: "redeem-1")
+        let retry = await runtime.claimReset(.codexCredit(Self.expiry), requestID: "redeem-1")
 
         XCTAssertEqual(first, .failed(.connection))
         XCTAssertEqual(retry, .success, "already_redeemed proves the original claim landed")
@@ -195,7 +195,7 @@ final class CodexResetClaimTests: XCTestCase {
         _ = try await runtime.refresh().get()
         spent.value = true
 
-        let outcome = await runtime.claimCodexResetCredit(expiringAt: Self.expiry, redeemRequestID: "redeem-1")
+        let outcome = await runtime.claimReset(.codexCredit(Self.expiry), requestID: "redeem-1")
         let snapshot = try await runtime.refresh().get()
 
         XCTAssertEqual(outcome, .noCredit)

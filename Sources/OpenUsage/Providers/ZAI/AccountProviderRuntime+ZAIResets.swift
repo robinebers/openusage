@@ -25,38 +25,14 @@ extension AccountProviderRuntime {
     /// Spends exactly the record the user confirmed, and only while it is still its window's earliest.
     /// Anything else answers `noCredit`, and the refresh after it shows the list to confirm again. A
     /// request whose answer never arrives is not retried. The post-claim refresh rereads the list.
-    func claimZAIReset(_ reset: ZAIReset, requestID: String) async -> ResetClaimOutcome {
-        let tag = LogTag.plugin("zai")
-        let cardID = account.cardID
-        let apiKey: String
-        let current: [ZAIReset]
-        do {
-            guard case .apiKey(let key) = try await loadCredential() else { throw ProviderError.invalidResponse }
-            apiKey = key
-            current = try await readZAIResets(apiKey: apiKey)
-        } catch {
-            AppLog.error(tag, "\(cardID) reset claim: couldn't read the reset list: \(error.logDescription)")
-            return .failed(ResetClaimFailure(error))
-        }
-        guard current.first(where: { $0.window == reset.window }) == reset else {
-            AppLog.warn(tag, "\(cardID) reset claim: the confirmed reset is no longer its window's earliest")
+    func claimZAIReset(_ reset: ZAIReset, requestID: String) async throws -> ResetClaimOutcome {
+        guard case .apiKey(let apiKey) = try await loadCredential() else { throw ProviderError.invalidResponse }
+        guard try await readZAIResets(apiKey: apiKey).first(where: { $0.window == reset.window }) == reset else {
+            AppLog.warn(LogTag.plugin("zai"), "\(account.cardID) reset claim: the confirmed reset is no longer its window's earliest")
             return .noCredit
         }
-
-        let response: HTTPResponse
-        do {
-            response = try await ZAIUsageClient(http: http).useReset(reset, requestID: requestID, apiKey: apiKey)
-        } catch {
-            AppLog.error(tag, "\(cardID) reset claim: request failed: \(error.logDescription)")
-            return .failed(ResetClaimFailure(error))
-        }
-        let outcome = ZAIResetsMapper.claimOutcome(from: response)
-        if outcome == .success {
-            AppLog.info(tag, "\(cardID) reset claim: claimed (HTTP \(response.statusCode))")
-        } else {
-            AppLog.warn(tag, "\(cardID) reset claim: \(outcome) (HTTP \(response.statusCode))")
-        }
-        return outcome
+        let response = try await ZAIUsageClient(http: http).useReset(reset, requestID: requestID, apiKey: apiKey)
+        return logged(ZAIResetsMapper.claimOutcome(from: response), answering: response)
     }
 
     private func readZAIResets(apiKey: String) async throws -> [ZAIReset] {

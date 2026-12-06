@@ -27,11 +27,7 @@ enum CodexUsageMapper {
         lines.append(contentsOf: sparkLines(body: body, now: now))
 
         if let resets = readResetCredits(body: body, resetCredits: resetCredits) {
-            lines.append(.values(
-                label: "Rate Limit Resets",
-                values: [MetricValue(number: Double(resets.count), kind: .count, label: "available")],
-                expiriesAt: resets.expiries
-            ))
+            lines.append(.resets(count: resets.count, expiriesAt: resets.expiries))
         }
 
         if let remaining = readCreditsRemaining(response: response, body: body), ProviderParse.int(remaining) != nil {
@@ -195,18 +191,13 @@ enum CodexUsageMapper {
     /// the outcome in the body's `code`; `already_redeemed` is the idempotency key absorbing a retry of a
     /// claim that already landed, so it counts as success.
     static func resetClaimOutcome(from response: HTTPResponse) -> ResetClaimOutcome {
-        if ProviderError.isAuthFailure(response) { return .failed(.signInExpired) }
-        guard (200..<300).contains(response.statusCode),
-              let body = ProviderParse.jsonObject(response.body),
-              let code = body["code"] as? String
-        else {
-            return .failed(.refused)
-        }
-        switch code {
-        case "reset", "already_redeemed": return .success
-        case "nothing_to_reset": return .nothingToReset
-        case "no_credit": return .noCredit
-        default: return .failed(.refused)
+        .reading(response) { body in
+            switch body["code"] as? String {
+            case "reset", "already_redeemed": .success
+            case "nothing_to_reset": .nothingToReset
+            case "no_credit": .noCredit
+            default: nil
+            }
         }
     }
 

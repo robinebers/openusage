@@ -12,6 +12,16 @@ enum ResetClaimOutcome: Equatable, Sendable {
 }
 
 extension ResetClaimOutcome {
+    /// A provider's answer to a claim. An auth failure is the expired sign-in; any other answer that isn't
+    /// a successful JSON object `outcome` recognizes is a refusal.
+    static func reading(_ response: HTTPResponse, _ outcome: ([String: Any]) -> ResetClaimOutcome?) -> ResetClaimOutcome {
+        if ProviderError.isAuthFailure(response) { return .failed(.signInExpired) }
+        guard (200..<300).contains(response.statusCode), let body = ProviderParse.jsonObject(response.body) else {
+            return .failed(.refused)
+        }
+        return outcome(body) ?? .failed(.refused)
+    }
+
     func message(now: Date = Date()) -> String {
         switch self {
         case .success:
@@ -88,6 +98,15 @@ enum ResetClaimRef: Hashable, Sendable {
         case .codexCredit: (0, "")
         case .zai(let reset): (reset.recordID, "")
         }
+    }
+}
+
+extension MetricLine {
+    static let resetsLabel = "Rate Limit Resets"
+
+    /// The Limit Resets row: how many resets the account holds, and when each one that has an expiry ends.
+    static func resets(count: Int, expiriesAt: [Date]) -> MetricLine {
+        .values(label: resetsLabel, values: [MetricValue(number: Double(count), kind: .count, label: "available")], expiriesAt: expiriesAt)
     }
 }
 

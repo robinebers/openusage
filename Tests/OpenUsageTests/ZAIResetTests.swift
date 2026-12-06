@@ -92,7 +92,7 @@ final class ZAIResetTests: XCTestCase {
         let runtime = try makeRuntime(RoutingHTTPClient { Self.route($0) })
         let snapshot = try await runtime.refresh().get()
 
-        XCTAssertEqual(snapshot.lines.last, ZAIResetsMapper.line([Self.session11, Self.weekly21, Self.session12]))
+        XCTAssertEqual(snapshot.lines.last, .resets(count: 3, expiriesAt: [Self.session11, Self.weekly21, Self.session12].map(\.expiresAt)))
         let service = try XCTUnwrap(runtime.resetClaimService { .refreshed })
         XCTAssertEqual(service.items.map(\.claim), [.zai(Self.session11), .zai(Self.weekly21), .zai(Self.session12)])
         XCTAssertEqual(runtime.widgetDescriptors.map(\.key), ["session", "weekly", "webSearches", "rateLimitResets"])
@@ -159,7 +159,7 @@ final class ZAIResetTests: XCTestCase {
         for confirmed in stale {
             let http = RoutingHTTPClient { Self.route($0) }
             let claimRuntime = try makeRuntime(http)
-            let outcome = await claimRuntime.claimZAIReset(confirmed, requestID: "request-1")
+            let outcome = await claimRuntime.claimReset(.zai(confirmed), requestID: "request-1")
             XCTAssertEqual(outcome, .noCredit, "\(confirmed)")
             XCTAssertFalse(http.requests.contains { $0.url == ZAIUsageClient.useResetURL }, "\(confirmed)")
         }
@@ -170,7 +170,7 @@ final class ZAIResetTests: XCTestCase {
             if request.url == ZAIUsageClient.useResetURL { throw URLError(.timedOut) }
             return Self.route(request)
         }
-        let outcome = await (try makeRuntime(http)).claimZAIReset(Self.session11, requestID: "request-1")
+        let outcome = await (try makeRuntime(http)).claimReset(.zai(Self.session11), requestID: "request-1")
         XCTAssertEqual(outcome, .failed(.connection))
         XCTAssertEqual(http.requests.filter { $0.url == ZAIUsageClient.useResetURL }.count, 1)
     }

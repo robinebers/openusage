@@ -74,23 +74,9 @@ enum ZAIResetsMapper {
         }
     }
 
-    static func line(_ resets: [ZAIReset]) -> MetricLine {
-        .values(
-            label: "Rate Limit Resets",
-            values: [MetricValue(number: Double(resets.count), kind: .count, label: "available")],
-            expiriesAt: resets.map(\.expiresAt)
-        )
-    }
-
     /// Only a successful status with `success: true` spent the reset.
     static func claimOutcome(from response: HTTPResponse) -> ResetClaimOutcome {
-        if ProviderError.isAuthFailure(response) { return .failed(.signInExpired) }
-        guard (200..<300).contains(response.statusCode),
-              (ProviderParse.jsonObject(response.body)?["success"] as? Bool) == true
-        else {
-            return .failed(.refused)
-        }
-        return .success
+        .reading(response) { $0["success"] as? Bool == true ? .success : nil }
     }
 
     /// Z.ai writes expiries as `yyyy-MM-dd HH:mm:ss` in its own time zone, UTC+8.
