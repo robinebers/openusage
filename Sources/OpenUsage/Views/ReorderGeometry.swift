@@ -91,11 +91,7 @@ func reorderDragGesture<Preview: View>(
                 excluding: id,
                 orderedIDs: orderedIDs()
             ) else { return }
-            var moved = false
-            withAnimation(Motion.spring) {
-                moved = reorder(target)
-            }
-            if moved { Haptics.snap() }
+            if withAnimation(Motion.spring, { reorder(target) }) { Haptics.snap() }
         }
         .onEnded { _ in lift.wrappedValue = nil }
 }
@@ -109,12 +105,8 @@ func reorderTarget(
     guard let from = orderedIDs.firstIndex(of: draggedID) else { return nil }
     let crossingThreshold = 0.20
 
-    for id in orderedIDs where id != draggedID {
-        guard let to = orderedIDs.firstIndex(of: id),
-              let frame = frames[id]
-        else { continue }
-
-        guard frame.insetBy(dx: 0, dy: -2).contains(location) else { continue }
+    for (to, id) in orderedIDs.enumerated() where id != draggedID {
+        guard let frame = frames[id], frame.insetBy(dx: 0, dy: -2).contains(location) else { continue }
 
         if to > from {
             return location.y >= frame.minY + frame.height * crossingThreshold ? id : nil

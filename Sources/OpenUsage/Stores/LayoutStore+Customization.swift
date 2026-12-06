@@ -73,9 +73,7 @@ extension LayoutStore {
               let to = ids.firstIndex(of: target) else { return nil }
         var next = ids
         next.remove(at: from)
-        guard let adjusted = next.firstIndex(of: target) else { return nil }
-        let insert = from < to ? adjusted + 1 : adjusted
-        next.insert(dragged, at: insert)
+        next.insert(dragged, at: to)
         return next
     }
 }
