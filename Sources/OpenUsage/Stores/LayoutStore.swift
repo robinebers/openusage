@@ -21,10 +21,13 @@ final class LayoutStore {
         loadLayout()
     }
 
+    /// The saved layout goes by id, so it is read again only when an account or a metric came or went.
     func apply(registry: WidgetRegistry) {
-        if Set(registry.providers.map(\.id)) != Set(self.registry.providers.map(\.id)) { undoSnapshots.removeAll() }
+        let sameAccounts = Set(registry.providers.map(\.id)) == Set(self.registry.providers.map(\.id))
+        let sameMetrics = registry.descriptorIDs == self.registry.descriptorIDs
         self.registry = registry
-        loadLayout()
+        if !sameAccounts { undoSnapshots.removeAll() }
+        if !sameAccounts || !sameMetrics { loadLayout() }
     }
 
     private func loadLayout() {
