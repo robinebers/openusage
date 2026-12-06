@@ -9,8 +9,7 @@ protocol ProviderRuntime: AnyObject {
     func forgetHourlyReads()
     func restore(_ snapshot: ProviderSnapshot)
     func refreshHourlyReads(of snapshot: ProviderSnapshot) async -> ProviderSnapshot?
-    /// The account's resets and the claim that spends one; nil for an account whose provider has none.
-    /// `expiries` are the resets row's own.
+    /// Nil for an account whose provider has no resets to claim.
     func resetClaimService(
         expiries: [Date], refreshAccount: @escaping @MainActor () async -> WidgetDataStore.RefreshOutcome
     ) -> ResetClaimService?
