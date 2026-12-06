@@ -487,6 +487,36 @@
         }
       }
     },
+    "Antigravity CLI couldn’t complete the request. Try again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity CLI 无法完成请求。请重试。"
+          }
+        }
+      }
+    },
+    "Antigravity CLI timed out. Try again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity CLI 超时。请重试。"
+          }
+        }
+      }
+    },
+    "Antigravity couldn’t sign you in. Try signing in again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法登录 Antigravity。请重新登录。"
+          }
+        }
+      }
+    },
     "App Icon Only" : {
       "localizations" : {
         "zh-Hans" : {
@@ -503,6 +533,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "外观"
+          }
+        }
+      }
+    },
+    "Argon Weekly" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Argon 每周"
           }
         }
       }
@@ -710,6 +750,16 @@
         }
       }
     },
+    "Choose Refresh to update Antigravity usage." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择“刷新”以更新 Antigravity 用量。"
+          }
+        }
+      }
+    },
     "Choose a provider to sign in to." : {
       "localizations" : {
         "zh-Hans" : {
@@ -746,6 +796,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Claude 要求先使用你的 %@。未消耗任何重置。"
+          }
+        }
+      }
+    },
+    "Claude/GPT 5h" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude/GPT 5 小时"
+          }
+        }
+      }
+    },
+    "Claude/GPT Weekly" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude/GPT 每周"
           }
         }
       }
@@ -1343,6 +1413,26 @@
         }
       }
     },
+    "Gemini 5h" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini 5 小时"
+          }
+        }
+      }
+    },
+    "Gemini Weekly" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini 每周"
+          }
+        }
+      }
+    },
     "General" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1512,6 +1602,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "输入"
+          }
+        }
+      }
+    },
+    "Install Antigravity CLI (agy) 1.5.22 or later, then try again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请安装 Antigravity CLI（agy）1.5.22 或更高版本后重试。"
           }
         }
       }
@@ -2122,6 +2222,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenUsage 无法使用此账户的钥匙串项目（%@）。"
+          }
+        }
+      }
+    },
+    "OpenUsage couldn’t create a private Antigravity sign-in folder." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenUsage 无法创建 Antigravity 专用登录文件夹。"
+          }
+        }
+      }
+    },
+    "OpenUsage couldn’t remove the private Antigravity sign-in folder." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenUsage 无法移除 Antigravity 专用登录文件夹。"
           }
         }
       }
@@ -2966,12 +3086,32 @@
         }
       }
     },
+    "Sign in again with the Antigravity CLI to read usage." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请通过 Antigravity CLI 重新登录以读取用量。"
+          }
+        }
+      }
+    },
     "Sign in to your own seat, or add your organization’s billing with a token." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "登录你自己的席位，或使用令牌添加组织账单。"
+          }
+        }
+      }
+    },
+    "Sign in with Google in your browser, then paste the code or redirect URL here." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在浏览器中使用 Google 账户登录，然后在此处粘贴授权码或重定向网址。"
           }
         }
       }
