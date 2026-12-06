@@ -19,7 +19,7 @@ final class CLIProxyHubForgedRecordTests: XCTestCase {
         try vault.save(.oauth(OAuthTokens(accessToken: CLIProxyHubClient.tokenPlaceholder)), for: linked.id)
         defaults.set(try JSONEncoder().encode([direct, linked]), forKey: AccountStore.storageKey)
         defaults.set(try JSONEncoder().encode([forgedHub]), forKey: AccountStore.hubsStorageKey)
-        let http = RoutingHTTPClient { _ in HTTPResponse(statusCode: 200, headers: [:], body: Data("{}".utf8)) }
+        let http = RoutingHTTPClient { _ in .json("{}") }
         let accounts = AccountStore(defaults: defaults, vault: vault, hubKeys: InMemoryHubKeyVault())
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: http)
 

@@ -18,10 +18,6 @@ final class MuseProviderTests: XCTestCase {
         return #"{"api_key":"\#(inferenceKey)","user_email":"muse@example.com","is_subs_active":\#(subscribed),"subs_tier_name":"Power Usage"\#(usageField)}"#
     }
 
-    private static func response(_ status: Int, _ body: String, headers: [String: String] = [:]) -> HTTPResponse {
-        HTTPResponse(statusCode: status, headers: headers, body: Data(body.utf8))
-    }
-
     private struct Harness {
         let runtime: AccountProviderRuntime
         let vault: InMemoryCredentialVault
@@ -42,7 +38,7 @@ final class MuseProviderTests: XCTestCase {
     }
 
     func testReadsThePlanSessionAndWeeklyWithOneKeyRead() async throws {
-        let harness = try harness(Self.response(200, Self.active))
+        let harness = try harness(.json(Self.active))
 
         let snapshot = try await harness.runtime.refresh().get()
 
@@ -62,14 +58,14 @@ final class MuseProviderTests: XCTestCase {
     }
 
     func testAWindowMuseLeavesOutKeepsItsLastKnownValue() async throws {
-        let harness = try harness(Self.response(200, Self.active))
+        let harness = try harness(.json(Self.active))
         let reported = try await harness.runtime.refresh().get().lines
 
-        harness.answer.value = Self.response(200, Self.body())
+        harness.answer.value = HTTPResponse.json(Self.body())
         let idle = try await harness.runtime.refresh().get().lines
         XCTAssertEqual(idle, reported, "an idle window is not 0%")
 
-        let relaunched = try self.harness(Self.response(200, Self.body()))
+        let relaunched = try self.harness(.json(Self.body()))
         relaunched.runtime.restore(ProviderSnapshot(provider: relaunched.runtime.provider, plan: "Power Usage", lines: reported))
         let restored = try await relaunched.runtime.refresh().get().lines
         XCTAssertEqual(restored, reported, "the saved values carry over a relaunch")
@@ -81,9 +77,9 @@ final class MuseProviderTests: XCTestCase {
             .percent("Weekly", 18, resetsAt: Self.weeklyReset, periodMs: MetricPeriod.weekMs)
         ], "a kept window past its reset has reset")
 
-        let partial = try self.harness(Self.response(200, Self.active))
+        let partial = try self.harness(.json(Self.active))
         _ = try await partial.runtime.refresh().get()
-        partial.answer.value = Self.response(200, Self.body(usage: #"{"weekly":{"used_percent":20}}"#))
+        partial.answer.value = HTTPResponse.json(Self.body(usage: #"{"weekly":{"used_percent":20}}"#))
         let weeklyOnly = try await partial.runtime.refresh().get().lines
         XCTAssertEqual(weeklyOnly, [
             .percent("Session", 0, periodMs: MetricPeriod.sessionMs),
@@ -92,7 +88,7 @@ final class MuseProviderTests: XCTestCase {
     }
 
     func testAPlanNotUsedYetShowsSessionAndWeeklyAtZero() async throws {
-        let harness = try harness(Self.response(200, Self.body()))
+        let harness = try harness(.json(Self.body()))
 
         let snapshot = try await harness.runtime.refresh().get()
 
@@ -104,7 +100,7 @@ final class MuseProviderTests: XCTestCase {
     }
 
     func testUsageOverTheLimitIsKept() async throws {
-        let harness = try harness(Self.response(200, Self.body(usage: #"{"weekly":{"used_percent":130.5,"resets_at":1794000000}}"#)))
+        let harness = try harness(.json(Self.body(usage: #"{"weekly":{"used_percent":130.5,"resets_at":1794000000}}"#)))
 
         let lines = try await harness.runtime.refresh().get().lines
 
@@ -112,7 +108,7 @@ final class MuseProviderTests: XCTestCase {
     }
 
     func testAnAccountWithoutASubscriptionSaysSo() async throws {
-        let harness = try harness(Self.response(200, Self.body(subscribed: false)))
+        let harness = try harness(.json(Self.body(subscribed: false)))
 
         let failure = await harness.runtime.refresh()
 
@@ -120,7 +116,7 @@ final class MuseProviderTests: XCTestCase {
     }
 
     func testARefusedSignInAsksToSignInAgain() async throws {
-        let harness = try harness(Self.response(401, #"{"error":"unauthorized"}"#))
+        let harness = try harness(.json(#"{"error":"unauthorized"}"#, status: 401))
 
         let failure = await harness.runtime.refresh()
 
@@ -129,7 +125,7 @@ final class MuseProviderTests: XCTestCase {
     }
 
     func testARateLimitWaitsAsLongAsMuseAsks() async throws {
-        let harness = try harness(Self.response(429, "", headers: ["retry-after": "120"]))
+        let harness = try harness(.status(429, headers: ["retry-after": "120"]))
 
         let failure = await harness.runtime.refresh()
 
@@ -137,7 +133,7 @@ final class MuseProviderTests: XCTestCase {
     }
 
     func testTheInferenceKeyNeverReachesStorageOrLogs() async throws {
-        let harness = try harness(Self.response(200, Self.active))
+        let harness = try harness(.json(Self.active))
         let snapshot = try await harness.runtime.refresh().get()
 
         let saved = try XCTUnwrap(String(data: JSONEncoder().encode(snapshot), encoding: .utf8))
@@ -147,9 +143,9 @@ final class MuseProviderTests: XCTestCase {
         XCTAssertFalse(String(reflecting: decoded).contains("SYNTHETIC-inference-key"), "the decoded response")
 
         for unreadable in [
-            Self.response(200, #"{"api_key":"\#(Self.inferenceKey)","is_subs_active":"yes"}"#),
-            Self.response(500, Self.active),
-            Self.response(429, Self.active)
+            HTTPResponse.json(#"{"api_key":"\#(Self.inferenceKey)","is_subs_active":"yes"}"#),
+            .json(Self.active, status: 500),
+            .json(Self.active, status: 429)
         ] {
             harness.answer.value = unreadable
             let result = await harness.runtime.refresh()

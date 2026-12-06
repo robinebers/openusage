@@ -22,7 +22,7 @@ final class SignInAgainVisibilityTests: QuietWindowTestCase {
     func testAWorkingOpenCodeKeyAccountsPageOffersSignInAgain() async throws {
         let usage = #"{"usage":{"rolling":{"percent":12,"resetsAt":"2026-07-12T13:30:00Z"},"weekly":{"percent":8,"resetsAt":"2026-07-13T00:00:00Z"},"monthly":{"percent":40,"resetsAt":"2026-08-04T11:18:32Z"}}}"#
         let page = try await hostPage(kind: .opencodeGo, credential: .apiKey("key")) { _ in
-            HTTPResponse(statusCode: 200, headers: [:], body: Data(usage.utf8))
+            .json(usage)
         }
         XCTAssertEqual(page.needsAttention, [])
         let signedInWithKey = await page.container.signsInWithKey(page.id)
@@ -57,12 +57,12 @@ final class SignInAgainVisibilityTests: QuietWindowTestCase {
     private func hostPage(signInExpired: Bool) async throws -> Page {
         try await hostPage(kind: .claude, credential: .oauth(.init(accessToken: "old", refreshToken: "old-r"))) { request in
             if !signInExpired {
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"five_hour":{"utilization":10}}"#.utf8))
+                return .json(#"{"five_hour":{"utilization":10}}"#)
             }
             if request.url == ClaudeLogin.tokenURL {
-                return HTTPResponse(statusCode: 400, headers: [:], body: Data(#"{"error":"invalid_grant"}"#.utf8))
+                return .json(#"{"error":"invalid_grant"}"#, status: 400)
             }
-            return HTTPResponse(statusCode: 401, headers: [:], body: Data())
+            return .status(401)
         }
     }
 

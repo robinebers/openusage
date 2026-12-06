@@ -108,7 +108,7 @@ final class RefreshTimeoutTests: XCTestCase {
         let account = Account(kind: .claude, label: "Work")
         try vault.save(.oauth(OAuthTokens(accessToken: "token", refreshToken: "refresh")), for: account.id)
         let http = RoutingHTTPClient { _ in
-            HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"five_hour":{"utilization":42,"resets_at":"2099-01-01T00:00:00.000Z"}}"#.utf8))
+            .json(#"{"five_hour":{"utilization":42,"resets_at":"2099-01-01T00:00:00.000Z"}}"#)
         }
         return AccountProviderRuntime(account: account, vault: vault, http: http, now: now)
     }

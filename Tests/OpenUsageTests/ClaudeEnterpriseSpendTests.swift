@@ -19,7 +19,7 @@ final class ClaudeEnterpriseSpendTests: XCTestCase {
             let body = request.url.path == "/api/oauth/profile"
                 ? #"{"account":{"uuid":"acct"},"organization":{"uuid":"org","organization_type":"\#(organizationType)"}}"#
                 : #"{"five_hour":null,"seven_day":null,"extra_usage":{"is_enabled":true,"monthly_limit":120000,"used_credits":41800}}"#
-            return HTTPResponse(statusCode: 200, headers: [:], body: Data(body.utf8))
+            return .json(body)
         }
         let account = Account(kind: .claude, label: "Work")
         let vault = InMemoryCredentialVault()

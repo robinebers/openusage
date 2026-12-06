@@ -17,11 +17,11 @@ final class OAuthRefreshPersistenceTests: XCTestCase {
         let http = RoutingHTTPClient { request in
             switch request.url {
             case GrokLogin.tokenURL:
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"access_token":"new-access","expires_in":3600}"#.utf8))
+                return .json(#"{"access_token":"new-access","expires_in":3600}"#)
             case GrokUsageClient.creditsConfigURL:
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data(Self.grokCredits.utf8))
+                return .json(Self.grokCredits)
             default:
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data("{}".utf8))
+                return .json("{}")
             }
         }
         let runtime = AccountProviderRuntime(account: account, vault: vault, http: http)
@@ -53,11 +53,11 @@ final class OAuthRefreshPersistenceTests: XCTestCase {
         let http = RoutingHTTPClient { request in
             switch request.url {
             case GrokLogin.tokenURL:
-                return HTTPResponse(statusCode: 503, headers: [:], body: Data())
+                return .status(503)
             case GrokUsageClient.creditsConfigURL:
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data(Self.grokCredits.utf8))
+                return .json(Self.grokCredits)
             default:
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data("{}".utf8))
+                return .json("{}")
             }
         }
         let runtime = AccountProviderRuntime(account: account, vault: vault, http: http, now: { now })
@@ -79,7 +79,7 @@ final class OAuthRefreshPersistenceTests: XCTestCase {
             ({ .json(#"{"error":"invalid_request"}"#, status: 400) }, { _ in ProviderError.requestFailed(400).localizedDescription }, .refused),
             ({ .json("<html>Service Unavailable</html>", status: 503) }, { _ in ProviderError.requestFailed(503).localizedDescription }, .refused),
             (
-                { HTTPResponse(statusCode: 429, headers: ["retry-after": "120"], body: Data()) },
+                { .status(429, headers: ["retry-after": "120"]) },
                 { _ in ProviderError.rateLimited(retryAfter: 120).localizedDescription }, .rateLimited(retryAfter: 120)
             ),
             ({ throw URLError(.notConnectedToInternet) }, { _ in nil }, .offline),
@@ -159,7 +159,7 @@ final class OAuthRefreshPersistenceTests: XCTestCase {
         try vault.save(.oauth(OAuthTokens(accessToken: "old-access", refreshToken: "old-refresh")), for: account.id)
         let profile = HeldResponse()
         let http = RoutingHTTPClient { request in
-            guard request.url.path == "/api/oauth/profile" else { return HTTPResponse(statusCode: 404, headers: [:], body: Data()) }
+            guard request.url.path == "/api/oauth/profile" else { return .status(404) }
             await profile.hold()
             return .json(#"{"account":{"uuid":"acct"},"organization":{"uuid":"org"}}"#)
         }
@@ -213,7 +213,7 @@ final class OAuthRefreshPersistenceTests: XCTestCase {
             let vault = InMemoryCredentialVault()
             let current = OAuthTokens(accessToken: "old-access", refreshToken: "old-refresh", expiresAt: start.addingTimeInterval(expiresIn))
             try vault.save(.oauth(current), for: account.id)
-            let http = RoutingHTTPClient { _ in HTTPResponse(statusCode: 429, headers: ["retry-after": "60"], body: Data()) }
+            let http = RoutingHTTPClient { _ in .status(429, headers: ["retry-after": "60"]) }
             let runtime = AccountProviderRuntime(account: account, vault: vault, http: http, now: { clock.value })
 
             _ = try await renew(runtime, current)

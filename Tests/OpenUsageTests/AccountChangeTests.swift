@@ -38,7 +38,7 @@ final class AccountChangeTests: XCTestCase {
         let accounts = AccountStore(defaults: defaults, vault: vault)
         let http = RoutingHTTPClient { request in
             guard request.headers["Authorization"] == "Bearer new-key" else {
-                return HTTPResponse(statusCode: 401, headers: [:], body: Data())
+                return .status(401)
             }
             return Self.acceptedRead(request)
         }
@@ -82,7 +82,7 @@ final class AccountChangeTests: XCTestCase {
         let http = RoutingHTTPClient { request in
             guard request.headers["Authorization"] == "Bearer new-key" else {
                 await oldRead.hold()
-                return HTTPResponse(statusCode: 429, headers: ["retry-after": "3600"], body: Data())
+                return .status(429, headers: ["retry-after": "3600"])
             }
             return Self.acceptedRead(request)
         }
@@ -113,7 +113,7 @@ final class AccountChangeTests: XCTestCase {
         let accounts = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
         let http = RoutingHTTPClient { request in
             guard request.headers["Authorization"] == "Bearer new-key" else {
-                return HTTPResponse(statusCode: 429, headers: ["retry-after": "3600"], body: Data())
+                return .status(429, headers: ["retry-after": "3600"])
             }
             return Self.acceptedRead(request)
         }
@@ -139,7 +139,7 @@ final class AccountChangeTests: XCTestCase {
             let old = request.headers["Authorization"] == "Bearer old-key"
             let model = old ? "old-workspace-model" : "new-workspace-model"
             let body = #"{"data":[{"date":"\#(date)","model":"\#(model)","usage":\#(old ? 10 : 2),"requests":1,"prompt_tokens":3,"completion_tokens":2}]}"#
-            return OpenRouterFixtures.response(200, body)
+            return .json(body)
         }
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: http)
         let account = accounts.add(kind: .openrouter, label: "Work", credential: .apiKey("old-key"))
@@ -166,7 +166,7 @@ final class AccountChangeTests: XCTestCase {
         let newKeyRead = HeldResponse()
         let http = RoutingHTTPClient { request in
             guard request.headers["Authorization"] == "Bearer new-key" else {
-                return HTTPResponse(statusCode: 401, headers: [:], body: Data())
+                return .status(401)
             }
             await newKeyRead.hold()
             return Self.acceptedRead(request)
@@ -236,7 +236,7 @@ final class AccountChangeTests: XCTestCase {
 
     private nonisolated static func acceptedRead(_ request: HTTPRequest) -> HTTPResponse {
         request.url.absoluteString == OpenRouterUsageClient.keyURL
-            ? OpenRouterFixtures.response(200, OpenRouterFixtures.standardKey)
-            : OpenRouterFixtures.response(403, OpenRouterFixtures.forbidden)
+            ? .json(OpenRouterFixtures.standardKey)
+            : .json(OpenRouterFixtures.forbidden, status: 403)
     }
 }

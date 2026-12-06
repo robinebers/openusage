@@ -80,7 +80,7 @@ final class MetricPinTests: QuietWindowTestCase {
         let personal = accounts.add(kind: .claude, label: "Personal", credential: .apiKey("key"))
         let work = accounts.add(kind: .claude, label: "Work", credential: .apiKey("key"))
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: RoutingHTTPClient { _ in
-            HTTPResponse(statusCode: 401, headers: [:], body: Data())
+            .status(401)
         })
         let layout = container.layout
         try await waitUntil { layout.provider(id: work.cardID) != nil }

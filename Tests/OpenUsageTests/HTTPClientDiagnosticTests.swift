@@ -17,11 +17,7 @@ final class HTTPClientDiagnosticTests: XCTestCase {
             url: try XCTUnwrap(poll.url),
             headers: ["Authorization": "Bearer SYNTHETIC-bearer-token"]
         )
-        let response = HTTPResponse(
-            statusCode: 401,
-            headers: ["set-cookie": "SYNTHETIC-session-cookie"],
-            body: Data(#"{"error":"invalid verifier \#(verifier)","detail":"SYNTHETIC-ERROR-BODY"}"#.utf8)
-        )
+        let response = HTTPResponse.json(#"{"error":"invalid verifier \#(verifier)","detail":"SYNTHETIC-ERROR-BODY"}"#, status: 401, headers: ["set-cookie": "SYNTHETIC-session-cookie"])
 
         let line = URLSessionHTTPClient.diagnostic(for: request, response: response, duration: .milliseconds(143))
 

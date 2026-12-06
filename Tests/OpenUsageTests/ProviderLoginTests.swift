@@ -8,11 +8,11 @@ final class ProviderLoginTests: XCTestCase {
         let http = RoutingHTTPClient { request in
             switch request.url.path {
             case "/v1/oauth/token":
-                Self.response(#"{"access_token":"claude-access","refresh_token":"claude-refresh","expires_in":3600}"#)
+                .json(#"{"access_token":"claude-access","refresh_token":"claude-refresh","expires_in":3600}"#)
             case "/api/oauth/profile":
-                Self.response(#"{"account":{"email":"claude@example.com","uuid":"acct"}}"#)
+                .json(#"{"account":{"email":"claude@example.com","uuid":"acct"}}"#)
             default:
-                Self.response("{}", status: 404)
+                .json("{}", status: 404)
             }
         }
         let prompt = PromptCapture()
@@ -42,13 +42,13 @@ final class ProviderLoginTests: XCTestCase {
 
     func testClaudeLoginFailsWhenItCannotReadTheProfile() async throws {
         let profiles = [
-            Self.response(#"{"type":"error","error":{"type":"rate_limit_error"}}"#, status: 429),
-            Self.response(#"{"account":{"email":"claude@example.com"}}"#),
+            HTTPResponse.json(#"{"type":"error","error":{"type":"rate_limit_error"}}"#, status: 429),
+            .json(#"{"account":{"email":"claude@example.com"}}"#),
         ]
         for profile in profiles {
             let http = RoutingHTTPClient { request in
                 request.url.path == "/v1/oauth/token"
-                    ? Self.response(#"{"access_token":"claude-access","refresh_token":"claude-refresh","expires_in":3600}"#)
+                    ? .json(#"{"access_token":"claude-access","refresh_token":"claude-refresh","expires_in":3600}"#)
                     : profile
             }
             do {
@@ -67,8 +67,8 @@ final class ProviderLoginTests: XCTestCase {
         let accessToken = Self.jwt(#"{"https://api.openai.com/auth":{"chatgpt_account_id":"chatgpt-account"}}"#)
         let idToken = Self.jwt(#"{"email":"codex@example.com"}"#)
         let http = RoutingHTTPClient { request in
-            guard request.url.path == "/oauth/token" else { return Self.response("{}", status: 404) }
-            return Self.response("""
+            guard request.url.path == "/oauth/token" else { return .json("{}", status: 404) }
+            return .json("""
             {"access_token":"\(accessToken)","refresh_token":"codex-refresh","id_token":"\(idToken)","expires_in":3600}
             """)
         }
@@ -103,13 +103,13 @@ final class ProviderLoginTests: XCTestCase {
         let http = RoutingHTTPClient { request in
             switch request.url.path {
             case "/login/device/code":
-                Self.response(#"{"device_code":"device","user_code":"ABCD-EFGH","verification_uri":"https://github.com/login/device","expires_in":600,"interval":1}"#)
+                .json(#"{"device_code":"device","user_code":"ABCD-EFGH","verification_uri":"https://github.com/login/device","expires_in":600,"interval":1}"#)
             case "/login/oauth/access_token":
-                Self.response(#"{"access_token":"copilot-access"}"#)
+                .json(#"{"access_token":"copilot-access"}"#)
             case "/user":
-                Self.response(#"{"login":"copilot-user"}"#)
+                .json(#"{"login":"copilot-user"}"#)
             default:
-                Self.response("{}", status: 404)
+                .json("{}", status: 404)
             }
         }
         let prompt = PromptCapture()
@@ -133,13 +133,13 @@ final class ProviderLoginTests: XCTestCase {
         let http = RoutingHTTPClient { request in
             switch request.url.path {
             case "/oauth2/device/code":
-                Self.response(#"{"device_code":"device","user_code":"GROK-CODE","verification_uri":"https://auth.x.ai/activate","verification_uri_complete":"https:/activate","expires_in":600,"interval":1}"#)
+                .json(#"{"device_code":"device","user_code":"GROK-CODE","verification_uri":"https://auth.x.ai/activate","verification_uri_complete":"https:/activate","expires_in":600,"interval":1}"#)
             case "/oauth2/token":
-                Self.response("""
+                .json("""
                 {"access_token":"\(accessToken)","refresh_token":"grok-refresh","expires_in":3600}
                 """)
             default:
-                Self.response("{}", status: 404)
+                .json("{}", status: 404)
             }
         }
         let prompt = PromptCapture()
@@ -164,13 +164,13 @@ final class ProviderLoginTests: XCTestCase {
         let http = RoutingHTTPClient { request in
             switch request.url.path {
             case "/oidc/device/authorization":
-                Self.response(#"{"device_code":"device","user_code":"MUSE-CODE","verification_uri":"https://auth.meta.com/oauth/device/","verification_uri_complete":"https://auth.meta.com/oauth/device/?code=MUSE-CODE","expires_in":600,"interval":1}"#)
+                .json(#"{"device_code":"device","user_code":"MUSE-CODE","verification_uri":"https://auth.meta.com/oauth/device/","verification_uri_complete":"https://auth.meta.com/oauth/device/?code=MUSE-CODE","expires_in":600,"interval":1}"#)
             case "/oidc/device/token":
-                Self.response(#"{"access_token":"dca:muse-access","token_type":"Bearer"}"#)
+                .json(#"{"access_token":"dca:muse-access","token_type":"Bearer"}"#)
             case "/muse-code/key":
-                Self.response(#"{"api_key":"LLM|SYNTHETIC-inference-key","user_email":"muse@example.com","is_subs_active":true}"#)
+                .json(#"{"api_key":"LLM|SYNTHETIC-inference-key","user_email":"muse@example.com","is_subs_active":true}"#)
             default:
-                Self.response("{}", status: 404)
+                .json("{}", status: 404)
             }
         }
         let prompt = PromptCapture()
@@ -202,13 +202,13 @@ final class ProviderLoginTests: XCTestCase {
         let http = RoutingHTTPClient { request in
             switch request.url.path {
             case "/user_management/authorize/device":
-                Self.response(#"{"device_code":"device","user_code":"AMPC-ODE1","verification_uri":"https://auth.ampcode.com/device","verification_uri_complete":"https://auth.ampcode.com/device?user_code=AMPC-ODE1","expires_in":300,"interval":1}"#)
+                .json(#"{"device_code":"device","user_code":"AMPC-ODE1","verification_uri":"https://auth.ampcode.com/device","verification_uri_complete":"https://auth.ampcode.com/device?user_code=AMPC-ODE1","expires_in":300,"interval":1}"#)
             case "/user_management/authenticate":
-                Self.response(#"{"user":{"id":"user_01AMP","email":"amp@example.com"},"access_token":"\#(accessToken)","refresh_token":"amp-refresh","authentication_method":"MagicAuth"}"#)
+                .json(#"{"user":{"id":"user_01AMP","email":"amp@example.com"},"access_token":"\#(accessToken)","refresh_token":"amp-refresh","authentication_method":"MagicAuth"}"#)
             case "/api/internal":
-                Self.response(#"{"ok":true,"result":{"displayText":"Signed in as amp@example.com (example)\nIndividual credits: $1.00 remaining"}}"#)
+                .json(#"{"ok":true,"result":{"displayText":"Signed in as amp@example.com (example)\nIndividual credits: $1.00 remaining"}}"#)
             default:
-                Self.response("{}", status: 404)
+                .json("{}", status: 404)
             }
         }
         let prompt = PromptCapture()
@@ -240,13 +240,13 @@ final class ProviderLoginTests: XCTestCase {
         let http = RoutingHTTPClient { request in
             switch request.url.path {
             case "/console/auth/device/code":
-                Self.response(#"{"device_code":"device","user_code":"OPEN-CODE","verification_uri_complete":"/console/device?user_code=OPEN-CODE&client_id=opencode-cli","expires_in":600,"interval":1}"#)
+                .json(#"{"device_code":"device","user_code":"OPEN-CODE","verification_uri_complete":"/console/device?user_code=OPEN-CODE&client_id=opencode-cli","expires_in":600,"interval":1}"#)
             case "/console/auth/device/token":
-                Self.response(#"{"access_token":"console","refresh_token":"console-refresh","expires_in":3600,"token_type":"Bearer","org_id":"wrk_01"}"#)
+                .json(#"{"access_token":"console","refresh_token":"console-refresh","expires_in":3600,"token_type":"Bearer","org_id":"wrk_01"}"#)
             case "/console/api/user":
-                Self.response(#"{"id":"usr_01","email":"dev@example.com","name":"Dev","role":"owner"}"#)
+                .json(#"{"id":"usr_01","email":"dev@example.com","name":"Dev","role":"owner"}"#)
             default:
-                Self.response("{}", status: 404)
+                .json("{}", status: 404)
             }
         }
         let prompt = PromptCapture()
@@ -273,7 +273,7 @@ final class ProviderLoginTests: XCTestCase {
 
     func testCursorLoginPollsForTokens() async throws {
         let http = RoutingHTTPClient { _ in
-            Self.response(#"{"accessToken":"\#(Self.jwt(#"{"sub":"auth0|user_abc"}"#))","refreshToken":"cursor-refresh","authId":"auth0|user_abc"}"#)
+            .json(#"{"accessToken":"\#(Self.jwt(#"{"sub":"auth0|user_abc"}"#))","refreshToken":"cursor-refresh","authId":"auth0|user_abc"}"#)
         }
         let prompt = PromptCapture()
 
@@ -300,8 +300,8 @@ final class ProviderLoginTests: XCTestCase {
         let accessToken = Self.jwt(#"{"sub":"auth0|user_abc"}"#)
         let http = RoutingHTTPClient { request in
             request.url.path == "/api/auth/me"
-                ? Self.response(#"{"email":"dev@example.com","name":"Dev","sub":"auth0|user_abc"}"#)
-                : Self.response(#"{"accessToken":"\#(accessToken)","refreshToken":"cursor-refresh"}"#)
+                ? .json(#"{"email":"dev@example.com","name":"Dev","sub":"auth0|user_abc"}"#)
+                : .json(#"{"accessToken":"\#(accessToken)","refreshToken":"cursor-refresh"}"#)
         }
 
         let result = try await CursorLogin(http: http).login(prompt: { _ in }, pastedCode: emptyInput())
@@ -315,8 +315,8 @@ final class ProviderLoginTests: XCTestCase {
     func testCursorLoginKeepsTheDefaultNameWhenTheProfileReadFails() async throws {
         let http = RoutingHTTPClient { request in
             request.url.path == "/api/auth/me"
-                ? Self.response("{}", status: 500)
-                : Self.response(#"{"accessToken":"\#(Self.jwt(#"{"sub":"auth0|user_abc"}"#))","refreshToken":"cursor-refresh"}"#)
+                ? .json("{}", status: 500)
+                : .json(#"{"accessToken":"\#(Self.jwt(#"{"sub":"auth0|user_abc"}"#))","refreshToken":"cursor-refresh"}"#)
         }
 
         let result = try await CursorLogin(http: http).login(prompt: { _ in }, pastedCode: emptyInput())
@@ -366,8 +366,8 @@ final class ProviderLoginTests: XCTestCase {
     private static func ollamaHTTP(account: String, status: Int = 200) -> RoutingHTTPClient {
         RoutingHTTPClient { request in
             request.url.path == "/api/me"
-                ? Self.response(account, status: status)
-                : Self.response(#"{"included":{"balance_usd":72.5,"allowance_usd":100}}"#)
+                ? .json(account, status: status)
+                : .json(#"{"included":{"balance_usd":72.5,"allowance_usd":100}}"#)
         }
     }
 
@@ -380,10 +380,6 @@ final class ProviderLoginTests: XCTestCase {
             guard case .browser(let authorizeURL, _) = value else { return }
             callback.store(await completeLoopbackCallback(authorizeURL))
         }
-    }
-
-    private static func response(_ json: String, status: Int = 200) -> HTTPResponse {
-        HTTPResponse(statusCode: status, headers: [:], body: Data(json.utf8))
     }
 
     private static func jsonBody(_ request: HTTPRequest) -> [String: Any]? {

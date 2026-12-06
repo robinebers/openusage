@@ -88,15 +88,15 @@ final class CodexUsageHistoryTests: XCTestCase {
             case "/backend-api/wham/analytics/daily-workspace-usage-counts": body = CodexUsageFixtures.counts(reportsToday: reportsToday.value)
             case "/backend-api/wham/usage/daily-workspace-user-token-usage-breakdown": body = workspaceBreakdown
             case "/backend-api/wham/usage/daily-workspace-user-credit-usage": body = CodexUsageFixtures.enterpriseCredits
-            default: return HTTPResponse(statusCode: 404, headers: [:], body: Data())
+            default: return .status(404)
             }
             if request.url.path.hasPrefix("/backend-api/wham/usage/"), let status = creditStatus.value {
-                return HTTPResponse(statusCode: status, headers: ["retry-after": "3600"], body: Data())
+                return .status(status, headers: ["retry-after": "3600"])
             }
             if request.url.path != CodexUsageClient.usageURL.path, let status = reports.value {
-                return HTTPResponse(statusCode: status, headers: [:], body: Data())
+                return .status(status)
             }
-            return HTTPResponse(statusCode: 200, headers: [:], body: Data(body.utf8))
+            return .json(body)
         }
         let runtime = AccountProviderRuntime(account: account, vault: vault, http: http, now: { clock.now })
         return (WidgetDataStore.forTesting([runtime], defaults: defaults ?? isolatedDefaults(), now: { clock.now }), runtime, http, clock)

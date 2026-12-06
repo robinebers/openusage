@@ -35,7 +35,7 @@ final class ClaudeResetClaimTests: XCTestCase {
 
     func testOutcomeTable() {
         func outcome(_ json: String, status: Int = 200) -> ResetClaimOutcome {
-            ClaudeUsageMapper.resetClaimOutcome(from: HTTPResponse(statusCode: status, headers: [:], body: Data(json.utf8)))
+            ClaudeUsageMapper.resetClaimOutcome(from: .json(json, status: status))
         }
         let cooldown = OpenUsageISO8601.date(from: "2026-10-18T13:00:00Z")!
         XCTAssertEqual(outcome(#"{"result":"reset","resets_left":0,"cleared":["five_hour","seven_day"]}"#), .success)
@@ -119,7 +119,7 @@ final class ClaudeResetClaimTests: XCTestCase {
     func testAClaimRefusedWithACutShortTokenRenewsTheSignInOnceAndRetries() async throws {
         let http = makeHTTP(claim: { request in
             request.headers["Authorization"] == "Bearer token-a"
-                ? HTTPResponse(statusCode: 401, headers: [:], body: Data())
+                ? .status(401)
                 : .json(#"{"result":"reset","resets_left":0}"#)
         })
         let (runtime, vault, account) = try makeRuntimeWithVault(http: http)
@@ -137,7 +137,7 @@ final class ClaudeResetClaimTests: XCTestCase {
     }
 
     func testAClaimStillRefusedAfterRenewingTheSignInSaysItCantUseResetsNotThatItExpired() async throws {
-        let http = makeHTTP(claim: { _ in HTTPResponse(statusCode: 401, headers: [:], body: Data()) })
+        let http = makeHTTP(claim: { _ in .status(401) })
         let runtime = try makeRuntime(http: http)
         await prime(runtime)
 
@@ -154,7 +154,7 @@ final class ClaudeResetClaimTests: XCTestCase {
 
     func testScopeRefusedClaimSaysTheSignInCantUseResets() async throws {
         let refusal = #"{"type":"error","error":{"type":"permission_error","message":"OAuth token does not meet scope requirement user:inference"}}"#
-        let http = makeHTTP(claim: { _ in HTTPResponse(statusCode: 403, headers: [:], body: Data(refusal.utf8)) })
+        let http = makeHTTP(claim: { _ in .json(refusal, status: 403) })
         let runtime = try makeRuntime(http: http)
         await prime(runtime)
 
@@ -168,7 +168,7 @@ final class ClaudeResetClaimTests: XCTestCase {
     func testRemovedCredentialFailsWithoutSendingAClaim() async throws {
         let http = makeHTTP(claim: { _ in
             XCTFail("must not claim")
-            return HTTPResponse(statusCode: 500, headers: [:], body: Data())
+            return .status(500)
         })
         let (runtime, vault, account) = try makeRuntimeWithVault(http: http)
         await prime(runtime)
@@ -183,8 +183,8 @@ final class ClaudeResetClaimTests: XCTestCase {
         let answer = TestSwitch("server down")
         let http = makeHTTP(claim: { _ in
             switch answer.value {
-            case "server down": HTTPResponse(statusCode: 502, headers: [:], body: Data())
-            case "throttled": HTTPResponse(statusCode: 429, headers: [:], body: Data())
+            case "server down": .status(502)
+            case "throttled": .status(429)
             default: .json(#"{"result":"already_used"}"#)
             }
         })
@@ -255,7 +255,7 @@ final class ClaudeResetClaimTests: XCTestCase {
         ] {
             let http = makeHTTP(grants: grants, claim: { _ in
                 XCTFail("must not claim")
-                return HTTPResponse(statusCode: 500, headers: [:], body: Data())
+                return .status(500)
             })
             let runtime = try makeRuntime(http: http)
             await prime(runtime)
@@ -310,7 +310,7 @@ final class ClaudeResetClaimTests: XCTestCase {
     func testMalformedRequestIDIsRefusedBeforeSending() async throws {
         let http = makeHTTP(claim: { _ in
             XCTFail("must not claim")
-            return HTTPResponse(statusCode: 500, headers: [:], body: Data())
+            return .status(500)
         })
         let runtime = try makeRuntime(http: http)
         await prime(runtime)
@@ -336,7 +336,7 @@ final class ClaudeResetClaimTests: XCTestCase {
             case "/api/organizations/\(Self.orgUUID)/reset_rate_limits":
                 return try claim(request)
             default:
-                return HTTPResponse(statusCode: 404, headers: [:], body: Data())
+                return .status(404)
             }
         }
     }

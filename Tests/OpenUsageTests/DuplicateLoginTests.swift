@@ -60,7 +60,7 @@ final class DuplicateLoginTests: XCTestCase {
     func testSigningInToAnAddedCursorAccountAgainNamesTheExistingOne() async throws {
         let token = "eyJhbGciOiJub25lIn0." + Data(#"{"sub":"auth0|user_abc"}"#.utf8).base64EncodedString().replacingOccurrences(of: "=", with: "") + ".sig"
         let http = RoutingHTTPClient { _ in
-            HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"accessToken":"\#(token)","refreshToken":"r","authId":"auth0|user_abc"}"#.utf8))
+            .json(#"{"accessToken":"\#(token)","refreshToken":"r","authId":"auth0|user_abc"}"#)
         }
         let store = makeStore()
         let first = AddAccountFlow(store: store, openURL: { _ in }) { _, _, _, _ in CursorLogin(http: http) }
@@ -101,7 +101,7 @@ final class DuplicateLoginTests: XCTestCase {
         let store = makeStore()
         store.add(kind: .openrouter, label: "Personal", credential: .apiKey("sk-or-1"))
 
-        let http = RoutingHTTPClient { _ in HTTPResponse(statusCode: 200, headers: [:], body: Data(OpenRouterFixtures.standardKey.utf8)) }
+        let http = RoutingHTTPClient { _ in .json(OpenRouterFixtures.standardKey) }
         let flow = AddAccountFlow(store: store, openURL: { _ in }) { kind, _, _, _ in APIKeyLogin(kind: kind, http: http) }
         flow.choose(.openrouter)
         flow.apiKey = " sk-or-1 "
@@ -135,7 +135,7 @@ final class DuplicateLoginTests: XCTestCase {
             let body = request.url.host() == "api.devin.ai"
                 ? #"{"token":"\#(UUID().uuidString)"}"#
                 : #"{"userStatus":{"email":"rob@example.com","teamId":"\#(team)"}}"#
-            return HTTPResponse(statusCode: 200, headers: [:], body: Data(body.utf8))
+            return .json(body)
         }
         let flow = AddAccountFlow(store: store, openURL: { url in Task { _ = await completeLoopbackCallback(url) } }) { _, _, _, _ in
             DevinLogin(http: http)

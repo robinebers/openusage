@@ -197,17 +197,15 @@ final class ResetClaimServiceTests: XCTestCase {
             let available = claimed.value ? 0 : 1
             switch request.url {
             case CodexUsageClient.usageURL:
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data(
-                    #"{"rate_limit_reset_credits":{"available_count":\#(available)}}"#.utf8))
+                return .json(#"{"rate_limit_reset_credits":{"available_count":\#(available)}}"#)
             case CodexUsageClient.resetCreditsURL:
                 let credit = #"{"id":"RateLimitResetCredit_1","status":"available","expires_at":"\#(OpenUsageISO8601.string(from: expiry))"}"#
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data(
-                    #"{"available_count":\#(available),"credits":[\#(available == 1 ? credit : "")]}"#.utf8))
+                return .json(#"{"available_count":\#(available),"credits":[\#(available == 1 ? credit : "")]}"#)
             case CodexUsageClient.consumeResetCreditURL:
                 claimed.value = true
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"code":"reset"}"#.utf8))
+                return .json(#"{"code":"reset"}"#)
             default:
-                return HTTPResponse(statusCode: 404, headers: [:], body: Data())
+                return .status(404)
             }
         }
     }

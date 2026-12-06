@@ -94,7 +94,7 @@ final class PR1535ClaudeTests: XCTestCase {
     }
 
     private nonisolated static func successfulUsage() -> HTTPResponse {
-        HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"five_hour":{"utilization":42}}"#.utf8))
+        .json(#"{"five_hour":{"utilization":42}}"#)
     }
 
     func testARejectedSignInCantPassOnTheSavedTokensRequest() async throws {
@@ -105,7 +105,7 @@ final class PR1535ClaudeTests: XCTestCase {
         let account = accounts.add(kind: .claude, label: "Work", credential: saved)
         let savedRead = HeldResponse()
         let http = RoutingHTTPClient { request in
-            guard request.headers["Authorization"] == "Bearer saved" else { return HTTPResponse(statusCode: 401, headers: [:], body: Data()) }
+            guard request.headers["Authorization"] == "Bearer saved" else { return .status(401) }
             await savedRead.hold()
             return Self.successfulUsage()
         }
@@ -149,7 +149,7 @@ final class PR1535ClaudeTests: XCTestCase {
         let account = accounts.add(kind: .claude, label: "Work", credential: login(token: "old", identity: identity))
         let limited = TestSwitch(false)
         let http = RoutingHTTPClient { _ in
-            if limited.value { return HTTPResponse(statusCode: 429, headers: ["retry-after":"3600"], body: Data()) }
+            if limited.value { return .status(429, headers: ["retry-after":"3600"]) }
             return Self.successfulUsage()
         }
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: http)

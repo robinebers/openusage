@@ -33,7 +33,7 @@ final class CodexResetClaimTests: XCTestCase {
         XCTAssertEqual(outcome("reset", status: 500), .failed(.refused))
         XCTAssertEqual(outcome("reset", status: 401), .failed(.signInExpired))
         XCTAssertEqual(
-            CodexUsageMapper.resetClaimOutcome(from: HTTPResponse(statusCode: 200, headers: [:], body: Data("not json".utf8))),
+            CodexUsageMapper.resetClaimOutcome(from: .json("not json")),
             .failed(.refused)
         )
     }
@@ -79,9 +79,9 @@ final class CodexResetClaimTests: XCTestCase {
         let http = RoutingHTTPClient { request in
             switch request.url {
             case CodexLogin.tokenURL:
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"access_token":"token-new","refresh_token":"refresh-new"}"#.utf8))
+                return .json(#"{"access_token":"token-new","refresh_token":"refresh-new"}"#)
             case _ where request.headers["Authorization"] == "Bearer token-123":
-                return HTTPResponse(statusCode: 401, headers: [:], body: Data())
+                return .status(401)
             case CodexUsageClient.resetCreditsURL:
                 return HTTPResponse(statusCode: 200, headers: [:], body: Self.listBody())
             default:
@@ -104,7 +104,7 @@ final class CodexResetClaimTests: XCTestCase {
     func testClaimFailuresCollapseToFriendlyOutcomes() async throws {
         let noRequests = RoutingHTTPClient { request in
             XCTFail("no request should be sent without a credential: \(request.url)")
-            return HTTPResponse(statusCode: 500, headers: [:], body: Data())
+            return .status(500)
         }
         let cases: [(name: String, runtime: AccountProviderRuntime, expected: ResetClaimOutcome)] = [
             ("list down", try makeRuntime(http: makeHTTP(listStatus: 503)), .failed(.refused)),
@@ -135,7 +135,7 @@ final class CodexResetClaimTests: XCTestCase {
                 return HTTPResponse(statusCode: 200, headers: [:], body: Self.consumeBody(code: "already_redeemed"))
             default:
                 XCTFail("unexpected request: \(request.url)")
-                return HTTPResponse(statusCode: 500, headers: [:], body: Data())
+                return .status(500)
             }
         }
         let runtime = try makeRuntime(http: http)
@@ -156,11 +156,11 @@ final class CodexResetClaimTests: XCTestCase {
         let http = RoutingHTTPClient { request in
             switch request.url {
             case CodexUsageClient.usageURL:
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"rate_limit_reset_credits":{"available_count":2}}"#.utf8))
+                return .json(#"{"rate_limit_reset_credits":{"available_count":2}}"#)
             case CodexUsageClient.resetCreditsURL:
                 return HTTPResponse(statusCode: 200, headers: [:], body: Self.listBody())
             default:
-                return HTTPResponse(statusCode: 404, headers: [:], body: Data())
+                return .status(404)
             }
         }
         let runtime = try makeRuntime(http: http)
@@ -183,12 +183,12 @@ final class CodexResetClaimTests: XCTestCase {
             switch request.url {
             case CodexUsageClient.usageURL:
                 let count = spent.value ? 0 : 1
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"rate_limit_reset_credits":{"available_count":\#(count)}}"#.utf8))
+                return .json(#"{"rate_limit_reset_credits":{"available_count":\#(count)}}"#)
             case CodexUsageClient.resetCreditsURL:
                 let body = spent.value ? Data(#"{"credits": [], "available_count": 0}"#.utf8) : Self.listBody()
                 return HTTPResponse(statusCode: 200, headers: [:], body: body)
             default:
-                return HTTPResponse(statusCode: 404, headers: [:], body: Data())
+                return .status(404)
             }
         }
         let runtime = try makeRuntime(http: http)
@@ -212,11 +212,11 @@ final class CodexResetClaimTests: XCTestCase {
         let http = RoutingHTTPClient { request in
             switch request.url {
             case CodexUsageClient.usageURL:
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"rate_limit_reset_credits":{"available_count":1}}"#.utf8))
+                return .json(#"{"rate_limit_reset_credits":{"available_count":1}}"#)
             case CodexUsageClient.resetCreditsURL:
                 throw URLError(.timedOut)
             default:
-                return HTTPResponse(statusCode: 404, headers: [:], body: Data())
+                return .status(404)
             }
         }
         let runtime = try makeRuntime(http: http)
@@ -243,7 +243,7 @@ final class CodexResetClaimTests: XCTestCase {
                 return HTTPResponse(statusCode: consumeStatus, headers: [:], body: consumeBody)
             default:
                 XCTFail("unexpected request: \(request.url)")
-                return HTTPResponse(statusCode: 500, headers: [:], body: Data())
+                return .status(500)
             }
         }
     }

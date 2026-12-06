@@ -411,7 +411,7 @@ final class CLIProxyHubTunnelTests: XCTestCase {
     }
 
     nonisolated private static func json(_ status: Int, _ body: String) -> HTTPResponse {
-        HTTPResponse(statusCode: status, headers: ["x-cpa-version": "v8.0.47"], body: Data(body.utf8))
+        .json(body, status: status, headers: ["x-cpa-version": "v8.0.47"])
     }
 
     /// An `api-call` answer in the shape CLIProxyAPI v8.0.47 sends: Go-cased header names with value lists.

@@ -20,11 +20,7 @@ final class CursorTokenRefreshTests: XCTestCase {
         return "eyJhbGciOiJIUzI1NiJ9.\(encoded).fake-signature"
     }
 
-    nonisolated private static func json(_ text: String, status: Int = 200) -> HTTPResponse {
-        HTTPResponse(statusCode: status, headers: [:], body: Data(text.utf8))
-    }
-
-    nonisolated private static let refreshed = json(#"{"access_token":"\#(newToken)","id_token":"fake","shouldLogout":false}"#)
+    nonisolated private static let refreshed = HTTPResponse.json(#"{"access_token":"\#(newToken)","id_token":"fake","shouldLogout":false}"#)
 
     private struct Harness {
         let runtime: AccountProviderRuntime
@@ -54,9 +50,9 @@ final class CursorTokenRefreshTests: XCTestCase {
             case CursorUsageClient.refreshURL: return refresh
             case CursorUsageClient.usageURL:
                 let token = request.headers["Authorization"]?.replacingOccurrences(of: "Bearer ", with: "") ?? ""
-                return acceptedTokens.contains(token) ? Self.json(CursorFixtures.individualUsage) : Self.json("{}", status: 401)
-            case CursorUsageClient.planURL: return Self.json(#"{"planInfo":{"planName":"Pro"}}"#)
-            default: return Self.json("{}", status: 404)
+                return acceptedTokens.contains(token) ? .json(CursorFixtures.individualUsage) : .json("{}", status: 401)
+            case CursorUsageClient.planURL: return .json(#"{"planInfo":{"planName":"Pro"}}"#)
+            default: return .json("{}", status: 404)
             }
         }
         let runtime = AccountProviderRuntime(account: account, vault: vault, http: http, now: { now })
@@ -78,7 +74,7 @@ final class CursorTokenRefreshTests: XCTestCase {
 
     func testLoginSavesTheAccessTokensExpiry() async throws {
         let http = RoutingHTTPClient { _ in
-            Self.json(#"{"accessToken":"\#(Self.oldToken)","refreshToken":"\#(Self.oldToken)"}"#)
+            .json(#"{"accessToken":"\#(Self.oldToken)","refreshToken":"\#(Self.oldToken)"}"#)
         }
 
         let result = try await CursorLogin(http: http).login(prompt: { _ in }, pastedCode: AsyncStream { $0.finish() })
@@ -134,7 +130,7 @@ final class CursorTokenRefreshTests: XCTestCase {
         let harness = try harness(
             stored: OAuthTokens(accessToken: Self.oldToken, refreshToken: Self.oldToken, expiresAt: Self.expiry),
             now: Self.expiry.addingTimeInterval(3_600),
-            refresh: Self.json(#"{"access_token":"","id_token":"","shouldLogout":true}"#),
+            refresh: .json(#"{"access_token":"","id_token":"","shouldLogout":true}"#),
             acceptedTokens: []
         )
 
@@ -150,7 +146,7 @@ final class CursorTokenRefreshTests: XCTestCase {
         let harness = try harness(
             stored: OAuthTokens(accessToken: Self.oldToken, refreshToken: Self.oldToken, expiresAt: Self.expiry),
             now: Self.expiry.addingTimeInterval(-86_400),
-            refresh: Self.json("{}", status: 503),
+            refresh: .json("{}", status: 503),
             acceptedTokens: [Self.oldToken]
         )
 

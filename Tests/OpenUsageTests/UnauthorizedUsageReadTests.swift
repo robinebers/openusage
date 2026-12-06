@@ -32,7 +32,7 @@ final class UnauthorizedUsageReadTests: XCTestCase {
             for expiresAt in [nil, Date().addingTimeInterval(3600)] {
                 let name = "\(provider.kind) expiring \(expiresAt == nil ? "at an unknown time" : "in an hour")"
                 let (result, http, saved) = try await Self.refresh(provider, expiresAt: expiresAt) { attempt in
-                    attempt == 1 ? HTTPResponse(statusCode: 401, headers: [:], body: Data()) : .json(provider.usage)
+                    attempt == 1 ? .status(401) : .json(provider.usage)
                 }
                 XCTAssertNil(result.failure?.message, name)
                 XCTAssertEqual(http.requests.count { $0.url == provider.tokenURL }, 1, name)
@@ -49,7 +49,7 @@ final class UnauthorizedUsageReadTests: XCTestCase {
     func testASecondUnauthorizedAnswerIsTheExpiredSignIn() async throws {
         for provider in Self.providers {
             let (result, http, saved) = try await Self.refresh(provider, expiresAt: nil) { _ in
-                HTTPResponse(statusCode: 401, headers: [:], body: Data())
+                .status(401)
             }
             XCTAssertEqual(result.failure?.message, ProviderError.signInExpired(provider.kind).localizedDescription, "\(provider.kind)")
             XCTAssertEqual(http.requests.count { $0.url == provider.tokenURL }, 1, "\(provider.kind): renewed once, never in a loop")
@@ -63,7 +63,7 @@ final class UnauthorizedUsageReadTests: XCTestCase {
             for status in [403, 429, 500] {
                 let name = "\(provider.kind) \(status)"
                 let (result, http, saved) = try await Self.refresh(provider, expiresAt: nil) { _ in
-                    HTTPResponse(statusCode: status, headers: [:], body: Data())
+                    .status(status)
                 }
                 XCTAssertNotNil(result.failure, name)
                 XCTAssertEqual(http.requests.count { $0.url == provider.tokenURL }, 0, name)
@@ -84,7 +84,7 @@ final class UnauthorizedUsageReadTests: XCTestCase {
             switch request.url {
             case provider.tokenURL: .json(#"{"access_token":"new-access","refresh_token":"rotated-refresh","expires_in":3600}"#)
             case provider.usageURL: usage(attempts.withLock { $0 += 1; return $0 })
-            default: HTTPResponse(statusCode: 404, headers: [:], body: Data())
+            default: .status(404)
             }
         }
         let result = await AccountProviderRuntime(account: account, vault: vault, http: http).refresh()

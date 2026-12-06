@@ -36,7 +36,7 @@ final class APIKeyV1FilesTests: XCTestCase {
         let home = try makeHome(openRouter: #"{"apiKey":"sk-or-revoked"}"#)
         let (store, _) = makeStore()
         let defaults = isolatedDefaults()
-        let http = RoutingHTTPClient { _ in HTTPResponse(statusCode: 401, headers: [:], body: Data()) }
+        let http = RoutingHTTPClient { _ in .status(401) }
 
         await APIKeyV1Files.importOnce(into: store, defaults: defaults, home: home, http: http)
         await APIKeyV1Files.importOnce(into: store, defaults: defaults, home: home, http: http)
@@ -50,7 +50,7 @@ final class APIKeyV1FilesTests: XCTestCase {
         let (store, _) = makeStore()
         let defaults = isolatedDefaults()
         let http = RoutingHTTPClient { _ in
-            HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"code":401,"msg":"token expired or incorrect","success":false}"#.utf8))
+            .json(#"{"code":401,"msg":"token expired or incorrect","success":false}"#)
         }
 
         await APIKeyV1Files.importOnce(into: store, defaults: defaults, home: home, http: http)
@@ -95,7 +95,7 @@ final class APIKeyV1FilesTests: XCTestCase {
         let (store, vault) = makeStore()
         let defaults = isolatedDefaults()
         let status = TestSwitch(503)
-        let http = RoutingHTTPClient { _ in HTTPResponse(statusCode: status.value, headers: [:], body: Data(OpenRouterFixtures.standardKey.utf8)) }
+        let http = RoutingHTTPClient { _ in .json(OpenRouterFixtures.standardKey, status: status.value) }
 
         await APIKeyV1Files.importOnce(into: store, defaults: defaults, home: home, http: http)
         XCTAssertTrue(store.accounts.isEmpty)
@@ -149,7 +149,7 @@ final class APIKeyV1FilesTests: XCTestCase {
         let defaults = isolatedDefaults()
         let subscribed = TestSwitch(false)
         let http = RoutingHTTPClient { _ in
-            HTTPResponse(statusCode: 200, headers: [:], body: Data((subscribed.value ? Self.zaiQuota : Self.zaiNoPlan).utf8))
+            .json(subscribed.value ? Self.zaiQuota : Self.zaiNoPlan)
         }
 
         await APIKeyV1Files.importOnce(into: store, defaults: defaults, home: home, http: http)
@@ -194,7 +194,7 @@ final class APIKeyV1FilesTests: XCTestCase {
     private func acceptingHTTP() -> RoutingHTTPClient {
         RoutingHTTPClient { request in
             let body = request.url.host == "api.z.ai" ? Self.zaiQuota : OpenRouterFixtures.standardKey
-            return HTTPResponse(statusCode: 200, headers: [:], body: Data(body.utf8))
+            return .json(body)
         }
     }
 

@@ -49,7 +49,7 @@ final class AddAccountFlowTests: XCTestCase {
     func testAPIKeyIsSavedUnderTheTypedName() async throws {
         let vault = InMemoryCredentialVault()
         let store = makeStore(vault: vault)
-        let http = RoutingHTTPClient { _ in HTTPResponse(statusCode: 200, headers: [:], body: Data(OpenRouterFixtures.standardKey.utf8)) }
+        let http = RoutingHTTPClient { _ in .json(OpenRouterFixtures.standardKey) }
         let flow = AddAccountFlow(store: store, openURL: { _ in }) { kind, _, _, _ in APIKeyLogin(kind: kind, http: http) }
         flow.choose(.openrouter)
         XCTAssertFalse(flow.isWorking)
@@ -67,7 +67,7 @@ final class AddAccountFlowTests: XCTestCase {
 
     func testARejectedAPIKeyIsNotAdded() async throws {
         let store = makeStore()
-        let http = RoutingHTTPClient { _ in HTTPResponse(statusCode: 401, headers: [:], body: Data()) }
+        let http = RoutingHTTPClient { _ in .status(401) }
         let flow = AddAccountFlow(store: store, openURL: { _ in }) { kind, _, _, _ in APIKeyLogin(kind: kind, http: http) }
         flow.choose(.openrouter)
 

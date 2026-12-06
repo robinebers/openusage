@@ -23,11 +23,11 @@ final class TokenRefreshMarginTests: XCTestCase {
         let http = RoutingHTTPClient { request in
             switch request.url.path {
             case "/v1/oauth/token":
-                HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"access_token":"new-access","expires_in":28800}"#.utf8))
+                .json(#"{"access_token":"new-access","expires_in":28800}"#)
             case "/api/oauth/usage":
-                HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"five_hour":{"utilization":12}}"#.utf8))
+                .json(#"{"five_hour":{"utilization":12}}"#)
             default:
-                HTTPResponse(statusCode: 404, headers: [:], body: Data())
+                .status(404)
             }
         }
         _ = try await AccountProviderRuntime(account: account, vault: vault, http: http, now: { [now] in now }).refresh().get()

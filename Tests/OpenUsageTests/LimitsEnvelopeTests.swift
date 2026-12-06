@@ -215,7 +215,7 @@ final class LimitsEnvelopeTests: XCTestCase {
         let account = Account(kind: .codex, label: "ChatGPT")
         let provider = AccountProviderRuntime.provider(for: account)
         let usage = try CodexUsageMapper.mapUsageResponse(
-            HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"credits":{"balance":"0"}}"#.utf8))
+            .json(#"{"credits":{"balance":"0"}}"#)
         ).usage
         let resource = try limitResource(
             "credits", of: provider, snapshot: ProviderSnapshot(provider: provider, plan: usage.plan, lines: usage.lines),

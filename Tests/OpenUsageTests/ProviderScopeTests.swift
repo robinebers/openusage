@@ -21,8 +21,8 @@ final class ProviderScopeTests: XCTestCase {
         let http = RoutingHTTPClient { request in
             let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request.body)) as? [String: Any])
             return body["scope"] as? String == "user:profile"
-                ? HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"access_token":"new","expires_in":3600}"#.utf8))
-                : HTTPResponse(statusCode: 400, headers: [:], body: Data(#"{"error":"invalid_scope"}"#.utf8))
+                ? .json(#"{"access_token":"new","expires_in":3600}"#)
+                : .json(#"{"error":"invalid_scope"}"#, status: 400)
         }
 
         let grant = try await ClaudeLogin.refresh("refresh", http: http, now: Date())
@@ -44,7 +44,7 @@ final class ProviderScopeTests: XCTestCase {
 
     private static func tokenEndpoint() -> RoutingHTTPClient {
         RoutingHTTPClient { _ in
-            HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"access_token":"new","expires_in":3600}"#.utf8))
+            .json(#"{"access_token":"new","expires_in":3600}"#)
         }
     }
 

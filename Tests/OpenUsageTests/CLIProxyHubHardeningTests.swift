@@ -24,7 +24,7 @@ final class CLIProxyHubHardeningTests: XCTestCase {
         defaults.set(try JSONEncoder().encode([account]), forKey: AccountStore.storageKey)
 
         let rewritten = AccountStore(defaults: defaults, vault: vault, hubKeys: hubKeys)
-        let http = RoutingHTTPClient { _ in HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"files":[]}"#.utf8)) }
+        let http = RoutingHTTPClient { _ in .json(#"{"files":[]}"#) }
         let sync = CLIProxyHubSync(accounts: rewritten, client: CLIProxyHubClient(http: http, gate: gate))
         await sync.syncDue(maxAge: 0)
         let runtimes = ProviderCatalog.make(accounts: rewritten.accounts, vault: vault, hubKeys: hubKeys, http: http)
@@ -37,7 +37,7 @@ final class CLIProxyHubHardeningTests: XCTestCase {
     }
 
     func testTheKeyGoesOverHttpOnlyWhenTypedAndOnlyToThisMacOrTheLocalNetwork() async throws {
-        let http = RoutingHTTPClient { _ in HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"files":[]}"#.utf8)) }
+        let http = RoutingHTTPClient { _ in .json(#"{"files":[]}"#) }
         let store = AccountStore(defaults: isolatedDefaults(), vault: InMemoryCredentialVault(), hubKeys: InMemoryHubKeyVault())
         let sync = CLIProxyHubSync(accounts: store, client: CLIProxyHubClient(http: http, gate: gate))
 
@@ -80,7 +80,7 @@ final class CLIProxyHubHardeningTests: XCTestCase {
         let http = RoutingHTTPClient { request in
             guard request.url.scheme == "http" else { throw URLError(.secureConnectionFailed) }
             let status = request.url.host() == "10.0.0.9" ? 400 : 200
-            return HTTPResponse(statusCode: status, headers: [:], body: Data("CLIProxyAPI Server".utf8))
+            return .json("CLIProxyAPI Server", status: status)
         }
         let store = AccountStore(defaults: isolatedDefaults(), vault: InMemoryCredentialVault(), hubKeys: InMemoryHubKeyVault())
         let sync = CLIProxyHubSync(accounts: store, client: CLIProxyHubClient(http: http, gate: gate))
@@ -130,7 +130,7 @@ final class CLIProxyHubHardeningTests: XCTestCase {
         vault.saveError.value = CredentialVaultError.missingCredential
         let store = AccountStore(defaults: isolatedDefaults(), vault: vault, hubKeys: InMemoryHubKeyVault())
         let listing = #"{"files":[{"id":"a","auth_index":"index-a","provider":"claude","account_type":"oauth"}]}"#
-        let http = RoutingHTTPClient { _ in HTTPResponse(statusCode: 200, headers: [:], body: Data(listing.utf8)) }
+        let http = RoutingHTTPClient { _ in .json(listing) }
         let sync = CLIProxyHubSync(accounts: store, client: CLIProxyHubClient(http: http, gate: gate))
 
         try await sync.connect(url: "http://mini.local:8317", key: "mgmt-key")

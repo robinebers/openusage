@@ -17,11 +17,7 @@ final class AccountRemovalTests: XCTestCase {
         let network = HeldResponse()
         let http = RoutingHTTPClient { _ in
             await network.hold()
-            return HTTPResponse(
-                statusCode: 200,
-                headers: [:],
-                body: Data(#"{"access_token":"new-access","refresh_token":"rotated-refresh","expires_in":3600}"#.utf8)
-            )
+            return .json(#"{"access_token":"new-access","refresh_token":"rotated-refresh","expires_in":3600}"#)
         }
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: http)
         let dataStore = container.dataStore
