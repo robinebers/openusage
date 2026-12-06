@@ -218,20 +218,23 @@ struct CursorLogin: ProviderLogin {
     }
 }
 
+/// Adds an account that reads usage with a pasted key, checked with one read. With `organization`, the
+/// key is a token that reads that organization's Copilot billing, and the organization names the account.
 struct APIKeyLogin: ProviderLogin {
     let kind: ProviderKind
+    var organization: String? = nil
     var http: any HTTPClient = URLSessionHTTPClient()
 
     func login(prompt: @Sendable (LoginPrompt) async -> Void, pastedCode: AsyncStream<String>) async throws -> (label: String, credential: AccountCredential) {
         let key = try await pastedCode.firstPasted()
-        let account = Account(kind: kind, label: kind.displayName)
+        let account = Account(kind: kind, label: kind.displayName, organization: organization)
         let runtime = await AccountProviderRuntime(account: account, vault: KeychainCredentialVault(), http: http)
         do {
             try await runtime.readSnapshot(using: .apiKey(key))
         } catch ProviderError.keyRejected(let message) {
             throw ProviderError.unavailable(message)
         }
-        guard kind == .ollama else { return (kind.displayName, .apiKey(key)) }
+        guard kind == .ollama else { return (organization ?? kind.displayName, .apiKey(key)) }
         let accountBody = await MainActor.run { runtime.planBodyRead.value }
         guard let email = accountBody.flatMap(OllamaUsageMapper.email(from:)) else {
             AppLog.warn(LogTag.auth("ollama"), "account read reported no email, naming the account Ollama")
@@ -241,25 +244,9 @@ struct APIKeyLogin: ProviderLogin {
     }
 }
 
-/// Adds an organization's Copilot billing as its own account, checked with one read of the report.
-struct CopilotOrganizationLogin: ProviderLogin {
-    let organization: String
-    var http: any HTTPClient = URLSessionHTTPClient()
-
-    func login(prompt: @Sendable (LoginPrompt) async -> Void, pastedCode: AsyncStream<String>) async throws -> (label: String, credential: AccountCredential) {
-        let token = try await pastedCode.firstPasted()
-        do {
-            _ = try await CopilotUsageClient(http: http).organizationUsage(organization, token: token)
-        } catch ProviderError.keyRejected(let message) {
-            throw ProviderError.unavailable(message)
-        }
-        return (organization, .apiKey(token))
-    }
-}
-
 enum ProviderLoginCatalog {
     static func login(for kind: ProviderKind, method: ProviderAuthMethod, organization: String, domain: GitHubDomain) -> any ProviderLogin {
-        if method == .organizationToken { return CopilotOrganizationLogin(organization: organization) }
+        if method == .organizationToken { return APIKeyLogin(kind: .copilot, organization: organization) }
         return switch kind {
         case .claude: ClaudeLogin()
         case .codex: CodexLogin()

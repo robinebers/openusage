@@ -116,6 +116,6 @@ final class CopilotOrgBillingTests: XCTestCase {
         let (input, continuation) = AsyncStream.makeStream(of: String.self)
         continuation.yield(token)
         continuation.finish()
-        return try await CopilotOrganizationLogin(organization: "acme", http: http).login(prompt: { _ in }, pastedCode: input)
+        return try await APIKeyLogin(kind: .copilot, organization: "acme", http: http).login(prompt: { _ in }, pastedCode: input)
     }
 }
