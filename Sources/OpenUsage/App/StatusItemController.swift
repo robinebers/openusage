@@ -136,8 +136,7 @@ final class StatusItemController: NSObject {
         self.panel = panel
         self.heightController = PanelHeightController(
             panel: panel,
-            currentScreen: { container.popover.screen },
-            currentTab: { container.popover.dashboardTab }
+            currentPage: { PanelPage(container.popover.screen, tab: container.popover.dashboardTab) }
         )
 
         super.init()
@@ -295,7 +294,7 @@ final class StatusItemController: NSObject {
             return
         }
         let buttonRectOnScreen = buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
-        heightController.prepareForOpening(below: buttonRectOnScreen, tab: dashboardTab)
+        heightController.prepareForOpening(below: buttonRectOnScreen, page: PanelPage(container.popover.screen, tab: dashboardTab))
         container.popover.show(dashboardTab: dashboardTab)
 
         host.layoutSubtreeIfNeeded()

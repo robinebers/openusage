@@ -15,7 +15,7 @@ struct DashboardView: View {
     @State private var animatedHeight: CGFloat = 0
     @State private var slideStartHeight: CGFloat = 0
     @State private var didEstablishHeight = false
-    @State private var measuredIdeal = MeasuredPanelHeights()
+    @State private var measuredIdeal: [PanelPage: CGFloat] = [:]
     @State private var isOpening = false
     /// The `popover.screenSlideID` the panel opened on. A screen chosen while the panel was closed, like
     /// Settings from the status item's menu, slides as the panel opens and keeps the opening window.
@@ -119,7 +119,7 @@ struct DashboardView: View {
             }
             // A page measures again as it lays out, and the first report of a page the slide mounts comes
             // before its bars are inset. Each report only moves where the panel is headed.
-            .onChange(of: measuredIdeal[popover.screen, popover.dashboardTab]) { _, _ in
+            .onChange(of: measuredIdeal[PanelPage(popover.screen, tab: popover.dashboardTab)]) { _, _ in
                 guard let target = heightTarget(for: popover.screen) else { return }
                 setHeightTarget(target, immediately: isOpening)
             }
@@ -258,7 +258,7 @@ struct DashboardView: View {
             .onScrollGeometryChange(for: CGFloat.self) { geometry in
                 geometry.contentSize.height + geometry.contentInsets.top + geometry.contentInsets.bottom
             } action: { _, height in
-                if includeChrome, height > 0 { measuredIdeal[screen, popover.dashboardTab] = height }
+                if includeChrome, height > 0 { measuredIdeal[PanelPage(screen, tab: popover.dashboardTab)] = height }
             }
             .panelBars {
                 if includeChrome {
@@ -281,7 +281,7 @@ struct DashboardView: View {
     }
 
     private func heightTarget(for screen: PopoverScreen) -> CGFloat? {
-        measuredIdeal[screen, popover.dashboardTab].map { MenuBarPopover.clampHeight?($0) ?? $0 }
+        measuredIdeal[PanelPage(screen, tab: popover.dashboardTab)].map { MenuBarPopover.clampHeight?($0) ?? $0 }
     }
 
     @ViewBuilder

@@ -1,18 +1,25 @@
 import AppKit
 
-/// The height each screen last measured. The dashboard's tabs differ, so each keeps its own, or the
-/// panel would reopen on Priority at All Usage's height.
-struct MeasuredPanelHeights: Equatable {
-    private struct Key: Hashable {
-        let screen: PopoverScreen
-        let tab: DashboardTab?
+/// What the panel keeps a height for. The dashboard's tabs differ, so each keeps its own, or the panel
+/// would reopen on Priority at All Usage's height.
+enum PanelPage: Hashable {
+    case priority, allUsage, accounts, settings
+
+    init(_ screen: PopoverScreen, tab: DashboardTab) {
+        self = switch screen {
+        case .dashboard: tab == .priority ? .priority : .allUsage
+        case .accounts: .accounts
+        case .settings: .settings
+        }
     }
 
-    private var heights: [Key: CGFloat] = [:]
-
-    subscript(screen: PopoverScreen, tab: DashboardTab) -> CGFloat? {
-        get { heights[Key(screen: screen, tab: screen == .dashboard ? tab : nil)] }
-        set { heights[Key(screen: screen, tab: screen == .dashboard ? tab : nil)] = newValue }
+    fileprivate var heightKey: String {
+        switch self {
+        case .priority: "openusage.panel.height.dashboard"
+        case .allUsage: "openusage.panel.height.dashboard.allUsage"
+        case .accounts: "openusage.panel.height.accounts"
+        case .settings: "openusage.panel.height.settings"
+        }
     }
 }
 
@@ -21,8 +28,7 @@ final class PanelHeightController {
     static let defaultHeight: CGFloat = 800
 
     private let panel: MenuBarPanel
-    private let currentScreen: () -> PopoverScreen
-    private let currentTab: () -> DashboardTab
+    private let currentPage: () -> PanelPage
     private let defaults: UserDefaults
 
     private var anchorScreen: NSScreen?
@@ -35,13 +41,11 @@ final class PanelHeightController {
     init(
         panel: MenuBarPanel,
         defaults: UserDefaults = .standard,
-        currentScreen: @escaping () -> PopoverScreen,
-        currentTab: @escaping () -> DashboardTab
+        currentPage: @escaping () -> PanelPage
     ) {
         self.panel = panel
         self.defaults = defaults
-        self.currentScreen = currentScreen
-        self.currentTab = currentTab
+        self.currentPage = currentPage
     }
 
     func installBridge() {
@@ -67,7 +71,7 @@ final class PanelHeightController {
         })
     }
 
-    func prepareForOpening(below buttonRect: NSRect, tab: DashboardTab) {
+    func prepareForOpening(below buttonRect: NSRect, page: PanelPage) {
         morphSettleTask?.cancel()
         isMorphing = false
         PanelHeightBridge.invalidate()
@@ -81,7 +85,7 @@ final class PanelHeightController {
         )
         anchorTopLeft = topLeft
 
-        let remembered = loadHeight(for: currentScreen(), tab: tab) ?? Self.defaultHeight
+        let remembered = loadHeight(for: page) ?? Self.defaultHeight
         let height = clampedHeight(remembered)
         panel.setFrame(
             PanelGeometry.frame(topLeft: topLeft, width: PanelMetrics.width, height: height),
@@ -92,7 +96,7 @@ final class PanelHeightController {
 
     func saveBeforeClosing() {
         guard panel.isVisible else { return }
-        saveHeight(panel.frame.height, for: currentScreen(), tab: currentTab())
+        saveHeight(panel.frame.height, for: currentPage())
     }
 
     func finishClosing() {
@@ -132,7 +136,7 @@ final class PanelHeightController {
             guard !Task.isCancelled, let self, self.panel.isVisible else { return }
             self.isMorphing = false
             self.panel.invalidateShadow()
-            self.saveHeight(self.panel.frame.height, for: self.currentScreen(), tab: self.currentTab())
+            self.saveHeight(self.panel.frame.height, for: self.currentPage())
         }
     }
 
@@ -147,22 +151,13 @@ final class PanelHeightController {
         return PanelGeometry.maximumHeight(topLeft: anchorTopLeft, visibleFrame: visibleFrame)
     }
 
-    private func loadHeight(for screen: PopoverScreen, tab: DashboardTab) -> CGFloat? {
-        let value = defaults.double(forKey: Self.heightKey(for: screen, tab: tab))
+    private func loadHeight(for page: PanelPage) -> CGFloat? {
+        let value = defaults.double(forKey: page.heightKey)
         return value > 0 ? CGFloat(value) : nil
     }
 
-    private func saveHeight(_ height: CGFloat, for screen: PopoverScreen, tab: DashboardTab) {
-        defaults.set(Double(height), forKey: Self.heightKey(for: screen, tab: tab))
-    }
-
-    /// Each tab has its own, or opening on Priority would start at All Usage's height and shrink.
-    private static func heightKey(for screen: PopoverScreen, tab: DashboardTab) -> String {
-        switch screen {
-        case .dashboard: tab == .priority ? "openusage.panel.height.dashboard" : "openusage.panel.height.dashboard.allUsage"
-        case .accounts: "openusage.panel.height.accounts"
-        case .settings: "openusage.panel.height.settings"
-        }
+    private func saveHeight(_ height: CGFloat, for page: PanelPage) {
+        defaults.set(Double(height), forKey: page.heightKey)
     }
 }
 
