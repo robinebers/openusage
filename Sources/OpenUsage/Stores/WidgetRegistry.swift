@@ -23,11 +23,7 @@ struct WidgetRegistry: Sendable {
             providers.map { ($0.id, $0) },
             uniquingKeysWith: { first, _ in first }
         )
-        var byProvider: [String: [WidgetDescriptor]] = [:]
-        for descriptor in descriptors {
-            byProvider[descriptor.providerID, default: []].append(descriptor)
-        }
-        self.descriptorsByProvider = byProvider
+        self.descriptorsByProvider = Dictionary(grouping: descriptors, by: \.providerID)
     }
 
     func descriptor(id: String) -> WidgetDescriptor? { descriptorsByID[id] }

@@ -311,9 +311,8 @@ final class WidgetDataStore {
         var result: WidgetData
         if let snapshot = snapshots[descriptor.providerID],
            let line = snapshot.line(label: descriptor.metricLabel)
-               ?? descriptor.unreportedValues.map({ .values(label: descriptor.metricLabel, values: $0) }),
-           let data = resolve(line, descriptor: descriptor) {
-            result = data
+               ?? descriptor.unreportedValues.map({ .values(label: descriptor.metricLabel, values: $0) }) {
+            result = resolve(line, descriptor: descriptor)
             result.title = snapshot.lineTitles?[descriptor.metricLabel]?.localized ?? result.title
         } else {
             result = descriptor.sample
@@ -362,7 +361,7 @@ final class WidgetDataStore {
         return backoff?.providerAsked == true ? String(localized: "Waiting to retry after a rate limit.") : nil
     }
 
-    private func resolve(_ line: MetricLine, descriptor: WidgetDescriptor) -> WidgetData? {
+    private func resolve(_ line: MetricLine, descriptor: WidgetDescriptor) -> WidgetData {
         switch line {
         case .progress(_, let used, let limit, let format, let resetsAt, let periodDurationMs):
             let normalizedUsed = format == .percent ? ProviderParse.clampPercent(used) : used
