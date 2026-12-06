@@ -17,7 +17,7 @@ final class AntigravityCLITests: XCTestCase {
         [ "$PATH" = /usr/bin:/bin ]
         [ "$AGY_CLI_FORCE_FILE_TOKEN_STORAGE" = 1 ]
         [ "$AGY_CLI_DISABLE_AUTO_UPDATE" = true ]
-        if [ "$*" = --version ]; then echo '\(version)'; exit 0; fi
+        if [ "$*" = --version ]; then [ ! -e signed-in ]; echo '\(version)'; exit 0; fi
         \(body)
         """
         try script.write(to: executable, atomically: true, encoding: .utf8)
@@ -36,6 +36,7 @@ final class AntigravityCLITests: XCTestCase {
         let cli = try fixture("""
         case "$*" in
           'acp --login --disable-telemetry')
+            echo 'Help: https://example.org/docs'
             printf 'Open this link in a browser to log in with Google:\\n\\n  https://accounts.google.com'
             printf '%s\\n' '/o/oauth2/auth?redirect_uri=https%3A%2F%2Fantigravity.google%2Foauth-callback&state=example'
             IFS= read -r code
@@ -192,11 +193,12 @@ final class AntigravityCLITests: XCTestCase {
         let fm = FileManager.default
         try fm.createDirectory(at: cli.root.appending(path: unrelated.uuidString), withIntermediateDirectories: false)
         _ = try await AntigravityLogin(cli: cli).login(prompt: { _ in }, pastedCode: Self.code("code"))
-        let stored = defaults.data(forKey: AccountStore.storageKey)
+        var stored = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(defaults.data(forKey: AccountStore.storageKey))) as? [Any])
+        stored.append(["antigravityProfile": ["id": "invalid"]])
         defaults.set(Data("corrupt".utf8), forKey: AccountStore.storageKey)
         cli.recoverInterruptedSignIns(defaults: defaults)
         XCTAssertEqual(try fm.contentsOfDirectory(atPath: cli.root.path).count, 3)
-        defaults.set(stored, forKey: AccountStore.storageKey)
+        defaults.set(try JSONSerialization.data(withJSONObject: stored), forKey: AccountStore.storageKey)
         cli.recoverInterruptedSignIns(defaults: defaults)
         defaults.removeObject(forKey: AccountStore.storageKey)
         cli.recoverInterruptedSignIns(defaults: defaults)
