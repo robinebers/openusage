@@ -79,11 +79,7 @@ struct WidgetData: Hashable {
     }
 
     private func roundedAtDisplayPrecision(_ value: Double) -> Double {
-        switch kind {
-        case .percent: return value.rounded()
-        case .count: return (value * 10).rounded() / 10
-        case .dollars: return (value * 100).rounded() / 100
-        }
+        (value * kind.displaySteps).rounded() / kind.displaySteps
     }
 
     var valueText: String {
@@ -135,7 +131,7 @@ struct WidgetData: Hashable {
 
     /// The figure of a row carrying reset expiries warns in the colour of the reset that expires next;
     /// beyond the warning window it keeps the row's normal colour.
-    func expirySeverity(now: Date = Date()) -> MeterSeverity {
+    func expirySeverity(now: Date) -> MeterSeverity {
         guard hasData, let soonest = expiriesAt.min() else { return .normal }
         return Self.expirySeverity(secondsRemaining: soonest.timeIntervalSince(now))
     }
@@ -162,7 +158,7 @@ extension WidgetData {
         return roundedAtDisplayPrecision(limit - used) <= 0
     }
 
-    func meterState(now: Date = Date()) -> MeterState {
+    func meterState(now: Date) -> MeterState {
         guard hasData, let limit, limit > 0 else { return hasData ? .unpaced : .noData }
         if isSpent { return .spent }
         guard let pace = pace(now: now) else { return .unpaced }
@@ -177,8 +173,8 @@ extension WidgetData {
         }
     }
 
-    func paceTooltip(now: Date = Date()) -> String? {
-        if meterState(now: now) == .spent { return String(localized: "Limit reached") }
+    func paceTooltip(now: Date) -> String? {
+        if isSpent { return String(localized: "Limit reached") }
         guard let pace = pace(now: now) else { return nil }
         let percent = { (share: Double) in Int((share * 100).rounded()) }
         switch pace.status {
@@ -189,7 +185,7 @@ extension WidgetData {
     }
 
     private func pace(now: Date) -> (status: Pace.Status, projectedFraction: Double)? {
-        guard !isFreshSessionWindow(now: now), let ctx = paceContext,
+        guard !isFreshSessionWindow, let ctx = paceContext,
               let result = Pace.evaluate(used: used, limit: ctx.limit, resetsAt: ctx.resetsAt,
                                          periodDuration: ctx.period, now: now)
         else { return nil }
@@ -198,23 +194,34 @@ extension WidgetData {
     }
 
     /// Where the bar or ring would reach by now at an even pace through the window, measured the way it fills.
-    func paceMark(now: Date = Date()) -> Double? {
-        guard showsPaceMarks, let ctx = paceContext, roundedAtDisplayPrecision(ctx.limit - used) > 0, !isFreshSessionWindow(now: now),
+    func paceMark(now: Date) -> Double? {
+        guard showsPaceMarks, let ctx = paceContext, roundedAtDisplayPrecision(ctx.limit - used) > 0, !isFreshSessionWindow,
               let share = Pace.elapsedShare(resetsAt: ctx.resetsAt, periodDuration: ctx.period, now: now) else { return nil }
         return displayMode == .remaining ? 1 - share : share
     }
 
     /// How long until the limit at the current pace, or nil when there's no pace to project from.
-    func runway(now: Date = Date()) -> TimeInterval? {
+    func runway(now: Date) -> TimeInterval? {
         guard let pace = pace(now: now), let ctx = paceContext else { return nil }
         return max(0, 1 - used / ctx.limit) * ctx.period / pace.projectedFraction
     }
 
-    func isFreshSessionWindow(now: Date = Date()) -> Bool {
+    var isFreshSessionWindow: Bool {
         guard let signal = sessionStartSignal, hasData, limit != nil, used <= 0 else { return false }
         switch signal {
         case .missingResetDate:
             return resetsAt == nil
+        }
+    }
+}
+
+extension MetricKind {
+    /// How many steps of a row's figure make one unit: whole percents, tenths of a count, cents.
+    var displaySteps: Double {
+        switch self {
+        case .percent: 1
+        case .count: 10
+        case .dollars: 100
         }
     }
 }

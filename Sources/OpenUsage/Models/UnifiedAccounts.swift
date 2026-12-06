@@ -98,15 +98,7 @@ extension WidgetData {
         }
         let pooled = reading(used: used * scale)
         guard pooled.isSpent, !readings.allSatisfy(\.isSpent) else { return pooled }
-        return reading(used: limit * scale - leastShown(data.kind))
-    }
-
-    private static func leastShown(_ kind: MetricKind) -> Double {
-        switch kind {
-        case .percent: 1
-        case .count: 0.1
-        case .dollars: 0.01
-        }
+        return reading(used: limit * scale - 1 / data.kind.displaySteps)
     }
 
     /// Values with the same label, kind and currency add up, in the order they first appear.

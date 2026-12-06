@@ -2,14 +2,14 @@ import AppKit
 import SwiftUI
 
 enum DashboardGrid {
-    static let cardPadding = Theme.Spacing.xl
-    static let cardTopPadding = Theme.Spacing.m
-    static let cardBottomPadding = Theme.Spacing.l
-    static let headerGap = Theme.Spacing.xs
-    static let sectionSpacing = Theme.Spacing.xxl
-    static let accountSpacing = Theme.Spacing.m
-    static let captionGap = Theme.Spacing.xs
-    static let columnGap = Theme.Spacing.m
+    static let cardPadding: CGFloat = 12
+    static let cardTopPadding: CGFloat = 8
+    static let cardBottomPadding: CGFloat = 10
+    static let headerGap: CGFloat = 4
+    static let sectionSpacing: CGFloat = 14
+    static let accountSpacing: CGFloat = 8
+    static let captionGap: CGFloat = 4
+    static let columnGap: CGFloat = 8
     static let rowHeight: CGFloat = 22
     static let levelHeight: CGFloat = 9
     static let labelWidth: CGFloat = 90

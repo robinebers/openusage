@@ -14,7 +14,7 @@ struct AccountsView: View {
                 .animation(pageAnimation, value: popover.accountsPage)
                 .padding(.horizontal, PanelMetrics.margin)
                 .padding(.top, DashboardContentView.barGap)
-                .padding(.bottom, popover.customizeProviderID == nil && popover.customizeHubID == nil ? 0 : PanelMetrics.margin)
+                .padding(.bottom, popover.accountsPage == .list ? 0 : PanelMetrics.margin)
                 .frame(maxWidth: .infinity)
         }
         .onPreferenceChange(ReorderFramePreferenceKey.self) { frameStore.frames = $0 }

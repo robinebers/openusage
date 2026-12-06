@@ -24,7 +24,7 @@ struct PopoverFooter: View {
                     optionsMenu
                 }
                 .padding(.horizontal, 4)
-            } else if screen == .accounts, popover.customizeProviderID == nil, popover.customizeHubID == nil {
+            } else if screen == .accounts, popover.accountsPage == .list {
                 addAccountButton
                     .transition(.asymmetric(insertion: .opacity.animation(Motion.navigation), removal: .identity))
             } else {

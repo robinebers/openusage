@@ -55,7 +55,7 @@ struct UnifiedLimitDetail: View {
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                 }
-                .padding(.bottom, Theme.Spacing.xs)
+                .padding(.bottom, 4)
                 ForEach(line.members) { member in
                     DashboardMetricRow(model: row(of: member, now: context.date), account: member.provider)
                 }

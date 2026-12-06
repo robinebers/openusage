@@ -41,11 +41,11 @@ final class ResetDisplayTests: XCTestCase {
         data.periodDurationMs = 5 * 3600 * 1000
         data.resetsAt = now.addingTimeInterval(2 * 3600)
 
-        XCTAssertFalse(data.isFreshSessionWindow(now: now))
+        XCTAssertFalse(data.isFreshSessionWindow)
         XCTAssertEqual(data.compactResetText(now: now), "2h")
 
         data.resetsAt = nil
-        XCTAssertTrue(data.isFreshSessionWindow(now: now))
+        XCTAssertTrue(data.isFreshSessionWindow)
         XCTAssertNil(data.compactResetText(now: now))
     }
 
@@ -55,7 +55,7 @@ final class ResetDisplayTests: XCTestCase {
         data.periodDurationMs = Int(period * 1000)
         data.resetsAt = now.addingTimeInterval(period / 2)
 
-        XCTAssertFalse(data.isFreshSessionWindow(now: now))
+        XCTAssertFalse(data.isFreshSessionWindow)
         XCTAssertEqual(data.compactResetText(now: now), "3d 12h")
     }
 

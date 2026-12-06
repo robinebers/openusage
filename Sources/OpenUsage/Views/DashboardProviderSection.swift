@@ -51,7 +51,7 @@ struct DashboardProviderHeader: View {
                     isRevealed: isRevealed,
                     action: onCopyScreenshot
                 )
-                .padding(.trailing, Theme.Spacing.s)
+                .padding(.trailing, 6)
             }
             ProviderIcon(id: provider.icon, side: DashboardGrid.iconSize, inset: 0.04)
                 .accessibilityHidden(true)
@@ -84,7 +84,7 @@ struct DashboardAccountCaption: View {
     }
 
     private var caption: some View {
-        HStack(spacing: Theme.Spacing.s) {
+        HStack(spacing: 6) {
             if showsName {
                 AccountNameLabel(account: account)
                     .foregroundStyle(.secondary)
