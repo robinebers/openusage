@@ -31,6 +31,20 @@ final class AccountChangeTests: XCTestCase {
         XCTAssertTrue(container.dataStore === dataStore)
     }
 
+    func testTheRefreshLoopDoesNotKeepItsContainerAlive() async throws {
+        weak var container: AppContainer?
+        weak var dataStore: WidgetDataStore?
+        do {
+            let made = makeContainer()
+            made.startRefreshing()
+            try await waitUntil { made.dataStore.lastRefreshAt != nil }
+            container = made
+            dataStore = made.dataStore
+        }
+        XCTAssertNil(container, "the refresh loop holds the container, so nothing ever cancels the loop")
+        try await waitUntil { dataStore == nil }
+    }
+
     func testReplacingAKeySavesOnlyAKeyTheProviderAcceptsAndKeepsTheAccount() async throws {
         let defaults = isolatedDefaults()
         let vault = InMemoryCredentialVault()

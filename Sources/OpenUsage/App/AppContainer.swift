@@ -165,16 +165,17 @@ final class AppContainer {
 
     func startRefreshing() {
         guard refreshTask == nil else { return }
-        refreshTask = Task {
+        // The loop holds what it reads, never the container, so releasing the container ends it.
+        refreshTask = Task { [hubs, dataStore, quotaNotifications, layout, defaults, telemetry] in
             while !Task.isCancelled {
                 await hubs.syncDue()
                 await dataStore.refreshAll()
                 await quotaNotifications.evaluate(
                     layout.visibleDescriptors,
                     data: dataStore.data(for:),
-                    isOn: { [defaults] in defaults.bool(forKey: $0.settingKey) },
+                    isOn: { defaults.bool(forKey: $0.settingKey) },
                     now: Date(),
-                    providerName: { [layout] id in layout.provider(id: id)?.fullName ?? id }
+                    providerName: { id in layout.provider(id: id)?.fullName ?? id }
                 )
                 telemetry.tick()
                 let next = ContinuousClock.now + .seconds(RefreshSetting.interval)
