@@ -52,7 +52,7 @@ struct ClaudeUsageClient: Sendable {
     static let profileURL = URL(string: "https://api.anthropic.com/api/oauth/profile")!
     static let resetGrantsURL = URL(string: "https://api.anthropic.com/api/oauth/usage?cedar_ember=1&skip_spend=1")!
 
-    var httpClient: HTTPClient
+    var http: any HTTPClient
 
     func fetchUsage(accessToken: String) async throws -> HTTPResponse {
         try await sendUsageRequest(url: Self.usageURL, accessToken: accessToken)
@@ -70,7 +70,7 @@ struct ClaudeUsageClient: Sendable {
     }
 
     private func sendUsageRequest(url: URL, accessToken: String) async throws -> HTTPResponse {
-        try await httpClient.send(
+        try await http.send(
             HTTPRequest(method: "GET", url: url, headers: Self.claudeCodeHeaders(accessToken), timeout: 10)
         )
     }
@@ -81,7 +81,7 @@ struct ClaudeUsageClient: Sendable {
         let body = try JSONSerialization.data(withJSONObject: [
             "program": "cedar_ember", "grant_id": grantID, "request_id": requestID
         ])
-        return try await httpClient.send(HTTPRequest(
+        return try await http.send(HTTPRequest(
             method: "POST",
             url: Self.resetClaimURL(organizationUUID: organizationUUID),
             headers: Self.claudeCodeHeaders(accessToken),
@@ -112,7 +112,7 @@ struct ClaudeUsageClient: Sendable {
 
     func fetchProfile(accessToken: String) async throws -> HTTPResponse {
         do {
-            return try await httpClient.send(HTTPRequest(
+            return try await http.send(HTTPRequest(
                 method: "GET",
                 url: Self.profileURL,
                 headers: [

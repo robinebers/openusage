@@ -91,7 +91,7 @@ final class DashboardRowModelTests: XCTestCase {
 
     func testAFreshSessionACapWithoutAResetAndABadgeLeaveTheResetEmpty() {
         var fresh = paced(used: 0, elapsed: 0.1, period: 5 * 3600, title: "Session")
-        fresh.sessionStartSignal = .missingResetDate
+        fresh.startsOnFirstUse = true
         fresh.resetsAt = nil
         XCTAssertEqual(fresh.dashboardRow(now: now).mark, .bar(fill: 1, severity: .normal, value: "100%", reset: nil))
 
@@ -135,7 +135,7 @@ final class DashboardRowModelTests: XCTestCase {
         data.resetsAt = now.addingTimeInterval(-1)
         XCTAssertNil(data.resetTooltip(now: now), "a due reset reads soon either way")
         var fresh = paced(used: 0, elapsed: 0.1, period: 5 * 3600, title: "Session")
-        fresh.sessionStartSignal = .missingResetDate
+        fresh.startsOnFirstUse = true
         fresh.resetsAt = nil
         XCTAssertNil(fresh.resetTooltip(now: now))
         XCTAssertNil(credits.resetTooltip(now: now))

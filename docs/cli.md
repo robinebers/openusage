@@ -10,9 +10,9 @@ openusage codex            # every ChatGPT account (the provider id stays codex)
 openusage codex@1a2b3c4d   # one account, by its id
 ```
 
-- The argument is an account id (the `providers` key in the output) or a provider kind: `claude`,
-  `codex`, `cursor`, `amp`, `antigravity`, `copilot`, `devin`, `grok`, `muse`, `ollama`, `opencode`, `openrouter`,
-  `zai`. Anything else is an error.
+- The argument is an account id (the `providers` key in the output) or a provider kind from the
+  [Resources](#resources) table. Anything else is an error.
+- `--help` and `--version` print and exit.
 - `--force` from 0.7.x is accepted and does nothing. The command says so on stderr.
 
 ## Install on `PATH`
@@ -29,7 +29,7 @@ openusage codex@1a2b3c4d   # one account, by its id
 |---|---|
 | 0 | Printed. |
 | 2 | Invalid arguments, or a provider argument that names no account. |
-| 4 | Nothing fetched yet for the named accounts. Open OpenUsage and add or refresh an account. The empty envelope still prints. |
+| 4 | Nothing fetched yet for the named accounts. Open OpenUsage and add or refresh an account. The empty envelope still prints. Also returned when the app's settings can't be opened. |
 
 ## Output
 
@@ -68,8 +68,9 @@ openusage codex@1a2b3c4d   # one account, by its id
 
 | Field | Meaning |
 | --- | --- |
+| `generatedAt` | When the command ran. |
 | `providers` | One entry per account, keyed by account id. An account not fetched yet, or for a provider this version lacks, has no entry. |
-| `displayName` | The provider and account name as the app shows them. |
+| `displayName` | The provider's name, then the account's name when it has its own. A default name such as `OpenRouter Account` is in English, whatever the app's language. |
 | `plan` | The plan the provider reports. |
 | `fetchedAt` | When the app last fetched the account successfully. |
 | `expiresAt` | 10 minutes after `fetchedAt`, two refresh intervals. |
@@ -92,21 +93,22 @@ account's right-click menu.
 
 ### Resources
 
-| Provider | Resource keys |
-| --- | --- |
-| Claude | `session`, `weekly`, `sonnet`, `fable`, `extraUsage`, `rateLimitResets` |
-| ChatGPT (`codex`) | `session`, `weekly`, `spark`, `sparkWeekly`, `credits`, `rateLimitResets` |
-| Grok Build (`cursor`) | `totalUsage`, `grokBot`, `autoUsage`, `apiUsage`, `onDemand`, `requests`, `credits` |
-| Amp | `agentUsage`, `orbHours`, `free`, `credits` |
-| Antigravity | `geminiSession`, `geminiWeekly`, `argonWeekly`, `nonGeminiSession`, `nonGeminiWeekly` |
-| Copilot | `premiumCredits`, `extraUsage`, `chat`, `completions`; an organization account: `orgCredits`, `orgSpend` |
-| Devin | `daily`, `weekly`, `extraUsageBalance` |
-| Grok | `weekly` |
-| Muse Code | `session`, `weekly` |
-| Ollama | `session`, `weekly`, `monthly`, `purchasedCredits` |
-| OpenCode | `session`, `weekly`, `monthly` |
-| OpenRouter | `balance`, `keyLimit` |
-| Z.ai | `session`, `weekly`, `webSearches`, `rateLimitResets` |
+| Provider | Kind | Resource keys |
+| --- | --- | --- |
+| Claude | `claude` | `session`, `weekly`, `sonnet`, `fable`, `extraUsage`, `rateLimitResets` |
+| ChatGPT | `codex` | `session`, `weekly`, `spark`, `sparkWeekly`, `credits`, `rateLimitResets` |
+| Grok Build | `cursor` | `totalUsage`, `grokBot`, `autoUsage`, `apiUsage`, `onDemand`, `requests`, `credits` |
+| Amp | `amp` | `agentUsage`, `orbHours`, `free`, `credits` |
+| Antigravity | `antigravity` | `geminiSession`, `geminiWeekly`, `argonWeekly`, `nonGeminiSession`, `nonGeminiWeekly` |
+| Copilot | `copilot` | `premiumCredits`, `extraUsage`, `chat`, `completions` |
+| Copilot organization | `copilot` | `orgCredits`, `orgSpend` |
+| Devin | `devin` | `daily`, `weekly`, `extraUsageBalance` |
+| Grok | `grok` | `weekly` |
+| Muse Code | `muse` | `session`, `weekly` |
+| Ollama | `ollama` | `session`, `weekly`, `monthly`, `purchasedCredits` |
+| OpenCode | `opencode` | `session`, `weekly`, `monthly` |
+| OpenRouter | `openrouter` | `balance`, `keyLimit` |
+| Z.ai | `zai` | `session`, `weekly`, `webSearches`, `rateLimitResets` |
 
 - ChatGPT `credits` is `0` when the balance is empty, and absent when ChatGPT reports no balance.
 - Charts, subtitles, badges, layout, and spend periods (such as OpenRouter's today, week, and month)

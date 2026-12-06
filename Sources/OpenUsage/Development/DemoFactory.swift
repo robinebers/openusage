@@ -109,8 +109,7 @@ enum DemoFactory {
             let expiries = (0..<Int.random(in: 1...3, using: &random)).map { _ in
                 now.addingTimeInterval(.random(in: hour...(120 * day), using: &random))
             }.sorted()
-            return .values(label: label, values: [MetricValue(number: Double(expiries.count), kind: .count, label: "available")],
-                           expiriesAt: expiries)
+            return .resets(count: expiries.count, expiriesAt: expiries)
         }
         guard let sampleLimit = descriptor.sample.limit else {
             guard let resource = descriptor.limitResource else { return .badge(label: label, text: "Enabled") }
@@ -187,7 +186,6 @@ enum DemoFactory {
         case .codex: ["Plus", "Pro", "Business"]
         case .cursor: ["Pro", "Pro+", "Ultra"]
         case .amp: ["Free", "Megawatt"]
-        case .antigravity: []
         case .copilot: account.organization == nil ? ["Free", "Pro", "Pro+"] : ["Business", "Enterprise"]
         case .devin: ["Core", "Team"]
         case .grok: ["SuperGrok", "SuperGrok Heavy"]
@@ -196,6 +194,8 @@ enum DemoFactory {
         case .opencodeGo: ["Go", "Go Plus", "Go Teams"]
         case .openrouter: ["Pay As You Go"]
         case .zai: ["Lite", "Pro", "Max"]
+        // A kind with no sample plans shows none, as Antigravity does.
+        default: []
         }
     }
 

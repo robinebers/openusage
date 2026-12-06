@@ -49,7 +49,7 @@ extension AccountProviderRuntime {
         let answered = session.resetGrants.check != nil
         let epoch = session.resetGrants.claimEpoch
         do {
-            let client = ClaudeUsageClient(httpClient: http)
+            let client = ClaudeUsageClient(http: http)
             let response = try await session.send(at: now) { try await client.fetchResetGrants(accessToken: accessToken) }
             let status = try ClaudeUsageMapper.mapResetGrantStatus(response)
             if session.resetGrants.claimEpoch == epoch {
@@ -101,7 +101,7 @@ extension AccountProviderRuntime {
         let response: HTTPResponse
         do {
             response = try await authorizedRead(.oauth(tokens), grant: ClaudeLogin.refresh) { tokens in
-                try await ClaudeUsageClient(httpClient: http).claimResetGrant(
+                try await ClaudeUsageClient(http: http).claimResetGrant(
                     accessToken: tokens.accessToken, organizationUUID: organizationUUID,
                     grantID: grantID, requestID: requestID
                 )

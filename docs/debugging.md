@@ -58,11 +58,4 @@ log show --last 2h --predicate 'subsystem == "OpenUsage" AND category == "refres
 
 ## Tests
 
-```sh
-script/test_quiet.sh
-script/test_quiet.sh --filter CursorTokenRefreshTests
-script/test_quiet.sh -Xswiftc -DOPENUSAGE_DEVELOPMENT --filter 'DevelopmentDemoTests|DevelopmentDataModeTests'
-```
-
-The script runs the suite niced, keeps it from taking the keyboard or the screen, and fails the run if
-a test process came to the front.
+See [AGENTS.md](../AGENTS.md#running--testing-changes).

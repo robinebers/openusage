@@ -374,7 +374,7 @@ final class WidgetDataStore {
                 resetsAt: resetsAt,
                 periodDurationMs: periodDurationMs
             )
-            result.sessionStartSignal = descriptor.sample.sessionStartSignal
+            result.startsOnFirstUse = descriptor.sample.startsOnFirstUse
             return result
         case .values(_, let values, let expiriesAt):
             var data = descriptor.sample

@@ -39,7 +39,7 @@ final class AntigravityUsageMapperTests: XCTestCase {
         let descriptors = AccountProviderRuntime.widgetDescriptors(for: Account(kind: .antigravity, label: "Work"))
         XCTAssertEqual(descriptors.map(\.key), ["geminiPro", "geminiWeekly", "argonWeekly", "claude", "claudeWeekly"])
         XCTAssertEqual(descriptors.map(\.metricLabel), usage.lines.map(\.label))
-        XCTAssertEqual(descriptors.map(\.sample.sessionStartSignal), [.missingResetDate, nil, nil, .missingResetDate, nil])
+        XCTAssertEqual(descriptors.map(\.sample.startsOnFirstUse), [true, false, false, true, false])
     }
 
     @MainActor

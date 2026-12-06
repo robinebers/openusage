@@ -14,7 +14,7 @@ final class ResetDisplayTests: XCTestCase {
         // used == 0 — but its reset date exists precisely because the window started. The row must show
         // the normal countdown, never "not started".
         var data = WidgetData(title: "Session", kind: .percent, used: 0, limit: 100)
-        data.sessionStartSignal = .missingResetDate
+        data.startsOnFirstUse = true
         data.periodDurationMs = 5 * 3600 * 1000
         data.resetsAt = now.addingTimeInterval(2 * 3600)
 

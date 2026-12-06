@@ -14,7 +14,7 @@ final class ClaudeResetClaimTests: XCTestCase {
 
     func testClaimRequestMatchesClaudeCode() async throws {
         let http = RoutingHTTPClient { _ in .json("{}") }
-        _ = try await ClaudeUsageClient(httpClient: http).claimResetGrant(
+        _ = try await ClaudeUsageClient(http: http).claimResetGrant(
             accessToken: "token-a", organizationUUID: Self.orgUUID,
             grantID: "opus55-launch-promax-20260921", requestID: Self.requestID
         )

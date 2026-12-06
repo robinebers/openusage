@@ -1,34 +1,35 @@
 # Contributing to OpenUsage
 
-OpenUsage accepts contributions through a strict, issue-first workflow, and the quality bar is deliberately high. **By design, most external pull requests are closed** — automation closes any that don't follow the rules below. Read this entire document before opening a PR.
+**OpenUsage is issue-first. An external pull request is closed automatically, without review, unless it links an open issue that a maintainer has labeled `approved` and assigned to the PR's author.**
+
+By design, most external pull requests are closed. It's not personal — it keeps a small, focused project sane. Read this entire document before opening a PR.
+
+## Pull Request Policy
+
+1. Open or comment on an issue describing the change, and tell maintainers you'd like to work on it
+2. Wait for a maintainer to add the `approved` label and assign the issue to you
+3. Fork the repo
+4. Create a branch (`feat/my-change`, `fix/some-bug`, etc.)
+5. Make only the approved change
+6. Build and test it as [AGENTS.md](AGENTS.md#running--testing-changes) describes
+7. Open a PR against `main` and link the issue with `Fixes #<issue>`
+
+A closure is reversible: once the issue is approved and assigned to you, reopen the PR or open a focused replacement. Maintainers, collaborators, and Dependabot may open PRs directly, and maintainers can override the automation with the `keep-open` label.
+
+A PR that adds more than 1,000 lines receives an automatic warning encouraging a smaller, more focused change. Deletions don't count toward that threshold, and the PR stays open.
 
 ## Philosophy
 
 OpenUsage is highly opinionated. It focuses on clean design, fast performance, and a great user experience. The feature set is intentionally limited to core functionality: tracking AI coding subscription usage, nothing more. Contributions that try to expand that scope, add unnecessary complexity, or compromise the UX will be closed.
 
-If you're unsure whether your idea fits, open an issue first. External pull requests without a linked, maintainer-approved issue assigned to their author are closed automatically — without review.
-
 ## Ground Rules
 
-- **Get an issue approved and assigned first.** External PRs must link an open issue a maintainer has approved with the `approved` label and assigned to the PR author. No approved assignment, no review.
-- **Most external PRs get closed, by design.** It's not personal — it keeps a small, focused project sane. See the Pull Request Policy below.
 - No feature creep. If it's not about usage tracking, it doesn't belong here.
 - No AI-generated commit messages. Write your own.
-- Test your changes. If it touches UI, include before/after screenshots.
+- Test your changes. If it touches UI, include before/after screenshots; maintainers check them during review.
 - Keep it simple. Don't over-engineer.
 - One PR per concern. Don't bundle unrelated changes.
 - Match the existing design language. OpenUsage has a specific look and feel — [AGENTS.md](AGENTS.md) documents the display conventions.
-
-## Pull Request Policy
-
-External pull requests are gatekept automatically and **closed** if they:
-
-- **Have no approved issue** — they don't link an open issue labeled `approved`.
-- **Aren't assigned to the author** — the PR author isn't one of the approved issue's assignees.
-
-Approved external PRs that add more than 1,000 lines receive an automatic warning encouraging a smaller, more focused change; deletions don't count toward that threshold, and the PR stays open. Visual changes still require before/after screenshots, which maintainers check during review.
-
-Closures aren't personal and are reversible: get the issue approved and assigned to you, then reopen or open a focused replacement. Maintainers, collaborators, and Dependabot may open PRs directly, and maintainers can override the automation with the `keep-open` label.
 
 ## License Agreement
 
@@ -36,32 +37,21 @@ By submitting a pull request, you agree that your contribution is licensed under
 
 ## How to Contribute
 
-### Fork and PR workflow
-
-1. Open or comment on an issue describing the change, and tell maintainers you'd like to work on it
-2. Wait for a maintainer to approve the issue with the `approved` label and assign it to you
-3. Fork the repo
-4. Create a branch (`feat/my-change`, `fix/some-bug`, etc.)
-5. Make only the approved change
-6. Run `swift build` and `script/test_quiet.sh` to verify nothing is broken
-7. Open a PR against `main` and link your assigned, approved issue with `Fixes #<issue>`
-
 ### Add a provider
 
-Get the provider issue approved and assigned to you, then follow [docs/adding-a-provider.md](docs/adding-a-provider.md).
+Follow [docs/adding-a-provider.md](docs/adding-a-provider.md).
 
 You can also [open an issue](https://github.com/robinebers/openusage/issues/new?template=new_provider.yml) to request a provider without building it yourself.
 
 ### Fix a bug
 
-1. Reference the approved issue assigned to you in your PR
-2. Describe the root cause and fix
-3. Include before/after screenshots for UI bugs
-4. Add a regression test if applicable
+1. Describe the root cause and fix
+2. Include before/after screenshots for UI bugs
+3. Add a regression test if applicable
 
 ### Request a feature
 
-Don't open a PR for a feature without an approved issue assigned to you first. [Open an issue](https://github.com/robinebers/openusage/issues/new?template=feature_request.yml), make your case, and wait for a maintainer to add the `approved` label and assign it to you.
+[Open an issue](https://github.com/robinebers/openusage/issues/new?template=feature_request.yml) and make your case.
 
 ## What Gets Accepted
 
@@ -73,8 +63,7 @@ Don't open a PR for a feature without an approved issue assigned to you first. [
 
 ## What Gets Rejected
 
-- External PRs without an approved issue assigned to their author (closed automatically)
-- PRs that bundle unrelated changes; PRs with more than 1,000 added lines receive an automatic warning
+- PRs that bundle unrelated changes
 - Features that expand the scope beyond usage tracking
 - Changes that compromise speed, simplicity, or the existing UX
 - PRs without testing evidence

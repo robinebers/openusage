@@ -24,8 +24,8 @@ Provider, model, plan, and organization names show as the provider reports them.
 
 - **Max Items In Menu Bar.** App Icon Only, or Up to 1 through Up to 5 limits, closest to running out
   first. Others show as a count, like `+7`. The default is Up to 3. See [Menu bar](menu-bar.md).
-- **Always Show In Menu Bar.** The menu bar lists everything Priority does, in its order: Pinned,
-  Running Out, Use It or Lose It, then Used Up. Off by default, showing only what's running out.
+- **Always Show In Menu Bar.** The menu bar lists everything Priority does, not only what's running
+  out. Off by default.
 
 ## Usage display
 
@@ -64,8 +64,7 @@ Each alert has two separate switches. **Priority** lists the limit in Priority.
   you, it waits until the limit's pace eases to 90% of the limit before it can notify again.
 - **Use It or Lose It.** A limit resets within 24 hours with over 50% left. Only for windows longer
   than a day, such as weekly and monthly limits, never the 5-hour session or a dollar spending cap.
-  Priority lists it in its own section, or under Pinned if you pinned it, and in the menu bar only
-  with Always Show In Menu Bar on.
+  Priority lists it in its own section, or under Pinned if you pinned it.
 
 Priority is on by default for all four, and Notify is off. Turning the first Notify on asks macOS
 for permission. If notifications are off for OpenUsage, click **System Settings** in the notice to
@@ -84,10 +83,8 @@ See [Privacy](privacy.md).
 
 ## Command line
 
-- **Terminal Helper.** **Install…** links `/usr/local/bin/openusage` to the app's `openusage`
-  command, after a macOS administrator prompt. **Uninstall** removes the link. It reads
-  **Unavailable** when something OpenUsage didn't install sits at that path. See
-  [Command line](cli.md).
+- **Terminal Helper.** Installs or uninstalls the `openusage` command. See
+  [Command line](cli.md#install-on-path).
 
 ## Debug
 
