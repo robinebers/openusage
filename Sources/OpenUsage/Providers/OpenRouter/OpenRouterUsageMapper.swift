@@ -56,10 +56,7 @@ enum OpenRouterUsageMapper {
                   let date = OpenUsageISO8601.date(from: "\(datePart)T00:00:00Z"),
                   let model = row["model"] as? String,
                   let totals = activityTotals(row) else { return nil }
-            let day = days[date] ?? quietDay
-            var models = day.byModel ?? [:]
-            models[model] = models[model].map { $0.adding(totals) } ?? totals
-            days[date] = UsageDay(totals: day.totals.adding(totals), byModel: models)
+            days[date, default: quietDay].add(UsageDay(totals: totals, byModel: [model: totals]))
         }
         return days
     }
