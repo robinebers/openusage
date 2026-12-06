@@ -34,11 +34,12 @@ which swaps the runtimes in place and refreshes new ones. The status item and pa
 
 - `ProviderKind` (`Models/Account.swift`) lists the providers with their names, icons, links, and
   auth methods.
-- `ProviderLogin` (`Services/ProviderLogin.swift`) is the sign-in contract. It drives a browser,
-  token-page, or device-code prompt and returns a label and a credential. `ProviderLoginCatalog`
-  maps each kind to its login.
-- Browser logins live in `Services/BrowserProviderLogins.swift`, device-code, Grok Build, and API-key logins in
-  `Services/DeviceProviderLogins.swift`, and Devin's in `Providers/Devin/DevinLogin.swift`.
+- `ProviderLogin` (`Services/ProviderLogin.swift`) is the sign-in contract. It shows a browser or
+  device-code prompt, takes what the user pastes, and returns the account's name and a credential.
+  `ProviderLoginCatalog` maps each kind to its login.
+- Claude's and ChatGPT's logins live in `Services/BrowserProviderLogins.swift`. Device-code, Grok
+  Build, and API-key logins and the catalog live in `Services/DeviceProviderLogins.swift`. Devin's
+  and Antigravity's live in their provider folders.
 - `CredentialVault` (`Services/AccountCredentialVault.swift`) keeps credentials in the app's Keychain
   service. Antigravity stores a profile ID on the account. Google's CLI manages the sign-in in
   that account's private profile. The dashboard and CLI use only snapshots from the current profile.
@@ -51,11 +52,13 @@ own code runs unchanged.
 ## Usage
 
 `AccountProviderRuntime` (`Providers/AccountProviderRuntime.swift`) runs one account. It declares
-the account's metrics (`widgetDescriptors`), loads the credential, calls the usage client, maps the
-response to `MetricLine` values, and returns a `ProviderSnapshot`.
+the account's metrics (`widgetDescriptors`, in `AccountProviderRuntime+Descriptors.swift`), loads
+the credential, calls the usage client, maps the response to `MetricLine` values, and returns a
+`ProviderSnapshot`.
 
 Provider folders usually pair an HTTP usage client with a mapper. Antigravity maps the JSON from
-`agy usage --json`. Token refresh and reset claims live in provider folders as runtime extensions.
+`agy usage --json`. A login's token renewal (its `refresh` function) and a provider's reset claims
+(a runtime extension) live in the provider's folder.
 
 `LayoutStore` keeps which metrics the user hid and their order. `WidgetDataStore` turns snapshots
 into data for the views.
@@ -64,13 +67,14 @@ into data for the views.
 
 `AppContainer.startRefreshing` runs at launch and then every 5 minutes (`RefreshSetting.interval`).
 
-- Each pass refreshes accounts, checks quota notifications, and ticks telemetry. Antigravity reads
-  usage only at sign-in and on manual refresh.
+- Each pass reads the hub login lists that are due, refreshes accounts, checks quota notifications,
+  and ticks telemetry. Antigravity reads usage only at sign-in and on manual refresh.
 - An account is skipped if its snapshot is less than an interval old or it is in backoff
   (`RefreshBackoff`). Each account has a two-minute deadline.
 - Halfway between passes, `refreshHourlyReads` runs reads a provider must not get in the same burst
   as usage, such as Claude's plan. Claude's reset grants are read right after usage, at most hourly.
-- ⌘R runs `refreshAll(force: true)`, which skips the cache and redoes the hourly reads.
+- ⌘R runs `AppContainer.refreshNow`, which reads every hub's login list and then runs
+  `refreshAll(force: true)`. That skips the cache and redoes the hourly reads.
 
 ## Command line
 
