@@ -117,12 +117,7 @@ final class StatusItemController: NSObject {
             rootView: AnyView(
                 DashboardView()
                     .reduceAnimationsWhenRequested()
-                    .environment(container)
-                    .environment(container.layout)
-                    .environment(container.dataStore)
-                    .environment(container.renaming)
-                    .environment(container.popover)
-                    .environment(updater)
+                    .openUsageEnvironment(container, updater: updater)
             )
         )
         self.host = host
@@ -303,5 +298,16 @@ final class StatusItemController: NSObject {
         statusItem.button?.highlight(false)
         heightController.finishClosing()
     }
+}
 
+extension View {
+    /// Everything the popover's views read from the environment.
+    func openUsageEnvironment(_ container: AppContainer, updater: UpdaterController) -> some View {
+        environment(container)
+            .environment(container.layout)
+            .environment(container.dataStore)
+            .environment(container.renaming)
+            .environment(container.popover)
+            .environment(updater)
+    }
 }
