@@ -236,6 +236,17 @@ extension WidgetDataStore {
     }
 }
 
+extension XCTestCase {
+    /// A store whose one account has reported `lines`.
+    @MainActor
+    func refreshedStore(_ provider: Provider, _ descriptors: [WidgetDescriptor], lines: [MetricLine]) async -> WidgetDataStore {
+        let runtime = StubRuntime(provider: provider, descriptors: descriptors, lines: lines)
+        let store = WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults())
+        await store.refreshAll()
+        return store
+    }
+}
+
 /// An in-memory vault a test can intercept: a hook runs before its operation, and may throw or block.
 final class HookedVault: CredentialVault, @unchecked Sendable {
     typealias Hook = @Sendable (AccountCredential?) throws -> Void
