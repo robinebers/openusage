@@ -62,17 +62,10 @@ struct RateLimitResetsDetail: View {
         .onChange(of: items) { _, newValue in
             itemsVersion += 1
             claimed = [:]
-            dropConfirmUnlisted(Self.content(count: data.resetCreditCount, expiries: data.expiriesAt, items: newValue))
+            // A refresh that takes away the row being confirmed takes its confirmation with it.
+            let listed = Self.content(count: data.resetCreditCount, expiries: data.expiriesAt, items: newValue).entries
+            if let confirming, !listed.contains(where: { $0.key == confirming }) { cancelConfirm() }
         }
-        .onChange(of: data.expiriesAt) { _, newValue in
-            guard items.isEmpty else { return }
-            dropConfirmUnlisted(Self.content(count: data.resetCreditCount, expiries: newValue, items: items))
-        }
-    }
-
-    /// A refresh that takes away the row being confirmed takes its confirmation with it.
-    private func dropConfirmUnlisted(_ content: Content) {
-        if let confirming, !content.entries.contains(where: { $0.key == confirming }) { cancelConfirm() }
     }
 
     private var emptyState: some View {
@@ -363,7 +356,7 @@ struct RateLimitResetsDetail: View {
         banner = Self.banner(for: outcome)
     }
 
-    static func banner(for outcome: ResetClaimOutcome) -> Banner {
+    private static func banner(for outcome: ResetClaimOutcome) -> Banner {
         let text = outcome.message()
         switch outcome {
         case .success:
@@ -379,7 +372,7 @@ struct RateLimitResetsDetail: View {
         }
     }
 
-    struct Banner: Equatable {
+    private struct Banner {
         let text: String
         let icon: String
         let tint: Color

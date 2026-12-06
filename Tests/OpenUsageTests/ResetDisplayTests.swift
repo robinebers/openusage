@@ -77,7 +77,7 @@ final class ResetDisplayTests: XCTestCase {
         XCTAssertEqual(entries.map(\.number), [1, 2])
         XCTAssertEqual(entries[0].severity, .critical)
         XCTAssertEqual(entries[1].severity, .normal)
-        XCTAssertEqual(entries[1].expiry, Formatters.dateAndTime(entries[1].date))
+        XCTAssertEqual(entries[1].expiry, Formatters.dateAndTime(entries[1].key.date))
         XCTAssertTrue(entries[1].expiry.contains(" at "), entries[1].expiry)
         XCTAssertEqual(entries[1].countdown, "12d 18h")
     }

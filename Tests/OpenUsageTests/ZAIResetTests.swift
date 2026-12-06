@@ -65,7 +65,7 @@ final class ZAIResetTests: XCTestCase {
         let replacement = ZAIReset(window: .fiveHour, recordID: 99, expiresAt: Self.session11.expiresAt, grantType: "GLOBAL")
         let replaced = self.entries([replacement, Self.weekly21, Self.session12])
         XCTAssertNotEqual(replaced[0].key, entries[0].key, "a confirm never carries over to another record")
-        XCTAssertEqual(entries.map(\.date), entries.compactMap(\.item?.expiresAt), "each date keeps its own record")
+        XCTAssertEqual(entries.map(\.key.date), entries.compactMap(\.item?.expiresAt), "each date keeps its own record")
     }
 
     func testUseRequestNamesTheExactRecordAndWindow() async throws {

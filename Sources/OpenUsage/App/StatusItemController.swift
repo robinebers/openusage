@@ -241,20 +241,20 @@ final class StatusItemController: NSObject {
         if panel.isVisible { hidePanel() }
 
         let menu = NSMenu()
-        menu.addItem(ClosureMenuItem(title: String(localized: "Settings"), systemSymbol: "gearshape", keyEquivalent: ",") { [weak self] in
-            self?.openSettings()
-        })
+        let settings = menu.addItem(withTitle: String(localized: "Settings"), action: #selector(openSettings), keyEquivalent: ",")
+        settings.target = self
+        settings.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: nil)
         menu.addItem(.separator())
-        menu.addItem(ClosureMenuItem(title: String(localized: "Quit OpenUsage"), systemSymbol: "power", keyEquivalent: "q") {
-            NSApplication.shared.terminate(nil)
-        })
+        let quit = menu.addItem(withTitle: String(localized: "Quit OpenUsage"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        quit.target = NSApp
+        quit.image = NSImage(systemSymbolName: "power", accessibilityDescription: nil)
 
         statusItem.menu = menu
         statusItem.button?.performClick(nil)
         statusItem.menu = nil
     }
 
-    private func openSettings() {
+    @objc private func openSettings() {
         container.popover.screen = .settings
         if !panel.isVisible {
             showPanel()

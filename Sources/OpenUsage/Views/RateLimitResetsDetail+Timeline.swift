@@ -39,7 +39,6 @@ extension RateLimitResetsDetail {
     struct Entry: Identifiable, Equatable {
         let id: Int
         let number: Int
-        let date: Date
         let key: Key
         let severity: WidgetData.MeterSeverity
         /// The date and time it expires.
@@ -78,7 +77,6 @@ extension RateLimitResetsDetail {
             return Entry(
                 id: index,
                 number: index + 1,
-                date: row.date,
                 key: Entry.Key(claim: row.item?.claim, date: row.date, ordinal: ordinal),
                 severity: WidgetData.expirySeverity(secondsRemaining: row.date.timeIntervalSince(now)),
                 expiry: Formatters.dateAndTime(row.date),
