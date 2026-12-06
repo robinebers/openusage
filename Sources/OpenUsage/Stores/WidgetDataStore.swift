@@ -353,7 +353,7 @@ final class WidgetDataStore {
         let date = now()
         let backoff = backoffs[providerID]
         if backoff == nil, snapshots[providerID] == nil, providersByID[providerID]?.provider.antigravityProfileID != nil {
-            return String(localized: "Choose Refresh to update Antigravity usage.")
+            return String(localized: "Choose Refresh or press ⌘R.")
         }
         if let backoff, backoff.providerAsked, date < backoff.retryAt {
             let name = providersByID[providerID]?.provider.displayName ?? String(localized: "The provider")

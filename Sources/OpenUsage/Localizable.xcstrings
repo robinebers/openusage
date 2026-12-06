@@ -750,12 +750,12 @@
         }
       }
     },
-    "Choose Refresh to update Antigravity usage." : {
+    "Choose Refresh or press ⌘R." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "选择“刷新”以更新 Antigravity 用量。"
+            "value" : "选择“刷新”或按 ⌘R。"
           }
         }
       }
