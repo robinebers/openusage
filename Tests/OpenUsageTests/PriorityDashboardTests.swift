@@ -98,7 +98,7 @@ final class PriorityDashboardTests: QuietWindowTestCase {
         let provider = Provider(id: "claude@1", kind: .claude, accountLabel: "Personal")
         func line(_ title: String, used: Double) -> DashboardLine {
             let data = WidgetData(title: title, kind: .percent, used: used, limit: 100)
-            return DashboardLine(descriptor: WidgetDescriptor(provider: provider, key: title, metricLabel: title, sample: data), data: data)
+            return DashboardLine(provider, data)
         }
         let session = line("Session", used: 10)
         func render(_ board: PriorityBoard) throws -> (rep: NSBitmapImageRep, scale: CGFloat) {
@@ -166,7 +166,7 @@ final class PriorityDashboardTests: QuietWindowTestCase {
             var data = WidgetData(title: title, kind: .percent, used: used, limit: 100)
             data.resetsAt = now.addingTimeInterval(resetsIn)
             data.periodDurationMs = MetricPeriod.weekMs
-            return DashboardLine(descriptor: WidgetDescriptor(provider: provider, key: title, metricLabel: title, sample: data), data: data)
+            return DashboardLine(provider, data)
         }
         let board = PriorityBoard.make(accounts: [
             DashboardAccount(provider: claude, lines: [line(claude, "Weekly", used: 100, resetsIn: 3600),
@@ -202,7 +202,7 @@ final class PriorityDashboardTests: QuietWindowTestCase {
 
         let lines = ["Session", "Weekly"].map { title in
             let data = WidgetData(title: title, kind: .percent, used: 40, limit: 100)
-            return DashboardLine(descriptor: WidgetDescriptor(provider: chatGPT, key: title, metricLabel: title, sample: data), data: data)
+            return DashboardLine(chatGPT, data)
         }
         let rowWidth = PanelMetrics.width - 2 * PanelMetrics.margin - 2 * DashboardGrid.cardPadding
         let waiting = DashboardAccountRows(account: DashboardAccount(provider: chatGPT, lines: [], waitingMetricIDs: lines.map(\.id)))

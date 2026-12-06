@@ -72,3 +72,16 @@ extension WidgetRegistry {
         descriptors: MockData.descriptors
     )
 }
+
+extension DashboardLine {
+    /// A line under a descriptor keyed and labelled by its data's title.
+    init(_ provider: Provider, _ data: WidgetData) {
+        self.init(descriptor: WidgetDescriptor(provider: provider, key: data.title, metricLabel: data.title, sample: data), data: data)
+    }
+}
+
+extension DashboardAccount {
+    init(_ provider: Provider, _ lines: WidgetData...) {
+        self.init(provider: provider, lines: lines.map { DashboardLine(provider, $0) })
+    }
+}

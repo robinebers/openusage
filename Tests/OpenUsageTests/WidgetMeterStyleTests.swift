@@ -64,13 +64,8 @@ final class WidgetMeterStyleTests: XCTestCase {
             )
         )
         let runtime = StubRuntime(
-            provider: provider,
-            descriptors: [descriptor],
-            snapshot: ProviderSnapshot(
-                providerID: provider.id,
-                displayName: provider.displayName,
-                lines: [.progress(label: "Metric", used: used, limit: limit, format: format)]
-            )
+            provider: provider, descriptors: [descriptor],
+            lines: [.progress(label: "Metric", used: used, limit: limit, format: format)]
         )
         let store = WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults())
         return (store, descriptor)

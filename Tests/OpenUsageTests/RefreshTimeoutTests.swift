@@ -28,13 +28,8 @@ final class RefreshTimeoutTests: XCTestCase {
     func testRefreshInsideTheDeadlineStillSucceeds() async {
         let (provider, descriptor) = makeProvider()
         let runtime = StubRuntime(
-            provider: provider,
-            descriptors: [descriptor],
-            snapshot: ProviderSnapshot(
-                providerID: provider.id,
-                displayName: provider.displayName,
-                lines: [.progress(label: "Session", used: 42, limit: 100, format: .percent)]
-            )
+            provider: provider, descriptors: [descriptor],
+            lines: [.progress(label: "Session", used: 42, limit: 100, format: .percent)]
         )
         let store = makeStore(runtime: runtime, timeout: 0.05)
 

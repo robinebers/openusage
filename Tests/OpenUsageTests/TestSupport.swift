@@ -132,6 +132,10 @@ final class StubRuntime: ProviderRuntime {
         self.init(provider: provider, descriptors: descriptors) { _ in .success(snapshot) }
     }
 
+    convenience init(provider: Provider, descriptors: [WidgetDescriptor], lines: [MetricLine]) {
+        self.init(provider: provider, descriptors: descriptors, snapshot: ProviderSnapshot(provider: provider, plan: nil, lines: lines))
+    }
+
     convenience init(provider: Provider, descriptors: [WidgetDescriptor], failure: RefreshFailure) {
         self.init(provider: provider, descriptors: descriptors) { _ in .failure(failure) }
     }

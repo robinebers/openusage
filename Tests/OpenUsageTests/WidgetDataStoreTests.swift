@@ -122,13 +122,8 @@ final class WidgetDataStoreTests: XCTestCase {
             key: "credits", provider: provider, title: "Extra Usage", metricLabel: "Credits"
         )
         let runtime = StubRuntime(
-            provider: provider,
-            descriptors: [descriptor],
-            snapshot: ProviderSnapshot(
-                providerID: provider.id,
-                displayName: provider.displayName,
-                lines: [.values(label: "Credits", values: CodexUsageMapper.creditValues(remaining: 1000))]
-            )
+            provider: provider, descriptors: [descriptor],
+            lines: [.values(label: "Credits", values: CodexUsageMapper.creditValues(remaining: 1000))]
         )
         let defaults = isolatedDefaults()
         let store = WidgetDataStore.forTesting([runtime], defaults: defaults)
@@ -250,13 +245,8 @@ final class WidgetDataStoreTests: XCTestCase {
             valueWord: "left"
         )
         let runtime = StubRuntime(
-            provider: provider,
-            descriptors: [descriptor],
-            snapshot: ProviderSnapshot(
-                providerID: provider.id,
-                displayName: provider.displayName,
-                lines: [.values(label: "Credits", values: [MetricValue(number: 7_909.64, kind: .dollars)])]
-            )
+            provider: provider, descriptors: [descriptor],
+            lines: [.values(label: "Credits", values: [MetricValue(number: 7_909.64, kind: .dollars)])]
         )
         let defaults = isolatedDefaults()
         let store = WidgetDataStore.forTesting([runtime], defaults: defaults)
@@ -277,8 +267,7 @@ final class WidgetDataStoreTests: XCTestCase {
         let descriptor = try XCTUnwrap(AccountProviderRuntime.widgetDescriptors(for: account).first { $0.key == "extra" })
         let lines = try ClaudeUsageMapper.mapUsageResponse(.json(#"{"extra_usage":{"is_enabled":true,"used_credits":123456,"monthly_limit":null}}"#))
         let provider = AccountProviderRuntime.provider(for: account)
-        let runtime = StubRuntime(provider: provider, descriptors: [descriptor],
-                                  snapshot: ProviderSnapshot(provider: provider, plan: nil, lines: lines))
+        let runtime = StubRuntime(provider: provider, descriptors: [descriptor], lines: lines)
         let store = WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults())
         await store.refreshAll()
 
@@ -292,8 +281,7 @@ final class WidgetDataStoreTests: XCTestCase {
         let provider = AccountProviderRuntime.provider(for: account)
         func data(_ extra: String) async throws -> WidgetData {
             let lines = try ClaudeUsageMapper.mapUsageResponse(.json(#"{"extra_usage":\#(extra)}"#))
-            let runtime = StubRuntime(provider: provider, descriptors: [descriptor],
-                                      snapshot: ProviderSnapshot(provider: provider, plan: nil, lines: lines))
+            let runtime = StubRuntime(provider: provider, descriptors: [descriptor], lines: lines)
             let store = WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults())
             store.meterStyle = .used
             await store.refreshAll()
@@ -341,13 +329,8 @@ final class WidgetDataStoreTests: XCTestCase {
         return (
             provider,
             StubRuntime(
-                provider: provider,
-                descriptors: [],
-                snapshot: ProviderSnapshot(
-                    providerID: provider.id,
-                    displayName: provider.displayName,
-                    lines: [.progress(label: "Session", used: 1, limit: 100, format: .percent)]
-                )
+                provider: provider, descriptors: [],
+                lines: [.progress(label: "Session", used: 1, limit: 100, format: .percent)]
             )
         )
     }
