@@ -58,8 +58,7 @@ final class CLIProxyHubRefreshTests: XCTestCase {
         await first
 
         let usageReads = http.requests.filter { request in
-            let call = (try? JSONSerialization.jsonObject(with: request.body ?? Data())) as? [String: Any]
-            return call?["url"] as? String == ClaudeUsageClient.usageURL.absoluteString
+            request.jsonBody?["url"] as? String == ClaudeUsageClient.usageURL.absoluteString
         }
         XCTAssertEqual(usageReads.count, 1, "the second press joined nothing and read nothing")
         XCTAssertFalse(container.isRefreshingNow)

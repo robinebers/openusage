@@ -403,7 +403,7 @@ final class CLIProxyHubTunnelTests: XCTestCase {
     }
 
     nonisolated private static func apiCall(_ request: HTTPRequest) throws -> (authIndex: String, method: String, url: String, header: [String: String], data: String) {
-        let payload = try XCTUnwrap(try JSONSerialization.jsonObject(with: request.body ?? Data()) as? [String: Any])
+        let payload = try XCTUnwrap(request.jsonBody)
         return (
             payload["auth_index"] as? String ?? "", payload["method"] as? String ?? "", payload["url"] as? String ?? "",
             payload["header"] as? [String: String] ?? [:], payload["data"] as? String ?? ""

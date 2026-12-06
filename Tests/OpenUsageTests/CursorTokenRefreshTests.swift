@@ -12,12 +12,7 @@ final class CursorTokenRefreshTests: XCTestCase {
     nonisolated private static let newToken = fakeJWT(exp: newExpiry, user: "new")
 
     nonisolated private static func fakeJWT(exp: Date, user: String) -> String {
-        let payload = #"{"sub":"auth0|user_\#(user)","exp":\#(Int(exp.timeIntervalSince1970)),"type":"session"}"#
-        let encoded = Data(payload.utf8).base64EncodedString()
-            .replacingOccurrences(of: "+", with: "-")
-            .replacingOccurrences(of: "/", with: "_")
-            .replacingOccurrences(of: "=", with: "")
-        return "eyJhbGciOiJIUzI1NiJ9.\(encoded).fake-signature"
+        unsignedJWT(#"{"sub":"auth0|user_\#(user)","exp":\#(Int(exp.timeIntervalSince1970)),"type":"session"}"#)
     }
 
     nonisolated private static let refreshed = HTTPResponse.json(#"{"access_token":"\#(newToken)","id_token":"fake","shouldLogout":false}"#)
@@ -56,7 +51,7 @@ final class CursorTokenRefreshTests: XCTestCase {
 
     private func assertRefreshedAndSaved(_ harness: Harness, file: StaticString = #filePath, line: UInt = #line) throws {
         let request = try XCTUnwrap(harness.refreshRequests.first, "no refresh request", file: file, line: line)
-        let body = try XCTUnwrap(request.body.flatMap { try JSONSerialization.jsonObject(with: $0) as? [String: String] })
+        let body = try XCTUnwrap(request.jsonBody as? [String: String])
         XCTAssertEqual(body["grant_type"], "refresh_token", file: file, line: line)
         XCTAssertEqual(body["client_id"], CursorUsageClient.clientID, file: file, line: line)
         XCTAssertEqual(body["refresh_token"], Self.oldToken, file: file, line: line)

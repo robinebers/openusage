@@ -29,7 +29,7 @@ final class ProviderLoginTests: XCTestCase {
         let query = try XCTUnwrap(URLComponents(url: authorizeURL, resolvingAgainstBaseURL: false)?.queryItems)
         XCTAssertEqual(query.first { $0.name == "scope" }?.value, "user:profile user:inference")
         let tokenRequest = try XCTUnwrap(http.requests.first { $0.url.path == "/v1/oauth/token" })
-        let body = try XCTUnwrap(Self.jsonBody(tokenRequest))
+        let body = try XCTUnwrap(tokenRequest.jsonBody)
         XCTAssertEqual(body["grant_type"] as? String, "authorization_code")
         XCTAssertEqual(body["code"] as? String, "fake-authorization-code")
         XCTAssertEqual(body["client_id"] as? String, ClaudeLogin.clientID)
@@ -64,8 +64,8 @@ final class ProviderLoginTests: XCTestCase {
     }
 
     func testCodexLoginUsesPiOriginatorAndMapsAccountClaims() async throws {
-        let accessToken = Self.jwt(#"{"https://api.openai.com/auth":{"chatgpt_account_id":"chatgpt-account"}}"#)
-        let idToken = Self.jwt(#"{"email":"codex@example.com"}"#)
+        let accessToken = unsignedJWT(#"{"https://api.openai.com/auth":{"chatgpt_account_id":"chatgpt-account"}}"#)
+        let idToken = unsignedJWT(#"{"email":"codex@example.com"}"#)
         let http = RoutingHTTPClient { request in
             guard request.url.path == "/oauth/token" else { return .json("{}", status: 404) }
             return .json("""
@@ -91,7 +91,7 @@ final class ProviderLoginTests: XCTestCase {
         XCTAssertEqual(query.first { $0.name == "originator" }?.value, "pi")
         XCTAssertEqual(query.first { $0.name == "scope" }?.value, "openid profile email offline_access")
         XCTAssertEqual(query.first { $0.name == "redirect_uri" }?.value, "http://localhost:1455/auth/callback")
-        let body = Self.formBody(try XCTUnwrap(http.requests.first { $0.url.path == "/oauth/token" }))
+        let body = try XCTUnwrap(http.requests.first { $0.url.path == "/oauth/token" }).formFields
         XCTAssertEqual(body["grant_type"], "authorization_code")
         XCTAssertEqual(body["client_id"], CodexLogin.clientID)
         XCTAssertEqual(body["code"], "fake-authorization-code")
@@ -122,14 +122,14 @@ final class ProviderLoginTests: XCTestCase {
         XCTAssertEqual(result.label, "copilot-user")
         XCTAssertEqual(prompt.value?.deviceCode?.userCode, "ABCD-EFGH")
         let start = try XCTUnwrap(http.requests.first { $0.url.path == "/login/device/code" })
-        XCTAssertEqual(Self.formBody(start)["scope"], "read:user")
+        XCTAssertEqual(start.formFields["scope"], "read:user")
         let token = try XCTUnwrap(http.requests.first { $0.url.path == "/login/oauth/access_token" })
-        XCTAssertEqual(Self.formBody(token)["grant_type"], "urn:ietf:params:oauth:grant-type:device_code")
-        XCTAssertEqual(Self.formBody(token)["device_code"], "device")
+        XCTAssertEqual(token.formFields["grant_type"], "urn:ietf:params:oauth:grant-type:device_code")
+        XCTAssertEqual(token.formFields["device_code"], "device")
     }
 
     func testGrokDeviceLoginMapsEmailFromToken() async throws {
-        let accessToken = Self.jwt(#"{"email":"grok@example.com"}"#)
+        let accessToken = unsignedJWT(#"{"email":"grok@example.com"}"#)
         let http = RoutingHTTPClient { request in
             switch request.url.path {
             case "/oauth2/device/code":
@@ -153,11 +153,11 @@ final class ProviderLoginTests: XCTestCase {
         XCTAssertEqual(prompt.value?.deviceCode?.userCode, "GROK-CODE")
         XCTAssertEqual(prompt.value?.deviceCode?.verificationURL, URL(string: "https://auth.x.ai/activate"), "an unusable prefilled link falls back to the plain one")
         let start = try XCTUnwrap(http.requests.first { $0.url.path == "/oauth2/device/code" })
-        XCTAssertEqual(Self.formBody(start)["client_id"], GrokLogin.clientID)
-        XCTAssertEqual(Self.formBody(start)["scope"], "openid email offline_access grok-cli:access")
+        XCTAssertEqual(start.formFields["client_id"], GrokLogin.clientID)
+        XCTAssertEqual(start.formFields["scope"], "openid email offline_access grok-cli:access")
         let token = try XCTUnwrap(http.requests.first { $0.url.path == "/oauth2/token" })
-        XCTAssertEqual(Self.formBody(token)["grant_type"], "urn:ietf:params:oauth:grant-type:device_code")
-        XCTAssertEqual(Self.formBody(token)["device_code"], "device")
+        XCTAssertEqual(token.formFields["grant_type"], "urn:ietf:params:oauth:grant-type:device_code")
+        XCTAssertEqual(token.formFields["device_code"], "device")
     }
 
     func testMuseDeviceLoginSendsNoScopeAndNamesTheAccountByEmail() async throws {
@@ -188,17 +188,17 @@ final class ProviderLoginTests: XCTestCase {
         XCTAssertEqual(prompt.value?.deviceCode?.userCode, "MUSE-CODE")
         XCTAssertEqual(prompt.value?.deviceCode?.verificationURL, URL(string: "https://auth.meta.com/oauth/device/?code=MUSE-CODE"), "the browser opens with the code filled in")
         let start = try XCTUnwrap(http.requests.first { $0.url.path == "/oidc/device/authorization" })
-        XCTAssertEqual(Self.formBody(start), ["client_id": MuseLogin.clientID], "no scope field at all")
+        XCTAssertEqual(start.formFields, ["client_id": MuseLogin.clientID], "no scope field at all")
         let token = try XCTUnwrap(http.requests.first { $0.url.path == "/oidc/device/token" })
-        XCTAssertEqual(Self.formBody(token)["grant_type"], "urn:ietf:params:oauth:grant-type:device_code")
-        XCTAssertEqual(Self.formBody(token)["device_code"], "device")
+        XCTAssertEqual(token.formFields["grant_type"], "urn:ietf:params:oauth:grant-type:device_code")
+        XCTAssertEqual(token.formFields["device_code"], "device")
         let key = try XCTUnwrap(http.requests.first { $0.url.path == "/muse-code/key" })
         XCTAssertEqual(key.headers["Authorization"], "Bearer dca:muse-access")
-        XCTAssertEqual(Self.jsonBody(key)?["onboard"] as? Bool, false)
+        XCTAssertEqual(key.jsonBody?["onboard"] as? Bool, false)
     }
 
     func testAmpDeviceLoginOpensTheAmpCLIPageAndNamesTheAccountByItsUsageEmail() async throws {
-        let accessToken = Self.jwt(#"{"sub":"user_01AMP","exp":1794290794}"#)
+        let accessToken = unsignedJWT(#"{"sub":"user_01AMP","exp":1794290794}"#)
         let http = RoutingHTTPClient { request in
             switch request.url.path {
             case "/user_management/authorize/device":
@@ -228,10 +228,10 @@ final class ProviderLoginTests: XCTestCase {
             "the page amp login opens, which carries the browser's Amp session to the confirm step"
         )
         let start = try XCTUnwrap(http.requests.first { $0.url.path == "/user_management/authorize/device" })
-        XCTAssertEqual(Self.formBody(start), ["client_id": AmpLogin.clientID])
+        XCTAssertEqual(start.formFields, ["client_id": AmpLogin.clientID])
         let token = try XCTUnwrap(http.requests.first { $0.url.path == "/user_management/authenticate" })
-        XCTAssertEqual(Self.formBody(token)["grant_type"], "urn:ietf:params:oauth:grant-type:device_code")
-        XCTAssertEqual(Self.formBody(token)["device_code"], "device")
+        XCTAssertEqual(token.formFields["grant_type"], "urn:ietf:params:oauth:grant-type:device_code")
+        XCTAssertEqual(token.formFields["device_code"], "device")
         let usage = try XCTUnwrap(http.requests.first { $0.url.path == "/api/internal" })
         XCTAssertEqual(usage.headers["Authorization"], "Bearer \(accessToken)")
     }
@@ -265,7 +265,7 @@ final class ProviderLoginTests: XCTestCase {
             URL(string: "https://opencode.ai/console/device?user_code=OPEN-CODE&client_id=opencode-cli")
         )
         let start = try XCTUnwrap(http.requests.first { $0.url.path == "/console/auth/device/code" })
-        XCTAssertEqual(Self.formBody(start), ["client_id": "opencode-cli", "supports_org_scope": "true"])
+        XCTAssertEqual(start.formFields, ["client_id": "opencode-cli", "supports_org_scope": "true"])
         let user = try XCTUnwrap(http.requests.first { $0.url.path == "/console/api/user" })
         XCTAssertEqual(user.headers["Authorization"], "Bearer console")
         XCTAssertEqual(user.headers["x-org-id"], "wrk_01")
@@ -273,7 +273,7 @@ final class ProviderLoginTests: XCTestCase {
 
     func testCursorLoginPollsForTokens() async throws {
         let http = RoutingHTTPClient { _ in
-            .json(#"{"accessToken":"\#(Self.jwt(#"{"sub":"auth0|user_abc"}"#))","refreshToken":"cursor-refresh","authId":"auth0|user_abc"}"#)
+            .json(#"{"accessToken":"\#(unsignedJWT(#"{"sub":"auth0|user_abc"}"#))","refreshToken":"cursor-refresh","authId":"auth0|user_abc"}"#)
         }
         let prompt = PromptCapture()
 
@@ -297,7 +297,7 @@ final class ProviderLoginTests: XCTestCase {
     }
 
     func testCursorLoginNamesTheAccountByTheProfileEmail() async throws {
-        let accessToken = Self.jwt(#"{"sub":"auth0|user_abc"}"#)
+        let accessToken = unsignedJWT(#"{"sub":"auth0|user_abc"}"#)
         let http = RoutingHTTPClient { request in
             request.url.path == "/api/auth/me"
                 ? .json(#"{"email":"dev@example.com","name":"Dev","sub":"auth0|user_abc"}"#)
@@ -316,7 +316,7 @@ final class ProviderLoginTests: XCTestCase {
         let http = RoutingHTTPClient { request in
             request.url.path == "/api/auth/me"
                 ? .json("{}", status: 500)
-                : .json(#"{"accessToken":"\#(Self.jwt(#"{"sub":"auth0|user_abc"}"#))","refreshToken":"cursor-refresh"}"#)
+                : .json(#"{"accessToken":"\#(unsignedJWT(#"{"sub":"auth0|user_abc"}"#))","refreshToken":"cursor-refresh"}"#)
         }
 
         let result = try await CursorLogin(http: http).login(prompt: { _ in }, pastedCode: emptyInput())
@@ -382,26 +382,6 @@ final class ProviderLoginTests: XCTestCase {
         }
     }
 
-    private static func jsonBody(_ request: HTTPRequest) -> [String: Any]? {
-        guard let body = request.body else { return nil }
-        return try? JSONSerialization.jsonObject(with: body) as? [String: Any]
-    }
-
-    private static func formBody(_ request: HTTPRequest) -> [String: String] {
-        guard
-            let body = request.body.flatMap({ String(data: $0, encoding: .utf8) }),
-            let items = URLComponents(string: "https://example.invalid/?\(body)")?.queryItems
-        else { return [:] }
-        return Dictionary(items.compactMap { item in item.value.map { (item.name, $0) } }, uniquingKeysWith: { _, last in last })
-    }
-
-    private static func jwt(_ payload: String) -> String {
-        let encoded = Data(payload.utf8).base64EncodedString()
-            .replacingOccurrences(of: "+", with: "-")
-            .replacingOccurrences(of: "/", with: "_")
-            .replacingOccurrences(of: "=", with: "")
-        return "eyJhbGciOiJub25lIn0.\(encoded).signature"
-    }
 }
 
 private final class PromptCapture: @unchecked Sendable {

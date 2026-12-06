@@ -27,7 +27,7 @@ final class ClaudeResetClaimTests: XCTestCase {
         XCTAssertEqual(request.headers["anthropic-beta"], "oauth-2025-04-20")
         XCTAssertEqual(request.headers["Content-Type"], "application/json")
         XCTAssertEqual(request.headers["User-Agent"], "claude-cli/2.1.294 (external, cli)")
-        let payload = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request.body)) as? [String: String])
+        let payload = try XCTUnwrap(request.jsonBody as? [String: String])
         XCTAssertEqual(payload, [
             "program": "cedar_ember", "grant_id": "opus55-launch-promax-20260921", "request_id": Self.requestID
         ])
@@ -208,7 +208,7 @@ final class ClaudeResetClaimTests: XCTestCase {
     func testAnotherGrantsAnswerKeepsAnUnsettledClaimsRequestID() async throws {
         let lost = TestSwitch(true)
         let http = makeHTTP(grants: Self.maxLoginGrants, claim: { request in
-            let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request.body)) as? [String: String])
+            let body = try XCTUnwrap(request.jsonBody as? [String: String])
             if body["grant_id"] == "launch-2610-fable" {
                 if lost.value { throw URLError(.networkConnectionLost) }
                 return .json(#"{"result":"already_used"}"#)
@@ -288,7 +288,7 @@ final class ClaudeResetClaimTests: XCTestCase {
 
         XCTAssertEqual(outcome, .success)
         let claims = http.requests.filter { $0.url.path.hasSuffix("/reset_rate_limits") }
-        let payload = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(claims.first?.body)) as? [String: String])
+        let payload = try XCTUnwrap(claims.first?.jsonBody as? [String: String])
         XCTAssertEqual(payload["grant_id"], "launch-2610-fable")
         XCTAssertEqual(runtime.resetClaimService { .refreshed }?.items.map(\.claim),
                        [.claudeGrant("free_reset_oct_2026"), .claudeGrant("launch-2610-fable-6mo")])
@@ -351,7 +351,6 @@ final class ClaudeResetClaimTests: XCTestCase {
     }
 
     private func requestID(_ request: HTTPRequest) throws -> String? {
-        let body = try XCTUnwrap(request.body)
-        return (try JSONSerialization.jsonObject(with: body) as? [String: Any])?["request_id"] as? String
+        try XCTUnwrap(request.jsonBody)["request_id"] as? String
     }
 }

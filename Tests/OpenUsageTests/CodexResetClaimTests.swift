@@ -70,7 +70,7 @@ final class CodexResetClaimTests: XCTestCase {
         XCTAssertEqual(http.requests.map { $0.headers["ChatGPT-Account-Id"] }, ["acct-456", "acct-456"])
         XCTAssertEqual(http.requests.last?.method, "POST")
         XCTAssertEqual(http.requests.last?.headers["Content-Type"], "application/json")
-        let payload = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(http.requests.last?.body)) as? [String: String])
+        let payload = try XCTUnwrap(http.requests.last?.jsonBody as? [String: String])
         XCTAssertEqual(payload["credit_id"], "RateLimitResetCredit_target", "the freshly matched id, by expiry")
         XCTAssertEqual(payload["redeem_request_id"], "redeem-1", "the caller's idempotency key, verbatim")
     }
@@ -147,7 +147,7 @@ final class CodexResetClaimTests: XCTestCase {
         XCTAssertEqual(retry, .success, "already_redeemed proves the original claim landed")
         XCTAssertEqual(http.requests.filter { $0.url == CodexUsageClient.resetCreditsURL }.count, 1, "the replay skips matching")
         let replay = try XCTUnwrap(http.requests.last)
-        let payload = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(replay.body)) as? [String: String])
+        let payload = try XCTUnwrap(replay.jsonBody as? [String: String])
         XCTAssertEqual(payload["credit_id"], "RateLimitResetCredit_target", "the originally matched credit id")
         XCTAssertEqual(payload["redeem_request_id"], "redeem-1")
     }

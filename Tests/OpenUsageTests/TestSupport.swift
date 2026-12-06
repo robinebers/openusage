@@ -57,6 +57,29 @@ func completeLoopbackCallback(_ authorizeURL: URL) async -> Int? {
 extension HTTPRequest {
     /// Claude's hourly reset-grants check, which shares the usage endpoint's path.
     var isClaudeResetGrantsCheck: Bool { url.query?.contains("cedar_ember=1") == true }
+
+    /// The body as a JSON object, or nil when there is none or it is something else.
+    var jsonBody: [String: Any]? {
+        body.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+    }
+
+    /// The fields of a form-encoded body.
+    var formFields: [String: String] {
+        guard
+            let body = body.flatMap({ String(data: $0, encoding: .utf8) }),
+            let items = URLComponents(string: "https://example.invalid/?\(body)")?.queryItems
+        else { return [:] }
+        return Dictionary(items.compactMap { item in item.value.map { (item.name, $0) } }, uniquingKeysWith: { _, last in last })
+    }
+}
+
+/// An unsigned JWT carrying `payload`.
+func unsignedJWT(_ payload: String) -> String {
+    let encoded = Data(payload.utf8).base64EncodedString()
+        .replacingOccurrences(of: "+", with: "-")
+        .replacingOccurrences(of: "/", with: "_")
+        .replacingOccurrences(of: "=", with: "")
+    return "eyJhbGciOiJub25lIn0.\(encoded).signature"
 }
 
 final class TestClock: @unchecked Sendable {

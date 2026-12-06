@@ -76,7 +76,7 @@ final class AmpProviderTests: XCTestCase {
     }
 
     func testAnExpiringTokenIsRenewedBeforeTheReadAndTheRotatedRefreshTokenIsKept() async throws {
-        let renewed = Self.jwt(#"{"sub":"user_1","exp":\#(Int(Self.now.timeIntervalSince1970) + 300)}"#)
+        let renewed = unsignedJWT(#"{"sub":"user_1","exp":\#(Int(Self.now.timeIntervalSince1970) + 300)}"#)
         let expiring = OAuthTokens(accessToken: "amp-old", refreshToken: "refresh-1", expiresAt: Self.now.addingTimeInterval(60))
         let (runtime, http) = try runtime(expiring) { request in
             request.url == AmpLogin.authenticateURL
@@ -87,7 +87,7 @@ final class AmpProviderTests: XCTestCase {
         _ = try await runtime.refresh().get()
 
         let renewal = try XCTUnwrap(http.requests.first)
-        let fields = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(renewal.body)) as? [String: String])
+        let fields = try XCTUnwrap(renewal.jsonBody as? [String: String])
         XCTAssertEqual(renewal.url, AmpLogin.authenticateURL)
         XCTAssertEqual(fields, ["client_id": AmpLogin.clientID, "grant_type": "refresh_token", "refresh_token": "refresh-1"])
         XCTAssertEqual(http.requests.last?.headers["Authorization"], "Bearer \(renewed)")
@@ -106,13 +106,5 @@ final class AmpProviderTests: XCTestCase {
 
         XCTAssertEqual(failure.failure?.message, ProviderError.signInExpired(.amp).localizedDescription)
         XCTAssertEqual(failure.failure?.kind, .refused)
-    }
-
-    private static func jwt(_ payload: String) -> String {
-        let encoded = Data(payload.utf8).base64EncodedString()
-            .replacingOccurrences(of: "+", with: "-")
-            .replacingOccurrences(of: "/", with: "_")
-            .replacingOccurrences(of: "=", with: "")
-        return "eyJhbGciOiJub25lIn0.\(encoded).signature"
     }
 }

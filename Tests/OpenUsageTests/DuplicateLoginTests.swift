@@ -58,7 +58,7 @@ final class DuplicateLoginTests: XCTestCase {
     }
 
     func testSigningInToAnAddedCursorAccountAgainNamesTheExistingOne() async throws {
-        let token = "eyJhbGciOiJub25lIn0." + Data(#"{"sub":"auth0|user_abc"}"#.utf8).base64EncodedString().replacingOccurrences(of: "=", with: "") + ".sig"
+        let token = unsignedJWT(#"{"sub":"auth0|user_abc"}"#)
         let http = RoutingHTTPClient { _ in
             .json(#"{"accessToken":"\#(token)","refreshToken":"r","authId":"auth0|user_abc"}"#)
         }

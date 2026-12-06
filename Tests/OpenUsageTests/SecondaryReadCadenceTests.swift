@@ -132,8 +132,7 @@ final class SecondaryReadCadenceTests: XCTestCase {
     }
 
     private var cursorCredential: AccountCredential {
-        let token = "e30." + Data(#"{"sub":"auth0|user_fake"}"#.utf8).base64EncodedString()
-            .replacingOccurrences(of: "=", with: "") + ".sig"
+        let token = CursorFixtures.accessToken.replacingOccurrences(of: "=", with: "") + ".sig"
         return .oauth(OAuthTokens(accessToken: token, refreshToken: "refresh", expiresAt: start.addingTimeInterval(30 * 86_400)))
     }
 
