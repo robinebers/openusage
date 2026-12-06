@@ -80,6 +80,20 @@ final class PanelHeightBridgeTests: XCTestCase {
         XCTAssertEqual(applied, [640])
     }
 
+    func testAReleasedControllerStopsObservingItsPanel() {
+        defer { resetBridge() }
+        let panel = QuietMenuBarPanel(contentRect: NSRect(x: 0, y: 0, width: PanelMetrics.width, height: 400))
+        let defaults = isolatedDefaults()
+        weak var observer: AnyObject?
+        autoreleasepool {
+            let controller = PanelHeightController(panel: panel, defaults: defaults, currentPage: { .priority })
+            controller.installBridge()
+            observer = (Mirror(reflecting: controller).descendant("sheetObservers") as? [AnyObject])?.first
+            XCTAssertNotNil(observer)
+        }
+        XCTAssertNil(observer, "the notification center still calls the released controller's observers")
+    }
+
     private func resetBridge() {
         PanelHeightBridge.invalidate()
         MenuBarPopover.applyHeight = nil

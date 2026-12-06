@@ -36,7 +36,8 @@ final class PanelHeightController {
     private var morphSettleTask: Task<Void, Never>?
     private(set) var isMorphing = false
     private var contentHeight: CGFloat?
-    private var sheetObservers: [NSObjectProtocol] = []
+    /// Read off the main actor only by `deinit`.
+    private nonisolated(unsafe) var sheetObservers: [NSObjectProtocol] = []
 
     init(
         panel: MenuBarPanel,
@@ -46,6 +47,10 @@ final class PanelHeightController {
         self.panel = panel
         self.defaults = defaults
         self.currentPage = currentPage
+    }
+
+    deinit {
+        sheetObservers.forEach(NotificationCenter.default.removeObserver)
     }
 
     func installBridge() {
