@@ -181,29 +181,6 @@ extension WidgetDataStore {
     }
 }
 
-final class InMemoryHubKeyVault: HubKeyVault, @unchecked Sendable {
-    private let keys = OSAllocatedUnfairLock(initialState: [UUID: HubKey]())
-
-    func load(_ hubID: UUID) throws -> HubKey? { keys.withLock { $0[hubID] } }
-    func save(_ key: HubKey, for hubID: UUID) throws { keys.withLock { $0[hubID] = key } }
-    func delete(_ hubID: UUID) throws { keys.withLock { $0[hubID] = nil } }
-}
-
-final class InMemoryCredentialVault: CredentialVault, @unchecked Sendable {
-    private let credentials = OSAllocatedUnfairLock(initialState: [UUID: AccountCredential]())
-
-    func load(_ id: UUID) throws -> AccountCredential? { credentials.withLock { $0[id] } }
-    func save(_ credential: AccountCredential, for id: UUID) throws { credentials.withLock { $0[id] = credential } }
-    func delete(_ id: UUID) throws { credentials.withLock { $0[id] = nil } }
-
-    func update(_ credential: AccountCredential, for id: UUID) throws {
-        try credentials.withLock {
-            guard $0[id] != nil else { throw CredentialVaultError.missingCredential }
-            $0[id] = credential
-        }
-    }
-}
-
 final class FailingVault: CredentialVault, @unchecked Sendable {
     let loadError = TestSwitch<(any Error)?>(nil)
     let saveError = TestSwitch<(any Error)?>(nil)

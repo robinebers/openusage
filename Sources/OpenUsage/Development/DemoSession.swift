@@ -23,7 +23,7 @@ final class DemoSession {
     static func makeContainer(defaults: UserDefaults, seed: Int? = nil, now: Date = Date()) -> AppContainer {
         defaults.removePersistentDomain(forName: DevelopmentDataMode.demoBundleID)
         let pinned = defaults.object(forKey: seedKey) == nil ? nil : defaults.integer(forKey: seedKey)
-        let store = AccountStore(defaults: defaults, vault: DemoCredentialVault(), hubKeys: DemoHubKeyVault())
+        let store = AccountStore(defaults: defaults, vault: InMemoryCredentialVault(), hubKeys: InMemoryHubKeyVault())
         let session = DemoSession(accounts: store)
         let container = AppContainer(
             accounts: store, defaults: defaults, http: DemoHTTPClient(),

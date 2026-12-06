@@ -121,7 +121,8 @@ final class AppContainer {
         try accounts.checkForDuplicate(credential, kind: account.kind, organization: account.organization, excluding: account.id)
         // The new sign-in reads into its own runtime and vault: the previous sign-in's history and plan
         // can't be reused, and a refused token can't fall back on the stored one.
-        let provisional = ProvisionalCredentialVault(credential)
+        let provisional = InMemoryCredentialVault()
+        try provisional.save(credential, for: account.id)
         let replacement = AccountProviderRuntime(account: account, vault: provisional, http: runtime.http, claudeSessions: claudeSessions)
         replacement.antigravityUsage = runtime.antigravityUsage
         replacement.isCheckingNewSignIn = true
