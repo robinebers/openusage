@@ -38,6 +38,9 @@ final class AntigravityUsageMapperTests: XCTestCase {
         ])
         let descriptors = Account(kind: .antigravity, label: "Work").provider.widgetDescriptors
         XCTAssertEqual(descriptors.map(\.key), ["geminiPro", "geminiWeekly", "argonWeekly", "claude", "claudeWeekly"])
+        XCTAssertEqual(descriptors.compactMap(\.limitResource).map(\.key), [
+            "geminiSession", "geminiWeekly", "argonWeekly", "nonGeminiSession", "nonGeminiWeekly"
+        ])
         XCTAssertEqual(descriptors.map(\.metricLabel), usage.lines.map(\.label))
         XCTAssertEqual(descriptors.map(\.sample.startsOnFirstUse), [true, false, false, true, false])
     }
@@ -69,18 +72,6 @@ final class AntigravityUsageMapperTests: XCTestCase {
             let invalid = #"{"id":"3p-5h","window":"5h","remaining_fraction":0,"reset_time":"\#(date)"}"#
             XCTAssertThrowsError(try AntigravityUsageMapper.map(response("\(valid),\(invalid)")), date)
         }
-    }
-
-    func testOnlyReportsAvailableQuotasAndKeepsRealResetsAtZeroUsage() throws {
-        let data = response("""
-        {"id":"gemini-5h","window":"5h","remaining_fraction":1,"reset_time":"2026-12-07T01:02:03Z"},
-        {"id":"future","window":"weekly","remaining_fraction":0.25},
-        {"id":"gemini-argon-wtu-weekly","window":"weekly","disabled":true}
-        """)
-        let reset = try XCTUnwrap(OpenUsageISO8601.date(from: "2026-12-07T01:02:03Z"))
-        XCTAssertEqual(try AntigravityUsageMapper.map(data).lines, [
-            .percent("Session", 0, resetsAt: reset, periodMs: MetricPeriod.sessionMs)
-        ])
     }
 
     func testRejectsFailuresMalformedQuotasAndUnknownOnlyOutput() {

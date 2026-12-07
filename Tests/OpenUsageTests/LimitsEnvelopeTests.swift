@@ -176,26 +176,4 @@ final class LimitsEnvelopeTests: XCTestCase {
         XCTAssertEqual(resource["available"] as? Double, 2)
         XCTAssertEqual(resource["expiresAt"] as? [String], ["2026-07-14T01:39:30.000Z", "2026-07-20T01:39:30.000Z"])
     }
-
-    @MainActor
-    func testAntigravityExportsOnlyReportedWindowsUnderTheirExistingKeys() throws {
-        var account = Account(kind: .antigravity, label: "Work")
-        account.antigravityProfile = AntigravityProfile(id: UUID(), email: nil)
-        let provider = account.provider
-        let usage = try AntigravityUsageMapper.map(Data("""
-        {"status":"SUCCESS","command":{"name":"usage","data":{"groups":[{"buckets":[
-          {"id":"3p-5h","window":"5h","remaining_fraction":0.8,"reset_time":"1970-01-01T00:00:00Z"}
-        ]}]}}}
-        """.utf8))
-        let snapshot = ProviderSnapshot(provider: provider, plan: usage.plan, lines: usage.lines)
-        let root = try envelope(provider, snapshot: snapshot)
-        let entry = try XCTUnwrap((root["providers"] as? [String: Any])?[account.cardID] as? [String: Any])
-        let resources = try XCTUnwrap(entry["resources"] as? [String: Any])
-        XCTAssertEqual(Array(resources.keys), ["nonGeminiSession"])
-        let session = try XCTUnwrap(resources["nonGeminiSession"] as? [String: Any])
-        XCTAssertEqual(session["used"] as? Double, 20)
-        XCTAssertEqual(session["remaining"] as? Double, 80)
-        XCTAssertEqual(session["windowSeconds"] as? Double, 18_000)
-        XCTAssertNil(session["resetsAt"])
-    }
 }

@@ -232,8 +232,8 @@ final class WidgetDataStore {
 
     func refreshHourlyReads() async {
         for id in registry.providers.map(\.id) {
-            guard let provider = providersByID[id], provider.provider.kind.refreshesAutomatically,
-                  inFlight[id] == nil, let snapshot = snapshots[id], backoffs[id]?.holds(at: now(), forced: false) != true
+            guard let provider = providersByID[id], inFlight[id] == nil, let snapshot = snapshots[id],
+                  backoffs[id]?.holds(at: now(), forced: false) != true
             else { continue }
             let read = await ProviderRefreshDeadline.run(timeout: providerRefreshTimeout) {
                 await provider.refreshHourlyReads(of: snapshot)
@@ -295,12 +295,10 @@ final class WidgetDataStore {
 
     func notice(for providerID: String) -> String? {
         if backoffs[providerID] != nil { return errorMessage(for: providerID) }
-        if let snapshot = snapshots[providerID] { return snapshot.notice?.localized }
-        guard let provider = providersByID[providerID]?.provider, provider.kind == .antigravity, inFlight[providerID] == nil else { return nil }
-        if provider.needsAntigravitySignIn {
+        if providersByID[providerID]?.provider.needsAntigravitySignIn == true, snapshots[providerID] == nil, inFlight[providerID] == nil {
             return String(localized: "Sign in again with the Antigravity CLI to read usage.")
         }
-        return String(localized: "Choose Refresh to update Antigravity usage.")
+        return snapshots[providerID]?.notice?.localized
     }
 
     func usageBreakdown(for descriptor: WidgetDescriptor) -> UsageBreakdown? {
@@ -332,7 +330,10 @@ final class WidgetDataStore {
     }
 
     func families(in groups: [ProviderMetrics]) -> [DashboardFamily] {
-        DashboardFamily.make(groups: groups, isWaiting: { snapshots[$0.id] == nil && problem(for: $0.id) == nil }) {
+        DashboardFamily.make(groups: groups, isWaiting: { provider in
+            snapshots[provider.id] == nil && (provider.kind.refreshesAutomatically || inFlight[provider.id] != nil)
+                && problem(for: provider.id) == nil
+        }) {
             DashboardLine(descriptor: $0, data: data(for: $0))
         }
     }
@@ -350,6 +351,9 @@ final class WidgetDataStore {
     func stalenessHint(for providerID: String) -> String? {
         let date = now()
         let backoff = backoffs[providerID]
+        if backoff == nil, snapshots[providerID] == nil, providersByID[providerID]?.provider.antigravityProfileID != nil {
+            return String(localized: "Choose Refresh or press ⌘R.")
+        }
         if let backoff, backoff.providerAsked, date < backoff.retryAt {
             let name = providersByID[providerID]?.provider.displayName ?? String(localized: "The provider")
             return String(localized: "\(name) asked OpenUsage to wait. Retrying at \(Formatters.compactClock(backoff.retryAt, now: date)).")

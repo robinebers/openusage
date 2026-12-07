@@ -19,7 +19,7 @@ final class ProviderLoginTests: XCTestCase {
 
         let result = try await ClaudeLogin(http: http).login(
             prompt: Self.browserPrompt(prompt, callback: callback),
-            pastedCode: emptyInput()
+            pastedCode: idlePasteInput()
         )
 
         XCTAssertEqual(result.label, "claude@example.com")
@@ -53,7 +53,7 @@ final class ProviderLoginTests: XCTestCase {
             do {
                 let result = try await ClaudeLogin(http: http).login(
                     prompt: Self.browserPrompt(TestSwitch<LoginPrompt?>(nil), callback: TestSwitch<Int?>(nil)),
-                    pastedCode: emptyInput()
+                    pastedCode: idlePasteInput()
                 )
                 XCTFail("signed in as \(result.label) without the profile that identifies the account (HTTP \(profile.statusCode))")
             } catch {
@@ -76,7 +76,7 @@ final class ProviderLoginTests: XCTestCase {
 
         let result = try await CodexLogin(http: http).login(
             prompt: Self.browserPrompt(prompt, callback: callback),
-            pastedCode: emptyInput()
+            pastedCode: idlePasteInput()
         )
 
         XCTAssertEqual(result.label, "codex@example.com")
@@ -315,6 +315,12 @@ final class ProviderLoginTests: XCTestCase {
 
             XCTAssertEqual(result.label, "Ollama")
         }
+    }
+
+    // Finishing the stream signals cancellation, which can race the browser callback.
+    // Leave it open until the callback wins and cancels the paste reader.
+    private func idlePasteInput() -> AsyncStream<String> {
+        AsyncStream { _ in }
     }
 
     private func emptyInput() -> AsyncStream<String> {
