@@ -66,15 +66,13 @@ final class PanelOutsideClickMonitor {
         // A click in another app carries no window. Without the nil check it would match a status
         // button that has no window either, and the panel would never dismiss.
         let isStatusItemWindow = windowID != nil && windowID == statusItem.button?.window.map(ObjectIdentifier.init)
-        let keepsOpen = isMorphing()
+        let isOwnClick = isMorphing()
             || panel.attachedSheet != nil
             || isOnStatusButton(screenPoint)
             || isInsidePanel
             || windowID == ObjectIdentifier(panel)
             || isStatusItemWindow
-            || windowTypeName?.localizedCaseInsensitiveContains("menu") == true
-            || windowTypeName?.localizedCaseInsensitiveContains("popover") == true
-        guard keepsOpen else { return onDismiss() }
+        guard PanelOutsideClickPolicy.keepsOpen(isOwnClick: isOwnClick, windowTypeName: windowTypeName) else { return onDismiss() }
         if isInsidePanel { onInsidePanelClick() }
     }
 
@@ -90,6 +88,14 @@ final class PanelOutsideClickMonitor {
 }
 
 enum PanelOutsideClickPolicy {
+    /// A click leaves the panel open when it is the panel's own, or when it lands in a menu or a popover,
+    /// which AppKit hosts in windows of their own. Any other click dismisses.
+    static func keepsOpen(isOwnClick: Bool, windowTypeName: String?) -> Bool {
+        isOwnClick
+            || windowTypeName?.localizedCaseInsensitiveContains("menu") == true
+            || windowTypeName?.localizedCaseInsensitiveContains("popover") == true
+    }
+
     /// Status-button hit test. Differs from `NSRect.contains(buttonFrame)` in two ways, both needed
     /// so a click with the cursor slammed against the top of the screen — the natural way to click
     /// the menu bar — counts as *on* the button:

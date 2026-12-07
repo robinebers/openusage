@@ -2,6 +2,26 @@ import XCTest
 @testable import OpenUsage
 
 final class PanelOutsideClickPolicyTests: XCTestCase {
+    func testOnlyThePanelsOwnClicksAndClicksInMenusOrPopoversKeepItOpen() {
+        let clicks: [(isOwnClick: Bool, windowTypeName: String?, keepsOpen: Bool)] = [
+            (true, nil, true),
+            (true, "NSWindow", true),
+            (false, "NSMenuWindow", true),
+            (false, "_NSPopoverWindow", true),
+            (false, "privateMENUwindow", true),
+            (false, "myPOPOVERwindow", true),
+            (false, nil, false),
+            (false, "NSWindow", false)
+        ]
+        for click in clicks {
+            XCTAssertEqual(
+                PanelOutsideClickPolicy.keepsOpen(isOwnClick: click.isOwnClick, windowTypeName: click.windowTypeName),
+                click.keepsOpen,
+                "\(click)"
+            )
+        }
+    }
+
     /// A button frame a few points shorter than its menu bar, the way AppKit lays it out: the
     /// screen tops out at y=1000 but the 24pt button frame ends at y=996.
     private let buttonFrame = NSRect(x: 100, y: 972, width: 40, height: 24)

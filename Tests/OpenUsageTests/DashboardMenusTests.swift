@@ -40,6 +40,29 @@ final class DashboardMenusTests: XCTestCase {
         }
     }
 
+    func testOpenRouterOllamaAndZaiCardsLinkToTheirCreditsAndAPIKeys() {
+        func links(_ kind: ProviderKind) -> [DashboardMenuItem]? {
+            let provider = Provider(id: "\(kind.rawValue)@1", kind: kind, accountLabel: "Personal")
+            return DashboardMenus.provider(DashboardFamily(id: kind.rawValue, provider: provider, accounts: [DashboardAccount(provider: provider, lines: [])])).last
+        }
+        func item(_ title: String, _ url: String) -> DashboardMenuItem {
+            DashboardMenuItem(title: title, command: .open(URL(string: url)!))
+        }
+        XCTAssertEqual(links(.openrouter), [
+            item("Status Page", "https://status.openrouter.ai/"),
+            item("Usage Dashboard", "https://openrouter.ai/activity"),
+            item("Credits", "https://openrouter.ai/settings/credits")
+        ])
+        XCTAssertEqual(links(.ollama), [
+            item("Usage Dashboard", "https://ollama.com/settings"),
+            item("API Keys", "https://ollama.com/settings/keys")
+        ])
+        XCTAssertEqual(links(.zai), [
+            item("Usage Dashboard", "https://z.ai/manage-apikey/coding-plan/personal/my-plan"),
+            item("API Keys", "https://z.ai/manage-apikey/apikey-list")
+        ])
+    }
+
     func testACopilotOrganizationRowOpensItsBillingAndTheCardKeepsThePersonalPage() {
         let organization = Account(kind: .copilot, label: "acme", organization: "acme").provider
         let seat = Account(kind: .copilot, label: "Personal").provider
