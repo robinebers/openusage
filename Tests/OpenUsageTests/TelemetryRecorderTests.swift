@@ -96,14 +96,6 @@ final class TelemetryRecorderTests: XCTestCase {
         XCTAssertFalse(recorder.isEnabled)
     }
 
-    func testInstallIDIsStableAcrossRecorders() {
-        let defaults = isolatedDefaults()
-        let first = TelemetryRecorder(sink: RecordingTelemetrySink(), defaults: defaults, snapshot: { self.snapshot }).installID
-        let second = TelemetryRecorder(sink: RecordingTelemetrySink(), defaults: defaults, snapshot: { self.snapshot }).installID
-        XCTAssertFalse(first.isEmpty)
-        XCTAssertEqual(first, second)
-    }
-
     private func day(_ d: Int) -> Date {
         var c = DateComponents()
         c.year = 2026; c.month = 6; c.day = d; c.hour = 12

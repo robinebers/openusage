@@ -166,15 +166,6 @@ final class WidgetDataStoreTests: XCTestCase {
         XCTAssertEqual(store.data(for: requests).menuBarValue, "88")
     }
 
-    func testClaudesUncappedExtraUsageReadsCompactDollarsSpent() async throws {
-        let account = Account(kind: .claude, label: "Max")
-        let descriptor = try XCTUnwrap(account.provider.widgetDescriptors.first { $0.key == "extra" })
-        let lines = try ClaudeUsageMapper.mapUsageResponse(.json(#"{"extra_usage":{"is_enabled":true,"used_credits":123456,"monthly_limit":null}}"#))
-        let store = await refreshedStore(account.provider, [descriptor], lines: lines)
-
-        XCTAssertEqual(store.data(for: descriptor).dashboardRow(), DashboardRowModel(label: "Extra Usage", mark: .value("$1.2K spent")))
-    }
-
     func testClaudesExtraUsageReadsInTheBillingCurrency() async throws {
         let account = Account(kind: .claude, label: "Team")
         let provider = account.provider

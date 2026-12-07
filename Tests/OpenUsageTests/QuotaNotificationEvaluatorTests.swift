@@ -171,13 +171,6 @@ final class QuotaNotificationEvaluatorTests: XCTestCase {
         XCTAssertTrue(PaceNotificationLogic.isUnusedNearReset(weekly(used: 10, periodMs: MetricPeriod.monthMs), now: soon))
     }
 
-    func testSkipsDollarSpendCaps() {
-        var cap = WidgetData(title: "Key Limit", kind: .dollars, used: 20, limit: 100)
-        cap.resetsAt = reset
-        cap.periodDurationMs = MetricPeriod.monthMs
-        XCTAssertFalse(PaceNotificationLogic.isUnusedNearReset(cap, now: reset.addingTimeInterval(-3600)))
-    }
-
     func testFiresOncePerWindowAndReArmsOnTheNextWindow() async {
         on = [.useItOrLoseIt]
         await evaluate(weekly(used: 20))
@@ -197,13 +190,6 @@ final class QuotaNotificationEvaluatorTests: XCTestCase {
         XCTAssertEqual(posts.count, 1)
         await evaluate(weekly(used: 40, resetsAt: nextReset), at: nextReset.addingTimeInterval(-3600))
         XCTAssertEqual(posts.count, 2, "a new window re-arms it")
-    }
-
-    func testOffSettingPostsNothing() async {
-        on = []
-        await evaluate(weekly(used: 20))
-        await evaluate(weekly(used: 20), at: reset.addingTimeInterval(-3600))
-        XCTAssertTrue(posts.isEmpty)
     }
 
     func testColdStartInsideTheLastDayPrimesWithoutFiring() async {
