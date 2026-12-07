@@ -760,26 +760,6 @@
         }
       }
     },
-    "Claude/GPT 5h" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude/GPT 5 小时"
-          }
-        }
-      }
-    },
-    "Claude/GPT Weekly" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude/GPT 每周"
-          }
-        }
-      }
-    },
     "Code" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2346,12 +2326,32 @@
         }
       }
     },
+    "Other 5h" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他 5 小时"
+          }
+        }
+      }
+    },
     "Other Models" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "其他模型"
+          }
+        }
+      }
+    },
+    "Other Weekly" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他每周"
           }
         }
       }

@@ -23,9 +23,9 @@ struct AntigravityMetric {
         Self(id: "gemini-argon-wtu-weekly", window: .weekly, label: "Argon Weekly", key: "argonWeekly",
              title: "Argon Weekly", exportKey: "argonWeekly"),
         Self(id: "3p-5h", window: .session, label: "Claude", key: "claude",
-             title: "Claude/GPT 5h", exportKey: "nonGeminiSession"),
+             title: "Other 5h", exportKey: "nonGeminiSession"),
         Self(id: "3p-weekly", window: .weekly, label: "Claude Weekly", key: "claudeWeekly",
-             title: "Claude/GPT Weekly", exportKey: "nonGeminiWeekly")
+             title: "Other Weekly", exportKey: "nonGeminiWeekly")
     ]
 }
 
