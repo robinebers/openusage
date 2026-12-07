@@ -83,7 +83,7 @@ struct PopoverFooter: View {
         return Button { popover.isCustomizingMenuBar.toggle() } label: {
             // Both titles size the capsule so Done stays under the pointer in every language.
             ZStack {
-                Label("Customize", systemImage: "menubar.rectangle")
+                Label("Customize", systemImage: "switch.2")
                     .labelStyle(.titleAndIcon)
                     .opacity(editing ? 0 : 1)
                 Text("Done")
