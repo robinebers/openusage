@@ -89,8 +89,9 @@ turn it off. The same setting has a switch per provider in [Settings → Display
 - Hover over a row, or click it to keep it open, to list each account with its own bar, amount and
   reset. On Limit Resets, each account's resets are listed under its name, and **Use** spends that
   account's reset.
-- Menu bar selections and **Hide** apply to every account’s copy of a unified limit. Reordering
-  a unified card preserves each account’s individual order when you separate them again.
+- In **Customize**, a unified checkbox selects or clears the reading for every account where it’s
+  enabled. **Hide** on a unified row hides it for all accounts.
+- Reordering a unified card preserves each account’s individual order when you separate them again.
 
 On Priority and in the menu bar a unified limit counts once. It's listed under Used Up only when every
 account is used up, and under Running Out when the unified amount is low. Burning Fast and Use It or

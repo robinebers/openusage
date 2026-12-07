@@ -25,7 +25,7 @@ extension LayoutStore {
     /// stable while the user drags rows. Previously unpinned accounts follow all reported limits.
     func menuBarIDs(for account: DashboardAccount) -> Set<String> {
         if !account.members.isEmpty {
-            return Set(account.members.flatMap { menuBarIDs(for: $0) })
+            return Set(account.members.flatMap { menuBarIDs(for: $0) }).subtracting(state.hiddenMetricIDs)
         }
         if let selected = state.menuBarSelections[account.id] { return selected }
         let allLimits = state.menuBarAllLimitsByDefault.contains(account.id)
@@ -42,7 +42,7 @@ extension LayoutStore {
     }
 
     /// Editing freezes only the touched accounts' choices, including a deliberately empty list.
-    /// A unified checkbox changes every copy together and undoes in one step.
+    /// A unified checkbox changes the enabled copies together and undoes in one step.
     @discardableResult
     func setMenuBar(_ ids: [String], shown: Bool, in accounts: [DashboardAccount]) -> Bool {
         let members = accounts.flatMap { $0.members.isEmpty ? [$0] : $0.members }

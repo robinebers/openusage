@@ -7,6 +7,8 @@ In **All Usage**, click **Customize** beside the gear to edit the list in place.
 - Click **Done** in the same spot to finish editing. **⌘Z** undoes the last change.
 
 You can also right-click a reading in All Usage and toggle **Show in Menu Bar**.
+A [unified reading](dashboard.md#unify-multiple-accounts) is checked if it’s selected on at
+least one account where it’s visible. Hidden readings keep their saved choices.
 
 ## Max Accounts Shown
 

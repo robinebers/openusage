@@ -44,8 +44,7 @@ final class MenuBarSelectionTests: QuietWindowTestCase {
         XCTAssertEqual(data.priorityBoard(in: restored.displayGroups, now: Date()).attention.map(\.id), ["claude.weekly", "claude.session"])
     }
 
-    func testCombinedCardEditsBothAccountsAndRemembersItsOrderWithoutReorderingSeparateCards() throws {
-        let defaults = isolatedDefaults()
+    private func unifiedClaude(defaults: UserDefaults) -> (LayoutStore, WidgetDataStore) {
         let providers = ["personal", "work"].map { Provider(id: $0, kind: .claude) }
         let registry = WidgetRegistry(providers: providers, descriptors: providers.flatMap { provider in
             [WidgetDescriptor.percent(key: "session", provider: provider, title: "Session"),
@@ -56,6 +55,12 @@ final class MenuBarSelectionTests: QuietWindowTestCase {
         data.snapshots["personal"] = ProviderSnapshot(provider: providers[0], plan: nil, lines: [.percent("Weekly", 20)])
         data.snapshots["work"] = ProviderSnapshot(provider: providers[1], plan: nil, lines: [.percent("Session", 5), .percent("Weekly", 40)])
         layout.setUnifiesAccounts(true, of: .claude)
+        return (layout, data)
+    }
+
+    func testCombinedCardEditsBothAccountsAndRemembersItsOrderWithoutReorderingSeparateCards() throws {
+        let defaults = isolatedDefaults()
+        let (layout, data) = unifiedClaude(defaults: defaults)
         let card = try XCTUnwrap(data.accounts(in: layout.displayGroups).first)
         let weekly = try XCTUnwrap(card.lines.first { $0.descriptor.key == "weekly" })
         XCTAssertEqual(data.menuBarItems(using: layout).map(\.label), ["Session", "Weekly"])
@@ -63,15 +68,36 @@ final class MenuBarSelectionTests: QuietWindowTestCase {
         XCTAssertEqual(data.menuBarItems(using: layout).map(\.label), ["Session"])
         XCTAssertTrue(layout.undo())
         XCTAssertTrue(layout.reorderMetric(dragged: weekly.id, target: "claude.unified.session", in: card))
-        let restored = LayoutStore(registry: registry, defaults: defaults)
+        let restored = LayoutStore(registry: layout.registry, defaults: defaults)
         XCTAssertEqual(data.accounts(in: restored.displayGroups).first?.lines.map(\.data.title), ["Weekly", "Session"])
         XCTAssertEqual(data.menuBarItems(using: restored).map(\.label), ["Weekly", "Session"])
         restored.menuBarPriorityOnly = true
         XCTAssertTrue(data.menuBarItems(using: restored).isEmpty)
-        data.snapshots["personal"] = ProviderSnapshot(provider: providers[0], plan: nil, lines: [.percent("Weekly", 100)])
+        data.snapshots["personal"]?.lines = [.percent("Weekly", 100)]
         XCTAssertEqual(data.menuBarItems(using: restored).map(\.id), [weekly.id])
         restored.setUnifiesAccounts(false, of: .claude)
         XCTAssertEqual(data.accounts(in: restored.displayGroups).last?.lines.map(\.data.title), ["Session", "Weekly"])
+    }
+
+    func testAHiddenCopyCannotKeepAUnifiedReadingChecked() throws {
+        let (layout, data) = unifiedClaude(defaults: isolatedDefaults())
+        func card() throws -> DashboardAccount { try XCTUnwrap(data.menuBarFamilies(using: layout).first?.accounts.first) }
+        let both = try card()
+        let weekly = try XCTUnwrap(both.lines.first { $0.descriptor.key == "weekly" })
+        XCTAssertTrue(layout.setMenuBar(weekly.metricIDs, shown: true, in: [both]))
+        XCTAssertTrue(layout.setMetric("personal.weekly", shown: false))
+        XCTAssertEqual(data.menuBarItems(using: layout).map(\.label), ["Session", "Weekly"])
+
+        let unified = try card()
+        let row = try XCTUnwrap(unified.lines.first { $0.id == weekly.id })
+        XCTAssertTrue(layout.setMenuBar(row.metricIDs, shown: false, in: [unified]))
+        XCTAssertFalse(row.isSelected(in: layout.menuBarIDs(for: unified)))
+        XCTAssertEqual(data.menuBarItems(using: layout).map(\.label), ["Session"])
+        XCTAssertFalse(layout.setMenuBar(row.metricIDs, shown: false, in: [unified]))
+
+        layout.setUnifiesAccounts(false, of: .claude)
+        layout.setMetric("personal.weekly", shown: true)
+        XCTAssertEqual(data.menuBarItems(using: layout).map(\.id), ["personal.weekly", "work.session"])
     }
 
     func testRemovingAnAccountRemovesItsSelections() async throws {
