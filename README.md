@@ -1,6 +1,7 @@
 # OpenUsage
 
 Track your AI coding subscriptions from the macOS menu bar.
+The dashboard opens above the current app’s windows.
 
 See what needs attention on **Priority**. Open **All Usage** for every account, limit, and balance.
 Click **Customize** to choose [menu bar](docs/menu-bar.md) readings by account and drag them
