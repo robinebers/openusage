@@ -24,9 +24,10 @@ then fails at each switch the kind has to join:
 ## 2. Add the sign-in
 
 - API key: `APIKeyLogin` covers it.
-- Browser OAuth: add a `ProviderLogin` in `Services/BrowserProviderLogins.swift`. Send
-  `UUID().uuidString` as the `state`, never the PKCE verifier.
-- Device code: add it in `Services/DeviceProviderLogins.swift` with `DeviceCodePoller`.
+- Browser OAuth: add a `ProviderLogin` in `Services/BrowserProviderLogins.swift` that calls
+  `authorizeInBrowser`. Send `UUID().uuidString` as the `state`, never the PKCE verifier.
+- Device code: add it in `Services/DeviceProviderLogins.swift` with `deviceAuthorization`, which shows
+  the code and polls for the token.
 
 A login returns the account's name and its credential. When the provider reports no email or name,
 return `kind.displayName`; the account is then saved as "<Name> Account".
@@ -62,8 +63,7 @@ Then declare the metrics and wire up the runtime:
 - Every metric with data shows, in `widgetDescriptors` order. Confirm that order with the owner
   first; see [AGENTS.md](../AGENTS.md#providers).
 - A balance with no limit needs an `export:` of `kind: .balance` to count as used up at
-  zero. Use it only for money or credits the user holds, and add it to the list in
-  `PriorityBoardTests.testExactlyTheseMetricsAreBalances`, which fails until you do.
+  zero. Use it only for money or credits the user holds.
 
 ## 5. Test
 

@@ -36,8 +36,8 @@ Usage history:
 
 - [Grok Build](providers.md#grok-build) reads today and yesterday every refresh, and each older day until
   one read of it succeeds.
-- [Ollama](providers.md#ollama) and [ChatGPT](providers.md#chatgpt) read it hourly, at the start
-  of a UTC day, and on ⌘R.
+- [Ollama](providers.md#ollama), [ChatGPT](providers.md#chatgpt), and
+  [OpenRouter](providers.md#openrouter) read it hourly, at the start of a UTC day, and on ⌘R.
 
 The last values are saved on disk and shown at launch. They stay fresh for 5 minutes, across a
 relaunch too.

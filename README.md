@@ -56,7 +56,7 @@ files, or logs. See [Accounts](docs/accounts.md). Coming from 0.7.x? See
 - **Your layout.** Pin the metrics you care about, hide the rest with a right-click, and drag
   everything into your order.
 - **Unify multiple accounts.** Show your Claude or ChatGPT accounts as one card, with one bar per limit.
-- **Rate-limit resets.** See and spend Claude and ChatGPT resets.
+- **Rate-limit resets.** See and spend Claude, ChatGPT, and Z.ai resets.
 - **Share.** Copy a picture of your usage to the clipboard.
 - **Notifications.** A heads-up before a limit runs out, or before a weekly limit resets with most of
   it unused.

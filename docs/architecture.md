@@ -32,8 +32,8 @@ which swaps the runtimes in place and refreshes new ones. The status item and pa
 
 ## Accounts and sign-in
 
-- `ProviderKind` (`Models/Account.swift`) lists the providers with their names, icons, links, and
-  auth methods.
+- `ProviderKind` (`Models/Account.swift`) lists the providers with their names, links, and auth
+  methods.
 - `ProviderLogin` (`Services/ProviderLogin.swift`) is the sign-in contract. It shows a browser or
   device-code prompt, takes what the user pastes, and returns the account's name and a credential.
   `ProviderLoginCatalog` maps each kind to its login.
