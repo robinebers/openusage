@@ -8,19 +8,13 @@ struct PriorityDashboardView: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
             PriorityBoardList(
-                board: dataStore.priorityBoard(in: layout.displayGroups, pinned: layout.state.priorityPinIDs, now: context.date),
+                board: dataStore.priorityBoard(in: layout.displayGroups, now: context.date),
                 now: context.date,
                 onToggleMeterStyle: { dataStore.meterStyle.toggle() },
                 onToggleResetDisplay: { dataStore.resetDisplayMode.toggle() },
                 onShowAllUsage: { popover.dashboardTab = .allUsage },
                 onFixAccount: { popover.openAccounts($0) },
-                onMetricCommand: { command in
-                    switch command {
-                    case .setPinned(let metricIDs, let pinned): layout.setMetrics(metricIDs, pinned: pinned)
-                    case .hide(let metricIDs): layout.setMetrics(metricIDs, shown: false)
-                    default: break
-                    }
-                }
+                onHide: { layout.setMetrics($0, shown: false) }
             )
         }
     }
@@ -34,14 +28,13 @@ struct PriorityBoardList: View {
     var onToggleResetDisplay: (() -> Void)?
     var onShowAllUsage: (() -> Void)?
     var onFixAccount: ((String) -> Void)?
-    var onMetricCommand: ((DashboardCommand) -> Void)?
+    var onHide: (([String]) -> Void)?
 
     private static let green = Color(nsColor: .systemGreen)
     private static let gaugeSide: CGFloat = 32
 
     var body: some View {
         VStack(alignment: .leading, spacing: PanelMetrics.margin) {
-            if !board.pinned.isEmpty { section("Pinned", board.pinned, row: limitRow) }
             summary
             if !board.waiting.isEmpty { waitingSection }
             if !board.usedUp.isEmpty { section("Used Up", board.usedUp, row: usedUpRow).opacity(0.5) }
@@ -126,7 +119,7 @@ struct PriorityBoardList: View {
         .accessibilityValue(notice.message)
     }
 
-    /// A titled list of limits, each with its Pin and Hide menu.
+    /// A titled list of limits, each with its Hide menu.
     private func section(
         _ title: LocalizedStringKey, _ items: [PriorityItem], showsClearRow: Bool = false, row: @escaping (PriorityItem) -> some View
     ) -> some View {
@@ -137,15 +130,17 @@ struct PriorityBoardList: View {
                 row(item)
                     .padding(.horizontal, 4)
                     .contentShape(Rectangle())
-                    .contextMenu { metricMenu(item.line.metricIDs, pinned: item.isPinned) }
+                    .contextMenu { metricMenu(item.line.metricIDs) }
             }
         }
     }
 
     @ViewBuilder
-    private func metricMenu(_ metricIDs: [String], pinned: Bool) -> some View {
-        if let onMetricCommand {
-            DashboardMenu(sections: [DashboardMenus.metric(metricIDs, pinned: pinned)], perform: onMetricCommand)
+    private func metricMenu(_ metricIDs: [String]) -> some View {
+        if let onHide {
+            Button { onHide(metricIDs) } label: {
+                Label("Hide", systemImage: "eye.slash")
+            }
         }
     }
 
@@ -175,13 +170,11 @@ struct PriorityBoardList: View {
     }
 
     /// Its callout takes the reset's place: when a limit listed only for burning fast runs out, or when one listed to
-    /// use it or lose it resets. A limit listed only for its pin has neither, and its ring keeps the normal color.
+    /// use it or lose it resets.
     private func limitRow(_ item: PriorityItem) -> some View {
         let (provider, data) = (item.provider, item.data)
         return HStack(spacing: 10) {
-            PriorityGauge(
-                fraction: data.fraction, severity: item.reason?.severity ?? .normal, icon: provider.icon, paceMark: data.paceMark(now: now)
-            )
+            PriorityGauge(fraction: data.fraction, severity: item.reason.severity, icon: provider.icon, paceMark: data.paceMark(now: now))
             VStack(alignment: .leading, spacing: 1) {
                 Text(data.title)
                     .font(.system(size: 13, weight: .medium))

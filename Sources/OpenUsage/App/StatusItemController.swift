@@ -94,8 +94,10 @@ final class StatusItemController: NSObject {
     private let container: AppContainer
     private let updater: UpdaterController
     private let statusItem: NSStatusItem
-    private var shownStrip: MenuBarContent?
-    private var rankingTick: Task<Void, Never>?
+    private var stripGate = StripGate()
+    private var priorityTick: Task<Void, Never>?
+    private var stripWidth: CGFloat = 0
+    private var placementTask: Task<Void, Never>?
     private let panel: MenuBarPanel
     private let heightController: PanelHeightController
     private lazy var outsideClickMonitor = PanelOutsideClickMonitor(
@@ -150,9 +152,8 @@ final class StatusItemController: NSObject {
         }
         AppNotifications.shared.registerAsDelegate { [weak self] in
             guard let self else { return }
-            container.popover.screen = .dashboard
+            container.popover.showDashboard(on: .allUsage)
             if panel.isVisible {
-                container.popover.dashboardTab = .allUsage
                 panel.makeKeyAndOrderFront(nil)
                 statusItem.button?.highlight(true)
             } else {
@@ -182,43 +183,78 @@ final class StatusItemController: NSObject {
         button.target = self
         button.action = #selector(statusButtonClicked)
         button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        let center = NotificationCenter.default
+        for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification, NSWindow.didChangeScreenNotification] {
+            center.addObserver(self, selector: #selector(schedulePlacement(_:)), name: name, object: button.window)
+        }
+        center.addObserver(self, selector: #selector(schedulePlacement(_:)),
+                           name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        stripWidth = availableStripWidth
+    }
+
+    // AppKit resizes the button and moves it in separate steps. Measuring between them can
+    // make the strip alternate between two widths. Only accept a settled position.
+    @objc private func schedulePlacement(_ notification: Notification) {
+        placementTask?.cancel()
+        placementTask = Task { @MainActor [weak self] in
+            do { try await Task.sleep(for: .milliseconds(180)) } catch { return }
+            guard let self else { return }
+            let width = availableStripWidth
+            guard width != stripWidth else { return }
+            stripWidth = width
+            showStrip()
+        }
+    }
+
+    private var availableStripWidth: CGFloat {
+        guard let window = statusItem.button?.window, let screen = window.screen else { return 0 }
+        return MenuBarStripLayout.availableWidth(
+            rightEdge: window.frame.maxX, screen: screen.frame, rightOfNotch: screen.auxiliaryTopRightArea
+        )
+    }
+
+    /// Shows a strip only when its content changed: setting even an identical image costs a full
+    /// status-item redraw through WindowServer on macOS 26+.
+    struct StripGate {
+        private var shown: MenuBarContent?
+
+        mutating func show(_ content: MenuBarContent, using show: (MenuBarContent) -> Void) {
+            guard content != shown else { return }
+            shown = content
+            show(content)
+        }
     }
 
     private func updateImage() {
-        rankingTick?.cancel()
         withObservationTracking {
             showStrip()
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
-                try? await Task.sleep(for: .milliseconds(50))
+                // Coalesce a refresh burst without delaying privacy mode.
+                if self?.container.hideFromScreenShare.isConcealing == false {
+                    try? await Task.sleep(for: .milliseconds(50))
+                }
                 self?.updateImage()
+            }
+        }
+        priorityTick?.cancel()
+        guard container.layout.menuBarPriorityOnly, !container.hideFromScreenShare.isConcealing else { return }
+        // A reset can enter the 24-hour window between reads. Match Priority's cadence
+        // without registering another observation on every tick.
+        priorityTick = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(30), tolerance: .seconds(1))
+                guard !Task.isCancelled, let self else { return }
+                self.showStrip()
             }
         }
     }
 
     private func showStrip() {
-        let limit = container.hideFromScreenShare.isConcealing ? .iconOnly : container.dataStore.menuBarLimit
-        let accounts = limit == .iconOnly ? [] : container.dataStore.accounts(in: container.layout.displayGroups)
-        let now = Date()
-        let board = PriorityBoard.make(
-            accounts: accounts, pinned: container.layout.state.priorityPinIDs, burningFast: container.dataStore.burningFast,
-            useItOrLoseIt: container.dataStore.showsUseItOrLoseIt, now: now
-        )
-        var content = MenuBarContentBuilder.build(board: board, limit: limit, alwaysShows: container.dataStore.menuBarAlwaysShows)
-        content.updateAvailable = updater.availableUpdateVersion != nil
-        // Setting even an identical image costs a full status-item redraw through WindowServer on macOS 26+.
-        if content != shownStrip {
-            shownStrip = content
-            statusItem.button?.image = MenuBarStripRenderer.image(for: content)
-                ?? MenuBarStripRenderer.appIcon
-        }
-        // The pace order can change between provider reads. A tick shows the strip outside the
-        // observation; registering another one here would multiply subscriptions on every tick.
-        guard board.requiresRankingClock(at: now) else { return }
-        rankingTick = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(30), tolerance: .seconds(1))
-            guard !Task.isCancelled else { return }
-            self?.showStrip()
+        let items = container.hideFromScreenShare.isConcealing ? [] : container.dataStore.menuBarItems(using: container.layout)
+        let content = MenuBarContent(items: items, updateAvailable: updater.availableUpdateVersion != nil, availableWidth: stripWidth)
+        stripGate.show(content) { content in
+            statusItem.button?.image = MenuBarStripRenderer.image(for: content) ?? MenuBarStripRenderer.appIcon
         }
     }
 

@@ -15,8 +15,6 @@ final class WidgetDataStore {
 
     private static let meterStyleKey = "meterStyle"
     private static let resetDisplayModeKey = "resetDisplayMode"
-    private static let menuBarLimitKey = "menuBarLimit"
-    private static let menuBarAlwaysShowsKey = "menuBarAlwaysShows"
     private static let priorityWarningKey = "priorityWarning"
     private static let priorityCriticalKey = "priorityCritical"
     private static let priorityBurningFastKey = "priorityBurningFast"
@@ -40,15 +38,6 @@ final class WidgetDataStore {
 
     var resetDisplayMode: ResetDisplayMode {
         didSet { defaults.set(resetDisplayMode.rawValue, forKey: Self.resetDisplayModeKey) }
-    }
-
-    var menuBarLimit: MenuBarLimit {
-        didSet { defaults.set(menuBarLimit.rawValue, forKey: Self.menuBarLimitKey) }
-    }
-
-    /// The menu bar lists every Priority section in the tab's order instead of only what's running out.
-    var menuBarAlwaysShows: Bool {
-        didSet { defaults.set(menuBarAlwaysShows, forKey: Self.menuBarAlwaysShowsKey) }
     }
 
     var priorityLimits: PriorityLimits {
@@ -76,7 +65,7 @@ final class WidgetDataStore {
     /// The limits that were burning fast at their last reading, with their window's reset. See `BurningFast`.
     private(set) var burningFastWindows: [String: Date] = [:]
 
-    /// What Priority and the menu bar list as burning fast, or nil while the setting is off.
+    /// What Priority lists as burning fast, or nil while the setting is off.
     var burningFast: BurningFast? {
         showsBurningFast ? BurningFast(latched: burningFastWindows) : nil
     }
@@ -99,8 +88,6 @@ final class WidgetDataStore {
         self.offlineRetryDelays = offlineRetryDelays
         self.meterStyle = defaults.enumValue(forKey: Self.meterStyleKey, default: .remaining)
         self.resetDisplayMode = defaults.enumValue(forKey: Self.resetDisplayModeKey, default: .relative)
-        self.menuBarLimit = defaults.enumValue(forKey: Self.menuBarLimitKey, default: .upToThree)
-        self.menuBarAlwaysShows = defaults.bool(forKey: Self.menuBarAlwaysShowsKey)
         self.priorityLimits = PriorityLimits(
             warning: defaults.object(forKey: Self.priorityWarningKey) as? Int ?? PriorityLimits.standard.warning,
             critical: defaults.object(forKey: Self.priorityCriticalKey) as? Int ?? PriorityLimits.standard.critical
@@ -329,8 +316,8 @@ final class WidgetDataStore {
         families(in: groups).flatMap(\.accounts)
     }
 
-    func families(in groups: [ProviderMetrics]) -> [DashboardFamily] {
-        DashboardFamily.make(groups: groups, isWaiting: { provider in
+    func families(in groups: [ProviderMetrics], keeping selected: Set<String> = []) -> [DashboardFamily] {
+        DashboardFamily.make(groups: groups, keeping: selected, isWaiting: { provider in
             snapshots[provider.id] == nil && (provider.kind.refreshesAutomatically || inFlight[provider.id] != nil)
                 && problem(for: provider.id) == nil
         }) {

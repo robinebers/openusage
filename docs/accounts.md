@@ -1,6 +1,6 @@
 # Accounts
 
-The Accounts screen lists your accounts. Open it from the panel's **⋯** menu or press Return
+The Accounts screen lists your accounts. Open it from the panel's gear menu or press Return
 on the dashboard.
 
 ## Add an account
@@ -39,10 +39,10 @@ To add the logins of a CLIProxyAPI server, click **CLIProxyAPI** at the bottom o
 Click the name on the account's page, double-click it on the dashboard, or choose **Rename** from
 its right-click menu. Return saves and Esc cancels.
 
-## Hide, pin, and order metrics
+## Hide and order metrics
 
-An account's page has a switch, a pin, and a drag handle for each metric. See
-[Hiding, pinning, and ordering metrics](dashboard.md#hiding-pinning-and-ordering-metrics).
+Use the switches and drag handles on an account’s page to hide or reorder metrics. To choose
+which ones appear in the [menu bar](menu-bar.md), click **Customize** in **All Usage**.
 
 ## Replace an API key
 

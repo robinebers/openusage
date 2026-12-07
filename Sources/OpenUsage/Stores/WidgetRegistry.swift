@@ -8,10 +8,10 @@ struct WidgetRegistry: Sendable {
     private let descriptorsByProvider: [String: [WidgetDescriptor]]
 
     init(providers: [Provider], descriptors: [WidgetDescriptor]) {
-        let accountCounts = Dictionary(grouping: providers, by: \.kind).mapValues(\.count)
+        let badges = AccountInitials.badges(for: providers)
         let providers = providers.map { provider in
             var provider = provider
-            provider.badge = accountCounts[provider.kind, default: 0] > 1 ? AccountInitials.tag(for: provider.accountName) : nil
+            provider.badge = badges[provider.id]
             return provider
         }
         self.providers = providers

@@ -204,16 +204,6 @@
         }
       }
     },
-    "%lld more" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "另有 %lld 个"
-          }
-        }
-      }
-    },
     "%lld%% left" : {
       "localizations" : {
         "zh-Hans" : {
@@ -280,16 +270,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 年"
-          }
-        }
-      }
-    },
-    "+%lld" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "+%lld"
           }
         }
       }
@@ -444,6 +424,16 @@
         }
       }
     },
+    "All" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部"
+          }
+        }
+      }
+    },
     "All Clear" : {
       "localizations" : {
         "zh-Hans" : {
@@ -460,16 +450,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "全部用量"
-          }
-        }
-      }
-    },
-    "Always Show In Menu Bar" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "始终在菜单栏显示"
           }
         }
       }
@@ -513,16 +493,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法登录 Antigravity。请重新登录。"
-          }
-        }
-      }
-    },
-    "App Icon Only" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "仅显示 App 图标"
           }
         }
       }
@@ -1110,6 +1080,26 @@
         }
       }
     },
+    "Customize" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自定"
+          }
+        }
+      }
+    },
+    "Customize Menu Bar" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自定菜单栏"
+          }
+        }
+      }
+    },
     "Daily" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1226,6 +1216,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "域名"
+          }
+        }
+      }
+    },
+    "Done" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完成"
           }
         }
       }
@@ -1796,12 +1796,12 @@
         }
       }
     },
-    "Max Items In Menu Bar" : {
+    "Max Accounts Shown" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "菜单栏最多显示的项目数"
+            "value" : "最多显示的账户数"
           }
         }
       }
@@ -1816,22 +1816,12 @@
         }
       }
     },
-    "Menu Bar Icons" : {
+    "Menu Bar" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "菜单栏图标"
-          }
-        }
-      }
-    },
-    "Menu Bar Preview" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "菜单栏预览"
+            "value" : "菜单栏"
           }
         }
       }
@@ -1862,6 +1852,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "每月"
+          }
+        }
+      }
+    },
+    "Move Down" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下移"
+          }
+        }
+      }
+    },
+    "Move Up" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上移"
           }
         }
       }
@@ -2002,6 +2012,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未分配本地端口。"
+          }
+        }
+      }
+    },
+    "No readings yet." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂无用量数据。"
           }
         }
       }
@@ -2402,36 +2422,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "如果浏览器显示了授权码，请粘贴到这里。"
-          }
-        }
-      }
-    },
-    "Pin" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "置顶"
-          }
-        }
-      }
-    },
-    "Pin %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "置顶“%@”"
-          }
-        }
-      }
-    },
-    "Pinned" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已置顶"
           }
         }
       }
@@ -2966,6 +2956,16 @@
         }
       }
     },
+    "Show Priority Only" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅显示优先项目"
+          }
+        }
+      }
+    },
     "Show Usage As" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2996,12 +2996,12 @@
         }
       }
     },
-    "Show icons in the menu bar even if not requiring your attention yet" : {
+    "Show in Menu Bar" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "即使暂时无需关注，也在菜单栏显示图标"
+            "value" : "在菜单栏中显示"
           }
         }
       }
@@ -3728,36 +3728,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "卸载"
-          }
-        }
-      }
-    },
-    "Unpin" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "取消置顶"
-          }
-        }
-      }
-    },
-    "Unpin %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "取消置顶“%@”"
-          }
-        }
-      }
-    },
-    "Up to %lld" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最多 %lld 个"
           }
         }
       }

@@ -78,10 +78,6 @@ struct AccountDetailView: View {
                 get: { layout.isMetricShown(metric.id) },
                 set: { layout.setMetric(metric.id, shown: $0) }
             ),
-            isPinned: Binding(
-                get: { layout.isMetricPinned(metric.id) },
-                set: { layout.setMetric(metric.id, pinned: $0) }
-            ),
             grip: { ReorderGrip().highPriorityGesture(metricDragGesture(for: metric)) }
         )
         .opacity(reorderLift?.id == metric.id ? 0 : 1)
@@ -96,8 +92,7 @@ struct AccountDetailView: View {
             preview: {
                 AccountMetricRow(
                     title: metric.title,
-                    isShown: .constant(layout.isMetricShown(metric.id)),
-                    isPinned: .constant(layout.isMetricPinned(metric.id))
+                    isShown: .constant(layout.isMetricShown(metric.id))
                 ) { ReorderGrip() }
                     .liftedRowSurface()
             },
@@ -213,7 +208,6 @@ struct ProblemCard: View {
 struct AccountMetricRow<Grip: View>: View {
     let title: String
     @Binding var isShown: Bool
-    @Binding var isPinned: Bool
     @ViewBuilder var grip: Grip
 
     var body: some View {
@@ -221,16 +215,6 @@ struct AccountMetricRow<Grip: View>: View {
             grip
             Text(title)
             Spacer(minLength: 8)
-            Button { isPinned.toggle() } label: {
-                Image(systemName: isPinned ? "pin.fill" : "pin")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(isPinned ? .secondary : .tertiary)
-                    .frame(width: 16, height: 22)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .disabled(!isShown)
-            .accessibilityLabel(isPinned ? String(localized: "Unpin \(title)") : String(localized: "Pin \(title)"))
             Toggle(title, isOn: $isShown)
                 .labelsHidden()
                 .toggleStyle(.switch)

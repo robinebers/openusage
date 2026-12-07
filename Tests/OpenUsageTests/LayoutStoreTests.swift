@@ -100,7 +100,7 @@ private final class LayoutReadCountingDefaults: UserDefaults {
     var layoutReads = 0
 
     override func data(forKey defaultName: String) -> Data? {
-        if defaultName == "openusage.layout.v2" { layoutReads += 1 }
+        if defaultName == "openusage.layout.v3" { layoutReads += 1 }
         return super.data(forKey: defaultName)
     }
 }

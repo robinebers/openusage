@@ -33,7 +33,7 @@ final class UnreportedRowsTests: XCTestCase {
         ])
     }
 
-    func testAnEmptyRangeIsListedOnTheAccountPageShownUntilSwitchedOffAndCanBePinned() async throws {
+    func testAnEmptyRangeIsListedOnTheAccountPageShownUntilSwitchedOffAndCanAppearInTheMenuBar() async throws {
         let (store, runtime) = await refreshed(.codex)
         let layout = LayoutStore(registry: .from([runtime]), defaults: isolatedDefaults())
         let id = runtime.provider.id
@@ -44,10 +44,10 @@ final class UnreportedRowsTests: XCTestCase {
         XCTAssertTrue(layout.isMetricShown(today.id), "on by default")
         XCTAssertEqual(dashboardKeys(), ["today", "yesterday", "last30"])
 
-        XCTAssertTrue(layout.setMetric(today.id, pinned: true))
-        let board = store.priorityBoard(in: layout.displayGroups, pinned: layout.state.priorityPinIDs, now: Date())
-        XCTAssertEqual(board.pinned.map(\.line.descriptor.key), ["today"])
-        XCTAssertEqual(board.pinned.first?.line.data.unboundedDetail, "0 tokens")
+        XCTAssertTrue(store.menuBarItems(using: layout).isEmpty, "history rows are opt-in")
+        XCTAssertTrue(layout.setMenuBar([today.id], shown: true, in: store.accounts(in: layout.displayGroups)))
+        XCTAssertEqual(store.menuBarItems(using: layout).map(\.id), [today.id])
+        XCTAssertEqual(store.data(for: today).unboundedDetail, "0 tokens")
 
         XCTAssertTrue(layout.setMetric(today.id, shown: false))
         XCTAssertEqual(dashboardKeys(), ["yesterday", "last30"], "the switch is the only way a range row leaves")

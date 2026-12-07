@@ -47,7 +47,7 @@ struct DashboardContentView: View {
             case .priority:
                 PriorityDashboardView()
             case .allUsage:
-                WidgetGroupedListView(reorderLift: $reorderLift)
+                WidgetGroupedListView(reorderLift: $reorderLift, editingMenuBar: popover.isCustomizingMenuBar)
             }
         }
     }

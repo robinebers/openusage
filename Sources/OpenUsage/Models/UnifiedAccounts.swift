@@ -15,20 +15,25 @@ extension WidgetDataStore {
 
 /// Unify Multiple Accounts: a provider's accounts shown as one, with each limit once.
 extension DashboardFamily {
-    func unifyingAccounts() -> DashboardFamily {
+    func unifyingAccounts(order: [String] = []) -> DashboardFamily {
         guard accounts.count > 1 else { return self }
         var family = self
-        family.accounts = [.unifying(accounts)]
+        family.accounts = [.unifying(accounts, order: order)]
         return family
     }
 }
 
 extension DashboardAccount {
+    static func unifiedID(for kind: ProviderKind) -> String { "\(kind.rawValue).unified" }
+
     /// Each limit reads across the accounts that report it, so an account without it changes nothing.
-    static func unifying(_ accounts: [DashboardAccount]) -> DashboardAccount {
+    static func unifying(_ accounts: [DashboardAccount], order: [String] = []) -> DashboardAccount {
         let kind = accounts[0].provider.kind
-        let provider = Provider(id: "\(kind.rawValue).unified", kind: kind, accountLabel: String(localized: "\(accounts.count) Accounts"))
-        let lines = mergedOrder(accounts.map { $0.lines.map(\.descriptor.key) }).compactMap { key in
+        let provider = Provider(id: unifiedID(for: kind), kind: kind, accountLabel: String(localized: "\(accounts.count) Accounts"))
+        let prefix = provider.id + "."
+        let saved = order.filter { $0.hasPrefix(prefix) }.map { String($0.dropFirst(prefix.count)) }
+        let keys = mergedOrder(accounts.map { $0.lines.map(\.descriptor.key) })
+        let lines = mergedOrder([saved, keys]).compactMap { key in
             DashboardLine.unifying(accounts.compactMap { account in
                 account.lines.first { $0.descriptor.key == key }.map { DashboardLine.Member(provider: account.provider, line: $0) }
             }, as: provider, copyIDs: accounts.map { "\($0.id).\(key)" })
@@ -51,14 +56,17 @@ extension DashboardAccount {
 }
 
 extension DashboardLine {
-    /// `copyIDs` names every account's copy of the limit, read or not, for Pin and Hide.
+    /// `copyIDs` names every account's copy of the limit, read or not, for menu bar selection and Hide.
     static func unifying(_ members: [Member], as provider: Provider, copyIDs: [String]) -> DashboardLine? {
         guard let first = members.first?.line else { return nil }
         let descriptor = WidgetDescriptor(
             provider: provider, key: first.descriptor.key, metricLabel: first.descriptor.metricLabel,
             sample: first.descriptor.sample, limitResource: first.descriptor.limitResource
         )
-        return DashboardLine(descriptor: descriptor, data: .pooling(members.map(\.line.data)), members: members, copyIDs: copyIDs)
+        // A selected menu bar metric may be waiting for a reading. Never pool its sample value.
+        let readings = members.map(\.line.data).filter(\.hasData)
+        let data = readings.isEmpty ? first.data : WidgetData.pooling(readings)
+        return DashboardLine(descriptor: descriptor, data: data, members: members, copyIDs: copyIDs)
     }
 }
 

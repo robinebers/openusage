@@ -20,7 +20,7 @@ It uses Swift 6 with strict concurrency, and SwiftUI inside an AppKit status ite
 |---|---|
 | `AccountStore` | Accounts, CLIProxyAPI hubs, and the `CredentialVault`. |
 | `CLIProxyHubSync` | The reads that keep each hub's accounts in step with its logins. |
-| `LayoutStore` | Provider order, metric order, and undo history. |
+| `LayoutStore` | Order, hidden readings, menu bar selections and settings, and undo history. |
 | `PopoverState` | The popover's screen and sheets. |
 | `WidgetDataStore` | Each account's runtime and latest snapshot, refresh errors, and display settings. |
 | `AccountRenameStore` | Which account name is being edited. |
@@ -63,8 +63,9 @@ Provider folders usually pair an HTTP usage client with a mapper. Antigravity ma
 `agy usage --json`. A login's token renewal (its `refresh` function) and a provider's reset claims
 (a runtime extension) live in the provider's folder.
 
-`LayoutStore` keeps which metrics the user hid and their order. `WidgetDataStore` turns snapshots
-into data for the views.
+`WidgetDataStore` turns snapshots into data for the views. `LayoutPersistence` saves the layout
+under `openusage.layout.v3`. On first launch it copies the 0.8.1 layout and menu bar limit.
+It leaves `openusage.layout.v2`, `menuBarLimit`, and `menuBarAlwaysShows` untouched for downgrade.
 
 ## Refresh loop
 
@@ -89,8 +90,12 @@ JSON from each account's metric declarations. The command never refreshes and ne
 
 - `StatusItemController` (`App/StatusItemController.swift`) owns the `NSStatusItem` and the
   `MenuBarPanel` that hosts `DashboardView`.
-- `PriorityBoard` (`Models/PriorityBoard.swift`) ranks accounts for both the Priority tab and the
-  menu bar, so the two always agree.
+- `PriorityBoard` ranks readings for the Priority tab. `MenuBarContentBuilder` takes selected
+  readings in All Usage order, optionally filters them by the same `PriorityItem.Reason` rules,
+  then applies the account limit. `MenuBarStripLayout` pairs readings within each account and fits them
+  between the status button’s right edge and the notch or screen edge.
+- `WidgetGroupedListView` shows All Usage. During menu bar customization it presents the same
+  cards with checkboxes and drag handles. `LayoutStore` saves selections and order.
 - `DashboardView` switches between the dashboard (`DashboardContentView`), Accounts
   (`AccountsView`, `AccountListView`, `AccountDetailView`, `HubDetailView`), and
   `SettingsScreen`.

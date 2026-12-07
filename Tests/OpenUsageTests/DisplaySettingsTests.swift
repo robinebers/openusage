@@ -5,26 +5,31 @@ import XCTest
 
 @MainActor
 final class DisplaySettingsTests: QuietWindowTestCase {
-    /// General ends with Appearance then Updates, Display holds Menu Bar Icons then Usage then Unify Accounts,
-    /// and Alerts opens with Thresholds above Alerts.
-    func testEachTabListsItsHeadingsAndPickersInOrder() async throws {
+    /// General ends with Appearance then Updates, and Alerts opens with Thresholds above Alerts.
+    func testGeneralAndAlertsListTheirHeadingsAndPickersInOrder() async throws {
         let tabs: [(SettingsTab, [String])] = [
             (.general, [DashboardTab.priority.label, "Appearance", AppearanceSetting.system.label, TimeFormatSetting.auto.label, "Updates"]),
-            (.display, [
-                "Menu Bar Icons", MenuBarLimit.upToThree.label, "Usage", WidgetDisplayMode.remaining.label, ResetDisplayMode.relative.label,
-                "Unify Accounts",
-            ]),
             (.alerts, ["Thresholds", "30% left", "10% left", "Alerts"]),
         ]
         for (tab, expected) in tabs { try await assertHeadingsAndPickers(tab, expected) }
     }
 
-    func testEachDisplayAlertsAndAdvancedRowExplainsItselfInAnInfoTooltipInsteadOfASecondLineOrAFooterNote() async throws {
+    func testDisplayStartsWithUsageAndResetSettings() async throws {
+        try await assertHeadingsAndPickers(.display, [
+            "Usage", WidgetDisplayMode.remaining.label, ResetDisplayMode.relative.label,
+            "Menu Bar", "3", "Unify Accounts",
+        ])
+    }
+
+    func testEachDisplayRowExplainsItselfInAnInfoTooltipInsteadOfASecondLine() async throws {
+        try await assertExplainedByInfoIcons(.display, [
+            "Where usage would be at an even pace",
+            "Show usage limits as if all accounts were one",
+        ])
+    }
+
+    func testEachAlertsAndAdvancedRowExplainsItselfInAnInfoTooltipInsteadOfASecondLineOrAFooterNote() async throws {
         let tabs: [(SettingsTab, [String])] = [
-            (.display, [
-                "Show icons in the menu bar even if not requiring your attention yet", "Where usage would be at an even pace",
-                "Show usage limits as if all accounts were one",
-            ]),
             (.alerts, [
                 "When a limit turns into a priority", "When a limit turns critically low", "Will run out before it resets",
                 "Over 50% left a day before its reset",
@@ -35,6 +40,26 @@ final class DisplaySettingsTests: QuietWindowTestCase {
             ]),
         ]
         for (tab, explainers) in tabs { try await assertExplainedByInfoIcons(tab, explainers) }
+    }
+
+    func testDisplayShowsTheSavedAccountLimitAndPrioritySwitch() async throws {
+        let defaults = isolatedDefaults()
+        defaults.set("upToTwo", forKey: "menuBarLimit")
+        let (container, window, host) = showSettings(.display, defaults: defaults)
+        defer { window.close() }
+        func prioritySwitch() -> NSObject? {
+            let all = accessibilityNodes(in: host)
+            guard let heading = all.firstIndex(where: { $0.value(forKey: "accessibilityLabel") as? String == "Menu Bar" }) else { return nil }
+            return all.dropFirst(heading + 1).first { $0.value(forKey: "accessibilityRole") as? String == NSAccessibility.Role.checkBox.rawValue }
+        }
+        try await waitUntil { prioritySwitch() != nil }
+        XCTAssertTrue(texts(in: host).contains("Max Accounts Shown"))
+        XCTAssertTrue(headingsAndPickers(in: host).contains("2"))
+        XCTAssertTrue(texts(in: host).contains("Show Priority Only"))
+        XCTAssertFalse(container.layout.menuBarPriorityOnly)
+        try XCTUnwrap(prioritySwitch()).perform(NSSelectorFromString("accessibilityPerformPress"))
+        try await waitUntil { container.layout.menuBarPriorityOnly }
+        XCTAssertTrue(LayoutStore(registry: container.layout.registry, defaults: defaults).menuBarPriorityOnly)
     }
 
     func testUnifyAccountsHasASwitchForClaudeAndChatGPTThatTheProviderMenuSharesAndThatIsSaved() async throws {

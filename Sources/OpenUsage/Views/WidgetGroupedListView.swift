@@ -9,8 +9,9 @@ struct WidgetGroupedListView: View {
     @Environment(PopoverState.self) private var popover
     @Environment(\.colorScheme) private var colorScheme
     @Binding var reorderLift: ReorderLift?
+    var editingMenuBar = false
     /// Where Share Screenshot puts the card.
-    var pasteboard: NSPasteboard = .general
+    var sharePasteboard: NSPasteboard = .general
 
     @State private var frameStore = ReorderFrameStore()
 
@@ -18,8 +19,10 @@ struct WidgetGroupedListView: View {
         let families = liveFamilies()
         VStack(alignment: .leading, spacing: DashboardGrid.sectionSpacing) {
             ForEach(families) { family in
-                section(family)
-                    .contextMenu { DashboardMenu(sections: DashboardMenus.provider(family), perform: perform) }
+                section(family, families: families)
+                    .contextMenu {
+                        if !editingMenuBar { DashboardMenu(sections: DashboardMenus.provider(family), perform: perform) }
+                    }
                     .opacity(reorderLift?.id == Self.familyFrameID(family.id) ? 0 : 1)
                     .reorderFrame(id: Self.familyFrameID(family.id))
             }
@@ -30,7 +33,7 @@ struct WidgetGroupedListView: View {
     }
 
     private func liveFamilies() -> [DashboardFamily] {
-        dataStore.families(in: layout.displayGroups)
+        editingMenuBar ? dataStore.menuBarFamilies(using: layout) : dataStore.families(in: layout.displayGroups)
     }
 
     private func plans(for family: DashboardFamily) -> [String: String] {
@@ -58,67 +61,73 @@ struct WidgetGroupedListView: View {
         )
     }
 
-    private func section(_ family: DashboardFamily) -> some View {
+    private func section(_ family: DashboardFamily, families: [DashboardFamily]) -> some View {
         DashboardProviderSection(family: family) { isHovered in
-            DashboardProviderHeader(provider: family.provider, isRevealed: isHovered, onCopyScreenshot: { shareScreenshot(family.accounts.map(\.id)) })
+            DashboardProviderHeader(
+                provider: family.provider, isRevealed: isHovered, showsGrip: editingMenuBar && families.count > 1,
+                onCopyScreenshot: editingMenuBar ? nil : { shareScreenshot(family.accounts.map(\.id)) }
+            )
             .highPriorityGesture(familyDragGesture(for: family))
+            .reorderActions(family.id, among: editingMenuBar ? families.map(\.id) : []) { layout.reorderFamily(dragged: family.id, target: $0) }
         } account: { account in
             accountSection(account, in: family)
         }
+        .animation(Motion.modeSwitch, value: editingMenuBar)
     }
 
-    @ViewBuilder
     private func accountSection(_ account: DashboardAccount, in family: DashboardFamily) -> some View {
-        if account.members.isEmpty {
-            separateAccountSection(account, in: family)
-        } else {
-            unifiedSection(account, in: family)
-        }
-    }
+        let accountStatus = status(for: account)
+        let selected = editingMenuBar ? layout.menuBarIDs(for: account) : []
+        return VStack(alignment: .leading, spacing: 0) {
+            DashboardAccountCaption(
+                account: account, plan: dataStore.plan(of: account), status: accountStatus,
+                hasSiblingAccounts: family.accounts.count > 1, editingMenuBar: editingMenuBar
+            )
+            .highPriorityGesture(accountDragGesture(for: account, in: family), including: account.members.isEmpty ? .all : .subviews)
+            .reorderActions(account.id, among: editingMenuBar ? family.accounts.map(\.id) : []) { layout.reorderProvider(dragged: account.id, target: $0) }
 
-    private func unifiedSection(_ account: DashboardAccount, in family: DashboardFamily) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            DashboardAccountCaption(account: account, plan: dataStore.plan(of: account), status: status(for: account))
+            if editingMenuBar, account.lines.isEmpty, account.waitingMetricIDs.isEmpty {
+                Text("No readings yet.").foregroundStyle(.secondary)
+            }
             DashboardLineStack(account: account) { line in
-                DashboardUnifiedRow(
-                    line: line,
-                    resetClaim: container.resetClaim(for:),
-                    onToggleMeterStyle: { dataStore.meterStyle.toggle() },
-                    onToggleResetDisplay: { dataStore.resetDisplayMode.toggle() }
-                )
-                .contextMenu {
-                    DashboardMenu(
-                        sections: [DashboardMenus.metric(line.metricIDs, pinned: line.metricIDs.contains(where: layout.isMetricPinned))]
-                            + DashboardMenus.provider(family),
-                        perform: perform
-                    )
+                if editingMenuBar {
+                    editableRow(line, in: account, selected: selected)
+                        .transition(.offset(x: -20).combined(with: .opacity))
+                } else {
+                    liveRow(line, in: account, family: family, status: accountStatus)
+                        .transition(.offset(x: 20).combined(with: .opacity))
                 }
             }
         }
-        .id(account.id)
-    }
-
-    private func separateAccountSection(_ account: DashboardAccount, in family: DashboardFamily) -> some View {
-        let accountStatus = status(for: account)
-        return VStack(alignment: .leading, spacing: 0) {
-            DashboardAccountCaption(account: account, plan: dataStore.plan(for: account.id),
-                                    status: accountStatus, hasSiblingAccounts: family.accounts.count > 1)
-                .highPriorityGesture(accountDragGesture(for: account, in: family))
-            rows(of: account, status: accountStatus)
-        }
         .contextMenu {
-            DashboardMenu(
-                sections: DashboardMenus.account(account, status: accountStatus.notice ?? accountStatus.staleness),
-                perform: perform
-            )
+            if !editingMenuBar, account.members.isEmpty {
+                DashboardMenu(
+                    sections: DashboardMenus.account(account, status: accountStatus.notice ?? accountStatus.staleness),
+                    perform: perform
+                )
+            }
         }
-        .id(account.id)
         .opacity(reorderLift?.id == account.id ? 0 : 1)
         .reorderFrame(id: account.id)
     }
 
-    private func rows(of account: DashboardAccount, status: AccountStatus) -> some View {
-        DashboardLineStack(account: account) { line in
+    private func editableRow(_ line: DashboardLine, in account: DashboardAccount, selected: Set<String>) -> some View {
+        MenuBarReadingRow(line: line, selected: Binding(
+            get: { line.isSelected(in: selected) },
+            set: { layout.setMenuBar(line.metricIDs, shown: $0, in: [account]) }
+        )) {
+            if account.lines.count > 1 {
+                ReorderGrip().highPriorityGesture(metricDragGesture(for: line, in: account))
+            }
+        }
+        .reorderActions(line.id, among: account.lines.map(\.id)) { layout.reorderMetric(dragged: line.id, target: $0, in: account) }
+        .opacity(reorderLift?.id == line.id ? 0 : 1)
+        .reorderFrame(id: line.id)
+    }
+
+    @ViewBuilder
+    private func liveRow(_ line: DashboardLine, in account: DashboardAccount, family: DashboardFamily, status: AccountStatus) -> some View {
+        if account.members.isEmpty {
             DashboardLiveRow(
                 line: line,
                 resetClaim: { container.resetClaim(for: account.id) },
@@ -129,17 +138,31 @@ struct WidgetGroupedListView: View {
                 onToggleResetDisplay: { dataStore.resetDisplayMode.toggle() }
             )
             .opacity(reorderLift?.id == line.id ? 0 : 1)
-            .highPriorityGesture(metricDragGesture(for: line, accountID: account.id))
+            .highPriorityGesture(metricDragGesture(for: line, in: account))
             .contentShape(Rectangle())
             .contextMenu {
                 DashboardMenu(
-                    sections: [DashboardMenus.metric([line.id], pinned: layout.isMetricPinned(line.id))]
+                    sections: [metricMenu(line, in: account)]
                         + DashboardMenus.account(account, status: status.notice ?? status.staleness),
                     perform: perform
                 )
             }
             .reorderFrame(id: line.id)
+        } else {
+            DashboardUnifiedRow(
+                line: line,
+                resetClaim: container.resetClaim(for:),
+                onToggleMeterStyle: { dataStore.meterStyle.toggle() },
+                onToggleResetDisplay: { dataStore.resetDisplayMode.toggle() }
+            )
+            .contextMenu {
+                DashboardMenu(sections: [metricMenu(line, in: account)] + DashboardMenus.provider(family), perform: perform)
+            }
         }
+    }
+
+    private func metricMenu(_ line: DashboardLine, in account: DashboardAccount) -> [DashboardMenuItem] {
+        DashboardMenus.metric(line.metricIDs, inMenuBar: line.isSelected(in: layout.menuBarIDs(for: account)))
     }
 
     private func perform(_ command: DashboardCommand) {
@@ -156,8 +179,8 @@ struct WidgetGroupedListView: View {
             popover.openAccounts(accountID)
         case .shareScreenshot(let accountIDs):
             shareScreenshot(accountIDs)
-        case .setPinned(let metricIDs, let pinned):
-            layout.setMetrics(metricIDs, pinned: pinned)
+        case .showInMenuBar(let ids, let shown):
+            layout.setMenuBar(ids, shown: shown, in: liveFamilies().flatMap(\.accounts))
         case .hide(let metricIDs):
             layout.setMetrics(metricIDs, shown: false)
         case .unifyAccounts(let kind, let unifies):
@@ -173,7 +196,7 @@ struct WidgetGroupedListView: View {
         let card = ShareCardView(
             family: family, plans: plans(for: family), appearance: colorScheme, blursAccountNames: container.hideFromScreenShare.isEnabled
         )
-        guard ShareCardRenderer.copy(card, named: family.id, to: pasteboard) else { return false }
+        guard ShareCardRenderer.copy(card, named: family.id, to: sharePasteboard) else { return false }
         popover.shareNotice.present()
         return true
     }
@@ -182,18 +205,26 @@ struct WidgetGroupedListView: View {
         liveFamilies().flatMap(\.accounts).first { $0.id == accountID }?.lines.map(\.id) ?? []
     }
 
-    private func metricDragGesture(for line: DashboardLine, accountID: String) -> some Gesture {
+    private func metricDragGesture(for line: DashboardLine, in account: DashboardAccount) -> some Gesture {
         reorderDragGesture(
             id: line.id,
             frameStore: frameStore,
             lift: $reorderLift,
             preview: {
-                DashboardMetricRow(model: line.data.dashboardRow())
-                    .padding(.horizontal, DashboardGrid.cardPadding)
-                    .liftedRowSurface()
+                Group {
+                    if editingMenuBar {
+                        MenuBarReadingRow(line: line, selected: .constant(line.isSelected(in: layout.menuBarIDs(for: account)))) {
+                            ReorderGrip()
+                        }
+                    } else {
+                        DashboardMetricRow(model: line.data.dashboardRow())
+                    }
+                }
+                .padding(.horizontal, DashboardGrid.cardPadding)
+                .liftedRowSurface()
             },
-            orderedIDs: { visibleLineIDs(for: accountID) },
-            reorder: { layout.reorderMetric(dragged: line.id, target: $0, in: accountID) }
+            orderedIDs: { visibleLineIDs(for: account.id) },
+            reorder: { layout.reorderMetric(dragged: line.id, target: $0, in: account) }
         )
     }
 
@@ -205,13 +236,19 @@ struct WidgetGroupedListView: View {
             frameStore: frameStore,
             lift: $reorderLift,
             preview: {
-                DashboardAccountRows(account: account, plan: dataStore.plan(for: account.id),
-                                     hasSiblingAccounts: family.accounts.count > 1)
+                accountPreview(account, in: family, plan: dataStore.plan(of: account))
                     .padding(DashboardGrid.cardPadding)
                     .liftedRowSurface()
             },
             orderedIDs: { liveFamilies().first { $0.id == family.id }?.accounts.map(\.id) ?? [] },
             reorder: { layout.reorderProvider(dragged: account.id, target: $0) }
+        )
+    }
+
+    private func accountPreview(_ account: DashboardAccount, in family: DashboardFamily, plan: String?) -> some View {
+        DashboardAccountRows(
+            account: account, plan: plan, hasSiblingAccounts: family.accounts.count > 1,
+            menuBarIDs: editingMenuBar ? layout.menuBarIDs(for: account) : nil
         )
     }
 
@@ -222,8 +259,10 @@ struct WidgetGroupedListView: View {
             lift: $reorderLift,
             preview: {
                 let plans = plans(for: family)
-                return DashboardProviderSection(family: family) { account in
-                    DashboardAccountRows(account: account, plan: plans[account.id], hasSiblingAccounts: family.accounts.count > 1)
+                return DashboardProviderSection(family: family) { _ in
+                    DashboardProviderHeader(provider: family.provider, showsGrip: editingMenuBar)
+                } account: { account in
+                    accountPreview(account, in: family, plan: plans[account.id])
                 }
             },
             orderedIDs: { liveFamilies().map { Self.familyFrameID($0.id) } },

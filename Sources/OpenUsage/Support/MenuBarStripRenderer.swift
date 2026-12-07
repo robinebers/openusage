@@ -5,10 +5,16 @@ import SwiftUI
 enum MenuBarStripRenderer {
     static func image(for content: MenuBarContent) -> NSImage? {
         guard !content.isEmpty else { return content.updateAvailable ? appIconWithUpdateDot : nil }
-        let renderer = ImageRenderer(content: MenuBarTextStrip(content: content))
+        let columns = MenuBarStripLayout.columns(for: content)
+        guard !columns.isEmpty else {
+            let fallback = (content.updateAvailable ? appIconWithUpdateDot : appIcon).copy() as? NSImage
+            fallback?.accessibilityDescription = content.accessibilityText
+            return fallback
+        }
+        let renderer = ImageRenderer(content: MenuBarTextStrip(columns: columns, updateAvailable: content.updateAvailable))
         renderer.scale = 2
         guard let rendered = renderer.cgImage else { return nil }
-        let cgImage = visibleBounds(of: rendered).flatMap(rendered.cropping(to:)) ?? rendered
+        let cgImage = trimmedToVisibleContent(rendered) ?? rendered
         let image = NSImage(
             cgImage: cgImage,
             size: NSSize(width: CGFloat(cgImage.width) / renderer.scale, height: CGFloat(cgImage.height) / renderer.scale)
@@ -42,6 +48,11 @@ enum MenuBarStripRenderer {
         return image
     }
 
+    nonisolated static func trimmedToVisibleContent(_ image: CGImage) -> CGImage? {
+        guard let bounds = visibleBounds(of: image) else { return nil }
+        return image.cropping(to: bounds)
+    }
+
     nonisolated static func visibleBounds(of image: CGImage) -> CGRect? {
         let width = image.width
         let height = image.height
@@ -69,67 +80,52 @@ enum MenuBarStripRenderer {
     }
 }
 
-struct MenuBarTextStrip: View {
-    let content: MenuBarContent
+private struct MenuBarTextStrip: View {
+    private typealias Layout = MenuBarStripLayout
+    let columns: [MenuBarStripLayout.Column]
+    let updateAvailable: Bool
 
     var body: some View {
-        HStack(spacing: 11) {
-            ForEach(content.items) { item in
-                HStack(spacing: 4) {
-                    glyph(item.provider.icon)
-                        .overlay(alignment: .bottomTrailing) {
-                            if let badge = item.provider.badge {
-                                AccountBadge(text: badge)
-                                    .offset(x: AccountBadge.overhang.width, y: AccountBadge.overhang.height)
-                            }
-                        }
-                        .compositingGroup()
-                        // The renderer draws only inside layout bounds, so reserve the badge's overhang
-                        // (vertically on both sides, keeping the mark centred on its values) or it is cut off.
-                        .padding(.trailing, item.provider.badge == nil ? 0 : AccountBadge.overhang.width)
-                        .padding(.vertical, item.provider.badge == nil ? 0 : AccountBadge.overhang.height)
-                    labelledValue(item)
-                }
-            }
-            if content.overflow > 0 {
-                overflowCount(content.overflow)
-            }
-            if content.updateAvailable {
+        HStack(spacing: 0) {
+            if updateAvailable {
                 Image(nsImage: MenuBarStripRenderer.appIconWithUpdateDot)
                     .renderingMode(.template)
+                    .resizable()
+                    .frame(width: Layout.markSize, height: Layout.markSize)
+            }
+            ForEach(columns) { column in
+                HStack(spacing: Layout.markGap) {
+                    if let provider = column.mark { mark(provider) }
+                    VStack(alignment: .trailing, spacing: 0) {
+                        ForEach(column.items) { item in
+                            Text(item.value).fixedSize()
+                                .frame(height: column.items.count == 2 ? 10 : nil)
+                        }
+                    }
+                    .font(Font(column.font))
+                    .frame(width: column.width, alignment: .trailing)
+                }
+                .padding(.leading, column.gap)
             }
         }
         .foregroundStyle(.black)
-        .monospacedDigit()
-        .padding(.horizontal, 2)
-        .padding(.vertical, 1)
+        .lineLimit(1)
         .fixedSize()
         .compositingGroup()
     }
 
-    private func labelledValue(_ item: MenuBarContent.Item) -> some View {
-        VStack(alignment: .leading, spacing: -2) {
-            Text(item.shortLabel)
-                .font(.system(size: 9, weight: .medium))
-            Text(item.value)
-                .font(.system(size: 11, weight: .bold))
-        }
-        .fixedSize()
-    }
-
-    private func overflowCount(_ count: Int) -> some View {
-        Text("+\(count)")
-            .font(.system(size: 11, weight: .bold))
-            .padding(.horizontal, 5)
-            .frame(height: 16)
-            .background(Capsule().fill(Color.black.opacity(0.16)))
-    }
-
-    private static let glyphSide: CGFloat = 16
-
-    private func glyph(_ icon: String) -> some View {
-        Image(nsImage: ProviderMarks.image(for: icon, side: Self.glyphSide, inset: 0.04))
+    private func mark(_ provider: Provider) -> some View {
+        let overhang = AccountBadge.overhang(for: provider.badge)
+        return Image(nsImage: ProviderMarks.image(for: provider.icon, side: Layout.markSize, inset: 0.04))
             .renderingMode(.template)
-            .foregroundStyle(Color.black)
+            .overlay(alignment: .bottomTrailing) {
+                if let badge = provider.badge {
+                    AccountBadge(text: badge)
+                        .offset(x: overhang.width, y: overhang.height)
+                }
+            }
+            .compositingGroup()
+            .padding(.trailing, overhang.width)
+            .padding(.vertical, overhang.height)
     }
 }

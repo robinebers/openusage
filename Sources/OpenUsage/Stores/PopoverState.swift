@@ -55,6 +55,7 @@ final class PopoverState {
             // DashboardView reads these on its very next render to slide in from the screen being left.
             screenSlideFrom = oldValue
             screenSlideID += 1
+            isCustomizingMenuBar = false
             if screen != .accounts {
                 customizeProviderID = nil
                 customizeHubID = nil
@@ -75,7 +76,13 @@ final class PopoverState {
     }
     /// The account the Add Account sheet signs in again, in place of adding a new one.
     var signingInAgainProviderID: String?
-    var dashboardTab = DashboardTab.priority
+    var dashboardTab = DashboardTab.priority {
+        didSet {
+            if dashboardTab != .allUsage { isCustomizingMenuBar = false }
+        }
+    }
+    var isCustomizingMenuBar = false
+
     var settingsTab = SettingsTab.general
     /// Whether the popover is on-screen. `StatusItemController` flips it at its show/hide chokepoints,
     /// synchronously with `makeKeyAndOrderFront`/`orderOut`, and `DashboardView` re-seeds the panel
@@ -88,6 +95,10 @@ final class PopoverState {
 
     @discardableResult
     func back() -> Bool {
+        if isCustomizingMenuBar {
+            isCustomizingMenuBar = false
+            return true
+        }
         if customizeProviderID != nil {
             customizeProviderID = nil
             return true
@@ -114,6 +125,7 @@ final class PopoverState {
     }
 
     func showDashboard(on tab: DashboardTab) {
+        isCustomizingMenuBar = false
         dashboardTab = tab
         withAnimation(Motion.modeSwitch) { screen = .dashboard }
     }
@@ -124,6 +136,7 @@ final class PopoverState {
     }
 
     func reset() {
+        isCustomizingMenuBar = false
         if screen != .dashboard { screen = .dashboard }
         settingsTab = .general
         shareNotice.clear()

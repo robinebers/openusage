@@ -66,6 +66,19 @@ final class UnifiedAccountsTests: QuietWindowTestCase {
         family.accounts[0].lines.first { $0.descriptor.key == key }!
     }
 
+    func testMenuBarSelectionSurvivesUnificationWithoutAveragingMissingReadings() throws {
+        var missing = limit("Weekly", left: 100)
+        missing.hasData = false
+        let accounts = [missing, limit("Weekly", left: 9)].enumerated().map { index, data in
+            let provider = Provider(id: "claude@\(index)", kind: .claude)
+            let descriptor = WidgetDescriptor(provider: provider, key: "weekly", metricLabel: "Weekly", sample: data)
+            return DashboardAccount(provider: provider, lines: [DashboardLine(descriptor: descriptor, data: data)])
+        }
+        let unified = DashboardAccount.unifying(accounts)
+        let items = MenuBarContentBuilder.items(accounts: [unified], selected: ["claude@0.weekly"])
+        XCTAssertEqual(items.map(\.value), ["9%"])
+    }
+
     func testEachLimitShowsOnceAveragedOverTheAccountsThatHaveIt() {
         let family = robins
         XCTAssertEqual(family.accounts.count, 1)
@@ -117,13 +130,12 @@ final class UnifiedAccountsTests: QuietWindowTestCase {
     func testPriorityAndTheMenuBarCountAUnifiedLimitOnceWithoutInitials() {
         let low = family([("AM1", [("weekly", limit("Weekly", left: 10, resetsIn: day))]),
                           ("AM2", [("weekly", limit("Weekly", left: 20, resetsIn: day))])])
-        let board = PriorityBoard.make(accounts: low.accounts, pinned: ["claude@2.weekly"], now: now)
-        XCTAssertEqual(board.pinned.map(\.id), ["claude.unified.weekly"], "pinning one account's copy pins the unified limit")
-        XCTAssertTrue(board.attention.isEmpty)
+        let board = PriorityBoard.make(accounts: low.accounts, now: now)
+        XCTAssertEqual(board.attention.map(\.id), ["claude.unified.weekly"])
 
-        let strip = MenuBarContentBuilder.build(board: board, limit: .upToThree)
-        XCTAssertEqual(strip.items.map(\.value), ["15%"])
-        XCTAssertNil(strip.items[0].provider.badge)
+        let items = MenuBarContentBuilder.items(accounts: low.accounts, selected: ["claude@2.weekly"])
+        XCTAssertEqual(items.map(\.value), ["15%"])
+        XCTAssertNil(items.first?.provider.badge)
     }
 
     func testEachAccountStillSaysWhenItNeedsTheUser() {
@@ -141,7 +153,7 @@ final class UnifiedAccountsTests: QuietWindowTestCase {
         XCTAssertEqual(budget.members.map(\.line.data.used), [250, 0], "each account keeps its own spend in the list")
     }
 
-    func testPinAndHideReachEveryAccountsCopyEvenBeforeItsFirstReading() {
+    func testMenuBarSelectionAndHideReachEveryAccountsCopyEvenBeforeItsFirstReading() {
         let weekly = limit("Weekly", left: 40, resetsIn: day)
         let unified = family([("AM1", [("weekly", weekly)]), ("AM2", [("weekly", weekly)])], waiting: ["claude@2"])
         XCTAssertEqual(line("weekly", in: unified).members.map(\.provider.id), ["claude@1"])
@@ -245,9 +257,9 @@ final class UnifiedAccountsTests: QuietWindowTestCase {
         XCTAssertNil(plans(Array(repeating: nil, count: 5)), "no plan, no badge")
     }
 
-    func testOnlyClaudeAndChatGPTCanBeUnified() throws {
+    func testOnlyClaudeAndChatGPTCanBeUnified() {
         let defaults = isolatedDefaults()
-        defaults.set(try JSONEncoder().encode(LayoutState(unifiedProviderKinds: [.claude, .cursor])), forKey: LayoutStore.storageKey)
+        LayoutPersistence(defaults: defaults).save(LayoutState(unifiedProviderKinds: [.claude, .cursor]))
         XCTAssertEqual(LayoutStore(registry: .mock, defaults: defaults).state.unifiedProviderKinds, [.claude],
                        "a provider saved by an earlier build stops unifying")
     }

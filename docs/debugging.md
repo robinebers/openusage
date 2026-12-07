@@ -58,4 +58,5 @@ log show --last 2h --predicate 'subsystem == "OpenUsage" AND category == "refres
 
 ## Tests
 
-See [AGENTS.md](../AGENTS.md#running--testing-changes).
+See [AGENTS.md](../AGENTS.md#running--testing-changes). The dashboard copy test uses its own pasteboard so
+you can keep copying and pasting while it runs.

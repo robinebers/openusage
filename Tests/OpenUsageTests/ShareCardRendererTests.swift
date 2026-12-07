@@ -8,9 +8,12 @@ final class ShareCardRendererTests: XCTestCase {
     private func cards(label: String?, blursAccountNames: Bool) throws -> [NSBitmapImageRep] {
         var provider = MockData.claude
         provider.accountLabel = label
-        let lines = MockData.descriptors(for: provider.id).map { DashboardLine(descriptor: $0, data: $0.sample) }
+        let lines = MockData.descriptors(for: provider.id).map { descriptor in
+            let data = descriptor.key == "session" ? WidgetData(title: "Session", kind: .percent, used: 95, limit: 100) : descriptor.sample
+            return DashboardLine(descriptor: descriptor, data: data)
+        }
         let family = DashboardFamily(id: provider.id, provider: provider, accounts: [DashboardAccount(provider: provider, lines: lines)])
-        let board = PriorityBoard.make(accounts: family.accounts, pinned: Set(lines.prefix(1).map(\.id)), now: Date())
+        let board = PriorityBoard.make(accounts: family.accounts, now: Date())
         return try [
             AnyView(ShareCardView(family: family, appearance: .light, blursAccountNames: blursAccountNames)),
             AnyView(PriorityShareCard(board: board, now: Date(), appearance: .light, blursAccountNames: blursAccountNames)),
@@ -64,7 +67,7 @@ final class ShareCardRendererTests: XCTestCase {
         let provider = MockData.claude
         let lines = MockData.descriptors(for: provider.id).map { DashboardLine(descriptor: $0, data: $0.sample) }
         let family = DashboardFamily(id: provider.id, provider: provider, accounts: [DashboardAccount(provider: provider, lines: lines)])
-        let board = PriorityBoard.make(accounts: family.accounts, pinned: Set(lines.prefix(1).map(\.id)), now: Date())
+        let board = PriorityBoard.make(accounts: family.accounts, now: Date())
 
         for appearance in [ColorScheme.light, .dark] {
             let cards: [(String, AnyView)] = [

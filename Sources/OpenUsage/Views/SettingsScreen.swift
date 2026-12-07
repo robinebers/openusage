@@ -100,22 +100,17 @@ struct SettingsScreen: View {
     @ViewBuilder
     private var displayTab: some View {
         @Bindable var dataStore = dataStore
-        Section {
-            PriorityIconsPreview()
-            picker("Max Items In Menu Bar", selection: $dataStore.menuBarLimit, options: MenuBarLimit.allCases.map { ($0, $0.label) })
-            Toggle(isOn: $dataStore.menuBarAlwaysShows) {
-                titled("Always Show In Menu Bar", info: "Show icons in the menu bar even if not requiring your attention yet")
-            }
-            .disabled(dataStore.menuBarLimit == .iconOnly)
-        } header: {
-            Text("Menu Bar Icons")
-        }
+        @Bindable var layout = layout
         Section("Usage") {
             picker("Show Usage As", selection: $dataStore.meterStyle, options: WidgetDisplayMode.allCases.map { ($0, $0.label) })
             picker("Reset Times", selection: $dataStore.resetDisplayMode, options: ResetDisplayMode.allCases.map { ($0, $0.label) })
             Toggle(isOn: $dataStore.showsPaceMarks) {
                 titled("Pace Marks", info: "Where usage would be at an even pace")
             }
+        }
+        Section("Menu Bar") {
+            picker("Max Accounts Shown", selection: $layout.menuBarLimit, options: MenuBarLimit.allCases.map { ($0, $0.label) })
+            Toggle("Show Priority Only", isOn: $layout.menuBarPriorityOnly)
         }
         Section {
             ForEach(ProviderKind.unifiable, id: \.self) { kind in
@@ -302,51 +297,6 @@ struct SettingsScreen: View {
 
     private func checkNotificationPermission() {
         Task { notificationsDenied = await !notifications.requestAuthorization() }
-    }
-}
-
-/// Sample icons at the number the setting picks, so every choice looks different whatever is running
-/// out right now. Drawn live at one scale that fits the most it can hold in a row.
-struct PriorityIconsPreview: View {
-    @Environment(WidgetDataStore.self) private var dataStore
-
-    private static let height: CGFloat = 30
-    private static let scale: CGFloat = 0.8
-    private static let samples: [(kind: ProviderKind, badge: String?, label: LocalizedStringResource, value: String)] = [
-        (.claude, "P", "Weekly", "38%"), (.claude, "A1", "Session", "26%"), (.codex, nil, "Weekly", "31%"),
-        (.cursor, nil, "Extra Usage", "$310"), (.devin, nil, "Daily", "12%"), (.grok, nil, "Weekly", "9%"),
-        (.copilot, nil, "Credits", "7%"),
-    ]
-
-    static func sample(limit: MenuBarLimit) -> MenuBarContent {
-        guard limit != .iconOnly else { return MenuBarContent(items: []) }
-        let shown = samples.prefix(limit.count).enumerated().map { index, sample in
-            MenuBarContent.Item(
-                id: "sample.\(index)",
-                provider: Provider(id: "sample.\(index)", kind: sample.kind, badge: sample.badge),
-                label: String(localized: sample.label),
-                shortLabel: MenuBarContentBuilder.shortLabel(String(localized: sample.label)),
-                value: sample.value
-            )
-        }
-        return MenuBarContent(items: shown, overflow: samples.count - shown.count)
-    }
-
-    var body: some View {
-        let content = Self.sample(limit: dataStore.menuBarLimit)
-        Color.primary
-            .frame(height: Self.height)
-            .mask {
-                Group {
-                    if content.isEmpty {
-                        Image(nsImage: MenuBarStripRenderer.appIcon)
-                    } else {
-                        MenuBarTextStrip(content: content)
-                    }
-                }
-                .scaleEffect(Self.scale)
-            }
-            .accessibilityLabel("Menu Bar Preview")
     }
 }
 

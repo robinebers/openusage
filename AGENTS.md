@@ -82,6 +82,9 @@ menu and metric menu tests show real menus, so they skip unless `OPENUSAGE_FOCUS
 on a Mac nobody is typing on after every change to a header, to renaming, to the Options menu, or to a
 metric's right-click menu, or they rot unseen.
 
+Use a separate `NSPasteboard.withUniqueName()` for copy tests. Saving and restoring the system
+clipboard can erase what someone copied during the test.
+
 Code under `Sources/OpenUsage/Development/` or `#if OPENUSAGE_DEVELOPMENT` is left out of a plain build.
 After a change it uses, also run:
 

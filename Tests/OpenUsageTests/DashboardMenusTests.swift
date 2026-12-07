@@ -80,13 +80,13 @@ final class DashboardMenusTests: XCTestCase {
         ])
     }
 
-    func testAMetricIsPinnedOrUnpinnedWithThePinSymbolsAndCanBeHidden() {
+    func testTheMenuBarShortcutReflectsSelectionAndIsSeparateFromHide() {
         let hide = DashboardMenuItem(title: "Hide", command: .hide(["claude@1.weekly"]), systemImage: "eye.slash")
-        XCTAssertEqual(DashboardMenus.metric(["claude@1.weekly"], pinned: false), [
-            DashboardMenuItem(title: "Pin", command: .setPinned(["claude@1.weekly"], true), systemImage: "pin"), hide,
+        XCTAssertEqual(DashboardMenus.metric(["claude@1.weekly"], inMenuBar: false), [
+            DashboardMenuItem(title: "Show in Menu Bar", command: .showInMenuBar(["claude@1.weekly"], true), isChecked: false), hide,
         ])
-        XCTAssertEqual(DashboardMenus.metric(["claude@1.weekly"], pinned: true), [
-            DashboardMenuItem(title: "Unpin", command: .setPinned(["claude@1.weekly"], false), systemImage: "pin.slash"), hide,
+        XCTAssertEqual(DashboardMenus.metric(["claude@1.weekly"], inMenuBar: true), [
+            DashboardMenuItem(title: "Show in Menu Bar", command: .showInMenuBar(["claude@1.weekly"], false), isChecked: true), hide,
         ])
     }
 

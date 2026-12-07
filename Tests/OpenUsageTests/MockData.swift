@@ -20,7 +20,8 @@ enum MockData {
         amount(key: "today", provider: codex, title: "Today", used: 569.09),
 
         percent(key: "usage", provider: cursor, title: "Usage", used: 98),
-        amount(key: "credits", provider: cursor, title: "Credits", used: 12.48),
+        amount(key: "credits", provider: cursor, title: "Credits", used: 12.48,
+               export: .init("credits", kind: .balance, unit: "usd", source: .value(kind: .dollars))),
         countBounded(key: "requests", provider: cursor, title: "Requests", used: 412, limit: 500),
         amount(key: "today", provider: cursor, title: "Today", used: 12.48)
     ]
@@ -42,12 +43,15 @@ enum MockData {
         descriptor(key, provider, title, WidgetData(title: title, kind: .count, used: used, limit: limit))
     }
 
-    private static func amount(key: String, provider: Provider, title: String, used: Double) -> WidgetDescriptor {
+    private static func amount(
+        key: String, provider: Provider, title: String, used: Double, export: LimitResourceDescriptor? = nil
+    ) -> WidgetDescriptor {
         descriptor(
             key,
             provider,
             title,
-            WidgetData(title: title, kind: .dollars, used: used, limit: nil)
+            WidgetData(title: title, kind: .dollars, used: used, limit: nil),
+            export: export
         )
     }
 
@@ -55,13 +59,15 @@ enum MockData {
         _ key: String,
         _ provider: Provider,
         _ title: String,
-        _ data: WidgetData
+        _ data: WidgetData,
+        export: LimitResourceDescriptor? = nil
     ) -> WidgetDescriptor {
         WidgetDescriptor(
             provider: provider,
             key: key,
             metricLabel: title,
-            sample: data
+            sample: data,
+            limitResource: export
         )
     }
 }

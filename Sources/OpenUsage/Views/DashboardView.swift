@@ -57,7 +57,7 @@ struct DashboardView: View {
                     case .escape:
                         return popover.back()
                     case .return:
-                        guard popover.screen == .dashboard else { return popover.back() }
+                        guard popover.screen == .dashboard, !popover.isCustomizingMenuBar else { return popover.back() }
                         popover.toggle(.accounts)
                     case .settings:
                         popover.toggle(.settings)
@@ -88,6 +88,7 @@ struct DashboardView: View {
                 if screen == .settings { hasVisitedSettings = true }
                 if screen == .accounts { Task { await container.hubs.syncDue(maxAge: 60) } }
             }
+            .onChange(of: popover.isCustomizingMenuBar) { reorderLift = nil }
             .onChange(of: popover.customizeProviderID) { reorderLift = nil }
             .onChange(of: popover.accountsPage) { slideHeightWithPage() }
             // Each screen switch: pin to the outgoing screen for one render, then slide to the incoming

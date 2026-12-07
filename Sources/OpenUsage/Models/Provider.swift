@@ -20,7 +20,7 @@ struct Provider: Identifiable, Hashable {
     var hubHost: String? = nil
     var antigravityProfileID: UUID?
     var needsAntigravitySignIn: Bool { kind == .antigravity && antigravityProfileID == nil }
-    /// The account's initials on its menu bar mark. `WidgetRegistry` sets it for every account of a kind with several.
+    /// A short, distinct mark for each account when the provider has more than one.
     var badge: String? = nil
 
     var displayName: String { kind.displayName }

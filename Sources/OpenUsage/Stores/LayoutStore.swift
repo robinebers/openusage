@@ -4,9 +4,6 @@ import Observation
 @MainActor
 @Observable
 final class LayoutStore {
-    /// A key 0.7.x never reads, so its own layout stays as it left it for a downgrade.
-    static let storageKey = "openusage.layout.v2"
-
     private(set) var state = LayoutState()
 
     static let maxUndoDepth = 40
@@ -14,10 +11,12 @@ final class LayoutStore {
 
     private(set) var registry: WidgetRegistry
     private let defaults: UserDefaults
+    private let persistence: LayoutPersistence
 
     init(registry: WidgetRegistry, defaults: UserDefaults) {
         self.registry = registry
         self.defaults = defaults
+        self.persistence = LayoutPersistence(defaults: defaults)
         loadLayout()
     }
 
@@ -31,40 +30,24 @@ final class LayoutStore {
     }
 
     private func loadLayout() {
-        var saved = savedLayout() ?? LayoutState()
+        var saved = persistence.load(for: registry)
         let unseeded = registry.providers.filter { !saved.seededProviderIDs.contains($0.id) }
         for provider in unseeded { seed(provider, into: &saved) }
         if !unseeded.isEmpty {
             saved.providerOrder = registry.orderedProviderIDs(savedOrder: saved.providerOrder)
-            save(saved)
+            persistence.save(saved)
         }
 
-        state = LayoutState(
-            hiddenMetricIDs: saved.hiddenMetricIDs.filter { registry.descriptor(id: $0) != nil },
-            priorityPinIDs: saved.priorityPinIDs.filter { registry.descriptor(id: $0) != nil },
-            providerOrder: saved.providerOrder,
-            metricOrderByProvider: saved.metricOrderByProvider.filter { registry.provider(id: $0.key) != nil },
-            seededProviderIDs: saved.seededProviderIDs.filter { registry.provider(id: $0) != nil },
-            unifiedProviderKinds: saved.unifiedProviderKinds.filter(ProviderKind.unifiable.contains)
-        )
-    }
-
-    private func savedLayout() -> LayoutState? {
-        guard let data = defaults.data(forKey: Self.storageKey) else { return nil }
-        do {
-            return try JSONDecoder().decode(LayoutState.self, from: data)
-        } catch {
-            AppLog.warn(.config, "saved layout failed to decode; starting a new one: \(error.logDescription)")
-            return nil
+        let unifiedIDs = Set(registry.providers.map { DashboardAccount.unifiedID(for: $0.kind) })
+        saved.hiddenMetricIDs = saved.hiddenMetricIDs.filter { registry.descriptor(id: $0) != nil }
+        saved.menuBarSelections = saved.menuBarSelections.filter { registry.provider(id: $0.key) != nil }.mapValues { ids in
+            ids.filter { registry.descriptor(id: $0) != nil }
         }
-    }
-
-    private func save(_ state: LayoutState) {
-        do {
-            defaults.set(try JSONEncoder().encode(state), forKey: Self.storageKey)
-        } catch {
-            AppLog.warn(.config, "failed to persist layout: \(error.logDescription)")
-        }
+        saved.menuBarAllLimitsByDefault = saved.menuBarAllLimitsByDefault.filter { registry.provider(id: $0) != nil }
+        saved.metricOrderByProvider = saved.metricOrderByProvider.filter { registry.provider(id: $0.key) != nil || unifiedIDs.contains($0.key) }
+        saved.seededProviderIDs = saved.seededProviderIDs.filter { registry.provider(id: $0) != nil }
+        saved.unifiedProviderKinds = saved.unifiedProviderKinds.filter(ProviderKind.unifiable.contains)
+        state = saved
     }
 
     /// The only account of its provider takes that provider's 0.7.x hidden metrics and order.
@@ -105,29 +88,6 @@ final class LayoutStore {
                 next.hiddenMetricIDs.subtract(ids)
             } else {
                 next.hiddenMetricIDs.formUnion(ids)
-                next.priorityPinIDs.subtract(ids)
-            }
-        }
-    }
-
-    func isMetricPinned(_ descriptorID: String) -> Bool {
-        state.priorityPinIDs.contains(descriptorID)
-    }
-
-    /// Only a shown metric can be pinned.
-    @discardableResult
-    func setMetric(_ descriptorID: String, pinned: Bool) -> Bool {
-        setMetrics([descriptorID], pinned: pinned)
-    }
-
-    @discardableResult
-    func setMetrics(_ descriptorIDs: [String], pinned: Bool) -> Bool {
-        let ids = descriptorIDs.filter { registry.descriptor(id: $0) != nil }
-        return edit { next in
-            if pinned {
-                next.priorityPinIDs.formUnion(ids.filter(isMetricShown))
-            } else {
-                next.priorityPinIDs.subtract(ids)
             }
         }
     }
@@ -158,7 +118,7 @@ final class LayoutStore {
         undoSnapshots.append(state)
         if undoSnapshots.count > Self.maxUndoDepth { undoSnapshots.removeFirst() }
         state = next
-        save(next)
+        persistence.save(next)
         return true
     }
 
@@ -166,7 +126,7 @@ final class LayoutStore {
     func undo() -> Bool {
         guard let snapshot = undoSnapshots.popLast() else { return false }
         state = snapshot
-        save(state)
+        persistence.save(state)
         return true
     }
 

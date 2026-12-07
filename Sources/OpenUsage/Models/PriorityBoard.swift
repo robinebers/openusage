@@ -69,11 +69,7 @@ struct PriorityItem: Identifiable {
 
     let provider: Provider
     let line: DashboardLine
-    /// Nil for a limit that is listed only for its pin.
-    let reason: Reason?
-    /// The user pinned it, or for a unified limit any account's copy of it. A pinned item stays under Pinned unless it's used up.
-    let isPinned: Bool
-
+    let reason: Reason
     var id: String { line.id }
     var data: WidgetData { line.data }
 
@@ -100,7 +96,7 @@ struct PriorityItem: Identifiable {
     }
 }
 
-/// The limits that need the user, most urgent first, for the menu bar and the Priority tab.
+/// The limits that need attention on the Priority tab.
 struct PriorityBoard {
     enum Summary: Equatable {
         case waitingForUsage
@@ -120,49 +116,34 @@ struct PriorityBoard {
         var id: String { provider.id }
     }
 
-    /// In dashboard order. A pinned metric that's used up is listed only under Used Up, and comes back here
-    /// once it resets. One that's running out or about to reset unused shows the same state here.
-    let pinned: [PriorityItem]
-    /// Every limit running out, pinned or not, most urgent first. The menu bar shows these.
-    let runningOut: [PriorityItem]
-    /// The Running Out section: what's running out and isn't pinned.
+    /// Limits running out, most urgent first.
     let attention: [PriorityItem]
     let usedUp: [PriorityItem]
-    /// Limits with over half left that reset within a day, soonest reset first. In the menu bar only with Always Show In Menu Bar on.
+    /// Limits with over half left that reset within a day, soonest reset first.
     let useItOrLoseIt: [PriorityItem]
     let notices: [AccountNotice]
     /// Accounts with no first reading yet, in dashboard order. Each shows as a skeleton row under the rest.
     let waiting: [Provider]
     let summary: Summary
-    /// Every account reported and nothing, pinned or not, is running out.
+    /// Every account reported and nothing is running out.
     let showsClearRow: Bool
-
-    /// Multiple running-low limits can change places as their windows age, even without a new reading, and a
-    /// limit burning fast can slow off the list.
-    func requiresRankingClock(at now: Date) -> Bool {
-        if runningOut.contains(where: { if case .burningFast = $0.reason { true } else { false } }) { return true }
-        return runningOut.count > 1 && runningOut.contains { item in
-            guard let reset = item.data.resetsAt, let period = item.data.periodDurationMs else { return false }
-            return reset > now && period > 0
-        }
-    }
 
     /// `accounts` is in the user's saved order, which breaks every tie. `burningFast` is nil while Settings
     /// leaves limits burning fast off the list, and `useItOrLoseIt` is false while it leaves that section off.
     static func make(
-        accounts: [DashboardAccount], pinned pinnedIDs: Set<String> = [], burningFast: BurningFast? = nil,
+        accounts: [DashboardAccount], burningFast: BurningFast? = nil,
         useItOrLoseIt: Bool = false, now: Date,
         status: (DashboardAccount) -> ReadStatus = { $0.lines.contains(where: \.data.hasData) ? .current : .waiting }
     ) -> PriorityBoard {
         let lines = accounts.flatMap { account in account.lines.map { (account.provider, $0) } }
-        let items = lines.compactMap { provider, line -> PriorityItem? in
-            let isPinned = line.metricIDs.contains(where: pinnedIDs.contains)
-            let reason = PriorityItem.Reason(line, now: now, burningFast: burningFast, useItOrLoseIt: useItOrLoseIt)
-            return isPinned || reason != nil ? PriorityItem(provider: provider, line: line, reason: reason, isPinned: isPinned) : nil
-        }
-        let ranked = items.enumerated().compactMap { offset, item in
-            item.reason.map { (item: item, order: ($0.rank.tier, $0.rank.closeness, offset)) }
-        }.sorted { $0.order < $1.order }.map(\.item)
+        let ranked = lines.compactMap { provider, line in
+            PriorityItem.Reason(line, now: now, burningFast: burningFast, useItOrLoseIt: useItOrLoseIt).map {
+                PriorityItem(provider: provider, line: line, reason: $0)
+            }
+        }.enumerated().sorted { lhs, rhs in
+            let (left, right) = (lhs.element.reason.rank, rhs.element.reason.rank)
+            return (left.tier, left.closeness, lhs.offset) < (right.tier, right.closeness, rhs.offset)
+        }.map(\.element)
 
         var waiting: [Provider] = []
         var notices: [AccountNotice] = []
@@ -186,27 +167,24 @@ struct PriorityBoard {
         } else {
             .noReportedLimits
         }
-        let runningOut = ranked.filter { $0.reason?.section == .runningOut }
+        let runningOut = ranked.filter { $0.reason.section == .runningOut }
         return PriorityBoard(
-            pinned: items.filter { $0.isPinned && $0.reason?.section != .usedUp },
-            runningOut: runningOut,
-            attention: runningOut.filter { !$0.isPinned },
-            usedUp: ranked.filter { $0.reason?.section == .usedUp },
-            useItOrLoseIt: ranked.filter { $0.reason?.section == .useItOrLoseIt && !$0.isPinned },
+            attention: runningOut,
+            usedUp: ranked.filter { $0.reason.section == .usedUp },
+            useItOrLoseIt: ranked.filter { $0.reason.section == .useItOrLoseIt },
             notices: notices, waiting: waiting, summary: summary,
             showsClearRow: !awaitingUsage && notices.isEmpty && runningOut.isEmpty
         )
     }
 
-    /// Whether the tab lists anything, pinned or not, worth copying as a picture.
-    var hasRows: Bool { summary == .listed || !pinned.isEmpty }
+    var hasRows: Bool { summary == .listed }
 }
 
 extension WidgetDataStore {
-    func priorityBoard(in groups: [ProviderMetrics], pinned: Set<String> = [], now: Date, hidingEmails: Bool = false) -> PriorityBoard {
+    func priorityBoard(in groups: [ProviderMetrics], now: Date, hidingEmails: Bool = false) -> PriorityBoard {
         let accounts = accounts(in: groups)
         return PriorityBoard.make(
-            accounts: hidingEmails ? accounts.map(\.hidingEmail) : accounts, pinned: pinned, burningFast: burningFast,
+            accounts: hidingEmails ? accounts.map(\.hidingEmail) : accounts, burningFast: burningFast,
             useItOrLoseIt: showsUseItOrLoseIt, now: now
         ) { account in
             if let message = self.problem(for: account.id) {

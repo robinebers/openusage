@@ -15,7 +15,8 @@ extension LayoutStore {
         orderedProviders().compactMap { provider in
             let metrics = orderedSupportedMetrics(for: provider.id).filter { isMetricShown($0.id) }
             return metrics.isEmpty ? nil : ProviderMetrics(
-                provider: provider, metrics: metrics, unifiesAccounts: unifiesAccounts(of: provider.kind)
+                provider: provider, metrics: metrics, unifiesAccounts: unifiesAccounts(of: provider.kind),
+                unifiedOrder: state.metricOrderByProvider[DashboardAccount.unifiedID(for: provider.kind)] ?? []
             )
         }
     }
@@ -50,6 +51,18 @@ extension LayoutStore {
     func reorderMetric(dragged: String, target: String, in providerID: String) -> Bool {
         guard let next = Self.reordered(metricOrder(for: providerID), dragged: dragged, target: target) else { return false }
         return edit { $0.metricOrderByProvider[providerID] = next }
+    }
+
+    /// A combined card has one order of its own. Dragging it never rewrites the individual
+    /// accounts, which may have different limits or different orders when shown separately.
+    func reorderMetric(dragged: String, target: String, in account: DashboardAccount) -> Bool {
+        guard !account.members.isEmpty else {
+            return reorderMetric(dragged: dragged, target: target, in: account.id)
+        }
+        let saved = state.metricOrderByProvider[account.id] ?? []
+        let order = DashboardAccount.mergedOrder([saved, account.lines.map(\.id)])
+        guard let next = Self.reordered(order, dragged: dragged, target: target) else { return false }
+        return edit { $0.metricOrderByProvider[account.id] = next }
     }
 
     /// Pure reorder: remove `dragged`, reinsert it adjacent to `target` (after it when moving down, before

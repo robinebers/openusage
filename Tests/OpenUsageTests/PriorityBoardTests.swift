@@ -48,7 +48,7 @@ final class PriorityBoardTests: XCTestCase {
 
     func testOrangeAt30PercentLeftAndRedAtATenthLeft() {
         func severity(_ used: Double) -> WidgetData.MeterSeverity? {
-            board(DashboardAccount(personal, unpaced("Credits", used: used))).attention.first?.reason?.severity
+            board(DashboardAccount(personal, unpaced("Credits", used: used))).attention.first?.reason.severity
         }
         XCTAssertNil(severity(69))
         XCTAssertEqual(severity(70), .warning)
@@ -82,7 +82,7 @@ final class PriorityBoardTests: XCTestCase {
         )
 
         XCTAssertEqual(result.attention.map(\.id), ["claude@2.Paced", "claude@1.Critical", "claude@2.Warned More", "claude@1.Warning"])
-        XCTAssertEqual(result.attention.map(\.reason?.severity), [.warning, .critical, .warning, .warning])
+        XCTAssertEqual(result.attention.map(\.reason.severity), [.warning, .critical, .warning, .warning])
     }
 
     func testTheLevelOrderIgnoresTheUsedOrLeftSetting() {
@@ -157,9 +157,8 @@ final class PriorityBoardTests: XCTestCase {
         XCTAssertTrue(result.attention.isEmpty, "a balance has no pace or limit to run toward")
         XCTAssertEqual(result.usedUp.map(\.id), [cursor.id, codex.id])
         XCTAssertEqual(result.usedUp.map { $0.usedUpNote(now: now) }, ["$0 left", "$0"])
-        XCTAssertEqual(result.usedUp.map(\.reason?.severity), [.critical, .critical])
+        XCTAssertEqual(result.usedUp.map(\.reason.severity), [.critical, .critical])
         XCTAssertEqual(result.summary, .listed)
-        XCTAssertTrue(MenuBarContentBuilder.build(board: result, limit: .upToFive).isEmpty, "a balance never reaches the menu bar")
     }
 
     func testAnEmptyBalanceRanksAfterEveryLimitWithAReset() throws {
@@ -172,51 +171,13 @@ final class PriorityBoardTests: XCTestCase {
         XCTAssertEqual(result.usedUp.map(\.id), ["claude@2.Sooner", "claude@2.Later", balance.id])
     }
 
-    func testAPinnedEmptyBalanceIsListedOnlyUnderUsedUp() throws {
-        let balance = try realLine(.openrouter, "balance", values: [zero(.dollars)])
-        let healthy = paced("Weekly", used: 10, left: day)
-        let result = PriorityBoard.make(accounts: [
-            DashboardAccount(provider: personal, lines: [balance]), DashboardAccount(work, healthy),
-        ], pinned: [balance.id, "claude@2.Weekly"], now: now)
-
-        XCTAssertEqual(result.pinned.map(\.id), ["claude@2.Weekly"])
-        XCTAssertEqual(result.usedUp.map(\.id), [balance.id])
-        XCTAssertEqual(result.usedUp.map(\.isPinned), [true], "its menu offers Unpin")
-        XCTAssertEqual(result.summary, .listed)
-        XCTAssertTrue(result.showsClearRow)
-
-        let onlyHealthy = PriorityBoard.make(accounts: [DashboardAccount(work, healthy)], pinned: ["claude@2.Weekly"], now: now)
-        XCTAssertEqual(onlyHealthy.summary, .allClear)
-        XCTAssertTrue(onlyHealthy.hasRows, "a healthy pin alone can still be copied as a picture")
-        XCTAssertFalse(PriorityBoard.make(accounts: [DashboardAccount(work, healthy)], now: now).hasRows)
-    }
-
-    func testAPinnedMetricRunningOutStaysPinnedAndOnlyAUsedUpOneMovesToUsedUp() {
-        let pins: Set<String> = ["claude@1.Session", "claude@1.Weekly", "claude@1.Monthly"]
-        func pinnedBoard(sessionUsed: Double, monthlyUsed: Double) -> PriorityBoard {
-            PriorityBoard.make(accounts: [DashboardAccount(personal,
-                                                  paced("Session", used: sessionUsed, left: hour),
-                                                  paced("Weekly", used: 20, left: day),
-                                                  paced("Monthly", used: monthlyUsed, left: day))],
-                               pinned: pins, now: now)
-        }
-
-        let runningOut = pinnedBoard(sessionUsed: 95, monthlyUsed: 100)
-        XCTAssertEqual(runningOut.pinned.map(\.id), ["claude@1.Session", "claude@1.Weekly"], "pinned beats running out")
-        XCTAssertEqual(runningOut.pinned.map(\.reason?.severity), [.critical, nil], "its ring keeps the warning")
-        XCTAssertTrue(runningOut.attention.isEmpty, "listed once")
-        XCTAssertEqual(runningOut.runningOut.map(\.id), ["claude@1.Session"], "still running out for the menu bar")
-        XCTAssertEqual(runningOut.usedUp.map(\.id), ["claude@1.Monthly"], "a used-up pin moves to Used Up")
-        XCTAssertEqual(runningOut.usedUp.map(\.isPinned), [true], "its menu offers Unpin")
-        XCTAssertFalse(runningOut.showsClearRow, "a pin running out isn't all clear")
-        XCTAssertEqual(runningOut.summary, .listed)
-
-        let recovered = pinnedBoard(sessionUsed: 20, monthlyUsed: 0)
-        XCTAssertTrue(recovered.attention.isEmpty)
-        XCTAssertTrue(recovered.usedUp.isEmpty)
-        XCTAssertEqual(recovered.pinned.map(\.id), ["claude@1.Session", "claude@1.Weekly", "claude@1.Monthly"],
-                       "back under Pinned in dashboard order")
-        XCTAssertTrue(recovered.showsClearRow)
+    func testOnlyActionableReadingsCanBeCopiedFromPriority() {
+        let healthy = DashboardAccount(work, paced("Weekly", used: 10, left: day))
+        XCTAssertFalse(PriorityBoard.make(accounts: [healthy], now: now).hasRows)
+        let low = DashboardAccount(personal, unpaced("Session", used: 99))
+        let result = PriorityBoard.make(accounts: [healthy, low], now: now)
+        XCTAssertEqual(result.attention.map(\.id), ["claude@1.Session"])
+        XCTAssertTrue(result.hasRows)
     }
 
     func testABalanceWithAnythingLeftIsNotListed() throws {
