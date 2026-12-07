@@ -19,15 +19,25 @@ final class SignInAgainVisibilityTests: QuietWindowTestCase {
         XCTAssertTrue(page.clickingDownThePageSignsInAgain(), "An account Priority lists under Needs Attention had no Sign In Again.")
     }
 
-    func testAWorkingOpenCodeKeyAccountsPageOffersSignInAgain() async throws {
+    func testAWorkingOpenCodeKeyAccountOffersKeyReplacementAndConsoleSignIn() async throws {
+        useAccessibilityTree()
         let page = try await hostPage(kind: .opencodeGo, credential: .apiKey("key")) { _ in
             .json(ProviderFixtures.openCodeUsage)
         }
         XCTAssertEqual(page.needsAttention, [])
         let signedInWithKey = await page.container.signsInWithKey(page.id)
         XCTAssertTrue(signedInWithKey)
-        try await Task.sleep(for: .milliseconds(300))
-        XCTAssertTrue(page.clickingDownThePageSignsInAgain(), "An OpenCode account still on its API key had no Sign In Again.")
+        try await waitUntil { page.labels.contains("Replace API Key…") }
+        XCTAssertTrue(page.clickingDownThePageSignsInAgain())
+    }
+
+    func testOpenCodeConsoleAccountDoesNotOfferKeyReplacement() async throws {
+        useAccessibilityTree()
+        let page = try await hostPage(kind: .opencodeGo, credential: .oauth(.init(accessToken: "console"))) { request in
+            request.url == OpenCodeUsageClient.goStatusURL ? .json(#"{"product":"go"}"#) : .json(ProviderFixtures.openCodeUsage)
+        }
+        try await waitUntil { page.labels.contains("Remove Account…") }
+        XCTAssertFalse(page.labels.contains("Replace API Key…"))
     }
 
     @MainActor
@@ -37,6 +47,12 @@ final class SignInAgainVisibilityTests: QuietWindowTestCase {
         let window: NSWindow
         let host: NSView
         let id: String
+
+        var labels: [String] {
+            accessibilityNodes(in: host).compactMap {
+                $0.value(forKey: "accessibilityLabel") as? String ?? $0.value(forKey: "accessibilityValue") as? String
+            }
+        }
 
         var needsAttention: [String] {
             container.dataStore.priorityBoard(in: container.layout.displayGroups, now: Date()).notices.map(\.message)

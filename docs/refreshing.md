@@ -73,7 +73,7 @@ Values more than two refresh cycles old get a clock next to the account's name, 
 ## Expired sign-ins
 
 The Antigravity CLI manages its own sign-in. Other sign-ins that can be renewed (Claude, ChatGPT,
-Grok, Amp, and OpenCode) renew 5 minutes before they expire. Grok Build renews in the last 7 days of
+Grok, Amp, and OpenCode Console) renew 5 minutes before they expire. Grok Build renews in the last 7 days of
 its 60-day token. If the provider refuses the token anyway (HTTP 401), OpenUsage renews once and
 retries.
 

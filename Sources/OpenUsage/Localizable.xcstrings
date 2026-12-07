@@ -3046,6 +3046,16 @@
         }
       }
     },
+    "Sign In with %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用 %@ 账户登录"
+          }
+        }
+      }
+    },
     "Sign In with GitHub" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3062,6 +3072,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请通过 Antigravity CLI 重新登录以读取用量。"
+          }
+        }
+      }
+    },
+    "Sign in to your %@ account, or enter an API key." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录你的 %@ 账户，或输入 API 密钥。"
           }
         }
       }
@@ -3808,6 +3828,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "过期作废"
+          }
+        }
+      }
+    },
+    "Use an API Key" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用 API 密钥"
           }
         }
       }

@@ -92,9 +92,10 @@ enum ProviderKind: String, Codable, CaseIterable, Sendable {
 
     var authMethods: [ProviderAuthMethod] {
         switch self {
-        case .claude, .codex, .cursor, .amp, .antigravity, .devin, .grok, .muse, .opencodeGo: [.oauth]
+        case .claude, .codex, .cursor, .amp, .antigravity, .devin, .grok, .muse: [.oauth]
         case .copilot: [.oauth, .organizationToken]
         case .ollama: [.apiKey(keyPage: URL(string: "https://ollama.com/settings/keys")!)]
+        case .opencodeGo: [.oauth, .apiKey(keyPage: URL(string: "https://opencode.ai/console")!)]
         case .openrouter: [.apiKey(keyPage: URL(string: "https://openrouter.ai/settings/management-keys")!)]
         case .zai: [.apiKey(keyPage: URL(string: "https://z.ai/manage-apikey/apikey-list")!)]
         }
@@ -117,6 +118,7 @@ struct Account: Codable, Identifiable, Hashable, Sendable {
     var antigravityProfile: AntigravityProfile?
     let addedAt: Date
 
+    /// Sign In Again always uses the Console for OpenCode, even when the saved credential is a Go key.
     var authMethod: ProviderAuthMethod {
         organization != nil ? .organizationToken : kind.authMethods[0]
     }

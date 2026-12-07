@@ -257,8 +257,8 @@ enum ProviderLoginCatalog {
         case .devin: DevinLogin()
         case .grok: GrokLogin()
         case .muse: MuseLogin()
-        case .opencodeGo: OpenCodeLogin()
-        case .ollama, .openrouter, .zai: APIKeyLogin(kind: kind)
+        case .opencodeGo where method == .oauth: OpenCodeLogin()
+        case .ollama, .opencodeGo, .openrouter, .zai: APIKeyLogin(kind: kind)
         }
     }
 }
