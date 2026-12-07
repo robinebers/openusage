@@ -73,14 +73,15 @@ final class OpenCodeProviderTests: XCTestCase {
         XCTAssertEqual(snapshot.lines.map(\.label), ["Session", "Weekly", "Monthly"])
     }
 
-    func testAnAPIKeyAccountSignsInAgainAsTheSameAccount() async throws {
+    func testAnAPIKeyAccountCanRotateItsKeyThenSignInAsTheSameAccount() async throws {
         let defaults = isolatedDefaults()
         let vault = InMemoryCredentialVault()
         let accounts = AccountStore(defaults: defaults, vault: vault)
         let account = try accounts.add(kind: .opencodeGo, label: "Work", credential: .apiKey("key"))
         _ = try accounts.add(kind: .opencodeGo, label: "Personal", credential: .apiKey("other-key"))
         let http = RoutingHTTPClient { request in
-            request.url == OpenCodeUsageClient.goStatusURL ? .json(#"{"product":"go"}"#) : .json(ProviderFixtures.openCodeUsage)
+            if request.headers["Authorization"] == "Bearer invalid" { return .status(401) }
+            return request.url == OpenCodeUsageClient.goStatusURL ? .json(#"{"product":"go"}"#) : .json(ProviderFixtures.openCodeUsage)
         }
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: http)
         let session = "\(account.cardID).session"
@@ -89,6 +90,19 @@ final class OpenCodeProviderTests: XCTestCase {
         let order = accounts.accounts.map(\.id)
         let signedInWithKey = await container.signsInWithKey(account.cardID)
         XCTAssertTrue(signedInWithKey)
+        do {
+            try await container.replaceKey("invalid", for: account.cardID)
+            XCTFail("A refused key was accepted")
+        } catch {
+            XCTAssertEqual(error.localizedDescription, "OpenCode rejected the API key.")
+        }
+        XCTAssertEqual(try vault.load(account.id), .apiKey("key"))
+        try await container.replaceKey(" new-key ", for: account.cardID)
+        XCTAssertEqual(try vault.load(account.id), .apiKey("new-key"))
+        XCTAssertEqual(accounts.accounts.map(\.id), order)
+        XCTAssertEqual(container.layout.state.menuBarSelections[account.cardID], [session])
+        XCTAssertNil(container.dataStore.snapshots[account.cardID]?.plan)
+
         let signIn = AccountCredential.oauth(.init(accessToken: "console", extras: [OAuthTokens.identityKey: "opencode:usr_01:wrk_01", OpenCodeLogin.orgKey: "wrk_01"]))
 
         try await container.replaceCredential(signIn, for: account.cardID)

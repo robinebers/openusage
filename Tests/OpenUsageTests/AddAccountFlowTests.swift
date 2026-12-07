@@ -79,6 +79,41 @@ final class AddAccountFlowTests: XCTestCase {
         XCTAssertTrue(store.accounts.isEmpty)
     }
 
+    func testOpenCodeWaitsForAChoiceAndChecksTheKeyBeforeSaving() async throws {
+        let vault = InMemoryCredentialVault()
+        let store = makeAccountStore(vault: vault)
+        let http = RoutingHTTPClient { request in
+            request.headers["Authorization"] == "Bearer valid" ? .json(ProviderFixtures.openCodeUsage) : .status(401)
+        }
+        let key = ProviderAuthMethod.apiKey(keyPage: try XCTUnwrap(URL(string: "https://opencode.ai/console")))
+        let flow = AddAccountFlow(store: store, openURL: { _ in XCTFail("Unexpected browser") }) { kind, method, _, _ in
+            XCTAssertEqual(method, key)
+            return APIKeyLogin(kind: kind, http: http)
+        }
+        flow.choose(.opencodeGo)
+        XCTAssertNil(flow.method)
+        XCTAssertFalse(flow.isWorking)
+        XCTAssertEqual(ProviderKind.opencodeGo.authMethods, [.oauth, key])
+        XCTAssertTrue(ProviderLoginCatalog.login(for: .opencodeGo, method: .oauth, organization: "", domain: .github) is OpenCodeLogin)
+        XCTAssertTrue(ProviderLoginCatalog.login(for: .opencodeGo, method: key, organization: "", domain: .github) is APIKeyLogin)
+
+        flow.choose(key)
+        XCTAssertFalse(flow.canAddKey)
+        flow.apiKey = "invalid"
+        flow.addKey()
+        try await waitUntil { flow.errorMessage != nil }
+        XCTAssertEqual(flow.errorMessage, "OpenCode rejected the API key.")
+        XCTAssertTrue(store.accounts.isEmpty)
+
+        flow.apiKey = " valid "
+        flow.addKey()
+        try await waitUntil { flow.isFinished }
+        let account = try XCTUnwrap(store.accounts.first)
+        XCTAssertEqual(account.label, "OpenCode Account")
+        XCTAssertEqual(try vault.load(account.id), .apiKey("valid"))
+        XCTAssertEqual(http.requests.map(\.url), [OpenCodeUsageClient.usageURL, OpenCodeUsageClient.usageURL])
+    }
+
     func testCopilotAsksForAMethodAndOrganizationBillingAddsTheOrganization() async throws {
         let vault = InMemoryCredentialVault()
         let store = makeAccountStore(vault: vault)

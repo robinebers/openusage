@@ -155,9 +155,13 @@ final class AccountProviderRuntime: ProviderRuntime {
         // Each message is returned on its own: some compilers list only the first literal of a switch expression.
         switch account.authMethod {
         case .oauth: return .signInExpired(account.kind)
-        case .apiKey: return .keyRejected("\(account.kind.displayName) rejected the API key.")
+        case .apiKey: return rejectedAPIKey
         case .organizationToken: return .keyRejected("GitHub rejected the token.")
         }
+    }
+
+    private var rejectedAPIKey: ProviderError {
+        .keyRejected("\(account.kind.displayName) rejected the API key.")
     }
 
     private func refresh(_ credential: AccountCredential) async throws -> ProviderUsage {
@@ -360,6 +364,7 @@ final class AccountProviderRuntime: ProviderRuntime {
         if response.statusCode == 403, OpenCodeUsageMapper.errorType(in: response) == "EntitlementError" {
             throw ProviderError.unavailable("No OpenCode Go subscription on this account.")
         }
+        if signIn == nil, ProviderError.isAuthFailure(response) { throw rejectedAPIKey }
         try ProviderError.requireSuccess(response, kind: .opencodeGo)
         let lines = try OpenCodeUsageMapper.meterLines(response)
         if let signIn, planRead.isDue(at: now()) {

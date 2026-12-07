@@ -17,7 +17,8 @@ then fails at each switch the kind has to join:
 | `Provider.widgetDescriptors` | `Providers/Provider+Descriptors.swift` |
 | `refresh(_:)` in `AccountProviderRuntime` | `Providers/AccountProviderRuntime.swift` |
 
-- `authMethods` is `[.oauth]` or `[.apiKey(keyPage:)]`.
+- Put the default sign-in first in `authMethods`. With multiple methods, the add sheet shows a
+  choice, as it does for OpenCode and Copilot.
 - Add the icon at `Sources/OpenUsage/Resources/ProviderIcons/<raw value>.svg`. `ProviderMarksTests`
   fails without it.
 

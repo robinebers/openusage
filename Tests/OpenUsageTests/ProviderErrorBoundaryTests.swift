@@ -8,7 +8,7 @@ private let ollamaBalance = #"{"included":{"balance_usd":72.5,"allowance_usd":10
 final class ProviderErrorBoundaryTests: XCTestCase {
     /// Every provider that reads usage over HTTP, with the kind of credential its sign-in saves.
     private static let kinds: [(ProviderKind, AccountCredential)] =
-        [ProviderKind.ollama, .openrouter, .zai].map { ($0, .apiKey("key")) }
+        [ProviderKind.ollama, .opencodeGo, .openrouter, .zai].map { ($0, .apiKey("key")) }
         + [.amp, .claude, .codex, .copilot, .cursor, .devin, .grok, .muse, .opencodeGo].map { ($0, .oauth(OAuthTokens(accessToken: "token"))) }
 
     private func refresh(

@@ -86,7 +86,7 @@ final class AppContainer {
         }
     }
 
-    /// An OpenCode account still on the API key OpenCode took before its Console sign-in.
+    /// OpenCode supports both sign-in methods. Only a saved Go key can be replaced in place.
     func signsInWithKey(_ providerID: String) async -> Bool {
         guard let runtime = dataStore.providersByID[providerID] as? AccountProviderRuntime,
               runtime.account.kind == .opencodeGo, runtime.account.hub == nil,

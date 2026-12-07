@@ -83,10 +83,17 @@ private struct MethodChoiceStep: View {
         SheetHeader(
             provider: provider,
             title: String(localized: "Add \(provider.displayName)"),
-            message: String(localized: "Sign in to your own seat, or add your organization’s billing with a token.")
+            message: provider == .copilot
+                ? String(localized: "Sign in to your own seat, or add your organization’s billing with a token.")
+                : String(localized: "Sign in to your \(provider.displayName) account, or enter an API key.")
         )
         ChoiceList(items: provider.authMethods, selection: $selection, choose: { flow.choose($0) }) { method in
-            Text(method == .organizationToken ? String(localized: "Organization Billing") : String(localized: "Sign In with GitHub"))
+            switch method {
+            case .oauth where provider == .copilot: Text("Sign In with GitHub")
+            case .oauth: Text("Sign In with \(provider.displayName)")
+            case .apiKey: Text("Use an API Key")
+            case .organizationToken: Text("Organization Billing")
+            }
         }
         CancelRow(cancel: cancel)
     }
