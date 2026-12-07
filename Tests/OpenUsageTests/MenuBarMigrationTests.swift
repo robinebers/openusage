@@ -124,6 +124,23 @@ final class MenuBarMigrationTests: XCTestCase {
         XCTAssertEqual(defaults.data(forKey: LayoutPersistence.previousKey), saved)
     }
 
+    func testUnpinnedCopilotOrganizationKeepsCreditsWhenPriorityOnlyIsTurnedOff() {
+        let defaults = isolatedDefaults()
+        let accounts = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
+        let org = accounts.add(kind: .copilot, label: "Acme", organization: "acme", credential: .apiKey("unused"))
+        let saved = #"{"priorityPinIDs":[],"providerOrder":["\#(org.cardID)"],"metricOrderByProvider":{},"seededProviderIDs":[]}"#
+        defaults.set(Data(saved.utf8), forKey: LayoutPersistence.previousKey)
+        let app = AppContainer.forTesting(accounts: accounts, defaults: defaults)
+        app.dataStore.snapshots[org.cardID] = ProviderSnapshot(providerID: org.cardID, displayName: "Acme", lines: [
+            .values(label: "Org Credits", values: [MetricValue(number: 100, kind: .count, label: "credits")]),
+            .values(label: "Org Spend", values: [MetricValue(number: 1, kind: .dollars)])
+        ])
+        XCTAssertTrue(app.layout.menuBarPriorityOnly)
+        XCTAssertTrue(app.dataStore.menuBarItems(using: app.layout).isEmpty)
+        app.layout.menuBarPriorityOnly = false
+        XCTAssertEqual(app.dataStore.menuBarItems(using: app.layout).map(\.id), [org.cardID + ".orgCredits"])
+    }
+
     func testWithoutPinsEveryReportedLimitCanQualifyUntilTheAccountIsCustomized() throws {
         let defaults = isolatedDefaults()
         let saved = Data(#"""

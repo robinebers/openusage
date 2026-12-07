@@ -34,7 +34,7 @@ extension LayoutStore {
             guard line.isVisible, metric.historyRow == nil, !line.data.showsResetExpiries else { return false }
             // Copilot's organization credits are reported as a count without a cap.
             return line.data.isBounded || metric.balance(in: line.data) != nil
-                || (!allLimits && metric.providerKind == .copilot && metric.key == "orgCredits")
+                || (metric.providerKind == .copilot && metric.key == "orgCredits")
         }.map(\.id))
         if allLimits { return candidates }
         guard let first = registry.descriptors(for: account.id).first(where: { candidates.contains($0.id) }) else { return [] }

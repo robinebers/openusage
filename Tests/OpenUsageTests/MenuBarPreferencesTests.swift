@@ -82,18 +82,24 @@ final class MenuBarPreferencesTests: XCTestCase {
         XCTAssertEqual(ids(7200), ["claude.session", "codex.session"])
     }
 
-    func testHidingRemovesAChoiceAndUndoRestoresIt() {
+    func testHidingAReadingKeepsItsMenuBarChoiceForUndoAndUnhide() {
         let defaults = isolatedDefaults()
         let layout = LayoutStore(registry: .mock, defaults: defaults)
         let data = WidgetDataStore.forTesting([], registry: .mock, defaults: defaults)
         data.snapshots["claude"] = ProviderSnapshot(provider: MockData.claude, plan: nil, lines: [.percent("Session", 20), .percent("Weekly", 25)])
         let cards = data.accounts(in: layout.displayGroups)
         layout.setMenuBar(["claude.weekly"], shown: true, in: cards)
+        layout.setMenuBar(["claude.session"], shown: false, in: cards)
         layout.setMetric("claude.weekly", shown: false)
         XCTAssertFalse(layout.setMenuBar(["claude.weekly"], shown: true, in: cards))
-        XCTAssertEqual(data.menuBarItems(using: layout).map(\.id), ["claude.session"])
+        XCTAssertTrue(data.menuBarItems(using: layout).isEmpty)
         XCTAssertTrue(layout.undo())
-        XCTAssertEqual(data.menuBarItems(using: layout).map(\.id), ["claude.session", "claude.weekly"])
+        XCTAssertEqual(data.menuBarItems(using: layout).map(\.id), ["claude.weekly"])
+        layout.setMetric("claude.weekly", shown: false)
+        let restored = LayoutStore(registry: .mock, defaults: defaults)
+        XCTAssertTrue(data.menuBarItems(using: restored).isEmpty)
+        restored.setMetric("claude.weekly", shown: true)
+        XCTAssertEqual(data.menuBarItems(using: restored).map(\.id), ["claude.weekly"])
     }
 
     func testMigratingPinsDoesNotRequireASavedOrder() {

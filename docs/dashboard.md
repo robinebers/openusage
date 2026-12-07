@@ -109,7 +109,8 @@ Hover over the warning or the clock, or right-click the account, to see why.
 
 A new account shows every metric with data. Turn off a metric on its account page, or right-click
 it on the dashboard and choose **Hide**, to remove it from All Usage, Priority, the menu bar, and
-notifications. To remove it from just the menu bar, click **Customize** and uncheck it.
+notifications. Turning it back on restores its previous menu bar selection. To remove it
+from just the menu bar, click **Customize** and uncheck it.
 
 ## Right-click menus
 

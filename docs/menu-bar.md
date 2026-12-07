@@ -32,8 +32,8 @@ checked reading qualifies, the menu bar shows just the app icon.
 ## What appears
 
 OpenUsage starts with one available limit or balance per account, following the provider’s
-usual order. For example, a plan without Session can show Weekly. History and reset counts
-are available to select yourself.
+usual order. A plan without Session can show Weekly. Copilot organization accounts start
+with Org Credits. You can also select history and reset counts.
 
 Once you edit an account’s checkboxes, OpenUsage remembers exactly those choices. Unchecking
 everything leaves just the app icon. A selected reading that’s temporarily unavailable shows
@@ -59,7 +59,8 @@ accounts or readings. You can change the selections in **All Usage → Customize
 - **App Icon Only** leaves all readings unchecked, even if you had pins.
 - **With pins**, just those readings start checked. They can appear even when usage is healthy.
 - **Without pins**, **Show Priority Only** starts on. Each existing account follows all its
-  reported limits and balances until you edit its checkboxes.
+  reported limits and balances until you edit its checkboxes. Org Credits has no cap, so
+  it appears when you turn off **Show Priority Only**.
 
 A saved limit of 1 through 5 becomes **Max Accounts Shown**. Priority now lists readings
 based on their status alone.

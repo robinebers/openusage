@@ -38,7 +38,7 @@ final class LayoutStore {
         let unifiedIDs = Set(registry.providers.map { DashboardAccount.unifiedID(for: $0.kind) })
         saved.hiddenMetricIDs = saved.hiddenMetricIDs.filter { registry.descriptor(id: $0) != nil }
         saved.menuBarSelections = saved.menuBarSelections.filter { registry.provider(id: $0.key) != nil }.mapValues { ids in
-            ids.filter { registry.descriptor(id: $0) != nil && !saved.hiddenMetricIDs.contains($0) }
+            ids.filter { registry.descriptor(id: $0) != nil }
         }
         saved.menuBarAllLimitsByDefault = saved.menuBarAllLimitsByDefault.filter { registry.provider(id: $0) != nil }
         saved.metricOrderByProvider = saved.metricOrderByProvider.filter { registry.provider(id: $0.key) != nil || unifiedIDs.contains($0.key) }
@@ -82,9 +82,6 @@ final class LayoutStore {
         recordingUndoStep {
             descriptorIDs.filter { registry.descriptor(id: $0) != nil }.reduce(false) { changed, id in
                 if shown { return state.hiddenMetricIDs.remove(id) != nil || changed }
-                if let providerID = registry.descriptor(id: id)?.providerID {
-                    state.menuBarSelections[providerID]?.remove(id)
-                }
                 return state.hiddenMetricIDs.insert(id).inserted || changed
             }
         }
