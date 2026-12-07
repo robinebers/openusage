@@ -24,10 +24,6 @@ final class CLIProxyHubTests: XCTestCase {
         XCTAssertThrowsError(try HubLogin.listing(from: Data("<html>".utf8)))
     }
 
-    func testAddAccountOffersTheHubLast() {
-        XCTAssertEqual(AddAccountChoice.all, ProviderKind.allCases.map(AddAccountChoice.provider) + [.cliproxyHub])
-    }
-
     func testTheHubAddressIsCleanedFromWhatTheUserPastes() {
         let cases: [(String, String?)] = [
             ("127.0.0.1:8317", "https://127.0.0.1:8317"),

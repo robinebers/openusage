@@ -24,8 +24,9 @@ final class CopilotEnterpriseTests: XCTestCase {
 
     func testGitHubComSignInKeepsTodaysHostsAndReadsNoUsage() async throws {
         let http = Self.gitHub(usage: .json("{}", status: 404))
+        let prompt = TestSwitch<LoginPrompt?>(nil)
 
-        let result = try await CopilotLogin(domain: .github, http: http).login(prompt: { _ in }, pastedCode: AsyncStream { $0.finish() })
+        let result = try await CopilotLogin(domain: .github, http: http).login(prompt: { prompt.value = $0 }, pastedCode: AsyncStream { $0.finish() })
 
         XCTAssertEqual(result.label, "robin")
         XCTAssertEqual(result.credential.identity, "github:42")
@@ -35,6 +36,10 @@ final class CopilotEnterpriseTests: XCTestCase {
             "https://api.github.com/user"
         ])
         XCTAssertEqual(http.requests[0].formFields["client_id"], CopilotLogin.clientID)
+        XCTAssertEqual(http.requests[0].formFields["scope"], "read:user")
+        XCTAssertEqual(prompt.value?.deviceCode?.userCode, "ABCD-EFGH")
+        XCTAssertEqual(http.requests[1].formFields["grant_type"], "urn:ietf:params:oauth:grant-type:device_code")
+        XCTAssertEqual(http.requests[1].formFields["device_code"], "device")
     }
 
     func testEnterpriseSignInUsesTheDomainsHostsAndChecksTheSeatOnce() async throws {

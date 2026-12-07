@@ -6,17 +6,6 @@ import XCTest
 /// string, and the others send no `scope`, which OAuth reads as the granted set. `ProviderLoginTests`
 /// pins the scope string each sign-in sends.
 final class ProviderScopeTests: XCTestCase {
-    func testClaudeRefreshAsksForTheSignInScopes() async throws {
-        let http = Self.tokenEndpoint()
-
-        _ = try await ClaudeLogin.refresh("refresh", http: http, now: Date())
-
-        let request = try XCTUnwrap(http.requests.first)
-        let body = try XCTUnwrap(request.jsonBody)
-        XCTAssertEqual(body["scope"] as? String, "user:profile user:inference")
-        XCTAssertEqual(body["client_id"] as? String, ClaudeLogin.clientID)
-    }
-
     func testClaudeRefreshOfAProfileOnlySignInFallsBackToItsOwnScopes() async throws {
         let http = RoutingHTTPClient { request in
             let body = try XCTUnwrap(request.jsonBody)
@@ -32,6 +21,7 @@ final class ProviderScopeTests: XCTestCase {
             try XCTUnwrap(request.jsonBody)["scope"] as? String
         }
         XCTAssertEqual(scopes, ["user:profile user:inference", "user:profile"])
+        XCTAssertEqual(try http.requests.map { try XCTUnwrap($0.jsonBody)["client_id"] as? String }, [ClaudeLogin.clientID, ClaudeLogin.clientID])
     }
 
     func testGrokRefreshSendsNoScope() async throws {

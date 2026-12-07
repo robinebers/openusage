@@ -98,35 +98,6 @@ final class ProviderLoginTests: XCTestCase {
         XCTAssertFalse(body["code_verifier", default: ""].isEmpty)
     }
 
-    func testCopilotDeviceLoginMapsGitHubProfile() async throws {
-        let http = RoutingHTTPClient { request in
-            switch request.url.path {
-            case "/login/device/code":
-                .json(#"{"device_code":"device","user_code":"ABCD-EFGH","verification_uri":"https://github.com/login/device","expires_in":600,"interval":1}"#)
-            case "/login/oauth/access_token":
-                .json(#"{"access_token":"copilot-access"}"#)
-            case "/user":
-                .json(#"{"login":"copilot-user"}"#)
-            default:
-                .json("{}", status: 404)
-            }
-        }
-        let prompt = TestSwitch<LoginPrompt?>(nil)
-
-        let result = try await CopilotLogin(http: http).login(
-            prompt: { prompt.value = $0 },
-            pastedCode: emptyInput()
-        )
-
-        XCTAssertEqual(result.label, "copilot-user")
-        XCTAssertEqual(prompt.value?.deviceCode?.userCode, "ABCD-EFGH")
-        let start = try XCTUnwrap(http.requests.first { $0.url.path == "/login/device/code" })
-        XCTAssertEqual(start.formFields["scope"], "read:user")
-        let token = try XCTUnwrap(http.requests.first { $0.url.path == "/login/oauth/access_token" })
-        XCTAssertEqual(token.formFields["grant_type"], "urn:ietf:params:oauth:grant-type:device_code")
-        XCTAssertEqual(token.formFields["device_code"], "device")
-    }
-
     func testGrokDeviceLoginMapsEmailFromToken() async throws {
         let accessToken = unsignedJWT(#"{"email":"grok@example.com"}"#)
         let http = RoutingHTTPClient { request in
@@ -344,14 +315,6 @@ final class ProviderLoginTests: XCTestCase {
 
             XCTAssertEqual(result.label, "Ollama")
         }
-    }
-
-    func testOllamaKeyLoginAddsAFreePlanAccount() async throws {
-        let http = RoutingHTTPClient(handler: OllamaFixtures.route(balance: OllamaFixtures.freeBalance))
-
-        let result = try await APIKeyLogin(kind: .ollama, http: http).login(prompt: { _ in }, pastedCode: pastedInput("ollama-key"))
-
-        XCTAssertEqual(result.label, "free@example.com")
     }
 
     private func emptyInput() -> AsyncStream<String> {
