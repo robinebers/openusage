@@ -61,8 +61,7 @@ final class DashboardLiveLayoutTests: QuietWindowTestCase {
         let row = try XCTUnwrap(frames.byID[rowID])
         let detail = windowOpenedFromNowOn()
 
-        try hover(CGPoint(x: row.maxX - 12, y: row.midY), window, host)
-        try await waitUntil { detail() != nil }
+        try await hover(CGPoint(x: row.maxX - 12, y: row.midY), window, host) { detail() != nil }
         let opened = try XCTUnwrap(detail())
         let savedHeight = opened.frame.height
         container.dataStore.snapshots[account.cardID] = refreshed
@@ -115,8 +114,7 @@ final class DashboardLiveLayoutTests: QuietWindowTestCase {
                              y: DashboardGrid.headerHeight / 2)
         container.popover.popoverShown = true
         let original = try pixels(of: host)
-        try hover(CGPoint(x: row.minX + 20, y: row.midY), window, host)
-        try await waitUntil {
+        try await hover(CGPoint(x: row.minX + 20, y: row.midY), window, host) {
             guard let image = try? self.pixels(of: host) else { return false }
             return image != original
         }
@@ -148,8 +146,7 @@ final class DashboardLiveLayoutTests: QuietWindowTestCase {
             ReducedMotionPopoverController.dismissAll()
         }
 
-        try hover(CGPoint(x: host.bounds.maxX - 12, y: host.bounds.midY), window, host)
-        try await waitUntil { detail() != nil }
+        try await hover(CGPoint(x: host.bounds.maxX - 12, y: host.bounds.midY), window, host) { detail() != nil }
         let opened = try XCTUnwrap(detail())
         let oldHeight = opened.frame.height
         data.expiriesAt.removeFirst()
