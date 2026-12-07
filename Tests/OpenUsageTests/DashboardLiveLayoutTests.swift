@@ -16,9 +16,10 @@ final class DashboardLiveLayoutTests: QuietWindowTestCase {
         let frames = Frames()
         let view = WidgetGroupedListView(reorderSpaceName: "test", reorderLift: .constant(nil),
                                          editingMenuBar: editingMenuBar, sharePasteboard: pasteboard)
+            .frame(width: PanelMetrics.width - 2 * PanelMetrics.margin)
+            .padding(.horizontal, PanelMetrics.margin)
             .coordinateSpace(name: "test")
             .onPreferenceChange(ReorderFramePreferenceKey.self) { frames.byID = $0 }
-            .frame(width: PanelMetrics.width - 2 * PanelMetrics.margin)
             .environment(container)
             .environment(container.layout)
             .environment(container.dataStore)
@@ -121,22 +122,23 @@ final class DashboardLiveLayoutTests: QuietWindowTestCase {
         defer { window.close() }
         try await waitUntil { frames.byID[weekly] != nil && frames.byID["family:codex"] != nil }
 
-        func drag(from: String, to: String, header: Bool = false) throws {
+        func drag(from: String, to: String, headerHeight: CGFloat? = nil) throws {
             let source = try XCTUnwrap(frames.byID[from])
             let target = try XCTUnwrap(frames.byID[to])
-            let x = host.bounds.maxX - DashboardGrid.cardPadding - 8
-            let start = CGPoint(x: x, y: header ? source.minY + 10 : source.midY)
-            let end = CGPoint(x: x, y: target.midY)
+            // Only the provider frame includes the card padding. The grip is 16 points wide.
+            let trailing = source.maxX - (from.hasPrefix("family:") ? DashboardGrid.cardPadding : 0)
+            let start = CGPoint(x: trailing - 8, y: source.minY + (headerHeight ?? source.height) / 2)
+            let end = CGPoint(x: target.midX, y: target.midY)
             send(.leftMouseDown, at: start, window, host)
-            send(.leftMouseDragged, at: CGPoint(x: x, y: start.y + 6), window, host)
+            send(.leftMouseDragged, at: CGPoint(x: start.x - 6, y: start.y), window, host)
             send(.leftMouseDragged, at: end, window, host)
             send(.leftMouseUp, at: end, window, host)
         }
         try drag(from: weekly, to: session)
         try await waitUntil { layout.metricOrder(for: personal.cardID).first == weekly }
-        try drag(from: personal.cardID, to: work.cardID, header: true)
+        try drag(from: personal.cardID, to: work.cardID, headerHeight: DashboardGrid.captionHeight)
         try await waitUntil { layout.orderedProviderIDs().first == work.cardID }
-        try drag(from: "family:claude", to: "family:codex", header: true)
+        try drag(from: "family:claude", to: "family:codex", headerHeight: DashboardGrid.headerHeight)
         try await waitUntil { layout.orderedProviderIDs().first == other.cardID }
         XCTAssertEqual(layout.state.menuBarSelections, choices)
         XCTAssertEqual(data.menuBarItems(using: layout).map(\.id), [other.cardID + ".session", work.cardID + ".session", weekly, session])
@@ -157,7 +159,7 @@ final class DashboardLiveLayoutTests: QuietWindowTestCase {
         let rowID = "\(account.cardID).weekly"
         try await waitUntil { frames.byID[rowID] != nil }
         let row = try XCTUnwrap(frames.byID[rowID])
-        let button = CGPoint(x: host.bounds.maxX - DashboardGrid.cardPadding - 1.5 * DashboardGrid.iconSize - Theme.Spacing.s,
+        let button = CGPoint(x: row.maxX - 1.5 * DashboardGrid.iconSize - Theme.Spacing.s,
                              y: DashboardGrid.headerHeight / 2)
         container.popover.popoverShown = true
         let original = try pixels(of: host)
