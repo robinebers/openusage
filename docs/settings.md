@@ -89,10 +89,8 @@ See [Privacy](privacy.md).
 
 ## Command line
 
-- **Terminal Helper.** **Install…** links `/usr/local/bin/openusage` to the app's `openusage`
-  command, after a macOS administrator prompt. **Uninstall** removes the link. It reads
-  **Unavailable** when something OpenUsage didn't install sits at that path. See
-  [Command line](cli.md).
+- **Terminal Helper.** Installs or uninstalls the `openusage` command. See
+  [Command line](cli.md#install-on-path).
 
 ## Debug
 

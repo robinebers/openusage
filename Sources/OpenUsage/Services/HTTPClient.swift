@@ -13,15 +13,17 @@ struct HTTPResponse: Sendable {
     var headers: [String: String]
     var body: Data
 
+    var isSuccess: Bool { (200..<300).contains(statusCode) }
+
     func header(_ name: String) -> String? {
         headers[name.lowercased()]
     }
 
     var date: Date? {
-        header("Date").flatMap { Self.httpDateFormatter.date(from: $0.trimmingCharacters(in: .whitespacesAndNewlines)) }
+        header("Date").flatMap { Self.httpDateFormatter.date(from: $0.trimmed) }
     }
 
-    func retryAfter(now: Date = Date()) -> TimeInterval? {
+    func retryAfter(now: Date) -> TimeInterval? {
         guard let value = header("Retry-After")?.trimmingCharacters(in: .whitespaces) else { return nil }
         let seconds = TimeInterval(value) ?? Self.httpDateFormatter.date(from: value).map { $0.timeIntervalSince(now) }
         guard let seconds, seconds.isFinite, seconds > 0 else { return nil }
@@ -39,6 +41,40 @@ struct HTTPResponse: Sendable {
 
 protocol HTTPClient: Sendable {
     func send(_ request: HTTPRequest) async throws -> HTTPResponse
+}
+
+/// The requests every provider and sign-in sends. `bearer` adds `Authorization: Bearer …`.
+extension HTTPClient {
+    func get(_ url: URL, bearer: String? = nil, headers: [String: String] = [:], timeout: TimeInterval = 15) async throws -> HTTPResponse {
+        try await send(HTTPRequest(method: "GET", url: url, headers: Self.headers(headers, bearer: bearer), timeout: timeout))
+    }
+
+    /// A POST of `json`: a JSON object, written with sorted keys, or JSON already encoded as `Data`. No body
+    /// when nil.
+    func post(
+        _ url: URL, json: Any? = nil, bearer: String? = nil, headers: [String: String] = [:], timeout: TimeInterval = 15
+    ) async throws -> HTTPResponse {
+        var headers = Self.headers(headers, bearer: bearer)
+        var body: Data?
+        if let json {
+            body = try json as? Data ?? JSONSerialization.data(withJSONObject: json, options: [.sortedKeys])
+            headers["Content-Type"] = "application/json"
+        }
+        return try await send(HTTPRequest(method: "POST", url: url, headers: headers, body: body, timeout: timeout))
+    }
+
+    /// A POST of form fields, sorted by name, that asks for JSON back.
+    func postForm(_ url: URL, _ fields: [String: String], headers: [String: String] = [:]) async throws -> HTTPResponse {
+        let body = fields.map { "\($0.key)=\($0.value.urlFormEncoded)" }.sorted().joined(separator: "&")
+        let formHeaders = ["Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"]
+        return try await send(HTTPRequest(method: "POST", url: url, headers: formHeaders.merging(headers) { $1 }, body: Data(body.utf8)))
+    }
+
+    private static func headers(_ headers: [String: String], bearer: String?) -> [String: String] {
+        var headers = headers
+        if let bearer { headers["Authorization"] = "Bearer \(bearer)" }
+        return headers
+    }
 }
 
 struct URLSessionHTTPClient: HTTPClient {
@@ -60,9 +96,7 @@ struct URLSessionHTTPClient: HTTPClient {
 
         let start = ContinuousClock.now
         let (data, response) = try await Self.session.data(for: urlRequest)
-        guard let http = response as? HTTPURLResponse else {
-            throw HTTPClientError.invalidResponse
-        }
+        guard let http = response as? HTTPURLResponse else { throw ProviderError.invalidResponse }
 
         var headers: [String: String] = [:]
         for (key, value) in http.allHeaderFields {
@@ -78,10 +112,4 @@ struct URLSessionHTTPClient: HTTPClient {
         let endpoint = (request.url.host() ?? "") + request.url.path()
         return "\(request.method) \(endpoint) -> \(response.statusCode) (\(milliseconds) ms)"
     }
-}
-
-enum HTTPClientError: Error, UserFacingError {
-    case invalidResponse
-
-    var message: LocalizedStringResource { "Invalid HTTP response." }
 }

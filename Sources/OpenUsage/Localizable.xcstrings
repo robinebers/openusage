@@ -630,16 +630,6 @@
         }
       }
     },
-    "CLIProxyAPI hubs are turned off in this version of OpenUsage." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此版本的 OpenUsage 已关闭 CLIProxyAPI Hub。"
-          }
-        }
-      }
-    },
     "Cache Read" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1506,16 +1496,6 @@
         }
       }
     },
-    "Grok Build sign-in URL was invalid." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Grok Build 登录链接无效。"
-          }
-        }
-      }
-    },
     "Grok Build sign-in failed." : {
       "localizations" : {
         "zh-Hans" : {
@@ -1632,16 +1612,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "安装…"
-          }
-        }
-      }
-    },
-    "Invalid HTTP response." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "HTTP 响应无效。"
           }
         }
       }
@@ -3412,26 +3382,6 @@
         }
       }
     },
-    "The account could not be removed." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法移除此账户。"
-          }
-        }
-      }
-    },
-    "The account could not be saved." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法保存此账户。"
-          }
-        }
-      }
-    },
     "The authorization code was invalid." : {
       "localizations" : {
         "zh-Hans" : {
@@ -3458,16 +3408,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "位于 %@ 的 Hub 已连接。"
-          }
-        }
-      }
-    },
-    "The hub could not be removed." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法移除此 Hub。"
           }
         }
       }
@@ -4372,32 +4312,12 @@
         }
       }
     },
-    "today at %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今天 %@"
-          }
-        }
-      }
-    },
     "tokens" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Token"
-          }
-        }
-      }
-    },
-    "tomorrow at %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "明天 %@"
           }
         }
       }

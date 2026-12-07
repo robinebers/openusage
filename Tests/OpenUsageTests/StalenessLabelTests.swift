@@ -5,29 +5,21 @@ import XCTest
 final class StalenessLabelTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
 
-    func testFreshSnapshotsAndFutureClockSkewHaveNoStalenessLabel() {
-        for offset in [0, -RefreshSetting.interval, -(RefreshSetting.stalenessThreshold - 1), 3_600] {
-            let store = makeStore()
-            store.snapshots["devin"] = snapshot(refreshedAt: now.addingTimeInterval(offset))
-            XCTAssertNil(store.stalenessHint(for: "devin"), "offset: \(offset)")
+    func testASnapshotIsLabelledStaleFromTwoRefreshIntervalsOld() {
+        let cases: [(age: TimeInterval?, hint: String?, name: String)] = [
+            (nil, nil, "no snapshot"),
+            (0, nil, "fresh"),
+            (RefreshSetting.interval, nil, "one interval old"),
+            (RefreshSetting.stalenessThreshold - 1, nil, "a second short of the threshold"),
+            (-3_600, nil, "a clock that moved back"),
+            (RefreshSetting.stalenessThreshold, "Last updated 10m ago", "exactly at the threshold"),
+            (3 * 24 * 60 * 60, "Last updated 3d ago", "very stale reads in days")
+        ]
+        for (age, hint, name) in cases {
+            let store = WidgetDataStore.forTesting([], defaults: isolatedDefaults(), now: { self.now })
+            store.snapshots["devin"] = age.map { snapshot(refreshedAt: now.addingTimeInterval(-$0)) }
+            XCTAssertEqual(store.stalenessHint(for: "devin"), hint, name)
         }
-    }
-
-    func testSnapshotExactlyAtThresholdIsStale() {
-        let store = makeStore()
-        store.snapshots["devin"] = snapshot(refreshedAt: now.addingTimeInterval(-RefreshSetting.stalenessThreshold))
-        XCTAssertNotNil(store.stalenessHint(for: "devin"))
-    }
-
-    func testVeryStaleSnapshotFormatsTooltipInDays() {
-        let store = makeStore()
-        store.snapshots["devin"] = snapshot(refreshedAt: now.addingTimeInterval(-3 * 24 * 60 * 60))
-        XCTAssertEqual(store.stalenessHint(for: "devin"), "Last updated 3d ago")
-    }
-
-    func testMissingSnapshotHasNoStalenessLabel() {
-        let store = makeStore()
-        XCTAssertNil(store.stalenessHint(for: "devin"))
     }
 
     func testFailingRefreshKeepsFossilButLabelsItStale() async {
@@ -59,16 +51,5 @@ final class StalenessLabelTests: XCTestCase {
             lines: [.progress(label: "Weekly quota", used: 40, limit: 100, format: .percent)],
             refreshedAt: refreshedAt
         )
-    }
-
-    private func makeStore() -> WidgetDataStore {
-        let provider = Provider(id: "devin", kind: .claude)
-        let descriptor = WidgetDescriptor(
-            provider: provider, key: "weekly", metricLabel: "Weekly quota",
-            sample: WidgetData(title: "Weekly", kind: .percent, used: 0, limit: 100)
-        )
-        let runtime = StubRuntime(provider: provider, descriptors: [descriptor],
-                                          snapshot: snapshot(refreshedAt: now))
-        return WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults(), now: { self.now })
     }
 }

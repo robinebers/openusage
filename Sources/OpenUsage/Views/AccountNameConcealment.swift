@@ -11,6 +11,11 @@ extension View {
     func concealingAccountName(of provider: Provider) -> some View {
         modifier(AccountNameConcealment(isNamed: provider.labelBesideName != nil))
     }
+
+    /// An account's name as a line of text: an email keeps both of its ends, and the name blurs as above.
+    func accountNameStyle(of provider: Provider) -> some View {
+        truncationMode(provider.isNamedByEmail ? .middle : .tail).concealingAccountName(of: provider)
+    }
 }
 
 private struct AccountNameConcealment: ViewModifier {

@@ -119,12 +119,7 @@ final class StatusItemController: NSObject {
             rootView: AnyView(
                 DashboardView()
                     .reduceAnimationsWhenRequested()
-                    .environment(container)
-                    .environment(container.layout)
-                    .environment(container.dataStore)
-                    .environment(container.renaming)
-                    .environment(container.popover)
-                    .environment(updater)
+                    .openUsageEnvironment(container, updater: updater)
             )
         )
         self.host = host
@@ -138,8 +133,7 @@ final class StatusItemController: NSObject {
         self.panel = panel
         self.heightController = PanelHeightController(
             panel: panel,
-            currentScreen: { container.popover.screen },
-            currentTab: { container.popover.dashboardTab }
+            currentPage: { PanelPage(container.popover.screen, tab: container.popover.dashboardTab) }
         )
 
         super.init()
@@ -283,20 +277,20 @@ final class StatusItemController: NSObject {
         if panel.isVisible { hidePanel() }
 
         let menu = NSMenu()
-        menu.addItem(ClosureMenuItem(title: String(localized: "Settings"), systemSymbol: "gearshape", keyEquivalent: ",") { [weak self] in
-            self?.openSettings()
-        })
+        let settings = menu.addItem(withTitle: String(localized: "Settings"), action: #selector(openSettings), keyEquivalent: ",")
+        settings.target = self
+        settings.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: nil)
         menu.addItem(.separator())
-        menu.addItem(ClosureMenuItem(title: String(localized: "Quit OpenUsage"), systemSymbol: "power", keyEquivalent: "q") {
-            NSApplication.shared.terminate(nil)
-        })
+        let quit = menu.addItem(withTitle: String(localized: "Quit OpenUsage"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        quit.target = NSApp
+        quit.image = NSImage(systemSymbolName: "power", accessibilityDescription: nil)
 
         statusItem.menu = menu
         statusItem.button?.performClick(nil)
         statusItem.menu = nil
     }
 
-    private func openSettings() {
+    @objc private func openSettings() {
         container.popover.screen = .settings
         if !panel.isVisible {
             showPanel()
@@ -317,7 +311,7 @@ final class StatusItemController: NSObject {
             return
         }
         let buttonRectOnScreen = buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
-        heightController.prepareForOpening(below: buttonRectOnScreen, tab: dashboardTab)
+        heightController.prepareForOpening(below: buttonRectOnScreen, page: PanelPage(container.popover.screen, tab: dashboardTab))
         container.popover.show(dashboardTab: dashboardTab)
 
         host.layoutSubtreeIfNeeded()
@@ -340,5 +334,16 @@ final class StatusItemController: NSObject {
         statusItem.button?.highlight(false)
         heightController.finishClosing()
     }
+}
 
+extension View {
+    /// Everything the popover's views read from the environment.
+    func openUsageEnvironment(_ container: AppContainer, updater: UpdaterController) -> some View {
+        environment(container)
+            .environment(container.layout)
+            .environment(container.dataStore)
+            .environment(container.renaming)
+            .environment(container.popover)
+            .environment(updater)
+    }
 }

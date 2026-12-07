@@ -2,14 +2,14 @@ import SwiftUI
 
 struct DashboardLiveRow: View {
     let line: DashboardLine
-    var resetClaim: ResetClaimService?
+    /// Read only by the resets row, when it builds its detail.
+    var resetClaim: () -> ResetClaimService? = { nil }
     var breakdown: UsageBreakdown?
     var accountStatus = AccountStatus()
     var snapshotDate: Date?
     var onToggleMeterStyle: (() -> Void)?
     var onToggleResetDisplay: (() -> Void)?
 
-    @Environment(\.reduceAnimations) private var reduceAnimations
     @Environment(\.colorScheme) private var colorScheme
     @State private var hover = HoverPopoverState()
 
@@ -47,9 +47,7 @@ struct DashboardLiveRow: View {
                         content: breakdown.map(UsageBreakdownDetail.Content.reported)
                             ?? .saved(window, figures: line.data.unboundedFigures, status: accountStatus, date: snapshotDate),
                         provider: provider,
-                        animates: !reduceAnimations,
-                        onCopy: copy,
-                        onHoverChange: { inside in hover.detailHover(inside) }
+                        onCopy: copy
                     )
                 })
             }
@@ -67,41 +65,16 @@ struct DashboardLiveRow: View {
     }
 
     private func hoverTrigger<Detail: View>(_ figure: AnyView, @ViewBuilder detail: @escaping () -> Detail) -> some View {
-        let lit = hover.overInline || hover.isPresented
-        return Button(action: hover.openDetails) { figure }
+        Button(action: hover.openDetails) { figure }
             .buttonStyle(.plain)
             .accessibilityHint("Show details")
-            .hoverHighlight(lit)
+            .hoverHighlight(hover.overInline || hover.isPresented)
             .contentShape(Rectangle())
-            .onContinuousHover { phase in
-                if case .active = phase { hover.inlineHover(true) } else { hover.inlineHover(false) }
-            }
-            .motionAwareHoverPopover(
-                isPresented: Binding(
-                    get: { hover.isPresented },
-                    // A click-outside dismiss removes the detail view without an `.ended` hover event,
-                    // so a plain assignment would strand the hover bookkeeping and block future hides.
-                    set: { if !$0 { hover.dismiss() } }
-                ),
-                reduceAnimations: reduceAnimations,
-                content: detail
-            )
+            .hoverDetail(hover, detail: detail)
     }
 
     private var resetsDetail: some View {
-        RateLimitResetsDetail(
-            count: line.data.resetCreditCount,
-            expiries: line.data.expiriesAt,
-            items: resetClaim?.items ?? [],
-            showsActions: hover.openedExplicitly,
-            onPinChange: { pinned in hover.setPinned(pinned) },
-            claim: resetClaim.map { service in
-                { item, requestID in await service.claim(item, requestID: requestID) }
-            }
-        )
-        .padding(.vertical, 14)
-        .onContinuousHover { phase in
-            if case .active = phase { hover.detailHover(true) } else { hover.detailHover(false) }
-        }
+        RateLimitResetsDetail(data: line.data, service: resetClaim(), hover: hover)
+            .padding(.vertical, 14)
     }
 }

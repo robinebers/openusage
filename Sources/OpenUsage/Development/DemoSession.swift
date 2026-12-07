@@ -23,7 +23,7 @@ final class DemoSession {
     static func makeContainer(defaults: UserDefaults, seed: Int? = nil, now: Date = Date()) -> AppContainer {
         defaults.removePersistentDomain(forName: DevelopmentDataMode.demoBundleID)
         let pinned = defaults.object(forKey: seedKey) == nil ? nil : defaults.integer(forKey: seedKey)
-        let store = AccountStore(defaults: defaults, vault: DemoCredentialVault(), hubKeys: DemoHubKeyVault())
+        let store = AccountStore(defaults: defaults, vault: InMemoryCredentialVault(), hubKeys: InMemoryHubKeyVault())
         let session = DemoSession(accounts: store)
         let container = AppContainer(
             accounts: store, defaults: defaults, http: DemoHTTPClient(),
@@ -52,9 +52,9 @@ final class DemoSession {
     private func shuffle(seed: Int, now: Date) {
         self.seed = seed
         random = DemoRandom(seed: seed)
-        for account in accounts.accounts { accounts.remove(account.id) }
+        for account in accounts.accounts { try? accounts.remove(account.id) }
         for entry in DemoFactory.accounts(using: &random) {
-            accounts.add(kind: entry.kind, label: entry.label, organization: entry.organization, credential: .apiKey("sample"))
+            _ = try? accounts.add(kind: entry.kind, label: entry.label, organization: entry.organization, credential: .apiKey("sample"))
         }
         snapshots = DemoFactory.snapshots(for: accounts.accounts, now: now, using: &random)
     }

@@ -8,39 +8,21 @@ struct CLIProxyHubRow: View {
     @Environment(AppContainer.self) private var container
 
     var body: some View {
-        HStack(spacing: 10) {
-            HStack(spacing: 8) {
-                ProviderIcon(id: CLIProxyHub.markID, side: 18)
-                Text(hub.host)
-                    .foregroundStyle(.primary)
-                    .truncationMode(.middle)
-                    .layoutPriority(1)
-                Text("^[\(container.accounts.accounts(onHub: hub.id).count) account](inflect: true)")
-                    .foregroundStyle(.secondary)
-                if case .failed(let message) = container.hubs.status(of: hub.id) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(Theme.notice)
-                        .accessibilityLabel(message)
-                }
-                Spacer(minLength: 0)
+        AccountsPageRow(icon: CLIProxyHub.markID, openLabel: "Open the CLIProxyAPI Hub at \(hub.host)", onOpen: onOpen) {
+            EmptyView()
+        } title: {
+            Text(hub.host)
+                .foregroundStyle(.primary)
+                .truncationMode(.middle)
+                .layoutPriority(1)
+            Text("^[\(container.accounts.accounts(onHub: hub.id).count) account](inflect: true)")
+                .foregroundStyle(.secondary)
+            if case .failed(let message) = container.hubs.status(of: hub.id) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(Theme.notice)
+                    .accessibilityLabel(message)
             }
-            .lineLimit(1)
-            .frame(maxWidth: .infinity, minHeight: 22, alignment: .leading)
-            .contentShape(Rectangle())
-            .onTapGesture { onOpen() }
-
-            Button(action: onOpen) {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.tertiary)
-                    .frame(width: 16, height: 16)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Open the CLIProxyAPI Hub at \(hub.host)")
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, PanelMetrics.controlRowPadding)
     }
 }

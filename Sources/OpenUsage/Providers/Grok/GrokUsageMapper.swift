@@ -1,6 +1,8 @@
 import Foundation
 
 enum GrokUsageMapper {
+    /// Grok's credits config is proto-JSON, which leaves out a zero-valued field: an absent percent or cap
+    /// is a genuine 0, while a present one that is not a number is a schema change and throws.
     static func mapCreditsConfig(_ response: HTTPResponse) throws -> ProviderUsage {
         if response.statusCode == 412,
            (ProviderParse.jsonObject(response.body)?["error"] as? String)?.localizedCaseInsensitiveContains("no personal team") == true {
@@ -8,28 +10,33 @@ enum GrokUsageMapper {
             return ProviderUsage(lines: [], notice: notice.key)
         }
         try ProviderError.requireSuccess(response, kind: .grok)
-        let config = try GrokCreditsConfigDecoder.decode(responseBody: response.body)
+        guard let config = ProviderParse.jsonObject(response.body)?["config"] as? [String: Any],
+              let period = config["currentPeriod"] as? [String: Any],
+              let periodType = ProviderParse.text(period["type"]),
+              let start = ProviderParse.date(period["start"]),
+              let end = ProviderParse.date(period["end"]),
+              end > start,
+              let usedPercent = ProviderParse.number(config["creditUsagePercent"] ?? 0),
+              let cap = (config["onDemandCap"] ?? [String: Any]()) as? [String: Any],
+              let capCents = ProviderParse.number(cap["val"] ?? 0), ProviderParse.int(capCents) != nil
+        else {
+            throw ProviderError.invalidResponse
+        }
 
         var lines: [MetricLine] = []
-        if config.periodType == GrokCreditsConfigDecoder.weeklyPeriodType {
-            let used = ProviderParse.clampPercent(config.usedPercent)
-            lines.append(.percent("Weekly limit", used, resetsAt: config.periodEnd, periodMs: config.periodDurationMs))
+        if periodType == "USAGE_PERIOD_TYPE_WEEKLY" {
+            let periodMs = Int((end.timeIntervalSince(start) * 1000).rounded())
+            lines.append(.percent("Weekly limit", ProviderParse.clampPercent(usedPercent), resetsAt: end, periodMs: periodMs))
         }
-        if config.onDemandCap > 0 {
-            let cap = MetricFormatter.number(ProviderParse.centsToDollars(config.onDemandCap), kind: .dollars, style: .row)
+        if capCents > 0 {
+            let cap = MetricFormatter.number(ProviderParse.centsToDollars(capCents), kind: .dollars, style: .row)
             lines.append(.badge(label: "Pay-as-you-go cap", text: cap))
         }
         return ProviderUsage(lines: lines)
     }
 
     static func planName(from response: HTTPResponse) -> String? {
-        guard (200..<300).contains(response.statusCode),
-              let body = ProviderParse.jsonObject(response.body),
-              let plan = body["subscription_tier_display"] as? String
-        else {
-            return nil
-        }
-        let trimmed = plan.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? nil : trimmed
+        guard response.isSuccess, let body = ProviderParse.jsonObject(response.body) else { return nil }
+        return ProviderParse.text(body["subscription_tier_display"])
     }
 }

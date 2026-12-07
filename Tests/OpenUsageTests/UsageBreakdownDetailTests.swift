@@ -27,9 +27,9 @@ final class UsageBreakdownDetailTests: XCTestCase {
     func testTheEmptyMessageWrapsOntoBalancedLines() throws {
         let provider = Provider(id: "openrouter", kind: .openrouter)
         let detail = UsageBreakdownDetail(
-            content: .reported(try breakdown([.credits: 0])), provider: provider, animates: false,
-            onCopy: { _, _ in false }, onHoverChange: { _ in }
+            content: .reported(try breakdown([.credits: 0])), provider: provider, onCopy: { _, _ in false }
         )
+        .environment(\.reduceAnimations, true)
         .background(Color.white)
         .environment(\.colorScheme, .light)
         let renderer = ImageRenderer(content: detail)

@@ -6,6 +6,15 @@ import XCTest
 /// in the panel's view tree.
 @MainActor
 final class SettingsUnmountTests: QuietWindowTestCase {
+    func testSettingsKeptAliveBehindAnotherScreenParksOutOfView() async throws {
+        let hosted = try await openOnSettings()
+        hosted.popover.back()
+        try await Task.sleep(for: .seconds(1))
+        let frames = switchFrames(in: hosted.host, of: hosted.host)
+        XCTAssertFalse(frames.isEmpty, "Settings was not kept alive")
+        XCTAssertTrue(frames.allSatisfy { !$0.intersects(hosted.host.bounds) }, "kept-alive Settings sits over the screen in front: \(frames)")
+    }
+
     func testSettingsLeavesTheHierarchyWhenThePanelClosesAfterLeavingIt() async throws {
         let hosted = try await openOnSettings()
         hosted.popover.back()
@@ -53,8 +62,13 @@ final class SettingsUnmountTests: QuietWindowTestCase {
         hosted.panel.orderOut(nil)
     }
 
+    private func switchFrames(in view: NSView, of host: NSView) -> [NSRect] {
+        let own = view is NSSwitch ? [view.convert(view.bounds, to: host)] : []
+        return view.subviews.reduce(own) { $0 + switchFrames(in: $1, of: host) }
+    }
+
     private func switches(in view: NSView) -> Set<ObjectIdentifier> {
-        let own: Set = String(describing: type(of: view)) == "PlatformSwitch" ? [ObjectIdentifier(view)] : []
+        let own: Set = view is NSSwitch ? [ObjectIdentifier(view)] : []
         return view.subviews.map(switches).reduce(own) { $0.union($1) }
     }
 }

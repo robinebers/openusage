@@ -6,45 +6,63 @@ compute spend from logs or pricing.
 
 ## 1. Declare the kind
 
-- Add a `ProviderKind` case in `Sources/OpenUsage/Models/Account.swift` with its `displayName`,
-  `links`, and `authMethods` (`[.oauth]` or `[.apiKey(keyPage:)]`).
-- Add its icon at `Sources/OpenUsage/Resources/ProviderIcons/<kind>.svg`.
+Add a `ProviderKind` case in `Sources/OpenUsage/Models/Account.swift`. Its raw value is the provider's
+id on the [command line](cli.md) and in saved accounts, so it never changes afterwards. The build
+then fails at each switch the kind has to join:
+
+| Switch | File |
+|---|---|
+| `ProviderKind.displayName`, `links`, `authMethods` | `Models/Account.swift` |
+| `ProviderLoginCatalog.login` | `Services/DeviceProviderLogins.swift` |
+| `Provider.widgetDescriptors` | `Providers/Provider+Descriptors.swift` |
+| `refresh(_:)` in `AccountProviderRuntime` | `Providers/AccountProviderRuntime.swift` |
+
+- `authMethods` is `[.oauth]` or `[.apiKey(keyPage:)]`.
+- Add the icon at `Sources/OpenUsage/Resources/ProviderIcons/<raw value>.svg`. `ProviderMarksTests`
+  fails without it.
 
 ## 2. Add the sign-in
 
 - API key: `APIKeyLogin` covers it.
-- Browser OAuth: add a `ProviderLogin` in `Services/BrowserProviderLogins.swift`. Send
-  `UUID().uuidString` as the `state`, never the PKCE verifier.
-- Device code: add it in `Services/DeviceProviderLogins.swift` with `DeviceCodePoller`.
+- Browser OAuth: add a `ProviderLogin` in `Services/BrowserProviderLogins.swift` that calls
+  `authorizeInBrowser`. Send `UUID().uuidString` as the `state`, never the PKCE verifier.
+- Device code: add it in `Services/DeviceProviderLogins.swift` with `deviceAuthorization`, which shows
+  the code and polls for the token.
 
-Map the kind in `ProviderLoginCatalog`.
+A login returns the account's name and its credential. When the provider reports no email or name,
+return `kind.displayName`; the account is then saved as "<Name> Account".
 
 ## 3. Fetch and map usage
 
 Create `Sources/OpenUsage/Providers/<Name>/` with:
 
-- `<Name>UsageClient`: HTTP calls through the injected `HTTPClient`, which applies the user's
-  [proxy](proxy.md). Throw a `ProviderError`; `ProviderError.requireSuccess` handles non-2xx
-  responses. Never log a credential or a response body.
+- `<Name>UsageClient`: a struct with `var http: any HTTPClient`. Send each request with its `get`,
+  `post`, or `postForm`; a sign-in sends its own the same way. The injected client applies the user's
+  [proxy](proxy.md). Never log a credential or a response body.
 - `<Name>UsageMapper`: a pure function from the response to `ProviderUsage`. Validate the response
-  here.
+  here and throw a `ProviderError`.
 
-Then wire up the runtime:
+Then declare the metrics and wire up the runtime:
 
-- Add the kind's `widgetDescriptors` in `AccountProviderRuntime+Descriptors.swift`. Chain
-  `.exportingLimit(...)` on each metric the [command line](cli.md) exports.
-- Add a `refresh<Name>` function and its case in `AccountProviderRuntime.swift`, and add the kind
-  to the `nil` case of `resetClaimService`.
-- Put any token refresh in an extension in the provider folder.
+- `Provider.widgetDescriptors` in `Providers/Provider+Descriptors.swift`: one row per metric. It is the
+  only list of a provider's metrics; the dashboard, the sample data, and the command line all read it.
+  `percent("weekly", "Weekly")` exports to the command line under its key (`exportKey:` names another).
+  Any other row is a `metric(...)`, exported only when it has an `export:`, or a `history(...)` row.
+- `refresh<Name>`, beside the others in `AccountProviderRuntime.swift`: call the client, pass the
+  response to `ProviderError.requireSuccess`, and return what the mapper makes of it.
+- A sign-in whose token expires: give the login a `static func refresh(_:http:now:)` that returns an
+  `OAuthGrant`, in the provider folder, and read usage through `authorizedRead(_:grant:read:)`. It
+  renews the token before it expires, and once more when the provider answers 401. `renewWithin:`
+  renews earlier, and `renewsOn:` names another answer that refuses the token.
 - Write user-facing text as a string literal where it is declared (`String(localized:)`, a descriptor's
-  `title`, a `MetricValue` unit). Metric labels a provider's lines match on stay English. Run
-  `script/sync_strings.sh` and give each new string its Simplified Chinese in `Localizable.xcstrings`;
-  mark brand and model names "Don't Translate". CI fails on a string without either.
+  `title`, a `MetricValue` unit). Metric labels a provider's lines match on stay English. Then follow
+  [Localization](../AGENTS.md#localization).
 
 ## 4. Defaults
 
-- Every metric with data shows. Confirm the metric order with the owner before you choose it.
-- A balance with no limit needs `.exportingLimit(_, kind: .balance, ...)` to count as used up at
+- Every metric with data shows, in `widgetDescriptors` order. Confirm that order with the owner
+  first; see [AGENTS.md](../AGENTS.md#providers).
+- A balance with no limit needs an `export:` of `kind: .balance` to count as used up at
   zero. Use it only for money or credits the user holds.
 
 ## 5. Test
@@ -54,6 +72,6 @@ under `Tests/OpenUsageTests/`. Run `script/test_quiet.sh --filter <Name>`.
 
 ## 6. Document
 
-- `docs/providers.md`: a table row and a section.
-- `docs/cli.md`: the kind and its resource keys.
-- `README.md` and `AGENTS.md`: the provider lists.
+`script/test_quiet.sh --filter DocumentationTests` names each list the provider is missing from:
+`README.md`, `docs/providers.md` (a table row and a section), and the Resources table in
+`docs/cli.md`.

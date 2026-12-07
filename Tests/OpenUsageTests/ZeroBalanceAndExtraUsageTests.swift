@@ -6,12 +6,9 @@ import XCTest
 final class ZeroBalanceAndExtraUsageTests: XCTestCase {
     private func shownRow(_ kind: ProviderKind, _ lines: [MetricLine], key: String) async -> WidgetData? {
         let account = Account(kind: kind, label: kind.displayName)
-        let provider = AccountProviderRuntime.provider(for: account)
-        let descriptors = AccountProviderRuntime.widgetDescriptors(for: account)
-        let runtime = StubRuntime(provider: provider, descriptors: descriptors,
-                                  snapshot: ProviderSnapshot(provider: provider, plan: nil, lines: lines))
-        let store = WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults())
-        await store.refreshAll()
+        let provider = account.provider
+        let descriptors = provider.widgetDescriptors
+        let store = await refreshedStore(provider, descriptors, lines: lines)
         return store.accounts(in: [ProviderMetrics(provider: provider, metrics: descriptors)])
             .flatMap(\.lines).first { $0.descriptor.key == key }?.data
     }
@@ -25,8 +22,9 @@ final class ZeroBalanceAndExtraUsageTests: XCTestCase {
         {"billingCycleEnd":"1764547200000","billingCycleStart":"1761955200000","enabled":true,
          "planUsage":{"apiPercentUsed":0,"autoPercentUsed":0,"limit":40000,"remaining":40000,"totalPercentUsed":0}\#(extra)}
         """#)
-        return try CursorUsageMapper.mapUsage(usage: usage, planName: "Pro", creditGrants: creditGrants.map(json),
-                                              stripeBalanceCents: 0).lines
+        return try CursorUsageMapper.mapUsage(
+            CursorPlanUsageFacts(usage: usage), planName: "Pro", billing: .separate(creditGrants: creditGrants.map(json), stripeBalanceCents: 0)
+        ).lines
     }
 
     func testClaudeExtraUsageHidesWhenOffAndShowsZeroSpentWhenOn() async throws {
@@ -56,7 +54,7 @@ final class ZeroBalanceAndExtraUsageTests: XCTestCase {
 
     func testCopilotExtraUsageHidesWhenNotPermittedAndShowsZeroWhenPermitted() async throws {
         func lines(permitted: Bool) throws -> [MetricLine] {
-            try CopilotUsageMapper.map(body: json(#"""
+            try CopilotUsageMapper.map(.json(#"""
             {"copilot_plan":"individual","quota_reset_date":"2026-12-01","quota_snapshots":{"premium_interactions":
              {"entitlement":300,"remaining":300,"percent_remaining":100,"overage_permitted":\#(permitted),"overage_count":0}}}
             """#)).lines

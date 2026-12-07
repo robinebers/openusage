@@ -20,8 +20,8 @@ enum MockData {
         amount(key: "today", provider: codex, title: "Today", used: 569.09),
 
         percent(key: "usage", provider: cursor, title: "Usage", used: 98),
-        amount(key: "credits", provider: cursor, title: "Credits", used: 12.48)
-            .exportingLimit("credits", kind: .balance, unit: "usd", source: .value(kind: .dollars)),
+        amount(key: "credits", provider: cursor, title: "Credits", used: 12.48,
+               export: .init("credits", kind: .balance, unit: "usd", source: .value(kind: .dollars))),
         countBounded(key: "requests", provider: cursor, title: "Requests", used: 412, limit: 500),
         amount(key: "today", provider: cursor, title: "Today", used: 12.48)
     ]
@@ -43,12 +43,15 @@ enum MockData {
         descriptor(key, provider, title, WidgetData(title: title, kind: .count, used: used, limit: limit))
     }
 
-    private static func amount(key: String, provider: Provider, title: String, used: Double) -> WidgetDescriptor {
+    private static func amount(
+        key: String, provider: Provider, title: String, used: Double, export: LimitResourceDescriptor? = nil
+    ) -> WidgetDescriptor {
         descriptor(
             key,
             provider,
             title,
-            WidgetData(title: title, kind: .dollars, used: used, limit: nil)
+            WidgetData(title: title, kind: .dollars, used: used, limit: nil),
+            export: export
         )
     }
 
@@ -56,13 +59,15 @@ enum MockData {
         _ key: String,
         _ provider: Provider,
         _ title: String,
-        _ data: WidgetData
+        _ data: WidgetData,
+        export: LimitResourceDescriptor? = nil
     ) -> WidgetDescriptor {
         WidgetDescriptor(
             provider: provider,
             key: key,
             metricLabel: title,
-            sample: data
+            sample: data,
+            limitResource: export
         )
     }
 }
@@ -72,4 +77,17 @@ extension WidgetRegistry {
         providers: MockData.providers,
         descriptors: MockData.descriptors
     )
+}
+
+extension DashboardLine {
+    /// A line under a descriptor keyed and labelled by its data's title.
+    init(_ provider: Provider, _ data: WidgetData) {
+        self.init(descriptor: WidgetDescriptor(provider: provider, key: data.title, metricLabel: data.title, sample: data), data: data)
+    }
+}
+
+extension DashboardAccount {
+    init(_ provider: Provider, _ lines: WidgetData...) {
+        self.init(provider: provider, lines: lines.map { DashboardLine(provider, $0) })
+    }
 }

@@ -26,9 +26,9 @@ struct CodexHistorySource: UsageHistorySource {
     var report: Report
 
     var calendar: Calendar { .utc }
-    var rereadInterval: TimeInterval? { 3600 }
+    var rereadsHourly: Bool { true }
 
-    func read(_ days: [Date], asOf: Date, calendar: Calendar) async -> (days: [Date: UsageDay], rateLimitedFor: TimeInterval?) {
+    func read(_ days: [Date], asOf: Date) async -> (days: [Date: UsageDay], rateLimitedFor: TimeInterval?) {
         guard let first = days.min(), let last = days.max() else { return ([:], nil) }
         let dates = [URLQueryItem(name: "start_date", value: Self.date(first)), URLQueryItem(name: "end_date", value: Self.date(last))]
         let byDay = dates + [URLQueryItem(name: "group_by", value: "day")]
@@ -39,29 +39,11 @@ struct CodexHistorySource: UsageHistorySource {
         case .enterpriseCredits: ("usage/daily-workspace-user-credit-usage", dates + [URLQueryItem(name: "breakdown", value: "model")],
                                   CodexUsageReports.enterpriseCredits)
         }
-        let tag = LogTag.plugin("codex")
-        let response: HTTPResponse
-        do {
-            response = try await client.fetchReport(path, query: query, accessToken: accessToken, accountID: chatGPTAccountID)
-        } catch {
-            AppLog.warn(tag, "\(cardID) usage history: \(path) request failed")
-            return ([:], nil)
+        return await readDays(days, label: "\(cardID) usage history: \(path)", tag: LogTag.plugin("codex"), rateLimitedAsOf: asOf, request: {
+            try await client.fetchReport(path, query: query, accessToken: accessToken, accountID: chatGPTAccountID)
+        }, parse: parse) { report, day in
+            report.days[Self.date(day)] ?? report.quietDay
         }
-        if response.statusCode == 429 {
-            let wait = response.retryAfter(now: asOf) ?? 3600
-            AppLog.warn(tag, "\(cardID) usage history: \(path) rate limited; next read in \(Int(wait))s")
-            return ([:], wait)
-        }
-        guard (200..<300).contains(response.statusCode) else {
-            AppLog.warn(tag, "\(cardID) usage history: \(path) HTTP \(response.statusCode)")
-            return ([:], nil)
-        }
-        guard let parsed = parse(response.body) else {
-            AppLog.warn(tag, "\(cardID) usage history: \(path) invalid response")
-            return ([:], nil)
-        }
-        let read = days.map { ($0, parsed.days[Self.date($0)] ?? parsed.quietDay) }
-        return (Dictionary(uniqueKeysWithValues: read), nil)
     }
 
     /// A day start's UTC `yyyy-MM-dd`, the date format of the reports and their range parameters.

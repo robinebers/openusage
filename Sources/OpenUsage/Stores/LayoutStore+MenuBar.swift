@@ -1,31 +1,24 @@
 extension LayoutStore {
     var menuBarPriorityOnly: Bool {
         get { state.menuBarPriorityOnly }
-        set {
-            guard newValue != menuBarPriorityOnly else { return }
-            _ = recordingUndoStep {
-                state.menuBarPriorityOnly = newValue
-                return true
-            }
-        }
+        set { _ = edit { $0.menuBarPriorityOnly = newValue } }
     }
 
     var menuBarLimit: MenuBarLimit {
         get { state.menuBarLimit }
-        set {
-            guard newValue != menuBarLimit else { return }
-            _ = recordingUndoStep {
-                state.menuBarLimit = newValue
-                return true
-            }
-        }
+        set { _ = edit { $0.menuBarLimit = newValue } }
     }
 
     /// Until customized, show the preferred readings this plan reports. Only fall back to a
     /// different reading when none are available. Dragging changes display order alone.
     func menuBarIDs(for account: DashboardAccount) -> Set<String> {
+        menuBarIDs(for: account, in: state)
+    }
+
+    /// `state` is the layout to read, which during an edit is the copy being changed.
+    private func menuBarIDs(for account: DashboardAccount, in state: LayoutState) -> Set<String> {
         if !account.members.isEmpty {
-            return Set(account.members.flatMap { menuBarIDs(for: $0) }).subtracting(state.hiddenMetricIDs)
+            return Set(account.members.flatMap { menuBarIDs(for: $0, in: state) }).subtracting(state.hiddenMetricIDs)
         }
         if let selected = state.menuBarSelections[account.id] { return selected }
         let candidates = account.lines.filter { line in
@@ -58,20 +51,17 @@ extension LayoutStore {
     @discardableResult
     func setMenuBar(_ ids: [String], shown: Bool, in accounts: [DashboardAccount]) -> Bool {
         let members = accounts.flatMap { $0.members.isEmpty ? [$0] : $0.members }
-        return recordingUndoStep {
-            var changed = false
+        return edit { next in
             for id in ids {
                 guard let descriptor = registry.descriptor(id: id), isMetricShown(id),
                       let member = members.first(where: { $0.id == descriptor.providerID }) else { continue }
-                var selected = menuBarIDs(for: member)
+                var selected = menuBarIDs(for: member, in: next)
                 if shown { selected.insert(id) } else { selected.remove(id) }
-                if state.menuBarSelections[member.id] != selected {
-                    state.menuBarSelections[member.id] = selected
-                    state.menuBarAllLimitsByDefault.remove(member.id)
-                    changed = true
+                if next.menuBarSelections[member.id] != selected {
+                    next.menuBarSelections[member.id] = selected
+                    next.menuBarAllLimitsByDefault.remove(member.id)
                 }
             }
-            return changed
         }
     }
 }

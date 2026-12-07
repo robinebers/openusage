@@ -2,33 +2,25 @@ import Foundation
 import XCTest
 @testable import OpenUsage
 
-private let openCodeUsage = #"{"usage":{"rolling":{"percent":12,"resetsAt":"2026-07-12T13:30:00Z"},"weekly":{"percent":8,"resetsAt":"2026-07-13T00:00:00Z"},"monthly":{"percent":40,"resetsAt":"2026-08-04T11:18:32Z"}}}"#
 private let ollamaBalance = #"{"included":{"balance_usd":72.5,"allowance_usd":100,"period":{"from":"2026-09-15T09:30:00Z","until":"2026-10-15T09:30:00Z"}},"purchased":{"balance_usd":25}}"#
 
 @MainActor
 final class ProviderErrorBoundaryTests: XCTestCase {
-    private static let keyedKinds: [(ProviderKind, AccountCredential)] = [
-        (.copilot, .oauth(OAuthTokens(accessToken: "token"))),
-        (.devin, .oauth(OAuthTokens(accessToken: "key"))),
-        (.ollama, .apiKey("key")),
-        (.opencodeGo, .oauth(OAuthTokens(accessToken: "token"))),
-        (.openrouter, .apiKey("key")),
-        (.zai, .apiKey("key"))
-    ]
+    /// Every provider that reads usage over HTTP, with the kind of credential its sign-in saves.
+    private static let kinds: [(ProviderKind, AccountCredential)] =
+        [ProviderKind.ollama, .openrouter, .zai].map { ($0, .apiKey("key")) }
+        + [.amp, .claude, .codex, .copilot, .cursor, .devin, .grok, .muse, .opencodeGo].map { ($0, .oauth(OAuthTokens(accessToken: "token"))) }
 
     private func refresh(
         _ kind: ProviderKind, credential: AccountCredential = .apiKey("key"),
         handler: @escaping @Sendable (HTTPRequest) async throws -> HTTPResponse
     ) async throws -> Result<ProviderSnapshot, RefreshFailure> {
-        let account = Account(kind: kind, label: "Work")
-        let vault = InMemoryCredentialVault()
-        try vault.save(credential, for: account.id)
-        return await AccountProviderRuntime(account: account, vault: vault, http: RoutingHTTPClient(handler: handler)).refresh()
+        return try await AccountProviderRuntime.forTesting(kind, credential: credential, http: RoutingHTTPClient(handler: handler)).refresh()
     }
 
     func testAnUnauthorizedResponseIsARefusedCredentialWhateverTheBodySays() async throws {
-        for (kind, credential) in Self.keyedKinds {
-            let snapshot = try await refresh(kind, credential: credential) { _ in .json(openCodeUsage, status: 401) }
+        for (kind, credential) in Self.kinds {
+            let snapshot = try await refresh(kind, credential: credential) { _ in .json(ProviderFixtures.openCodeUsage, status: 401) }
             let expected = if case .oauth = credential {
                 "\(kind.displayName) sign-in expired. Sign in again to keep reading usage."
             } else {
@@ -52,7 +44,7 @@ final class ProviderErrorBoundaryTests: XCTestCase {
     }
 
     func testAServerErrorNamesItsStatus() async throws {
-        for (kind, credential) in Self.keyedKinds {
+        for (kind, credential) in Self.kinds {
             let snapshot = try await refresh(kind, credential: credential) { _ in .json("<html>down</html>", status: 503) }
             XCTAssertEqual(snapshot.failure?.message, ProviderError.requestFailed(503).localizedDescription, "\(kind)")
         }
@@ -60,7 +52,7 @@ final class ProviderErrorBoundaryTests: XCTestCase {
 
     func testATransportErrorKeepsItsOwnMessage() async throws {
         let offline = URLError(.notConnectedToInternet)
-        for (kind, credential) in Self.keyedKinds {
+        for (kind, credential) in Self.kinds {
             let snapshot = try await refresh(kind, credential: credential) { _ in throw offline }
             XCTAssertEqual(snapshot.failure?.message, offline.localizedDescription, "\(kind)")
         }

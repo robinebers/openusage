@@ -24,4 +24,14 @@ final class ProviderParseTests: XCTestCase {
         XCTAssertEqual(ProviderParse.number(object["string"]), 2.5)
         XCTAssertEqual(ProviderParse.bool(object["true"]), true)
     }
+
+    func testNormalizesMicrosecondsWithoutTimezoneLikeClaudeAPI() throws {
+        let date = try XCTUnwrap(OpenUsageISO8601.date(from: "2099-01-01T00:00:00.123456"))
+        XCTAssertEqual(date.timeIntervalSince1970, 4_070_908_800.123, accuracy: 0.0005)
+        XCTAssertEqual(OpenUsageISO8601.string(from: date), "2099-01-01T00:00:00.123Z")
+    }
+
+    func testNormalizesSpaceSeparatedUTC() {
+        XCTAssertEqual(OpenUsageISO8601.date(from: "2099-01-01 00:00:00 UTC"), Date(timeIntervalSince1970: 4_070_908_800))
+    }
 }

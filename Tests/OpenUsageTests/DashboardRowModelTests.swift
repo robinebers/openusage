@@ -14,6 +14,24 @@ final class DashboardRowModelTests: XCTestCase {
         return data
     }
 
+    func testBarFractionMatchesRoundedValue() {
+        for (used, value, fraction) in [
+            (0.3915, "0%", 0.0), (0.6, "1%", 0.01), (99.6, "100%", 1.0)
+        ] {
+            let data = WidgetData(title: "Total usage", kind: .percent, used: used, limit: 100)
+            XCTAssertEqual(data.valueText, value)
+            XCTAssertEqual(data.fraction, fraction, accuracy: 0.0001)
+        }
+    }
+
+    func testCreditValuesFloorAndClampBalance() {
+        var data = WidgetData(title: "Extra Usage", kind: .dollars, used: 0, limit: nil)
+        data.values = CodexUsageMapper.creditValues(remaining: 821.6)
+        XCTAssertEqual(data.unboundedDetail, "$32.84")
+        data.values = CodexUsageMapper.creditValues(remaining: -5)
+        XCTAssertEqual(data.unboundedDetail, "$0")
+    }
+
     func testTheResetsFigureWarnsInTheColourOfTheResetThatExpiresNext() {
         var resets = WidgetData(title: "Limit Resets", kind: .count, used: 2, limit: nil)
         resets.values = [MetricValue(number: 2, kind: .count, label: "available")]
@@ -91,7 +109,7 @@ final class DashboardRowModelTests: XCTestCase {
 
     func testAFreshSessionACapWithoutAResetAndABadgeLeaveTheResetEmpty() {
         var fresh = paced(used: 0, elapsed: 0.1, period: 5 * 3600, title: "Session")
-        fresh.sessionStartSignal = .missingResetDate
+        fresh.startsOnFirstUse = true
         fresh.resetsAt = nil
         XCTAssertEqual(fresh.dashboardRow(now: now).mark, .bar(fill: 1, severity: .normal, value: "100%", reset: nil))
 
@@ -135,7 +153,7 @@ final class DashboardRowModelTests: XCTestCase {
         data.resetsAt = now.addingTimeInterval(-1)
         XCTAssertNil(data.resetTooltip(now: now), "a due reset reads soon either way")
         var fresh = paced(used: 0, elapsed: 0.1, period: 5 * 3600, title: "Session")
-        fresh.sessionStartSignal = .missingResetDate
+        fresh.startsOnFirstUse = true
         fresh.resetsAt = nil
         XCTAssertNil(fresh.resetTooltip(now: now))
         XCTAssertNil(credits.resetTooltip(now: now))

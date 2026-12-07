@@ -25,7 +25,7 @@ struct PopoverFooter: View {
                     optionsMenu
                 }
                 .padding(.horizontal, 4)
-            } else if screen == .accounts, popover.customizeProviderID == nil, popover.customizeHubID == nil {
+            } else if screen == .accounts, popover.accountsPage == .list {
                 addAccountButton
                     .transition(.asymmetric(insertion: .opacity.animation(Motion.navigation), removal: .identity))
             } else {
@@ -38,13 +38,14 @@ struct PopoverFooter: View {
         .padding(.bottom, PanelMetrics.margin)
         .frame(maxWidth: .infinity)
         .overlay(alignment: .top) {
-            if screen == .dashboard, popover.shareNotice.value {
+            if screen == .dashboard, let id = popover.shareNotice.id {
                 shareCopiedPill
+                    .id(id)
+                    .transition(.scale(scale: 0.85).combined(with: .opacity))
                     .offset(y: -34)
             }
         }
-        .animation(Motion.spring, value: popover.shareNotice.value)
-        .animation(Motion.spring, value: popover.shareNotice.trigger)
+        .animation(Motion.spring, value: popover.shareNotice.id)
     }
 
     private var addAccountButton: some View {
@@ -66,7 +67,7 @@ struct PopoverFooter: View {
             guard ShareCardRenderer.copy(PriorityShareCard(
                 board: liveBoard, now: Date(), appearance: colorScheme, blursAccountNames: container.hideFromScreenShare.isEnabled
             ), named: "priority") else { return }
-            popover.shareNotice.present(true)
+            popover.shareNotice.present()
         } label: {
             Image(systemName: "doc.on.doc")
                 .font(.system(size: 12, weight: .semibold))
@@ -154,12 +155,18 @@ struct PopoverFooter: View {
     }
 
     private var shareCopiedPill: some View {
-        TransientPill(
-            systemImage: "checkmark.circle.fill",
-            text: String(localized: "Copied to clipboard"),
-            tint: Theme.positive,
-            trigger: popover.shareNotice.trigger
-        )
+        HStack(spacing: 5) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 11, weight: .semibold))
+            Text(String(localized: "Copied to clipboard"))
+                .font(.system(size: 12, weight: .semibold))
+        }
+        .foregroundStyle(Theme.positive)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(.regularMaterial, in: Capsule())
+        .overlay(Capsule().strokeBorder(.separator, lineWidth: 0.5))
+        .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
     }
 
     /// The version over the refresh countdown, as 0.7 showed them.

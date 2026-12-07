@@ -58,12 +58,5 @@ log show --last 2h --predicate 'subsystem == "OpenUsage" AND category == "refres
 
 ## Tests
 
-```sh
-script/test_quiet.sh
-script/test_quiet.sh --filter CursorTokenRefreshTests
-script/test_quiet.sh -Xswiftc -DOPENUSAGE_DEVELOPMENT --filter 'DevelopmentDemoTests|DevelopmentDataModeTests'
-```
-
-The script runs the suite niced, keeps it from taking the keyboard or the screen, and fails the run if
-a test process came to the front. The dashboard copy test uses its own pasteboard so you can
-keep copying and pasting while it runs.
+See [AGENTS.md](../AGENTS.md#running--testing-changes). The dashboard copy test uses its own pasteboard so
+you can keep copying and pasting while it runs.

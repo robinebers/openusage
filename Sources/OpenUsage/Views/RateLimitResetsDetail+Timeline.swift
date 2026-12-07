@@ -39,7 +39,6 @@ extension RateLimitResetsDetail {
     struct Entry: Identifiable, Equatable {
         let id: Int
         let number: Int
-        let date: Date
         let key: Key
         let severity: WidgetData.MeterSeverity
         /// The date and time it expires.
@@ -64,7 +63,7 @@ extension RateLimitResetsDetail {
     }
 
     /// Each expiry travels with the reset it claims, so sorting can never pair a date with another record.
-    nonisolated static func entries(from rows: [(date: Date, item: ResetItem?)], now: Date = Date()) -> [Entry] {
+    nonisolated static func entries(from rows: [(date: Date, item: ResetItem?)], now: Date) -> [Entry] {
         var seen: [Entry.Key: Int] = [:]
         let sorted = rows.sorted { lhs, rhs in
             guard let left = lhs.item, let right = rhs.item else { return lhs.date < rhs.date }
@@ -74,11 +73,10 @@ extension RateLimitResetsDetail {
             let base = Entry.Key(claim: row.item?.claim, date: row.date, ordinal: 0)
             let ordinal = seen[base, default: 0]
             seen[base] = ordinal + 1
-            let relative = Formatters.whenLabel(at: row.date, mode: .relative, now: now)
+            let relative = Formatters.whenLabel(at: row.date, now: now)
             return Entry(
                 id: index,
                 number: index + 1,
-                date: row.date,
                 key: Entry.Key(claim: row.item?.claim, date: row.date, ordinal: ordinal),
                 severity: WidgetData.expirySeverity(secondsRemaining: row.date.timeIntervalSince(now)),
                 expiry: Formatters.dateAndTime(row.date),

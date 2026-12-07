@@ -58,7 +58,7 @@ enum DemoFactory {
 
     /// One reading per account. Each scenario lands on a random limit that can show it, and one account carries a notice.
     static func snapshots(for accounts: [Account], now: Date, using random: inout DemoRandom) -> [UUID: ProviderSnapshot] {
-        let descriptors = accounts.map(AccountProviderRuntime.widgetDescriptors(for:))
+        let descriptors = accounts.map(\.provider.widgetDescriptors)
         let limits = descriptors.flatMap { $0.filter { $0.historyRow == nil } }
         var scenarios: [String: Scenario] = [:]
         for scenario in Scenario.allCases {
@@ -76,7 +76,7 @@ enum DemoFactory {
                 lines.append(line(for: descriptor, scenario: scenario, now: now, using: &random))
             }
             var snapshot = ProviderSnapshot(
-                provider: AccountProviderRuntime.provider(for: account),
+                provider: account.provider,
                 plan: plans(for: account).randomElement(using: &random),
                 lines: lines,
                 notice: index == noticed ? "The provider is reporting delayed usage for this account." : nil,
@@ -92,7 +92,7 @@ enum DemoFactory {
 
     private static func fits(_ scenario: Scenario, _ descriptor: WidgetDescriptor) -> Bool {
         guard scenario != .emptyBalance else {
-            return !descriptor.sample.showsResetExpiries && descriptor.limitResources.contains { $0.kind == .balance }
+            return !descriptor.sample.showsResetExpiries && descriptor.limitResource?.kind == .balance
         }
         guard descriptor.sample.limit != nil else { return false }
         switch scenario {
@@ -109,11 +109,10 @@ enum DemoFactory {
             let expiries = (0..<Int.random(in: 1...3, using: &random)).map { _ in
                 now.addingTimeInterval(.random(in: hour...(120 * day), using: &random))
             }.sorted()
-            return .values(label: label, values: [MetricValue(number: Double(expiries.count), kind: .count, label: "available")],
-                           expiriesAt: expiries)
+            return .resets(count: expiries.count, expiriesAt: expiries)
         }
         guard let sampleLimit = descriptor.sample.limit else {
-            guard let resource = descriptor.limitResources.first else { return .badge(label: label, text: "Enabled") }
+            guard let resource = descriptor.limitResource else { return .badge(label: label, text: "Enabled") }
             return .values(label: label, values: values(for: descriptor, resource: resource, isEmpty: scenario == .emptyBalance, using: &random))
         }
         let period = period(of: descriptor)
@@ -187,7 +186,6 @@ enum DemoFactory {
         case .codex: ["Plus", "Pro", "Business"]
         case .cursor: ["Pro", "Pro+", "Ultra"]
         case .amp: ["Free", "Megawatt"]
-        case .antigravity: []
         case .copilot: account.organization == nil ? ["Free", "Pro", "Pro+"] : ["Business", "Enterprise"]
         case .devin: ["Core", "Team"]
         case .grok: ["SuperGrok", "SuperGrok Heavy"]
@@ -196,6 +194,8 @@ enum DemoFactory {
         case .opencodeGo: ["Go", "Go Plus", "Go Teams"]
         case .openrouter: ["Pay As You Go"]
         case .zai: ["Lite", "Pro", "Max"]
+        // A kind with no sample plans shows none, as Antigravity does.
+        default: []
         }
     }
 

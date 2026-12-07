@@ -5,18 +5,17 @@ import XCTest
 @MainActor
 final class AccountChangeTests: XCTestCase {
     func testAccountChangesUpdateTheDashboardInPlace() async throws {
-        let defaults = isolatedDefaults()
-        let accounts = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
-        let container = AppContainer.forTesting(accounts: accounts, defaults: defaults)
+        let container = makeContainer()
+        let accounts = container.accounts
         let layout = container.layout
         let dataStore = container.dataStore
         XCTAssertTrue(layout.displayGroups.isEmpty)
 
-        let codex = accounts.add(kind: .codex, label: "Work", credential: .apiKey("key"))
+        let codex = try accounts.add(kind: .codex, label: "Work", credential: .apiKey("key"))
         try await waitUntil { layout.displayGroups.map(\.provider.id) == [codex.cardID] }
         XCTAssertEqual(layout.displayGroups.first?.provider.accountLabel, "Work")
 
-        let claude = accounts.add(kind: .claude, label: "Home", credential: .apiKey("key"))
+        let claude = try accounts.add(kind: .claude, label: "Home", credential: .apiKey("key"))
         try await waitUntil { layout.displayGroups.count == 2 }
         XCTAssertEqual(Set(layout.displayGroups.map(\.provider.id)), [codex.cardID, claude.cardID])
 
@@ -25,11 +24,25 @@ final class AccountChangeTests: XCTestCase {
             layout.displayGroups.first { $0.provider.id == codex.cardID }?.provider.accountLabel == "Personal"
         }
 
-        accounts.remove(claude.id)
+        try accounts.remove(claude.id)
         try await waitUntil { layout.displayGroups.map(\.provider.id) == [codex.cardID] }
 
         XCTAssertTrue(container.layout === layout)
         XCTAssertTrue(container.dataStore === dataStore)
+    }
+
+    func testTheRefreshLoopDoesNotKeepItsContainerAlive() async throws {
+        weak var container: AppContainer?
+        weak var dataStore: WidgetDataStore?
+        do {
+            let made = makeContainer()
+            made.startRefreshing()
+            try await waitUntil { made.dataStore.lastRefreshAt != nil }
+            container = made
+            dataStore = made.dataStore
+        }
+        XCTAssertNil(container, "the refresh loop holds the container, so nothing ever cancels the loop")
+        try await waitUntil { dataStore == nil }
     }
 
     func testReplacingAKeySavesOnlyAKeyTheProviderAcceptsAndKeepsTheAccount() async throws {
@@ -38,13 +51,13 @@ final class AccountChangeTests: XCTestCase {
         let accounts = AccountStore(defaults: defaults, vault: vault)
         let http = RoutingHTTPClient { request in
             guard request.headers["Authorization"] == "Bearer new-key" else {
-                return HTTPResponse(statusCode: 401, headers: [:], body: Data())
+                return .status(401)
             }
             return Self.acceptedRead(request)
         }
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: http)
-        let personal = accounts.add(kind: .openrouter, label: "Personal", credential: .apiKey("old-key"))
-        let work = accounts.add(kind: .openrouter, label: "Work", credential: .apiKey("work-key"))
+        let personal = try accounts.add(kind: .openrouter, label: "Personal", credential: .apiKey("old-key"))
+        let work = try accounts.add(kind: .openrouter, label: "Work", credential: .apiKey("work-key"))
         let dataStore = container.dataStore
         try await waitUntil { dataStore.errorMessage(for: personal.cardID) != nil && dataStore.errorMessage(for: work.cardID) != nil }
 
@@ -82,11 +95,11 @@ final class AccountChangeTests: XCTestCase {
         let http = RoutingHTTPClient { request in
             guard request.headers["Authorization"] == "Bearer new-key" else {
                 await oldRead.hold()
-                return HTTPResponse(statusCode: 429, headers: ["retry-after": "3600"], body: Data())
+                return .status(429, headers: ["retry-after": "3600"])
             }
             return Self.acceptedRead(request)
         }
-        let account = accounts.add(kind: .openrouter, label: "Personal", credential: .apiKey("old-key"))
+        let account = try accounts.add(kind: .openrouter, label: "Personal", credential: .apiKey("old-key"))
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: http)
         let dataStore = container.dataStore
         let oldRefresh = Task { await dataStore.refresh(providerID: account.cardID, force: true) }
@@ -113,12 +126,12 @@ final class AccountChangeTests: XCTestCase {
         let accounts = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
         let http = RoutingHTTPClient { request in
             guard request.headers["Authorization"] == "Bearer new-key" else {
-                return HTTPResponse(statusCode: 429, headers: ["retry-after": "3600"], body: Data())
+                return .status(429, headers: ["retry-after": "3600"])
             }
             return Self.acceptedRead(request)
         }
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: http)
-        let account = accounts.add(kind: .openrouter, label: "Personal", credential: .apiKey("old-key"))
+        let account = try accounts.add(kind: .openrouter, label: "Personal", credential: .apiKey("old-key"))
         let dataStore = container.dataStore
         try await waitUntil { dataStore.backoffs[account.cardID]?.providerAsked == true }
 
@@ -139,10 +152,10 @@ final class AccountChangeTests: XCTestCase {
             let old = request.headers["Authorization"] == "Bearer old-key"
             let model = old ? "old-workspace-model" : "new-workspace-model"
             let body = #"{"data":[{"date":"\#(date)","model":"\#(model)","usage":\#(old ? 10 : 2),"requests":1,"prompt_tokens":3,"completion_tokens":2}]}"#
-            return OpenRouterFixtures.response(200, body)
+            return .json(body)
         }
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: http)
-        let account = accounts.add(kind: .openrouter, label: "Work", credential: .apiKey("old-key"))
+        let account = try accounts.add(kind: .openrouter, label: "Work", credential: .apiKey("old-key"))
         let descriptor = try XCTUnwrap(container.layout.registry.descriptors(for: account.cardID).first { $0.key == "prior30" })
         try await waitUntil { container.dataStore.snapshots[account.cardID] != nil }
         XCTAssertEqual(container.dataStore.usageBreakdown(for: descriptor)?.models.map(\.name), ["old-workspace-model"])
@@ -166,17 +179,17 @@ final class AccountChangeTests: XCTestCase {
         let newKeyRead = HeldResponse()
         let http = RoutingHTTPClient { request in
             guard request.headers["Authorization"] == "Bearer new-key" else {
-                return HTTPResponse(statusCode: 401, headers: [:], body: Data())
+                return .status(401)
             }
             await newKeyRead.hold()
             return Self.acceptedRead(request)
         }
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: http)
-        let account = accounts.add(kind: .openrouter, label: "Personal", credential: .apiKey("old-key"))
+        let account = try accounts.add(kind: .openrouter, label: "Personal", credential: .apiKey("old-key"))
 
         let replace = Task { try await container.replaceKey("new-key", for: account.cardID) }
         await newKeyRead.waitUntilHeld()
-        accounts.remove(account.id)
+        try accounts.remove(account.id)
         await newKeyRead.release()
         try await replace.value
 
@@ -194,10 +207,10 @@ final class AccountChangeTests: XCTestCase {
             return Self.acceptedRead(request)
         }
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: http)
-        let first = accounts.add(kind: .openrouter, label: "Personal", credential: .apiKey("original"))
+        let first = try accounts.add(kind: .openrouter, label: "Personal", credential: .apiKey("original"))
         let replacement = Task { try await container.replaceKey("shared", for: first.cardID) }
         await checking.waitUntilHeld()
-        accounts.add(kind: .openrouter, label: "Work", credential: .apiKey("shared"))
+        try accounts.add(kind: .openrouter, label: "Work", credential: .apiKey("shared"))
         await checking.release()
 
         do {
@@ -219,7 +232,7 @@ final class AccountChangeTests: XCTestCase {
             return Self.acceptedRead(request)
         }
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: http)
-        let account = accounts.add(kind: .openrouter, label: "Personal", credential: .apiKey("original"))
+        let account = try accounts.add(kind: .openrouter, label: "Personal", credential: .apiKey("original"))
         let earlier = Task { try await container.replaceKey("earlier", for: account.cardID) }
         await checking.waitUntilHeld()
         try await container.replaceKey("later", for: account.cardID)
@@ -236,7 +249,7 @@ final class AccountChangeTests: XCTestCase {
 
     private nonisolated static func acceptedRead(_ request: HTTPRequest) -> HTTPResponse {
         request.url.absoluteString == OpenRouterUsageClient.keyURL
-            ? OpenRouterFixtures.response(200, OpenRouterFixtures.standardKey)
-            : OpenRouterFixtures.response(403, OpenRouterFixtures.forbidden)
+            ? .json(OpenRouterFixtures.standardKey)
+            : .json(OpenRouterFixtures.forbidden, status: 403)
     }
 }

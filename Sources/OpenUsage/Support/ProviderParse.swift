@@ -21,7 +21,7 @@ enum ProviderParse {
             return doubleValue.isFinite ? doubleValue : nil
         }
         if let string = value as? String {
-            let doubleValue = Double(string.trimmingCharacters(in: .whitespacesAndNewlines))
+            let doubleValue = Double(string.trimmed)
             return doubleValue?.isFinite == true ? doubleValue : nil
         }
         return nil
@@ -32,11 +32,21 @@ enum ProviderParse {
         abs(value) < Double(Int.max) ? Int(value) : nil
     }
 
+    /// A string with its surrounding whitespace trimmed; nil for a blank one and for any other value.
+    static func text(_ value: Any?) -> String? {
+        (value as? String)?.trimmed.nilIfEmpty
+    }
+
+    /// An ISO 8601 timestamp string; nil for any other value.
+    static func date(_ value: Any?) -> Date? {
+        (value as? String).flatMap(OpenUsageISO8601.date(from:))
+    }
+
     static func bool(_ value: Any?) -> Bool? {
         if let bool = value as? Bool { return bool }
         if let number = value as? NSNumber { return number.boolValue }
         if let string = value as? String {
-            switch string.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+            switch string.trimmed.lowercased() {
             case "true", "1": return true
             case "false", "0": return false
             default: return nil
@@ -59,7 +69,7 @@ enum ProviderParse {
         return try? JSONSerialization.jsonObject(with: data) as? [String: Any]
     }
 
-    static func jwtPayloadData(_ token: String) -> Data? {
+    private static func jwtPayloadData(_ token: String) -> Data? {
         let parts = token.split(separator: ".")
         guard parts.count >= 2 else { return nil }
         var payload = String(parts[1])
@@ -85,6 +95,8 @@ extension String {
             charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
         ))!
     }
+
+    var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var nilIfEmpty: String? {
         isEmpty ? nil : self

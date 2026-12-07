@@ -40,34 +40,32 @@ final class DashboardMenusTests: XCTestCase {
         }
     }
 
-    func testOpenRouterLinksIncludeCredits() {
-        let openRouter = Provider(id: "openrouter@1", kind: .openrouter, accountLabel: "Personal")
-        let family = DashboardFamily(id: "openrouter", provider: openRouter, accounts: [DashboardAccount(provider: openRouter, lines: [])])
-
-        XCTAssertEqual(DashboardMenus.provider(family).last, [
-            DashboardMenuItem(title: "Status Page", command: .open(URL(string: "https://status.openrouter.ai/")!)),
-            DashboardMenuItem(title: "Usage Dashboard", command: .open(URL(string: "https://openrouter.ai/activity")!)),
-            DashboardMenuItem(title: "Credits", command: .open(URL(string: "https://openrouter.ai/settings/credits")!)),
+    func testOpenRouterOllamaAndZaiCardsLinkToTheirCreditsAndAPIKeys() {
+        func links(_ kind: ProviderKind) -> [DashboardMenuItem]? {
+            let provider = Provider(id: "\(kind.rawValue)@1", kind: kind, accountLabel: "Personal")
+            return DashboardMenus.provider(DashboardFamily(id: kind.rawValue, provider: provider, accounts: [DashboardAccount(provider: provider, lines: [])])).last
+        }
+        func item(_ title: String, _ url: String) -> DashboardMenuItem {
+            DashboardMenuItem(title: title, command: .open(URL(string: url)!))
+        }
+        XCTAssertEqual(links(.openrouter), [
+            item("Status Page", "https://status.openrouter.ai/"),
+            item("Usage Dashboard", "https://openrouter.ai/activity"),
+            item("Credits", "https://openrouter.ai/settings/credits")
         ])
-    }
-
-    func testOllamaAndZaiLinksIncludeAPIKeys() {
-        let ollama = Provider(id: "ollama@1", kind: .ollama, accountLabel: "Personal")
-        let zai = Provider(id: "zai@1", kind: .zai, accountLabel: "Personal")
-
-        XCTAssertEqual(DashboardMenus.provider(DashboardFamily(id: "ollama", provider: ollama, accounts: [DashboardAccount(provider: ollama, lines: [])])).last, [
-            DashboardMenuItem(title: "Usage Dashboard", command: .open(URL(string: "https://ollama.com/settings")!)),
-            DashboardMenuItem(title: "API Keys", command: .open(URL(string: "https://ollama.com/settings/keys")!)),
+        XCTAssertEqual(links(.ollama), [
+            item("Usage Dashboard", "https://ollama.com/settings"),
+            item("API Keys", "https://ollama.com/settings/keys")
         ])
-        XCTAssertEqual(DashboardMenus.provider(DashboardFamily(id: "zai", provider: zai, accounts: [DashboardAccount(provider: zai, lines: [])])).last, [
-            DashboardMenuItem(title: "Usage Dashboard", command: .open(URL(string: "https://z.ai/manage-apikey/coding-plan/personal/my-plan")!)),
-            DashboardMenuItem(title: "API Keys", command: .open(URL(string: "https://z.ai/manage-apikey/apikey-list")!)),
+        XCTAssertEqual(links(.zai), [
+            item("Usage Dashboard", "https://z.ai/manage-apikey/coding-plan/personal/my-plan"),
+            item("API Keys", "https://z.ai/manage-apikey/apikey-list")
         ])
     }
 
     func testACopilotOrganizationRowOpensItsBillingAndTheCardKeepsThePersonalPage() {
-        let organization = AccountProviderRuntime.provider(for: Account(kind: .copilot, label: "acme", organization: "acme"))
-        let seat = AccountProviderRuntime.provider(for: Account(kind: .copilot, label: "Personal"))
+        let organization = Account(kind: .copilot, label: "acme", organization: "acme").provider
+        let seat = Account(kind: .copilot, label: "Personal").provider
         let family = DashboardFamily(id: "copilot", provider: organization, accounts: [
             DashboardAccount(provider: organization, lines: []), DashboardAccount(provider: seat, lines: []),
         ])

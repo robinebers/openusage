@@ -129,7 +129,7 @@ final class RefreshBackoffTests: XCTestCase {
         let old = makeRuntime([.failure(RefreshFailure(error: URLError(.notConnectedToInternet)))])
         let store = WidgetDataStore.forTesting([old], defaults: isolatedDefaults(), offlineRetryDelays: [1])
         let first = Task { await store.refresh(providerID: "test", force: true) }
-        while old.refreshCount < 1 { try await Task.sleep(for: .milliseconds(5)) }
+        try await waitUntil { old.refreshCount >= 1 }
 
         let replacement = makeRuntime([ok(at: start)])
         store.apply(providers: [replacement], registry: .from([replacement]))
@@ -143,7 +143,7 @@ final class RefreshBackoffTests: XCTestCase {
 
     func testRetryAfterReadsSecondsAndHTTPDates() {
         func response(_ value: String?) -> HTTPResponse {
-            HTTPResponse(statusCode: 429, headers: value.map { ["retry-after": $0] } ?? [:], body: Data())
+            .status(429, headers: value.map { ["retry-after": $0] } ?? [:])
         }
         XCTAssertEqual(response("120").retryAfter(now: start), 120)
         let date = Date(timeIntervalSince1970: 1_800_000_000 + 3000)
@@ -159,7 +159,7 @@ final class RefreshBackoffTests: XCTestCase {
     }
 
     func testA429ReadsAsARateLimitEverywhereRequireSuccessRuns() {
-        let response = HTTPResponse(statusCode: 429, headers: ["retry-after": "60"], body: Data())
+        let response = HTTPResponse.status(429, headers: ["retry-after": "60"])
         XCTAssertThrowsError(try ProviderError.requireSuccess(response, kind: .claude)) { error in
             XCTAssertEqual(error as? ProviderError, .rateLimited(retryAfter: 60))
         }
@@ -168,7 +168,7 @@ final class RefreshBackoffTests: XCTestCase {
 
     func testAForbiddenThatNamesARateLimitThrowsRateLimited() {
         for (headers, retryAfter) in [(["x-ratelimit-remaining": "0"], nil), (["retry-after": "60"], 60.0)] as [([String: String], TimeInterval?)] {
-            let response = HTTPResponse(statusCode: 403, headers: headers, body: Data())
+            let response = HTTPResponse.status(403, headers: headers)
             XCTAssertThrowsError(try ProviderError.requireSuccess(response, kind: .copilot)) { error in
                 XCTAssertEqual(error as? ProviderError, .rateLimited(retryAfter: retryAfter), "\(headers)")
             }

@@ -91,14 +91,7 @@ enum CodexUsageReports {
     static func combining(_ counts: UsageHistory, with credits: UsageHistory?) -> UsageHistory {
         guard let credits else { return counts }
         var result = counts
-        for (date, charged) in credits.days {
-            guard var day = result.days[date] else { continue }
-            day.totals = day.totals.adding(charged.totals)
-            if let models = charged.byModel {
-                day.byModel = (day.byModel ?? [:]).merging(models) { $0.adding($1) }
-            }
-            result.days[date] = day
-        }
+        for (date, charged) in credits.days { result.days[date]?.add(charged) }
         return result
     }
 
@@ -117,9 +110,7 @@ enum CodexUsageReports {
 
     /// Several records for one date add up, as the Codex client sums them.
     private static func add(_ day: UsageDay, on date: String, to days: inout [String: UsageDay]) {
-        guard let earlier = days[date] else { return days[date] = day }
-        let byModel = (earlier.byModel ?? [:]).merging(day.byModel ?? [:]) { $0.adding($1) }
-        days[date] = UsageDay(totals: earlier.totals.adding(day.totals), byModel: byModel.isEmpty && earlier.byModel == nil && day.byModel == nil ? nil : byModel)
+        days[date, default: UsageDay(totals: UsageTotals())].add(day)
     }
 
     /// Credit amounts, which can be negative adjustments; nil when any is not a number.

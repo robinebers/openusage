@@ -149,9 +149,9 @@ struct OAuthTokens: Codable, Sendable, Equatable {
 
     static let refreshMargin: TimeInterval = 5 * 60
 
-    func needsRefresh(at now: Date) -> Bool {
+    func needsRefresh(at now: Date, within margin: TimeInterval) -> Bool {
         guard refreshToken != nil, let expiresAt else { return false }
-        return expiresAt <= now.addingTimeInterval(Self.refreshMargin)
+        return expiresAt <= now.addingTimeInterval(margin)
     }
 }
 

@@ -1,8 +1,26 @@
 import Foundation
 
-struct CursorSession: Equatable, Sendable {
-    var userID: String
-    var sessionToken: String
+extension CursorLogin {
+    /// Cursor's access token is a 60-day JWT that is also its refresh token, so the sign-in dies at that
+    /// JWT's `exp`. Renewing a week early keeps the account alive when the Mac is off around expiry.
+    static let renewalLead: TimeInterval = 7 * 86_400
+
+    /// Trades the refresh token at `/oauth/token` for a new 60-day access token. Cursor answers with
+    /// `access_token` and no `refresh_token`. The new JWT then works as the next refresh token, the same
+    /// way the login poll pairs them. `shouldLogout` means Cursor ended the session.
+    static func refresh(_ refreshToken: String, http: any HTTPClient, now: Date) async throws -> OAuthGrant {
+        let response = try await http.post(CursorUsageClient.refreshURL, json: [
+            "grant_type": "refresh_token",
+            "client_id": CursorUsageClient.clientID,
+            "refresh_token": refreshToken
+        ])
+        if ProviderParse.jsonObject(response.body)?["shouldLogout"] as? Bool == true { throw ProviderError.signInExpired(.cursor) }
+        let token = try OAuthTokenResponse(renewal: response, kind: .cursor)
+        return OAuthGrant(
+            accessToken: token.accessToken, refreshToken: token.refreshToken ?? token.accessToken,
+            expiresAt: ProviderParse.jwtExpiry(token.accessToken)
+        )
+    }
 }
 
 struct CursorUsageClient: Sendable {
@@ -11,7 +29,9 @@ struct CursorUsageClient: Sendable {
     static let planURL = URL(string: "https://api2.cursor.sh/aiserver.v1.DashboardService/GetPlanInfo")!
     static let refreshURL = URL(string: "https://api2.cursor.sh/oauth/token")!
     static let creditsURL = URL(string: "https://api2.cursor.sh/aiserver.v1.DashboardService/GetCreditGrantsBalance")!
+    /// The prepaid credit balance of an account whose Cursor, X and Grok plans are merged.
     static let complatCreditBalanceURL = URL(string: "https://api2.cursor.sh/aiserver.v1.DashboardService/GetComplatCreditBalance")!
+    /// The month's additional usage and its limit, as the dashboard's Additional usage card shows them.
     static let usageStatusURL = URL(string: "https://cursor.com/api/dashboard/v2/usage-status?scope=user")!
     static let restUsageURL = URL(string: "https://cursor.com/api/usage")!
     static let usageSummaryURL = URL(string: "https://cursor.com/api/usage-summary")!
@@ -20,121 +40,52 @@ struct CursorUsageClient: Sendable {
     static let usageEventsURL = URL(string: "https://cursor.com/api/dashboard/get-filtered-usage-events")!
     static let clientID = "KbZUR41cY7W6zRSdpSUJ7I7mLYBKOCmB"
 
-    var http: any HTTPClient
+    private let http: any HTTPClient
+    private let accessToken: String
+    /// The user the access token's `sub` names and the session cookie cursor.com takes for them; nil when it names none.
+    let session: (userID: String, cookie: String)?
 
-    func refreshToken(_ refreshToken: String) async throws -> HTTPResponse {
-        try await LoginHTTP.postJSON(Self.refreshURL, fields: [
-            "grant_type": "refresh_token",
-            "client_id": Self.clientID,
-            "refresh_token": refreshToken
-        ], using: http)
+    init(http: any HTTPClient, accessToken: String) {
+        self.http = http
+        self.accessToken = accessToken
+        session = Self.session(from: accessToken)
     }
 
-    func fetchUsage(accessToken: String) async throws -> HTTPResponse {
-        try await connectPost(Self.usageURL, accessToken: accessToken)
+    /// A dashboard RPC, signed with the access token.
+    func connectPost(_ url: URL) async throws -> HTTPResponse {
+        try await http.post(url, json: Data("{}".utf8), bearer: accessToken, headers: ["Connect-Protocol-Version": "1"], timeout: 10)
     }
 
-    func fetchGrokBotUsage(accessToken: String) async throws -> HTTPResponse {
-        try await connectPost(Self.grokBotUsageURL, accessToken: accessToken)
+    /// A cursor.com page's own read, signed with the session cookie. Nil when the access token names no user.
+    func sessionGet(_ url: URL) async throws -> HTTPResponse? {
+        guard let session else { return nil }
+        return try await http.get(url, headers: ["Cookie": session.cookie], timeout: 10)
     }
 
-    func fetchPlan(accessToken: String) async throws -> HTTPResponse {
-        try await connectPost(Self.planURL, accessToken: accessToken)
-    }
-
-    func fetchCredits(accessToken: String) async throws -> HTTPResponse {
-        try await connectPost(Self.creditsURL, accessToken: accessToken)
-    }
-
-    /// The prepaid credit balance of an account whose Cursor, X and Grok plans are merged.
-    func fetchComplatCreditBalance(accessToken: String) async throws -> HTTPResponse {
-        try await connectPost(Self.complatCreditBalanceURL, accessToken: accessToken)
-    }
-
-    /// The month's additional usage and its limit, as the dashboard's Additional usage card shows them.
-    func fetchUsageStatus(accessToken: String) async throws -> HTTPResponse? {
-        try await sessionGet(Self.usageStatusURL, accessToken: accessToken)
-    }
-
-    func fetchRequestBasedUsage(accessToken: String) async throws -> HTTPResponse? {
-        guard let session = Self.session(from: accessToken) else { return nil }
-        var components = URLComponents(url: Self.restUsageURL, resolvingAgainstBaseURL: false)
-        components?.queryItems = [URLQueryItem(name: "user", value: session.userID)]
-        guard let url = components?.url else { return nil }
-
-        return try await http.send(HTTPRequest(
-            method: "GET",
-            url: url,
-            headers: ["Cookie": "WorkosCursorSessionToken=\(session.sessionToken)"],
-            timeout: 10
-        ))
-    }
-
-    func fetchUsageSummary(accessToken: String) async throws -> HTTPResponse? {
-        try await sessionGet(Self.usageSummaryURL, accessToken: accessToken)
-    }
-
-    func fetchStripeBalance(accessToken: String) async throws -> HTTPResponse? {
-        try await sessionGet(Self.stripeURL, accessToken: accessToken)
-    }
-
-    func fetchProfile(accessToken: String) async throws -> HTTPResponse? {
-        try await sessionGet(Self.profileURL, accessToken: accessToken)
+    func requestBasedUsage() async throws -> HTTPResponse? {
+        guard let session else { return nil }
+        return try await sessionGet(Self.restUsageURL.appending(queryItems: [URLQueryItem(name: "user", value: session.userID)]))
     }
 
     /// One page of the usage events between `start` and `end`, both inclusive, as the account's Usage page lists them.
-    func fetchUsageEventsPage(accessToken: String, start: Date, end: Date, page: Int, pageSize: Int) async throws -> HTTPResponse? {
-        guard let session = Self.session(from: accessToken) else { return nil }
+    func usageEventsPage(start: Date, end: Date, page: Int, pageSize: Int) async throws -> HTTPResponse? {
+        guard let session else { return nil }
         let body: [String: Any] = [
             "startDate": String(Int(start.timeIntervalSince1970 * 1000)),
             "endDate": String(Int(end.timeIntervalSince1970 * 1000)),
             "page": page,
             "pageSize": pageSize
         ]
-        return try await http.send(HTTPRequest(
-            method: "POST",
-            url: Self.usageEventsURL,
-            headers: [
-                "Cookie": "WorkosCursorSessionToken=\(session.sessionToken)",
-                "Content-Type": "application/json",
-                "Origin": "https://cursor.com"
-            ],
-            body: try JSONSerialization.data(withJSONObject: body),
-            timeout: 15
-        ))
+        return try await http.post(Self.usageEventsURL, json: body, headers: ["Cookie": session.cookie, "Origin": "https://cursor.com"])
     }
 
-    private func sessionGet(_ url: URL, accessToken: String) async throws -> HTTPResponse? {
-        guard let session = Self.session(from: accessToken) else { return nil }
-        return try await http.send(HTTPRequest(
-            method: "GET",
-            url: url,
-            headers: ["Cookie": "WorkosCursorSessionToken=\(session.sessionToken)"],
-            timeout: 10
-        ))
-    }
-
-    private func connectPost(_ url: URL, accessToken: String) async throws -> HTTPResponse {
-        try await http.send(HTTPRequest(
-            method: "POST",
-            url: url,
-            headers: [
-                "Authorization": "Bearer \(accessToken)",
-                "Content-Type": "application/json",
-                "Connect-Protocol-Version": "1"
-            ],
-            body: Data("{}".utf8),
-            timeout: 10
-        ))
-    }
-
-    static func session(from accessToken: String) -> CursorSession? {
+    private static func session(from accessToken: String) -> (userID: String, cookie: String)? {
         guard let subject = ProviderParse.jwtPayload(accessToken)?["sub"] as? String else { return nil }
-        let trimmedSubject = subject.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedSubject = subject.trimmed
         guard !trimmedSubject.isEmpty else { return nil }
         let parts = trimmedSubject.split(separator: "|", omittingEmptySubsequences: false)
         let userID = String(parts.count > 1 ? parts[1] : parts[0])
         guard !userID.isEmpty else { return nil }
-        return CursorSession(userID: userID, sessionToken: "\(userID)%3A%3A\(accessToken)")
+        return (userID, "WorkosCursorSessionToken=\(userID)%3A%3A\(accessToken)")
     }
 }

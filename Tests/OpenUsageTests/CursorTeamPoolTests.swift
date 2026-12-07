@@ -29,13 +29,11 @@ final class CursorTeamPoolTests: XCTestCase {
             "spendLimitUsage": ["limitType": "team"]
         ]
         for name: String? in ["Team", "Enterprise", nil] {
-            XCTAssertFalse(CursorUsageMapper.shouldUseRequestBasedFallback(
-                facts: CursorPlanUsageFacts(usage: usage), planName: name
-            ).shouldFallback)
+            XCTAssertNil(CursorUsageMapper.requestFallbackMessage(facts: CursorPlanUsageFacts(usage: usage), planName: name))
         }
         XCTAssertFalse(CursorPlanUsageFacts(usage: usage).shouldTryGenericRequestFallback)
         let mapped = try CursorUsageMapper.mapUsage(
-            usage: usage, planName: nil, creditGrants: nil, stripeBalanceCents: 0
+            CursorPlanUsageFacts(usage: usage), planName: nil, billing: .separate(creditGrants: nil, stripeBalanceCents: 0)
         )
         assertPercent(mapped, "Cursor Models", 0)
         assertPercent(mapped, "Other Models", 0)
@@ -43,11 +41,11 @@ final class CursorTeamPoolTests: XCTestCase {
 
     func testABillingCycleTooLongForAnIntFallsBackToAMonth() throws {
         let mapped = try CursorUsageMapper.mapUsage(
-            usage: [
+            CursorPlanUsageFacts(usage: [
                 "enabled": true, "planUsage": ["autoPercentUsed": 0, "apiPercentUsed": 0],
                 "billingCycleStart": 0, "billingCycleEnd": 1e300
-            ],
-            planName: nil, creditGrants: nil, stripeBalanceCents: 0
+            ]),
+            planName: nil, billing: .separate(creditGrants: nil, stripeBalanceCents: 0)
         )
         guard case .progress(_, _, _, _, _, let periodMs) = mapped.lines.first(where: { $0.label == "Cursor Models" })
         else { return XCTFail("expected Cursor Models") }
@@ -87,12 +85,12 @@ final class CursorTeamPoolTests: XCTestCase {
 
     func testTeamNameAloneRecognizesPoolsAndPreservesExtraUsageAndCredits() throws {
         let mapped = try CursorUsageMapper.mapUsage(
-            usage: [
+            CursorPlanUsageFacts(usage: [
                 "enabled": true,
                 "planUsage": ["limit": 2000, "autoPercentUsed": 0, "apiPercentUsed": 12],
                 "spendLimitUsage": ["individualLimit": 5000, "individualRemaining": 4000]
-            ],
-            planName: " Team ", creditGrants: nil, stripeBalanceCents: 1000
+            ]),
+            planName: " Team ", billing: .separate(creditGrants: nil, stripeBalanceCents: 1000)
         )
         XCTAssertNil(mapped.lines.first { $0.label == "Total usage" })
         XCTAssertNotNil(mapped.lines.first { $0.label == "On-demand" })
@@ -102,8 +100,8 @@ final class CursorTeamPoolTests: XCTestCase {
     func testExtraUsageReadsItsSpendFromTheSameBudgetAsItsLimit() throws {
         func onDemand(_ spend: [String: Any]) throws -> (used: Double, limit: Double, title: String?) {
             let mapped = try CursorUsageMapper.mapUsage(
-                usage: ["enabled": true, "planUsage": ["totalPercentUsed": 10], "spendLimitUsage": spend],
-                planName: "Team", creditGrants: nil, stripeBalanceCents: 0
+                CursorPlanUsageFacts(usage: ["enabled": true, "planUsage": ["totalPercentUsed": 10], "spendLimitUsage": spend]),
+                planName: "Team", billing: .separate(creditGrants: nil, stripeBalanceCents: 0)
             )
             guard case .progress(_, let used, let limit, _, _, _) = mapped.lines.first(where: { $0.label == "On-demand" }) else {
                 throw NSError(domain: "no On-demand row", code: 0)
@@ -133,14 +131,23 @@ final class CursorTeamPoolTests: XCTestCase {
         XCTAssertEqual(ownTotal.used, 12, "a personal cap with no team pool still takes totalSpend when individualUsed reads 0")
     }
 
+    func testAUsageSummaryWithoutUsableMetricsIsRejected() {
+        XCTAssertThrowsError(try CursorUsageSummaryMapper.map(
+            summary: ["individualUsage": ["plan": ["limit": 0]]],
+            requestUsage: nil,
+            planName: nil,
+            unavailableMessage: "unavailable"
+        ))
+    }
+
     private func map(_ plan: [String: Any]) throws -> ProviderUsage {
         try CursorUsageMapper.mapUsage(
-            usage: [
+            CursorPlanUsageFacts(usage: [
                 "enabled": true, "planUsage": plan,
                 "billingCycleStart": 1_770_000_000_000, "billingCycleEnd": 1_772_592_000_000,
                 "spendLimitUsage": ["limitType": "team", "pooledUsed": 0]
-            ],
-            planName: "Team", creditGrants: nil, stripeBalanceCents: 0
+            ]),
+            planName: "Team", billing: .separate(creditGrants: nil, stripeBalanceCents: 0)
         )
     }
 

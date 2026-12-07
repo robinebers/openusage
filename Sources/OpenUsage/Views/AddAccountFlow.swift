@@ -9,7 +9,7 @@ enum AddAccountChoice: Hashable {
     case cliproxyHub
 
     static var all: [AddAccountChoice] {
-        ProviderKind.allCases.map(AddAccountChoice.provider) + (CLIProxyHub.isEnabled ? [.cliproxyHub] : [])
+        ProviderKind.allCases.map(AddAccountChoice.provider) + [.cliproxyHub]
     }
 }
 
@@ -239,13 +239,10 @@ final class AddAccountFlow {
     ) throws {
         try store.checkForDuplicate(result.credential, kind: kind, organization: organization)
         let name = accountName.trimmed
-        let account = store.add(
+        try store.add(
             kind: kind, label: name.isEmpty ? result.label : name, organization: organization, domain: domain,
             credential: result.credential
         )
-        guard store.accounts.contains(where: { $0.id == account.id }) else {
-            return fail(store.lastError ?? String(localized: "The account could not be saved."))
-        }
         finish()
     }
 
@@ -263,8 +260,4 @@ final class AddAccountFlow {
         isWorking = false
         errorMessage = message
     }
-}
-
-private extension String {
-    var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
 }

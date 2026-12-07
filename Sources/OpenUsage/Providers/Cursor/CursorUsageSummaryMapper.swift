@@ -2,9 +2,7 @@ import Foundation
 
 enum CursorUsageSummaryMapper {
     static func hasUsableSummaryPayload(_ summary: [String: Any]) -> Bool {
-        let start = (summary["billingCycleStart"] as? String).flatMap(OpenUsageISO8601.date(from:))
-        let end = (summary["billingCycleEnd"] as? String).flatMap(OpenUsageISO8601.date(from:))
-        if let start, let end, end > start {
+        if summaryCycle(summary) != nil {
             return true
         }
 
@@ -26,15 +24,20 @@ enum CursorUsageSummaryMapper {
         planName: String?,
         unavailableMessage: LocalizedStringResource? = nil
     ) throws -> ProviderUsage {
-        let cycle = billingCycle(summary: summary, requestUsage: requestUsage)
-        var lines: [MetricLine] = []
-
-        let hasRequests = appendRequests(requestUsage, cycle: cycle, to: &lines)
-        if !hasRequests {
-            appendSummaryTotal(summary, cycle: cycle, to: &lines)
+        let cycle = summaryCycle(summary) ?? CursorBillingCycle(
+            resetsAt: ProviderParse.date(requestUsage?["startOfMonth"])?
+                .addingTimeInterval(TimeInterval(CursorUsageMapper.billingPeriodMs) / 1000),
+            periodMs: CursorUsageMapper.billingPeriodMs
+        )
+        let individual = summary?["individualUsage"] as? [String: Any]
+        var lines = requestLines(requestUsage, cycle: cycle)
+        if lines.isEmpty, let total = totalLine(summary, cycle: cycle) {
+            lines.append(total)
         }
-        appendStructuredPercentages(summary, cycle: cycle, to: &lines)
-        appendOnDemand(summary, cycle: cycle, to: &lines)
+        lines += cycle.poolLines(individual?["plan"] as? [String: Any])
+        if let onDemand = onDemandLine(summary, cycle: cycle) {
+            lines.append(onDemand)
+        }
 
         guard !lines.isEmpty else {
             if let unavailableMessage { throw ProviderError.unavailable(unavailableMessage) }
@@ -47,16 +50,21 @@ enum CursorUsageSummaryMapper {
         )
     }
 
-    private static func appendRequests(
-        _ usage: [String: Any]?,
-        cycle: BillingCycle,
-        to lines: inout [MetricLine]
-    ) -> Bool {
+    static func appendMissingOnDemand(from summary: [String: Any], to lines: inout [MetricLine]) {
+        guard !lines.contains(where: { $0.label == "On-demand" }) else { return }
+        let cycle = summaryCycle(summary) ?? CursorBillingCycle(resetsAt: nil, periodMs: CursorUsageMapper.billingPeriodMs)
+        if let onDemand = onDemandLine(summary, cycle: cycle) {
+            lines.append(onDemand)
+        }
+    }
+
+    /// The request allowance twice: as Total usage and as the Requests row.
+    private static func requestLines(_ usage: [String: Any]?, cycle: CursorBillingCycle) -> [MetricLine] {
         guard let requests = usage?["gpt-4"] as? [String: Any],
               let limit = ProviderParse.number(requests["maxRequestUsage"]),
               limit > 0
         else {
-            return false
+            return []
         }
         let used = max(
             0,
@@ -64,98 +72,51 @@ enum CursorUsageSummaryMapper {
                 ?? ProviderParse.number(requests["numRequestsTotal"])
                 ?? 0
         )
-        for label in ["Total usage", "Requests"] {
-            lines.append(.progress(
+        return ["Total usage", "Requests"].map { label in
+            .progress(
                 label: label,
                 used: used,
                 limit: limit,
                 format: .count(suffix: "requests"),
                 resetsAt: cycle.resetsAt,
-                periodDurationMs: cycle.periodDurationMs
-            ))
+                periodDurationMs: cycle.periodMs
+            )
         }
-        return true
     }
 
-    private static func appendSummaryTotal(
-        _ summary: [String: Any]?,
-        cycle: BillingCycle,
-        to lines: inout [MetricLine]
-    ) {
+    private static func totalLine(_ summary: [String: Any]?, cycle: CursorBillingCycle) -> MetricLine? {
         let individual = summary?["individualUsage"] as? [String: Any]
-        let team = summary?["teamUsage"] as? [String: Any]
-        let limitType = (summary?["limitType"] as? String)?.lowercased()
+        let pooled = dollarMeter((summary?["teamUsage"] as? [String: Any])?["pooled"])
 
-        if limitType == "team", let pooled = dollarMeter(team?["pooled"]) {
-            appendDollarProgress(pooled, label: "Total usage", cycle: cycle, to: &lines)
-            return
+        if (summary?["limitType"] as? String)?.lowercased() == "team", let pooled {
+            return cycle.dollars("Total usage", usedCents: pooled.used, limitCents: pooled.limit)
         }
         if let percent = ProviderParse.number((individual?["plan"] as? [String: Any])?["totalPercentUsed"]) {
-            lines.append(.percent("Total usage", percent, resetsAt: cycle.resetsAt, periodMs: cycle.periodDurationMs))
-            return
+            return cycle.percent("Total usage", percent)
         }
-        if let overall = dollarMeter(individual?["overall"]) {
-            appendDollarProgress(overall, label: "Total usage", cycle: cycle, to: &lines)
-            return
-        }
-        if let pooled = dollarMeter(team?["pooled"]) {
-            appendDollarProgress(pooled, label: "Total usage", cycle: cycle, to: &lines)
+        return (dollarMeter(individual?["overall"]) ?? pooled).map {
+            cycle.dollars("Total usage", usedCents: $0.used, limitCents: $0.limit)
         }
     }
 
-    private static func appendStructuredPercentages(
-        _ summary: [String: Any]?,
-        cycle: BillingCycle,
-        to lines: inout [MetricLine]
-    ) {
-        let plan = ((summary?["individualUsage"] as? [String: Any])?["plan"] as? [String: Any])
-        for (key, label) in [("autoPercentUsed", "Cursor Models"), ("apiPercentUsed", "Other Models")] {
-            guard let percent = ProviderParse.number(plan?[key]) else { continue }
-            lines.append(.percent(label, percent, resetsAt: cycle.resetsAt, periodMs: cycle.periodDurationMs))
-        }
-    }
-
-    private static func appendOnDemand(
-        _ summary: [String: Any]?,
-        cycle: BillingCycle,
-        to lines: inout [MetricLine]
-    ) {
+    private static func onDemandLine(_ summary: [String: Any]?, cycle: CursorBillingCycle) -> MetricLine? {
         let individual = summary?["individualUsage"] as? [String: Any]
         let team = summary?["teamUsage"] as? [String: Any]
-        if appendOnDemandBucket(individual?["onDemand"], cycle: cycle, to: &lines) {
-            return
-        }
-        _ = appendOnDemandBucket(team?["onDemand"], cycle: cycle, to: &lines)
+        return onDemandLine(bucket: individual?["onDemand"], cycle: cycle) ?? onDemandLine(bucket: team?["onDemand"], cycle: cycle)
     }
 
-    static func appendMissingOnDemand(from summary: [String: Any], to lines: inout [MetricLine]) {
-        guard !lines.contains(where: { $0.label == "On-demand" }) else { return }
-        appendOnDemand(summary, cycle: billingCycle(summary: summary, requestUsage: nil), to: &lines)
-    }
-
-    /// Returns whether a usable row was emitted. An Enterprise response can include an individual
+    /// Nil for a bucket with no usable row. An Enterprise response can include an individual
     /// placeholder bucket (`enabled: false` or a zero limit) alongside a valid team bucket, so merely
     /// finding the individual dictionary must not suppress the fallback.
-    private static func appendOnDemandBucket(
-        _ value: Any?,
-        cycle: BillingCycle,
-        to lines: inout [MetricLine]
-    ) -> Bool {
+    private static func onDemandLine(bucket value: Any?, cycle: CursorBillingCycle) -> MetricLine? {
         guard let bucket = value as? [String: Any], bucket["enabled"] as? Bool != false else {
-            return false
+            return nil
         }
-        if let meter = dollarMeter(bucket) {
-            appendDollarProgress(meter, label: "On-demand", cycle: cycle, to: &lines)
-            return true
-        }
-        if let usedCents = ProviderParse.number(bucket["used"]), usedCents > 0 {
-            lines.append(.values(
-                label: "On-demand",
-                values: [MetricValue(number: ProviderParse.centsToDollars(usedCents), kind: .dollars)]
-            ))
-            return true
-        }
-        return false
+        let meter = dollarMeter(bucket)
+        return cycle.onDemandLine(
+            spentCents: meter?.used ?? ProviderParse.number(bucket["used"]) ?? 0,
+            limitCents: meter?.limit ?? 0
+        )
     }
 
     private static func dollarMeter(_ value: Any?) -> (used: Double, limit: Double)? {
@@ -166,9 +127,11 @@ enum CursorUsageSummaryMapper {
         else {
             return nil
         }
-        let reportedUsed = ProviderParse.number(bucket["used"])
-        let inferredUsed = max(0, limit - (ProviderParse.number(bucket["remaining"]) ?? limit))
-        let used = reportedUsed.flatMap { $0 > 0 ? $0 : nil } ?? inferredUsed
+        let used = CursorUsageMapper.spendCents(
+            reported: [ProviderParse.number(bucket["used"])].compactMap { $0 },
+            limit: limit,
+            remaining: ProviderParse.number(bucket["remaining"])
+        )
         return (max(0, used), limit)
     }
 
@@ -179,44 +142,7 @@ enum CursorUsageSummaryMapper {
         return dollarMeter(bucket) != nil || (ProviderParse.number(bucket["used"]) ?? 0) > 0
     }
 
-    private static func appendDollarProgress(
-        _ meter: (used: Double, limit: Double),
-        label: String,
-        cycle: BillingCycle,
-        to lines: inout [MetricLine]
-    ) {
-        lines.append(.progress(
-            label: label,
-            used: ProviderParse.centsToDollars(meter.used),
-            limit: ProviderParse.centsToDollars(meter.limit),
-            format: .dollars,
-            resetsAt: cycle.resetsAt,
-            periodDurationMs: cycle.periodDurationMs
-        ))
-    }
-
-    private static func billingCycle(
-        summary: [String: Any]?,
-        requestUsage: [String: Any]?
-    ) -> BillingCycle {
-        let start = (summary?["billingCycleStart"] as? String).flatMap(OpenUsageISO8601.date(from:))
-        let end = (summary?["billingCycleEnd"] as? String).flatMap(OpenUsageISO8601.date(from:))
-        if let start, let end, end > start {
-            return BillingCycle(
-                resetsAt: end,
-                periodDurationMs: Int(end.timeIntervalSince(start) * 1000)
-            )
-        }
-
-        let requestStart = (requestUsage?["startOfMonth"] as? String).flatMap(OpenUsageISO8601.date(from:))
-        return BillingCycle(
-            resetsAt: requestStart?.addingTimeInterval(TimeInterval(CursorUsageMapper.billingPeriodMs) / 1000),
-            periodDurationMs: CursorUsageMapper.billingPeriodMs
-        )
-    }
-
-    private struct BillingCycle {
-        var resetsAt: Date?
-        var periodDurationMs: Int
+    private static func summaryCycle(_ summary: [String: Any]?) -> CursorBillingCycle? {
+        CursorBillingCycle(start: ProviderParse.date(summary?["billingCycleStart"]), end: ProviderParse.date(summary?["billingCycleEnd"]))
     }
 }

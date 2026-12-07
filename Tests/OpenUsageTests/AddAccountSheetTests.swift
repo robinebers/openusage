@@ -7,11 +7,13 @@ import XCTest
 @MainActor
 final class AddAccountSheetTests: QuietWindowTestCase {
     func testKeyboardSelectionOpensSignInAndEscapeReturnsToTheListThenCloses() async throws {
-        let defaults = isolatedDefaults()
         let url = try XCTUnwrap(URL(string: "https://example.com/authorize"))
         var opened: [URL] = []
-        let flow = AddAccountFlow(store: AccountStore(defaults: defaults, vault: InMemoryCredentialVault()), openURL: { opened.append($0) }) { _, _, _, _ in
-            SlowLogin(prompt: .browser(url, acceptsPastedCode: false))
+        let flow = AddAccountFlow(store: makeAccountStore(), openURL: { opened.append($0) }) { _, _, _, _ in
+            StubLogin(prompt: .browser(url, acceptsPastedCode: false)) { _ in
+                try await Task.sleep(for: .seconds(30))
+                return ("late", .oauth(OAuthTokens(accessToken: "access")))
+            }
         }
         let presentation = SheetPresentation()
         let window = show(SheetHost(presentation: presentation, flow: flow), in: .titled, size: CGSize(width: 400, height: 700)).window
@@ -48,7 +50,7 @@ final class AddAccountSheetTests: QuietWindowTestCase {
     func testTheHubSheetShowsTheHintOrTheErrorButNeverBoth() async throws {
         let error = "Use https for hub.example.com. OpenUsage uses http only for a hub on this Mac, your local network, or Tailscale."
         let flow = AddAccountFlow(
-            store: AccountStore(defaults: isolatedDefaults(), vault: InMemoryCredentialVault()), connectHub: { _, _ in throw ProviderError.unavailable("\(error)") }
+            store: makeAccountStore(), connectHub: { _, _ in throw ProviderError.unavailable("\(error)") }
         )
         flow.chooseHub()
         flow.hubURL = "http://hub.example.com"
@@ -104,15 +106,5 @@ private struct SheetHost: View {
             .sheet(isPresented: $presentation.isPresented) {
                 AddAccountSheet(flow: flow)
             }
-    }
-}
-
-private struct SlowLogin: ProviderLogin {
-    let prompt: LoginPrompt
-
-    func login(prompt show: @Sendable (LoginPrompt) async -> Void, pastedCode: AsyncStream<String>) async throws -> (label: String, credential: AccountCredential) {
-        await show(prompt)
-        try await Task.sleep(for: .seconds(30))
-        return ("late", .oauth(OAuthTokens(accessToken: "access")))
     }
 }

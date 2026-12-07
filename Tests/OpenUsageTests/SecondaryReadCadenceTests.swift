@@ -27,9 +27,6 @@ final class SecondaryReadCadenceTests: XCTestCase {
             ("unchanged", 1, 1, 1)
         ]
         for entry in cases {
-            let account = Account(kind: .codex, label: "Work")
-            let vault = InMemoryCredentialVault()
-            try vault.save(.oauth(OAuthTokens(accessToken: "token")), for: account.id)
             let live = TestSwitch(entry.dedicated)
             let http = RoutingHTTPClient { request in
                 switch request.url {
@@ -40,8 +37,7 @@ final class SecondaryReadCadenceTests: XCTestCase {
                     return .json(#"{"rate_limit":{},"rate_limit_reset_credits":{"available_count":\#(live.value)}}"#)
                 }
             }
-            let clock = TestClock(start)
-            let runtime = AccountProviderRuntime(account: account, vault: vault, http: http, now: { clock.now })
+            let (runtime, clock) = try makeRuntime(.codex, credential: .oauth(OAuthTokens(accessToken: "token")), http: http)
             _ = await runtime.refresh()
             live.value = entry.live
             clock.set(start.addingTimeInterval(RefreshSetting.interval))
@@ -131,8 +127,7 @@ final class SecondaryReadCadenceTests: XCTestCase {
     }
 
     private var cursorCredential: AccountCredential {
-        let token = "e30." + Data(#"{"sub":"auth0|user_fake"}"#.utf8).base64EncodedString()
-            .replacingOccurrences(of: "=", with: "") + ".sig"
+        let token = CursorFixtures.accessToken.replacingOccurrences(of: "=", with: "") + ".sig"
         return .oauth(OAuthTokens(accessToken: token, refreshToken: "refresh", expiresAt: start.addingTimeInterval(30 * 86_400)))
     }
 
@@ -157,23 +152,16 @@ final class SecondaryReadCadenceTests: XCTestCase {
         credential: AccountCredential = .oauth(OAuthTokens(accessToken: "token")),
         handler: @escaping @Sendable (HTTPRequest) -> HTTPResponse
     ) async throws -> [[String: Int]] {
-        let account = Account(kind: kind, label: kind.displayName)
-        let vault = InMemoryCredentialVault()
-        try vault.save(credential, for: account.id)
         let http = RoutingHTTPClient { handler($0) }
-        let clock = TestClock(start)
-        let runtime = AccountProviderRuntime(account: account, vault: vault, http: http, now: { clock.now })
+        let (runtime, clock) = try makeRuntime(kind, credential: credential, http: http)
         let store = WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults(), now: { clock.now })
-        func counts() -> [String: Int] {
-            http.requests.reduce(into: [:]) { $0[$1.url.path, default: 0] += 1 }
-        }
         await store.refreshAll()
         clock.set(start.addingTimeInterval(RefreshSetting.interval))
         await store.refreshAll()
-        let scheduled = counts()
+        let scheduled = byPath(http.requests)
         clock.set(start.addingTimeInterval(RefreshSetting.interval + 60))
         await store.refreshAll(force: true)
-        return [scheduled, counts()]
+        return [scheduled, byPath(http.requests)]
     }
 
     private struct Counts {
@@ -188,12 +176,8 @@ final class SecondaryReadCadenceTests: XCTestCase {
         credential: AccountCredential,
         handler: @escaping @Sendable (HTTPRequest) -> HTTPResponse
     ) async throws -> Counts {
-        let account = Account(kind: kind, label: kind.displayName)
-        let vault = InMemoryCredentialVault()
-        try vault.save(credential, for: account.id)
         let http = RoutingHTTPClient { handler($0) }
-        let clock = TestClock(start)
-        let runtime = AccountProviderRuntime(account: account, vault: vault, http: http, now: { clock.now })
+        let (runtime, clock) = try makeRuntime(kind, credential: credential, http: http)
         var lastPlan: String?
         for pass in 0..<12 {
             clock.set(start.addingTimeInterval(TimeInterval(pass) * RefreshSetting.interval))
@@ -203,9 +187,18 @@ final class SecondaryReadCadenceTests: XCTestCase {
         clock.set(start.addingTimeInterval(RefreshSetting.secondaryReadInterval))
         _ = await runtime.refresh()
         let next = http.requests.dropFirst(hour.count)
-        func byPath(_ requests: some Sequence<HTTPRequest>) -> [String: Int] {
-            requests.reduce(into: [:]) { $0[$1.url.path, default: 0] += 1 }
-        }
         return Counts(perHour: byPath(hour), total: hour.count, nextHour: byPath(next), lastPlan: lastPlan)
+    }
+
+    /// A new account of `kind` on a clock set to `start`.
+    private func makeRuntime(
+        _ kind: ProviderKind, credential: AccountCredential, http: RoutingHTTPClient
+    ) throws -> (runtime: AccountProviderRuntime, clock: TestClock) {
+        let clock = TestClock(start)
+        return (try .forTesting(kind, label: kind.displayName, credential: credential, http: http, now: { clock.now }), clock)
+    }
+
+    private func byPath(_ requests: some Sequence<HTTPRequest>) -> [String: Int] {
+        requests.reduce(into: [:]) { $0[$1.url.path, default: 0] += 1 }
     }
 }

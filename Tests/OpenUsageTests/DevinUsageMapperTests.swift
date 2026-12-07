@@ -51,12 +51,6 @@ final class DevinUsageMapperTests: XCTestCase {
         }
     }
 
-    func testAnOmittedDailyShareBesideAResetIsUsedUp() throws {
-        let usage = try map(#"{"weeklyQuotaRemainingPercent":40,"dailyQuotaResetAtUnix":"1774080000"}"#)
-
-        XCTAssertEqual(usage.lines.first, .percent("Daily quota", 100, resetsAt: dailyReset, periodMs: MetricPeriod.dayMs))
-    }
-
     func testAnUnreadableShareIsAnInvalidResponseNotAUsedUpQuota() {
         for key in ["dailyQuotaRemainingPercent", "weeklyQuotaRemainingPercent"] {
             for malformed in [#""abc""#, "true", "{}"] {

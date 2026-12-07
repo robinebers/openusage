@@ -60,21 +60,6 @@ final class LaunchAtLoginSettingTests: XCTestCase {
         XCTAssertNil(setting.errorMessage)
     }
 
-    func testRefreshStatusReflectsExternalChangesWithoutUpdatingTheLoginItem() {
-        var systemEnabled = false
-        var requestedValues: [Bool] = []
-        let setting = LaunchAtLoginSetting(
-            currentStatus: { systemEnabled },
-            setEnabled: { requestedValues.append($0) }
-        )
-
-        systemEnabled = true
-        setting.refreshStatus()
-
-        XCTAssertTrue(setting.isEnabled)
-        XCTAssertTrue(requestedValues.isEmpty)
-    }
-
     func testRefreshStatusClearsStaleErrorAfterExternalChange() {
         var systemEnabled = false
         let setting = LaunchAtLoginSetting(

@@ -18,12 +18,9 @@ final class MetricFormatterTests: XCTestCase {
         XCTAssertEqual(MetricFormatter.number(820.6, kind: .count, style: .row), "820.6")
     }
 
-    func testPercentRoundsToWholeInEveryStyle() {
+    func testPercentRoundsToWholeInEveryStyleAndClampsOutOfRangeSamples() {
         XCTAssertEqual(MetricFormatter.number(95, kind: .percent, style: .row), "95%")
         XCTAssertEqual(MetricFormatter.number(95.4, kind: .percent, style: .tray), "95%")
-    }
-
-    func testPercentClampsOutOfRangeSamples() {
         XCTAssertEqual(MetricFormatter.number(-5, kind: .percent, style: .row), "0%")
         XCTAssertEqual(MetricFormatter.number(130, kind: .percent, style: .tray), "100%")
     }

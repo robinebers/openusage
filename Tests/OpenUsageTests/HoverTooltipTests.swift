@@ -15,12 +15,11 @@ final class HoverTooltipTests: QuietWindowTestCase {
         }
         let level = NSWindow.Level.popUpMenu.rawValue + 1
         func panel() -> NSWindow? { NSApp.windows.first { $0.level.rawValue == level } }
-        try hover(CGPoint(x: 60, y: 20), window, host)
-        try await waitUntil { panel() != nil }
+        try await hover(CGPoint(x: 60, y: 20), window, host) { panel() != nil }
         let tooltip = try XCTUnwrap(panel())
         XCTAssertFalse(tooltip.isVisible, "the tooltip waits before it shows")
         tooltip.alphaValue = 0
-        try await waitUntil { tooltip.isVisible }
+        try await hover(CGPoint(x: 60, y: 20), window, host) { tooltip.isVisible }
         return tooltip.frame
     }
 

@@ -5,16 +5,12 @@ import XCTest
 
 @MainActor
 final class InlineRenameFocusTests: QuietWindowTestCase {
-    private final class Frames {
-        var byID: [String: CGRect] = [:]
-    }
-
     private struct Hosted {
         let panel: MenuBarPanel
         let host: NSView
         let container: AppContainer
         let accounts: [String: String]
-        let frames: Frames
+        let frames: ReorderFrames
     }
 
     func testDoubleClickingAnAccountNameTakesTheKeyboard() async throws {
@@ -62,28 +58,22 @@ final class InlineRenameFocusTests: QuietWindowTestCase {
     private func host(accountsTitle: String? = nil) async throws -> Hosted {
         try QuietTestProcess.requireFocus()
         let defaults = isolatedDefaults()
-        let store = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
-        let container = AppContainer.forTesting(accounts: store, defaults: defaults)
+        let container = makeContainer(defaults: defaults)
         var accounts: [String: String] = [:]
         for label in ["Personal", "Work"] {
-            accounts[label] = store.add(kind: .claude, label: label, credential: .apiKey("key")).cardID
+            accounts[label] = try container.accounts.add(kind: .claude, label: label, credential: .apiKey("key")).cardID
         }
         for _ in 0..<200 where container.layout.displayGroups.count < accounts.count {
             try await Task.sleep(for: .milliseconds(5))
         }
 
-        let frames = Frames()
+        let frames = ReorderFrames()
         let hosting = NSHostingView(rootView: AnyView(
             DashboardView()
                 .defaultAppStorage(defaults)
                 .onPreferenceChange(ReorderFramePreferenceKey.self) { frames.byID = $0 }
                 .reduceAnimationsWhenRequested()
-                .environment(container)
-                .environment(container.layout)
-                .environment(container.popover)
-                .environment(container.dataStore)
-                .environment(container.renaming)
-                .environment(UpdaterController())
+                .openUsageEnvironment(container, updater: UpdaterController())
                 .environment(\.colorScheme, .light)
         ))
         let frame = NSRect(x: -20_000, y: -20_000, width: PanelMetrics.width, height: 400)
@@ -123,17 +113,8 @@ final class InlineRenameFocusTests: QuietWindowTestCase {
     }
 
     private func send(_ type: NSEvent.EventType, at point: CGPoint, _ hosted: Hosted, clickCount: Int = 1) async throws {
-        NSApp.sendEvent(NSEvent.mouseEvent(
-            with: type,
-            location: NSPoint(x: point.x, y: hosted.host.bounds.height - point.y),
-            modifierFlags: [],
-            timestamp: ProcessInfo.processInfo.systemUptime,
-            windowNumber: hosted.panel.windowNumber,
-            context: nil,
-            eventNumber: 0,
-            clickCount: clickCount,
-            pressure: type == .leftMouseDown ? 1 : 0
-        )!)
+        let location = NSPoint(x: point.x, y: hosted.host.bounds.height - point.y)
+        NSApp.sendEvent(mouseEvent(type, atWindowPoint: location, hosted.panel, clickCount: clickCount))
         try await Task.sleep(for: .milliseconds(40))
     }
 

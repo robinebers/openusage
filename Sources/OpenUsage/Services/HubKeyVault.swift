@@ -1,5 +1,6 @@
 import Foundation
 import Security
+import os
 
 /// A hub's management key and the address the user connected the hub at. The key is sent only to that
 /// address, so a hub address rewritten in preferences can't redirect it.
@@ -46,4 +47,13 @@ struct KeychainHubKeyVault: HubKeyVault {
     func delete(_ hubID: UUID) throws {
         try items.delete(hubID)
     }
+}
+
+/// Management keys held in memory, for sample data and tests.
+struct InMemoryHubKeyVault: HubKeyVault {
+    private let keys = OSAllocatedUnfairLock(initialState: [UUID: HubKey]())
+
+    func load(_ hubID: UUID) throws -> HubKey? { keys.withLock { $0[hubID] } }
+    func save(_ key: HubKey, for hubID: UUID) throws { keys.withLock { $0[hubID] = key } }
+    func delete(_ hubID: UUID) throws { keys.withLock { $0[hubID] = nil } }
 }

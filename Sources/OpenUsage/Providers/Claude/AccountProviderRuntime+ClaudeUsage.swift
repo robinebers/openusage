@@ -4,9 +4,8 @@ struct ClaudeAccountState {
     let sessions: ClaudeSessions
     var session: ClaudeSession?
     var forcedReadsPending = false
-    var restoredPlan: String?
-    var restoredResets: MetricLine?
-    var restoredGrants: ClaudeResetGrantStatus?
+    /// The reading saved at the last quit, which stands in until this launch reads its own.
+    var restored: ProviderSnapshot?
 }
 
 extension AccountProviderRuntime {
@@ -20,7 +19,7 @@ extension AccountProviderRuntime {
         let forced = claude.forcedReadsPending
         claude.forcedReadsPending = false
         if let wait = session.wait(at: now()) { throw ProviderError.rateLimited(retryAfter: wait) }
-        let client = ClaudeUsageClient(httpClient: http)
+        let client = ClaudeUsageClient(http: http)
         let (tokens, response) = try await authorizedRead(credential, grant: ClaudeLogin.refresh) { tokens in
             let request: @MainActor () async throws -> HTTPResponse = { try await client.fetchUsage(accessToken: tokens.accessToken) }
             // Cards on one login share a request to save its budget, but a new sign-in must prove itself.
@@ -38,12 +37,6 @@ extension AccountProviderRuntime {
         if let resets = claudeResetsLine(session) { lines.append(resets) }
         let plan = session.planRead.value
         return ProviderUsage(plan: plan, lines: lines, lineTitles: ClaudeUsageMapper.lineTitles(plan: plan))
-    }
-
-    func restoreClaude(_ snapshot: ProviderSnapshot) {
-        claude.restoredPlan = snapshot.plan
-        claude.restoredResets = snapshot.line(label: ClaudeResetGrantStatus.lineLabel)
-        claude.restoredGrants = snapshot.resetGrants
     }
 
     /// Reads the plan once an hour, apart from the usage read. Every reason a due read doesn't go out is
@@ -78,7 +71,7 @@ extension AccountProviderRuntime {
 
     func readClaudeProfile(_ session: ClaudeSession, tokens: OAuthTokens) async throws {
         do {
-            let client = ClaudeUsageClient(httpClient: http)
+            let client = ClaudeUsageClient(http: http)
             let response = try await session.send(at: now()) { try await client.fetchProfile(accessToken: tokens.accessToken) }
             if ProviderError.isAuthFailure(response) { throw ProviderError.signInExpired(.claude) }
             let profile = try ClaudeUsageClient.decodeProfile(response)
@@ -101,7 +94,7 @@ extension AccountProviderRuntime {
 
     func claudeSession(for credential: AccountCredential) -> ClaudeSession {
         let session = claude.sessions.session(for: credential.identity ?? "card:\(account.cardID)")
-        if session.planRead.value == nil, let plan = claude.restoredPlan {
+        if session.planRead.value == nil, let plan = claude.restored?.plan {
             session.planRead.record(plan, at: now())
             session.planRead.forget()
         }
@@ -110,13 +103,13 @@ extension AccountProviderRuntime {
     }
 
     private func claudeResetsLine(_ session: ClaudeSession) -> MetricLine? {
-        guard let check = session.resetGrants.check else { return claude.restoredResets }
+        guard let check = session.resetGrants.check else { return claude.restored?.line(label: MetricLine.resetsLabel) }
         return check.status?.line(now: now())
     }
 
     /// The login's last grants answer, or the saved one until this launch reads its own.
     func claudeResetGrants(_ session: ClaudeSession?) -> ClaudeResetGrantStatus? {
-        guard let check = session?.resetGrants.check else { return claude.restoredGrants }
+        guard let check = session?.resetGrants.check else { return claude.restored?.resetGrants }
         return check.status
     }
 }

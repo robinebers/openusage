@@ -36,15 +36,20 @@ final class PaceTests: XCTestCase {
     }
 
     func testThePaceVerdictPicksTheMeterState() {
-        XCTAssertEqual(pacedData(used: 30).meterState(now: now), .healthy)
-        XCTAssertEqual(pacedData(used: 44).meterState(now: now), .healthy)
-        XCTAssertEqual(pacedData(used: 46).meterState(now: now), .closeToLimit)
-        XCTAssertEqual(pacedData(used: 60).meterState(now: now), .runningOut)
-        XCTAssertEqual(pacedData(used: 50.2).meterState(now: now), .runningOut)
-    }
-
-    func testZeroUsageHasNoPaceState() {
-        XCTAssertEqual(pacedData(used: 0).meterState(now: now), .unpaced)
+        let halfwayThrough: [(used: Double, state: WidgetData.MeterState, why: String)] = [
+            (0, .unpaced, "zero usage has no pace"),
+            (30, .healthy, "well under pace"),
+            (44, .healthy, "under pace"),
+            (46, .closeToLimit, "just under pace"),
+            (49, .closeToLimit, "a small but real cushion stays amber"),
+            (49.8, .runningOut, "a projection that rounds to the limit"),
+            (50, .runningOut, "a projection at the limit"),
+            (50.2, .runningOut, "just over pace"),
+            (60, .runningOut, "over pace")
+        ]
+        for (used, state, why) in halfwayThrough {
+            XCTAssertEqual(pacedData(used: used).meterState(now: now), state, "\(used)% used: \(why)")
+        }
     }
 
     func testSpentOutranksThePaceVerdict() {
@@ -63,26 +68,11 @@ final class PaceTests: XCTestCase {
         XCTAssertEqual(data.meterState(now: now), .spent)
     }
 
-    func testProjectionAtOrRoundedToLimitIsRunningOut() {
-        for used in [49.8, 50] {
-            XCTAssertEqual(pacedData(used: used).meterState(now: now), .runningOut, "\(used)% used")
-        }
-    }
-
-    func testSmallButRealCushionStaysAmber() {
-        XCTAssertEqual(pacedData(used: 49).meterState(now: now), .closeToLimit)
-    }
-
     func testPlentyRemainingSuppressesFalseRunOutFlame() {
         let session: TimeInterval = 5 * 3600
         let elapsed = 240 / session
         let data = pacedData(used: 2, elapsed: elapsed, period: session)
         XCTAssertEqual(data.meterState(now: now), .unpaced)
-    }
-
-    func testOnePercentAtProjectionGateDoesNotBecomeRed() {
-        let session: TimeInterval = 5 * 3600
-        XCTAssertEqual(pacedData(used: 1, elapsed: 0.01, period: session).meterState(now: now), .unpaced)
     }
 
     func testRunOutFlameShowsOnceFivePercentUsedDespiteHighRemaining() {

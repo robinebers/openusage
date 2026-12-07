@@ -32,42 +32,27 @@ let package = Package(
             exclude: ["Localizable.xcstrings"],
             resources: [
                 .copy("Resources/ProviderIcons")
-            ],
-            swiftSettings: [
-                .swiftLanguageMode(.v6)
             ]
         ),
         .executableTarget(
             name: "OpenUsageApp",
             dependencies: ["OpenUsage"],
-            path: "Sources/OpenUsageApp",
-            swiftSettings: [
-                .swiftLanguageMode(.v6)
-            ]
+            path: "Sources/OpenUsageApp"
         ),
         .executableTarget(
             name: "OpenUsageCLI",
             dependencies: ["OpenUsage"],
-            path: "Sources/OpenUsageCLI",
-            swiftSettings: [
-                .swiftLanguageMode(.v6)
-            ]
+            path: "Sources/OpenUsageCLI"
         ),
         .testTarget(
             name: "OpenUsageTests",
             dependencies: ["OpenUsage"],
-            path: "Tests/OpenUsageTests",
-            swiftSettings: [
-                .swiftLanguageMode(.v6)
-            ]
+            path: "Tests/OpenUsageTests"
         ),
         .testTarget(
             name: "OpenUsageCLITests",
             dependencies: ["OpenUsageCLI"],
-            path: "Tests/OpenUsageCLITests",
-            swiftSettings: [
-                .swiftLanguageMode(.v6)
-            ]
+            path: "Tests/OpenUsageCLITests"
         )
     ]
 )

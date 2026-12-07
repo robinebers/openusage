@@ -8,15 +8,12 @@ struct WidgetGroupedListView: View {
     @Environment(AccountRenameStore.self) private var renaming
     @Environment(PopoverState.self) private var popover
     @Environment(\.colorScheme) private var colorScheme
-    let reorderSpaceName: String
     @Binding var reorderLift: ReorderLift?
     var editingMenuBar = false
+    /// Where Share Screenshot puts the card.
     var sharePasteboard: NSPasteboard = .general
 
     @State private var frameStore = ReorderFrameStore()
-    @State private var activeMetricID: String?
-    @State private var activeAccountID: String?
-    @State private var activeFamilyID: String?
 
     var body: some View {
         let families = liveFamilies()
@@ -26,18 +23,13 @@ struct WidgetGroupedListView: View {
                     .contextMenu {
                         if !editingMenuBar { DashboardMenu(sections: DashboardMenus.provider(family), perform: perform) }
                     }
-                    .opacity(activeFamilyID == Self.familyFrameID(family.id) ? 0 : 1)
-                    .reorderFrame(id: Self.familyFrameID(family.id), in: .named(reorderSpaceName))
+                    .opacity(reorderLift?.id == Self.familyFrameID(family.id) ? 0 : 1)
+                    .reorderFrame(id: Self.familyFrameID(family.id))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onPreferenceChange(ReorderFramePreferenceKey.self) { frameStore.frames = $0 }
         .animation(Motion.spring, value: families.map(\.id))
-        .onChange(of: editingMenuBar) {
-            activeMetricID = nil
-            activeAccountID = nil
-            activeFamilyID = nil
-        }
     }
 
     private func liveFamilies() -> [DashboardFamily] {
@@ -53,20 +45,26 @@ struct WidgetGroupedListView: View {
     /// A unified account shows the first of its accounts that needs the user, and Fix opens that one.
     private func status(for account: DashboardAccount) -> AccountStatus {
         let ids = account.accountIDs
-        let noticed = ids.first { dataStore.notice(for: $0) != nil }
-        let stale = ids.first { dataStore.stalenessHint(for: $0) != nil }
+        func first(_ read: (String) -> String?) -> (id: String, text: String)? {
+            for id in ids {
+                if let text = read(id) { return (id, text) }
+            }
+            return nil
+        }
+        let notice = first(dataStore.notice(for:))
+        let staleness = first(dataStore.stalenessHint(for:))
         return AccountStatus(
             refreshing: ids.contains(where: dataStore.refreshingProviderIDs.contains),
-            notice: noticed.flatMap(dataStore.notice(for:)),
-            staleness: stale.flatMap(dataStore.stalenessHint(for:)),
-            onFix: { popover.openAccounts(noticed ?? stale ?? ids[0]) }
+            notice: notice?.text,
+            staleness: staleness?.text,
+            onFix: { popover.openAccounts(notice?.id ?? staleness?.id ?? ids[0]) }
         )
     }
 
     private func section(_ family: DashboardFamily, families: [DashboardFamily]) -> some View {
         DashboardProviderSection(family: family) { isHovered in
             DashboardProviderHeader(
-                family: family, isRevealed: isHovered, showsGrip: editingMenuBar && families.count > 1,
+                provider: family.provider, isRevealed: isHovered, showsGrip: editingMenuBar && families.count > 1,
                 onCopyScreenshot: editingMenuBar ? nil : { shareScreenshot(family.accounts.map(\.id)) }
             )
             .highPriorityGesture(familyDragGesture(for: family))
@@ -109,8 +107,8 @@ struct WidgetGroupedListView: View {
                 )
             }
         }
-        .opacity(activeAccountID == account.id ? 0 : 1)
-        .reorderFrame(id: account.id, in: .named(reorderSpaceName))
+        .opacity(reorderLift?.id == account.id ? 0 : 1)
+        .reorderFrame(id: account.id)
     }
 
     private func editableRow(_ line: DashboardLine, in account: DashboardAccount, selected: Set<String>) -> some View {
@@ -123,8 +121,8 @@ struct WidgetGroupedListView: View {
             }
         }
         .reorderActions(line.id, among: account.lines.map(\.id)) { layout.reorderMetric(dragged: line.id, target: $0, in: account) }
-        .opacity(activeMetricID == line.id ? 0 : 1)
-        .reorderFrame(id: line.id, in: .named(reorderSpaceName))
+        .opacity(reorderLift?.id == line.id ? 0 : 1)
+        .reorderFrame(id: line.id)
     }
 
     @ViewBuilder
@@ -132,14 +130,14 @@ struct WidgetGroupedListView: View {
         if account.members.isEmpty {
             DashboardLiveRow(
                 line: line,
-                resetClaim: container.resetClaim(for: account.id),
+                resetClaim: { container.resetClaim(for: account.id) },
                 breakdown: dataStore.usageBreakdown(for: line.descriptor),
                 accountStatus: status,
                 snapshotDate: dataStore.snapshots[account.id]?.refreshedAt,
                 onToggleMeterStyle: { dataStore.meterStyle.toggle() },
                 onToggleResetDisplay: { dataStore.resetDisplayMode.toggle() }
             )
-            .opacity(activeMetricID == line.id ? 0 : 1)
+            .opacity(reorderLift?.id == line.id ? 0 : 1)
             .highPriorityGesture(metricDragGesture(for: line, in: account))
             .contentShape(Rectangle())
             .contextMenu {
@@ -149,7 +147,7 @@ struct WidgetGroupedListView: View {
                     perform: perform
                 )
             }
-            .reorderFrame(id: line.id, in: .named(reorderSpaceName))
+            .reorderFrame(id: line.id)
         } else {
             DashboardUnifiedRow(
                 line: line,
@@ -199,7 +197,7 @@ struct WidgetGroupedListView: View {
             family: family, plans: plans(for: family), appearance: colorScheme, blursAccountNames: container.hideFromScreenShare.isEnabled
         )
         guard ShareCardRenderer.copy(card, named: family.id, to: sharePasteboard) else { return false }
-        popover.shareNotice.present(true)
+        popover.shareNotice.present()
         return true
     }
 
@@ -210,12 +208,10 @@ struct WidgetGroupedListView: View {
     private func metricDragGesture(for line: DashboardLine, in account: DashboardAccount) -> some Gesture {
         reorderDragGesture(
             id: line.id,
-            coordinateSpaceName: reorderSpaceName,
             frameStore: frameStore,
-            active: $activeMetricID,
             lift: $reorderLift,
-            makeLift: { value in
-                let preview = Group {
+            preview: {
+                Group {
                     if editingMenuBar {
                         MenuBarReadingRow(line: line, selected: .constant(line.isSelected(in: layout.menuBarIDs(for: account)))) {
                             ReorderGrip()
@@ -226,7 +222,6 @@ struct WidgetGroupedListView: View {
                 }
                 .padding(.horizontal, DashboardGrid.cardPadding)
                 .liftedRowSurface()
-                return ReorderLift.make(id: line.id, preview: AnyView(preview), value: value, frames: frameStore.frames)
             },
             orderedIDs: { visibleLineIDs(for: account.id) },
             reorder: { layout.reorderMetric(dragged: line.id, target: $0, in: account) }
@@ -238,15 +233,12 @@ struct WidgetGroupedListView: View {
     private func accountDragGesture(for account: DashboardAccount, in family: DashboardFamily) -> some Gesture {
         reorderDragGesture(
             id: account.id,
-            coordinateSpaceName: reorderSpaceName,
             frameStore: frameStore,
-            active: $activeAccountID,
             lift: $reorderLift,
-            makeLift: { value in
-                let preview = accountPreview(account, in: family, plan: dataStore.plan(of: account))
+            preview: {
+                accountPreview(account, in: family, plan: dataStore.plan(of: account))
                     .padding(DashboardGrid.cardPadding)
                     .liftedRowSurface()
-                return ReorderLift.make(id: account.id, preview: AnyView(preview), value: value, frames: frameStore.frames)
             },
             orderedIDs: { liveFamilies().first { $0.id == family.id }?.accounts.map(\.id) ?? [] },
             reorder: { layout.reorderProvider(dragged: account.id, target: $0) }
@@ -261,21 +253,17 @@ struct WidgetGroupedListView: View {
     }
 
     private func familyDragGesture(for family: DashboardFamily) -> some Gesture {
-        let frameID = Self.familyFrameID(family.id)
-        return reorderDragGesture(
-            id: frameID,
-            coordinateSpaceName: reorderSpaceName,
+        reorderDragGesture(
+            id: Self.familyFrameID(family.id),
             frameStore: frameStore,
-            active: $activeFamilyID,
             lift: $reorderLift,
-            makeLift: { value in
+            preview: {
                 let plans = plans(for: family)
-                let preview = DashboardProviderSection(family: family) { _ in
-                    DashboardProviderHeader(family: family, showsGrip: editingMenuBar)
+                return DashboardProviderSection(family: family) { _ in
+                    DashboardProviderHeader(provider: family.provider, showsGrip: editingMenuBar)
                 } account: { account in
                     accountPreview(account, in: family, plan: plans[account.id])
                 }
-                return ReorderLift.make(id: frameID, preview: AnyView(preview), value: value, frames: frameStore.frames)
             },
             orderedIDs: { liveFamilies().map { Self.familyFrameID($0.id) } },
             reorder: { target in

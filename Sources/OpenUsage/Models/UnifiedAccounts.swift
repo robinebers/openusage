@@ -59,10 +59,10 @@ extension DashboardLine {
     /// `copyIDs` names every account's copy of the limit, read or not, for menu bar selection and Hide.
     static func unifying(_ members: [Member], as provider: Provider, copyIDs: [String]) -> DashboardLine? {
         guard let first = members.first?.line else { return nil }
-        var descriptor = WidgetDescriptor(
-            provider: provider, key: first.descriptor.key, metricLabel: first.descriptor.metricLabel, sample: first.descriptor.sample
+        let descriptor = WidgetDescriptor(
+            provider: provider, key: first.descriptor.key, metricLabel: first.descriptor.metricLabel,
+            sample: first.descriptor.sample, limitResource: first.descriptor.limitResource
         )
-        descriptor.limitResources = first.descriptor.limitResources
         // A selected menu bar metric may be waiting for a reading. Never pool its sample value.
         let readings = members.map(\.line.data).filter(\.hasData)
         let data = readings.isEmpty ? first.data : WidgetData.pooling(readings)
@@ -76,7 +76,7 @@ extension WidgetData {
     static func pooling(_ readings: [WidgetData]) -> WidgetData {
         var data = readings[0]
         data.periodDurationMs = nil
-        data.sessionStartSignal = nil
+        data.startsOnFirstUse = false
         guard readings.allSatisfy({ $0.isBounded && $0.kind == data.kind && $0.currencyCode == data.currencyCode }) else {
             data = readings.first { !$0.isBounded } ?? data
             data.limit = nil
@@ -106,15 +106,7 @@ extension WidgetData {
         }
         let pooled = reading(used: used * scale)
         guard pooled.isSpent, !readings.allSatisfy(\.isSpent) else { return pooled }
-        return reading(used: limit * scale - leastShown(data.kind))
-    }
-
-    private static func leastShown(_ kind: MetricKind) -> Double {
-        switch kind {
-        case .percent: 1
-        case .count: 0.1
-        case .dollars: 0.01
-        }
+        return reading(used: limit * scale - 1 / data.kind.displaySteps)
     }
 
     /// Values with the same label, kind and currency add up, in the order they first appear.

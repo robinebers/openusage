@@ -5,9 +5,6 @@ import os
 @MainActor
 final class WidgetDataStoreTests: XCTestCase {
     func testForcedRefreshesWaitingOnOneReadTakeTurns() async throws {
-        let account = Account(kind: .openrouter, label: "Work")
-        let vault = InMemoryCredentialVault()
-        try vault.save(.apiKey("key"), for: account.id)
         let firstRead = HeldResponse()
         let active = OSAllocatedUnfairLock(initialState: (now: 0, most: 0))
         let http = RoutingHTTPClient { _ in
@@ -15,9 +12,9 @@ final class WidgetDataStoreTests: XCTestCase {
             await firstRead.hold()
             try await Task.sleep(for: .milliseconds(20))
             active.withLock { $0.now -= 1 }
-            return HTTPResponse(statusCode: 401, headers: [:], body: Data())
+            return .status(401)
         }
-        let runtime = AccountProviderRuntime(account: account, vault: vault, http: http)
+        let runtime = try AccountProviderRuntime.forTesting(.openrouter, credential: .apiKey("key"), http: http)
         let store = WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults())
         let id = runtime.provider.id
 
@@ -40,15 +37,12 @@ final class WidgetDataStoreTests: XCTestCase {
     }
 
     func testAForcedRefreshWaitingOnARead429HoldsUntilRetryAfter() async throws {
-        let account = Account(kind: .openrouter, label: "Work")
-        let vault = InMemoryCredentialVault()
-        try vault.save(.apiKey("key"), for: account.id)
         let firstRead = HeldResponse()
         let http = RoutingHTTPClient { _ in
             await firstRead.hold()
-            return HTTPResponse(statusCode: 429, headers: ["retry-after": "600"], body: Data())
+            return .status(429, headers: ["retry-after": "600"])
         }
-        let runtime = AccountProviderRuntime(account: account, vault: vault, http: http)
+        let runtime = try AccountProviderRuntime.forTesting(.openrouter, credential: .apiKey("key"), http: http)
         let store = WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults())
         let id = runtime.provider.id
 
@@ -80,7 +74,7 @@ final class WidgetDataStoreTests: XCTestCase {
         for _ in 0..<1_000 where store.snapshots[fast.0.id] == nil { await Task.yield() }
         XCTAssertTrue(slow.didStart)
         XCTAssertNotNil(store.snapshots[fast.0.id], "a finished account shows without waiting for the pass")
-        XCTAssertNotNil(ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots").load()[fast.0.id], "and its snapshot is on disk")
+        XCTAssertNotNil(ProviderSnapshotCache(userDefaults: defaults).load()[fast.0.id], "and its snapshot is on disk")
 
         slow.complete()
         await refreshTask.value
@@ -109,134 +103,59 @@ final class WidgetDataStoreTests: XCTestCase {
         XCTAssertTrue(store.refreshingProviderIDs.isEmpty)
     }
 
-    func testBarFractionMatchesRoundedValue() {
-        for (used, value, fraction) in [
-            (0.3915, "0%", 0.0), (0.6, "1%", 0.01), (99.6, "100%", 1.0)
-        ] {
-            let data = WidgetData(
-                title: "Total usage", kind: .percent,
-                used: used, limit: 100
-            )
-            XCTAssertEqual(data.valueText, value)
-            XCTAssertEqual(data.fraction, fraction, accuracy: 0.0001)
+    func testCreditsRenderTheProviderReportedBalanceInEitherMeterStyle() async {
+        let codex = Provider(id: "codex", kind: .codex)
+        let cursor = Provider(id: "cursor", kind: .cursor)
+        let cases: [(provider: Provider, descriptor: WidgetDescriptor, values: [MetricValue], detail: String)] = [
+            (codex, codex.metric("credits", "Extra Usage", metricLabel: "Credits"),
+             CodexUsageMapper.creditValues(remaining: 1000), "$40"),
+            (cursor, cursor.metric("credits", "Credits", valueWord: "left"),
+             [MetricValue(number: 7_909.64, kind: .dollars)], "$7.9K left")
+        ]
+        for (provider, descriptor, values, detail) in cases {
+            let store = await refreshedStore(provider, [descriptor], lines: [.values(label: "Credits", values: values)])
+
+            store.meterStyle = .remaining
+            let remaining = store.data(for: descriptor)
+            XCTAssertFalse(remaining.isBounded, detail)
+            XCTAssertEqual(remaining.unboundedDetail, detail)
+            XCTAssertEqual(remaining.dashboardRow().mark, .value(detail))
+
+            store.meterStyle = .used
+            let used = store.data(for: descriptor)
+            XCTAssertEqual(used.unboundedDetail, remaining.unboundedDetail, detail)
+            XCTAssertEqual(used.dashboardRow(), remaining.dashboardRow(), detail)
         }
     }
 
-    func testCreditsRenderProviderReportedCountInvariantToMeterStyle() async {
+    func testRateLimitResetsShowTheAvailableCountAndAtZeroStillFlagTheResetPopover() async {
         let provider = Provider(id: "codex", kind: .codex)
-        let descriptor = WidgetDescriptor.values(
-            key: "credits", provider: provider, title: "Extra Usage", metricLabel: "Credits"
-        )
-        let runtime = StubRuntime(
-            provider: provider,
-            descriptors: [descriptor],
-            snapshot: ProviderSnapshot(
-                providerID: provider.id,
-                displayName: provider.displayName,
-                lines: [.values(label: "Credits", values: CodexUsageMapper.creditValues(remaining: 1000))]
-            )
-        )
-        let defaults = isolatedDefaults()
-        let store = WidgetDataStore.forTesting([runtime], defaults: defaults)
-        await store.refreshAll()
+        for (available, showsResetExpiries) in [(1.0, false), (0, true)] {
+            let descriptor = provider.metric("rateLimitResets", "Rate Limit Resets", showsResetExpiries: showsResetExpiries)
+            let store = await refreshedStore(provider, [descriptor], lines: [
+                .values(label: "Rate Limit Resets", values: [MetricValue(number: available, kind: .count, label: "available")])
+            ])
 
-        store.meterStyle = .remaining
-        let remaining = store.data(for: descriptor)
-        XCTAssertFalse(remaining.isBounded)
-        XCTAssertEqual(remaining.unboundedDetail, "$40")
-        XCTAssertEqual(remaining.dashboardRow().mark, .value("$40"))
-
-        store.meterStyle = .used
-        let used = store.data(for: descriptor)
-        XCTAssertEqual(used.unboundedDetail, remaining.unboundedDetail)
-        XCTAssertEqual(used.dashboardRow(), remaining.dashboardRow())
-    }
-
-    func testRateLimitResetsShowsAvailableCountInDashboard() async {
-        let provider = Provider(id: "codex", kind: .codex)
-        let descriptor = WidgetDescriptor.values(
-            key: "rateLimitResets",
-            provider: provider,
-            title: "Rate Limit Resets",
-            metricLabel: "Rate Limit Resets"
-        )
-        let runtime = StubRuntime(
-            provider: provider,
-            descriptors: [descriptor],
-            snapshot: ProviderSnapshot(
-                providerID: provider.id,
-                displayName: provider.displayName,
-                lines: [.values(label: "Rate Limit Resets",
-                                values: [MetricValue(number: 1, kind: .count, label: "available")])]
-            )
-        )
-        let defaults = isolatedDefaults()
-        let store = WidgetDataStore.forTesting([runtime], defaults: defaults)
-        await store.refreshAll()
-
-        let data = store.data(for: descriptor)
-        XCTAssertTrue(data.hasData)
-        XCTAssertFalse(data.isBounded)
-        XCTAssertEqual(data.unboundedDetail, "1 available")
-        XCTAssertEqual(data.dashboardRow().mark, .value("1 available"))
-    }
-
-    func testZeroRateLimitResetsStillFlagsResetPopoverForEmptyState() async {
-        let provider = Provider(id: "codex", kind: .codex)
-        let descriptor = WidgetDescriptor.values(
-            key: "rateLimitResets",
-            provider: provider,
-            title: "Rate Limit Resets",
-            metricLabel: "Rate Limit Resets",
-            showsResetExpiries: true
-        )
-        let runtime = StubRuntime(
-            provider: provider,
-            descriptors: [descriptor],
-            snapshot: ProviderSnapshot(
-                providerID: provider.id,
-                displayName: provider.displayName,
-                lines: [.values(label: "Rate Limit Resets",
-                                values: [MetricValue(number: 0, kind: .count, label: "available")])]
-            )
-        )
-        let defaults = isolatedDefaults()
-        let store = WidgetDataStore.forTesting([runtime], defaults: defaults)
-        await store.refreshAll()
-
-        let data = store.data(for: descriptor)
-        XCTAssertTrue(data.showsResetExpiries)
-        XCTAssertTrue(data.hasData)
-        XCTAssertTrue(data.expiriesAt.isEmpty)
-        XCTAssertEqual(data.resetCreditCount, 0)
-        XCTAssertEqual(data.unboundedDetail, "0 available")
+            let data = store.data(for: descriptor)
+            let detail = "\(Int(available)) available"
+            XCTAssertEqual(data.showsResetExpiries, showsResetExpiries, detail)
+            XCTAssertTrue(data.hasData, detail)
+            XCTAssertFalse(data.isBounded, detail)
+            XCTAssertTrue(data.expiriesAt.isEmpty, detail)
+            XCTAssertEqual(data.resetCreditCount, Int(available))
+            XCTAssertEqual(data.unboundedDetail, detail)
+            XCTAssertEqual(data.dashboardRow().mark, .value(detail))
+        }
     }
 
     func testBoundedDollarAndCountTrayValuesHonorMeterStyleWithoutPercentConversion() async {
         let provider = Provider(id: "example", kind: .cursor)
-        let budget = WidgetDescriptor.boundedDollars(key: "budget", provider: provider, title: "Budget", limit: 100)
-        let requests = WidgetDescriptor.boundedCount(
-            key: "requests",
-            provider: provider,
-            title: "Requests",
-            limit: 500,
-            periodDurationMs: CursorUsageMapper.billingPeriodMs
-        )
-        let runtime = StubRuntime(
-            provider: provider,
-            descriptors: [budget, requests],
-            snapshot: ProviderSnapshot(
-                providerID: provider.id,
-                displayName: provider.displayName,
-                lines: [
-                    .progress(label: "Budget", used: 12.48, limit: 20, format: .dollars),
-                    .progress(label: "Requests", used: 412, limit: 500, format: .count(suffix: "requests"))
-                ]
-            )
-        )
-        let defaults = isolatedDefaults()
-        let store = WidgetDataStore.forTesting([runtime], defaults: defaults)
-        await store.refreshAll()
+        let budget = provider.metric("budget", "Budget", limit: 100)
+        let requests = provider.metric("requests", "Requests", kind: .count, limit: 500, periodDurationMs: CursorUsageMapper.billingPeriodMs)
+        let store = await refreshedStore(provider, [budget, requests], lines: [
+            .progress(label: "Budget", used: 12.48, limit: 20, format: .dollars),
+            .progress(label: "Requests", used: 412, limit: 500, format: .count(suffix: "requests"))
+        ])
 
         store.meterStyle = .used
         XCTAssertEqual(store.data(for: budget).menuBarValue, "$12")
@@ -247,67 +166,14 @@ final class WidgetDataStoreTests: XCTestCase {
         XCTAssertEqual(store.data(for: requests).menuBarValue, "88")
     }
 
-    func testCursorCreditsRenderAsUnboundedBalance() async {
-        let provider = Provider(id: "cursor", kind: .cursor)
-        let descriptor = WidgetDescriptor.values(
-            key: "credits",
-            provider: provider,
-            title: "Credits",
-            valueWord: "left"
-        )
-        let runtime = StubRuntime(
-            provider: provider,
-            descriptors: [descriptor],
-            snapshot: ProviderSnapshot(
-                providerID: provider.id,
-                displayName: provider.displayName,
-                lines: [.values(label: "Credits", values: [MetricValue(number: 7_909.64, kind: .dollars)])]
-            )
-        )
-        let defaults = isolatedDefaults()
-        let store = WidgetDataStore.forTesting([runtime], defaults: defaults)
-        await store.refreshAll()
-
-        store.meterStyle = .remaining
-        let remaining = store.data(for: descriptor)
-        XCTAssertFalse(remaining.isBounded)
-        XCTAssertEqual(remaining.unboundedDetail, "$7.9K left")
-
-        store.meterStyle = .used
-        let used = store.data(for: descriptor)
-        XCTAssertEqual(used.unboundedDetail, remaining.unboundedDetail)
-    }
-
-    func testClaudesUncappedExtraUsageReadsCompactDollarsSpent() async throws {
-        let account = Account(kind: .claude, label: "Max")
-        let descriptor = try XCTUnwrap(AccountProviderRuntime.widgetDescriptors(for: account).first { $0.key == "extra" })
-        let lines = try ClaudeUsageMapper.mapUsageResponse(HTTPResponse(
-            statusCode: 200, headers: [:],
-            body: Data(#"{"extra_usage":{"is_enabled":true,"used_credits":123456,"monthly_limit":null}}"#.utf8)
-        ))
-        let provider = AccountProviderRuntime.provider(for: account)
-        let runtime = StubRuntime(provider: provider, descriptors: [descriptor],
-                                  snapshot: ProviderSnapshot(provider: provider, plan: nil, lines: lines))
-        let store = WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults())
-        await store.refreshAll()
-
-        let data = store.data(for: descriptor)
-        XCTAssertEqual(data.dashboardRow(), DashboardRowModel(label: "Extra Usage", mark: .value("$1.2K spent")))
-    }
-
     func testClaudesExtraUsageReadsInTheBillingCurrency() async throws {
         let account = Account(kind: .claude, label: "Team")
-        let descriptor = try XCTUnwrap(AccountProviderRuntime.widgetDescriptors(for: account).first { $0.key == "extra" })
-        let provider = AccountProviderRuntime.provider(for: account)
+        let provider = account.provider
+        let descriptor = try XCTUnwrap(provider.widgetDescriptors.first { $0.key == "extra" })
         func data(_ extra: String) async throws -> WidgetData {
-            let lines = try ClaudeUsageMapper.mapUsageResponse(HTTPResponse(
-                statusCode: 200, headers: [:], body: Data(#"{"extra_usage":\#(extra)}"#.utf8)
-            ))
-            let runtime = StubRuntime(provider: provider, descriptors: [descriptor],
-                                      snapshot: ProviderSnapshot(provider: provider, plan: nil, lines: lines))
-            let store = WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults())
+            let lines = try ClaudeUsageMapper.mapUsageResponse(.json(#"{"extra_usage":\#(extra)}"#))
+            let store = await refreshedStore(provider, [descriptor], lines: lines)
             store.meterStyle = .used
-            await store.refreshAll()
             return store.data(for: descriptor)
         }
 
@@ -322,13 +188,12 @@ final class WidgetDataStoreTests: XCTestCase {
 
     func testAClaudeAccountWithNoFiveHourWindowHasNoSessionRow() async throws {
         let account = Account(kind: .claude, label: "Ultra")
-        let descriptors = AccountProviderRuntime.widgetDescriptors(for: account)
-        let session = try XCTUnwrap(descriptors.first { $0.key == "session" })
-        let weekly = try XCTUnwrap(descriptors.first { $0.key == "weekly" })
-        let provider = AccountProviderRuntime.provider(for: account)
+        let provider = account.provider
+        let session = try XCTUnwrap(provider.widgetDescriptors.first { $0.key == "session" })
+        let weekly = try XCTUnwrap(provider.widgetDescriptors.first { $0.key == "weekly" })
         for body in [#"{"five_hour":null,"seven_day":{"utilization":40,"resets_at":"2099-01-01T00:00:00.000Z"}}"#,
                      #"{"seven_day":{"utilization":40,"resets_at":"2099-01-01T00:00:00.000Z"}}"#] {
-            let lines = try ClaudeUsageMapper.mapUsageResponse(HTTPResponse(statusCode: 200, headers: [:], body: Data(body.utf8)))
+            let lines = try ClaudeUsageMapper.mapUsageResponse(.json(body))
             let runtime = StubRuntime(provider: provider, descriptors: [session, weekly],
                                       snapshot: ProviderSnapshot(provider: provider, plan: "Ultra", lines: lines))
             let store = WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults())
@@ -339,26 +204,13 @@ final class WidgetDataStoreTests: XCTestCase {
         }
     }
 
-    func testCreditValuesFloorAndClampBalance() {
-        var data = WidgetData(title: "Extra Usage", kind: .dollars, used: 0, limit: nil)
-        data.values = CodexUsageMapper.creditValues(remaining: 821.6)
-        XCTAssertEqual(data.unboundedDetail, "$32.84")
-        data.values = CodexUsageMapper.creditValues(remaining: -5)
-        XCTAssertEqual(data.unboundedDetail, "$0")
-    }
-
     private func makeRuntime(_ id: String) -> (Provider, StubRuntime) {
         let provider = Provider(id: id, kind: .codex)
         return (
             provider,
             StubRuntime(
-                provider: provider,
-                descriptors: [],
-                snapshot: ProviderSnapshot(
-                    providerID: provider.id,
-                    displayName: provider.displayName,
-                    lines: [.progress(label: "Session", used: 1, limit: 100, format: .percent)]
-                )
+                provider: provider, descriptors: [],
+                lines: [.progress(label: "Session", used: 1, limit: 100, format: .percent)]
             )
         )
     }

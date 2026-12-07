@@ -11,34 +11,18 @@ final class CursorTokenRefreshTests: XCTestCase {
     nonisolated private static let oldToken = fakeJWT(exp: expiry, user: "old")
     nonisolated private static let newToken = fakeJWT(exp: newExpiry, user: "new")
 
-    nonisolated private static let usageBody = #"""
-    {"billingCycleEnd":"1764547200000","billingCycleStart":"1761955200000","enabled":true,
-     "planUsage":{"limit":2000,"remaining":1500,"totalPercentUsed":25}}
-    """#
-
     nonisolated private static func fakeJWT(exp: Date, user: String) -> String {
-        let payload = #"{"sub":"auth0|user_\#(user)","exp":\#(Int(exp.timeIntervalSince1970)),"type":"session"}"#
-        let encoded = Data(payload.utf8).base64EncodedString()
-            .replacingOccurrences(of: "+", with: "-")
-            .replacingOccurrences(of: "/", with: "_")
-            .replacingOccurrences(of: "=", with: "")
-        return "eyJhbGciOiJIUzI1NiJ9.\(encoded).fake-signature"
+        unsignedJWT(#"{"sub":"auth0|user_\#(user)","exp":\#(Int(exp.timeIntervalSince1970)),"type":"session"}"#)
     }
 
-    nonisolated private static func json(_ text: String, status: Int = 200) -> HTTPResponse {
-        HTTPResponse(statusCode: status, headers: [:], body: Data(text.utf8))
-    }
-
-    nonisolated private static let refreshed = json(#"{"access_token":"\#(newToken)","id_token":"fake","shouldLogout":false}"#)
+    nonisolated private static let refreshed = HTTPResponse.json(#"{"access_token":"\#(newToken)","id_token":"fake","shouldLogout":false}"#)
 
     private struct Harness {
         let runtime: AccountProviderRuntime
-        let vault: InMemoryCredentialVault
         let http: RoutingHTTPClient
-        let account: Account
 
-        var stored: OAuthTokens? {
-            guard case .oauth(let tokens)? = try? vault.load(account.id) else { return nil }
+        @MainActor var stored: OAuthTokens? {
+            guard case .oauth(let tokens)? = try? runtime.vault.load(runtime.account.id) else { return nil }
             return tokens
         }
 
@@ -51,26 +35,23 @@ final class CursorTokenRefreshTests: XCTestCase {
     }
 
     private func harness(stored: OAuthTokens, now: Date, refresh: HTTPResponse, acceptedTokens: Set<String>) throws -> Harness {
-        let account = Account(kind: .cursor, label: "Cursor Account")
-        let vault = InMemoryCredentialVault()
-        try vault.save(.oauth(stored), for: account.id)
         let http = RoutingHTTPClient { request in
             switch request.url {
             case CursorUsageClient.refreshURL: return refresh
             case CursorUsageClient.usageURL:
                 let token = request.headers["Authorization"]?.replacingOccurrences(of: "Bearer ", with: "") ?? ""
-                return acceptedTokens.contains(token) ? Self.json(Self.usageBody) : Self.json("{}", status: 401)
-            case CursorUsageClient.planURL: return Self.json(#"{"planInfo":{"planName":"Pro"}}"#)
-            default: return Self.json("{}", status: 404)
+                return acceptedTokens.contains(token) ? .json(CursorFixtures.individualUsage) : .json("{}", status: 401)
+            case CursorUsageClient.planURL: return .json(#"{"planInfo":{"planName":"Pro"}}"#)
+            default: return .json("{}", status: 404)
             }
         }
-        let runtime = AccountProviderRuntime(account: account, vault: vault, http: http, now: { now })
-        return Harness(runtime: runtime, vault: vault, http: http, account: account)
+        let runtime = try AccountProviderRuntime.forTesting(.cursor, label: "Cursor Account", credential: .oauth(stored), http: http, now: { now })
+        return Harness(runtime: runtime, http: http)
     }
 
     private func assertRefreshedAndSaved(_ harness: Harness, file: StaticString = #filePath, line: UInt = #line) throws {
         let request = try XCTUnwrap(harness.refreshRequests.first, "no refresh request", file: file, line: line)
-        let body = try XCTUnwrap(request.body.flatMap { try JSONSerialization.jsonObject(with: $0) as? [String: String] })
+        let body = try XCTUnwrap(request.jsonBody as? [String: String])
         XCTAssertEqual(body["grant_type"], "refresh_token", file: file, line: line)
         XCTAssertEqual(body["client_id"], CursorUsageClient.clientID, file: file, line: line)
         XCTAssertEqual(body["refresh_token"], Self.oldToken, file: file, line: line)
@@ -83,28 +64,13 @@ final class CursorTokenRefreshTests: XCTestCase {
 
     func testLoginSavesTheAccessTokensExpiry() async throws {
         let http = RoutingHTTPClient { _ in
-            Self.json(#"{"accessToken":"\#(Self.oldToken)","refreshToken":"\#(Self.oldToken)"}"#)
+            .json(#"{"accessToken":"\#(Self.oldToken)","refreshToken":"\#(Self.oldToken)"}"#)
         }
 
         let result = try await CursorLogin(http: http).login(prompt: { _ in }, pastedCode: AsyncStream { $0.finish() })
 
         guard case .oauth(let tokens) = result.credential else { return XCTFail("Expected OAuth tokens") }
         XCTAssertEqual(tokens.expiresAt, Self.expiry)
-    }
-
-    func testCredentialWithoutExpiryGetsOneFromItsJWT() async throws {
-        let harness = try harness(
-            stored: OAuthTokens(accessToken: Self.oldToken, refreshToken: Self.oldToken),
-            now: Self.expiry.addingTimeInterval(-30 * 86_400),
-            refresh: Self.refreshed,
-            acceptedTokens: [Self.oldToken]
-        )
-
-        _ = try await harness.runtime.refresh().get()
-
-        XCTAssertEqual(harness.stored?.expiresAt, Self.expiry)
-        XCTAssertEqual(harness.stored?.accessToken, Self.oldToken)
-        XCTAssertTrue(harness.refreshRequests.isEmpty)
     }
 
     func testTokenNearExpiryIsRefreshedFirstAndSaved() async throws {
@@ -133,13 +99,32 @@ final class CursorTokenRefreshTests: XCTestCase {
 
         XCTAssertEqual(harness.usageTokens, [Self.oldToken, Self.newToken])
         try assertRefreshedAndSaved(harness)
+        XCTAssertEqual(
+            Set(harness.http.requests.compactMap { $0.headers["Cookie"] }), ["WorkosCursorSessionToken=user_new%3A%3A\(Self.newToken)"],
+            "the reads that follow are signed for the renewed token's user"
+        )
+    }
+
+    func testRejectedTokenReadsAsExpiredSignIn() async throws {
+        let harness = try harness(
+            stored: OAuthTokens(accessToken: Self.oldToken, refreshToken: Self.oldToken, expiresAt: Self.expiry),
+            now: Self.expiry.addingTimeInterval(-30 * 86_400),
+            refresh: Self.refreshed,
+            acceptedTokens: []
+        )
+
+        let snapshot = await harness.runtime.refresh()
+
+        guard let text = snapshot.failure?.message else { return XCTFail("Expected an error snapshot") }
+        XCTAssertEqual(text, ProviderError.signInExpired(.cursor).localizedDescription)
+        XCTAssertEqual(harness.usageTokens, [Self.oldToken, Self.newToken], "the renewed token is rejected too")
     }
 
     func testFailedRefreshOfExpiredTokenReadsAsExpiredSignIn() async throws {
         let harness = try harness(
-            stored: OAuthTokens(accessToken: Self.oldToken, refreshToken: Self.oldToken),
+            stored: OAuthTokens(accessToken: Self.oldToken, refreshToken: Self.oldToken, expiresAt: Self.expiry),
             now: Self.expiry.addingTimeInterval(3_600),
-            refresh: Self.json(#"{"access_token":"","id_token":"","shouldLogout":true}"#),
+            refresh: .json(#"{"access_token":"","id_token":"","shouldLogout":true}"#),
             acceptedTokens: []
         )
 
@@ -151,11 +136,39 @@ final class CursorTokenRefreshTests: XCTestCase {
         XCTAssertEqual(harness.stored?.accessToken, Self.oldToken)
     }
 
+    func testOverlappingRefreshesShareOneRenewal() async throws {
+        let renewal = HeldResponse()
+        let http = RoutingHTTPClient { request in
+            switch request.url {
+            case CursorUsageClient.refreshURL:
+                await renewal.hold()
+                return Self.refreshed
+            case CursorUsageClient.usageURL: return .json(CursorFixtures.individualUsage)
+            case CursorUsageClient.planURL: return .json(#"{"planInfo":{"planName":"Pro"}}"#)
+            default: return .json("{}", status: 404)
+            }
+        }
+        let stored = OAuthTokens(accessToken: Self.oldToken, refreshToken: Self.oldToken, expiresAt: Self.expiry)
+        let now = Self.expiry.addingTimeInterval(-86_400)
+        let runtime = try AccountProviderRuntime.forTesting(.cursor, label: "Cursor Account", credential: .oauth(stored), http: http, now: { now })
+        let harness = Harness(runtime: runtime, http: http)
+
+        let first = Task { await runtime.refresh() }
+        await renewal.waitUntilHeld()
+        let second = Task { await runtime.refresh() }
+        try await Task.sleep(for: .milliseconds(50))
+        await renewal.release()
+        _ = try await (first.value.get(), second.value.get())
+
+        XCTAssertEqual(harness.refreshRequests.count, 1, "the second refresh waits for the first one's renewal")
+        XCTAssertEqual(harness.usageTokens, [Self.newToken, Self.newToken])
+    }
+
     func testFailedEarlyRefreshKeepsTheStillValidToken() async throws {
         let harness = try harness(
             stored: OAuthTokens(accessToken: Self.oldToken, refreshToken: Self.oldToken, expiresAt: Self.expiry),
             now: Self.expiry.addingTimeInterval(-86_400),
-            refresh: Self.json("{}", status: 503),
+            refresh: .json("{}", status: 503),
             acceptedTokens: [Self.oldToken]
         )
 

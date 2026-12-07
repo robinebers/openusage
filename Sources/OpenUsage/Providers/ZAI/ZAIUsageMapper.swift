@@ -17,34 +17,15 @@ enum ZAIUsageMapper {
         if (root["success"] as? Bool) == false, (root["code"] as? Int) == 401 {
             throw ProviderError.signInExpired(.zai)
         }
-        let container: [String: Any]
-        if let data = root["data"] {
-            guard let data = data as? [String: Any] else { throw ProviderError.invalidResponse }
-            container = data
-        } else {
-            container = root
-        }
-        guard let limits = container["limits"] as? [[String: Any]] else {
+        guard let container = (root["data"] ?? root) as? [String: Any],
+              let limits = container["limits"] as? [[String: Any]] else {
             throw ProviderError.invalidResponse
-        }
-        guard !limits.isEmpty else {
-            return []
         }
 
         var lines: [MetricLine] = []
-
-        let percentageLimits = limits.filter {
-            let type = ($0["type"] as? String) ?? ($0["name"] as? String)
-            return type == "CREDIT_LIMIT" || type == "TOKENS_LIMIT"
-        }
-        for entry in percentageLimits {
-            guard let window = try classifyTokenWindow(entry) else { continue }
-            switch window {
-            case .session(let periodMs):
-                lines.append(try percentLine(entry, label: "Session", periodMs: periodMs))
-            case .weekly(let periodMs):
-                lines.append(try percentLine(entry, label: "Weekly", periodMs: periodMs))
-            }
+        for entry in limits {
+            let type = (entry["type"] as? String) ?? (entry["name"] as? String)
+            if type == "CREDIT_LIMIT" || type == "TOKENS_LIMIT", let line = try tokenLine(entry) { lines.append(line) }
         }
         if let web = findLimit(limits, type: "TIME_LIMIT") {
             lines.append(try webSearchLine(from: web))
@@ -63,12 +44,8 @@ enum ZAIUsageMapper {
         return name
     }
 
-    private enum TokenWindow {
-        case session(periodMs: Int)
-        case weekly(periodMs: Int)
-    }
-
-    private static func classifyTokenWindow(_ entry: [String: Any]) throws -> TokenWindow? {
+    /// A token limit's meter, named by the length of its window; nil for a unit this doesn't know.
+    private static func tokenLine(_ entry: [String: Any]) throws -> MetricLine? {
         guard let unit = ProviderParse.number(entry["unit"]),
               let number = ProviderParse.number(entry["number"]),
               number > 0 else {
@@ -83,22 +60,12 @@ enum ZAIUsageMapper {
         default: return nil
         }
         let duration = unitMs * number
-        guard duration >= 1, let periodMs = ProviderParse.int(duration) else {
+        guard duration >= 1, let periodMs = ProviderParse.int(duration),
+              let percentage = ProviderParse.number(entry["percentage"]) else {
             throw ProviderError.invalidResponse
         }
-        if periodMs < 24 * 60 * 60 * 1000 {
-            return .session(periodMs: periodMs)
-        }
-        return .weekly(periodMs: periodMs)
-    }
-
-    private static func percentLine(_ entry: [String: Any], label: String, periodMs: Int) throws -> MetricLine {
-        guard let rawPercentage = ProviderParse.number(entry["percentage"]) else {
-            throw ProviderError.invalidResponse
-        }
-        let percentage = ProviderParse.clampPercent(rawPercentage)
-        let resetsAt = ProviderParse.number(entry["nextResetTime"]).map { epochMsToDate($0) }
-        return .percent(label, percentage, resetsAt: resetsAt, periodMs: periodMs)
+        let label = periodMs < MetricPeriod.dayMs ? "Session" : "Weekly"
+        return .percent(label, ProviderParse.clampPercent(percentage), resetsAt: resetDate(entry), periodMs: periodMs)
     }
 
     private static func webSearchLine(from entry: [String: Any]) throws -> MetricLine {
@@ -108,28 +75,22 @@ enum ZAIUsageMapper {
               limit >= 0 else {
             throw ProviderError.invalidResponse
         }
-        let resetsAt = ProviderParse.number(entry["nextResetTime"]).map { epochMsToDate($0) }
         return .progress(
             label: "Web Searches",
             used: used,
             limit: limit,
             format: .count(suffix: "searches"),
-            resetsAt: resetsAt,
+            resetsAt: resetDate(entry),
             periodDurationMs: MetricPeriod.monthMs
         )
     }
 
     /// A limit entry matches by `type` or `name`: Z.ai's payload has used either field across revisions.
     private static func findLimit(_ limits: [[String: Any]], type: String) -> [String: Any]? {
-        for entry in limits {
-            if (entry["type"] as? String) == type || (entry["name"] as? String) == type {
-                return entry
-            }
-        }
-        return nil
+        limits.first { ($0["type"] as? String) == type || ($0["name"] as? String) == type }
     }
 
-    private static func epochMsToDate(_ ms: Double) -> Date {
-        Date(timeIntervalSince1970: ms / 1000)
+    private static func resetDate(_ entry: [String: Any]) -> Date? {
+        ProviderParse.number(entry["nextResetTime"]).map { Date(timeIntervalSince1970: $0 / 1000) }
     }
 }

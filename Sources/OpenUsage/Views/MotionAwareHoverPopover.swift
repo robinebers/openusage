@@ -2,34 +2,39 @@ import AppKit
 import SwiftUI
 
 extension View {
-    /// SwiftUI does not expose the backing `NSPopover.animates` flag, so reduced motion crosses the
-    /// AppKit boundary only for presentation. The normal path stays on SwiftUI's standard popover.
-    func motionAwareHoverPopover<PopoverContent: View>(
-        isPresented: Binding<Bool>,
-        reduceAnimations: Bool,
-        @ViewBuilder content: @escaping () -> PopoverContent
-    ) -> some View {
-        modifier(MotionAwareHoverPopoverModifier(
-            isPresented: isPresented,
-            reduceAnimations: reduceAnimations,
-            popoverContent: content
-        ))
+    /// Shows `hover`'s detail from this view once the pointer rests on it or `hover.openDetails()` asks, and
+    /// keeps it open while the pointer is over either. The view keeps its own click, highlight and accessibility.
+    func hoverDetail<Detail: View>(_ hover: HoverPopoverState, @ViewBuilder detail: @escaping () -> Detail) -> some View {
+        onContinuousHover { hover.inlineHover($0.isActive) }
+            .modifier(MotionAwareHoverPopoverModifier(hover: hover, detail: detail))
     }
 }
 
-private struct MotionAwareHoverPopoverModifier<PopoverContent: View>: ViewModifier {
-    @Binding var isPresented: Bool
-    let reduceAnimations: Bool
-    @ViewBuilder let popoverContent: () -> PopoverContent
+extension HoverPhase {
+    var isActive: Bool {
+        if case .active = self { true } else { false }
+    }
+}
+
+/// SwiftUI does not expose the backing `NSPopover.animates` flag, so reduced motion crosses the
+/// AppKit boundary only for presentation. The normal path stays on SwiftUI's standard popover.
+private struct MotionAwareHoverPopoverModifier<Detail: View>: ViewModifier {
+    let hover: HoverPopoverState
+    @ViewBuilder let detail: () -> Detail
+    @Environment(\.reduceAnimations) private var reduceAnimations
 
     @ViewBuilder
     func body(content: Content) -> some View {
+        // A click-outside dismiss removes the detail view without an `.ended` hover event, so a plain
+        // assignment would strand the hover bookkeeping and block future hides.
+        let isPresented = Binding(get: { hover.isPresented }, set: { if !$0 { hover.dismiss() } })
+        let popoverContent = { detail().onContinuousHover { hover.detailHover($0.isActive) } }
         if reduceAnimations {
             content.background {
-                ReducedMotionPopoverPresenter(isPresented: $isPresented, popoverContent: popoverContent)
+                ReducedMotionPopoverPresenter(isPresented: isPresented, popoverContent: popoverContent)
             }
         } else {
-            content.popover(isPresented: $isPresented, arrowEdge: .top, content: popoverContent)
+            content.popover(isPresented: isPresented, arrowEdge: .top, content: popoverContent)
         }
     }
 }
@@ -53,7 +58,9 @@ private struct ReducedMotionPopoverPresenter<PopoverContent: View>: NSViewRepres
 
     func updateNSView(_ nsView: PopoverAnchorView, context: Context) {
         context.coordinator.isPresented = $isPresented
-        context.coordinator.update(content: AnyView(popoverContent()), anchor: nsView)
+        // AppKit hosts the detail, which starts from an empty environment: it still blurs names in Privacy Mode.
+        let detail = popoverContent().environment(\.concealsAccountNames, context.environment.concealsAccountNames)
+        context.coordinator.update(content: AnyView(detail), anchor: nsView)
     }
 
     static func dismantleNSView(_ nsView: PopoverAnchorView, coordinator: ReducedMotionPopoverController) {

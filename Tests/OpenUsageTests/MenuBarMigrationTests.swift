@@ -124,10 +124,10 @@ final class MenuBarMigrationTests: XCTestCase {
         XCTAssertEqual(defaults.data(forKey: LayoutPersistence.previousKey), saved)
     }
 
-    func testUnpinnedCopilotOrganizationKeepsCreditsWhenPriorityOnlyIsTurnedOff() {
+    func testUnpinnedCopilotOrganizationKeepsCreditsWhenPriorityOnlyIsTurnedOff() throws {
         let defaults = isolatedDefaults()
         let accounts = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
-        let org = accounts.add(kind: .copilot, label: "Acme", organization: "acme", credential: .apiKey("unused"))
+        let org = try accounts.add(kind: .copilot, label: "Acme", organization: "acme", credential: .apiKey("unused"))
         let saved = #"{"priorityPinIDs":[],"providerOrder":["\#(org.cardID)"],"metricOrderByProvider":{},"seededProviderIDs":[]}"#
         defaults.set(Data(saved.utf8), forKey: LayoutPersistence.previousKey)
         let app = AppContainer.forTesting(accounts: accounts, defaults: defaults)

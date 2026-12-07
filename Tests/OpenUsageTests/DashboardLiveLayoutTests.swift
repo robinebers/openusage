@@ -5,35 +5,32 @@ import XCTest
 
 @MainActor
 final class DashboardLiveLayoutTests: QuietWindowTestCase {
-    private final class Frames {
-        var byID: [String: CGRect] = [:]
-    }
-
     private func hostList(
         _ container: AppContainer, editingMenuBar: Bool = false, pasteboard: NSPasteboard = .withUniqueName()
-    ) -> (window: NSWindow, host: NSView, frames: Frames) {
+    ) -> (window: NSWindow, host: NSView, frames: ReorderFrames) {
         addTeardownBlock { pasteboard.releaseGlobally() }
-        let frames = Frames()
-        let view = WidgetGroupedListView(reorderSpaceName: "test", reorderLift: .constant(nil),
-                                         editingMenuBar: editingMenuBar, sharePasteboard: pasteboard)
+        let frames = ReorderFrames()
+        let view = WidgetGroupedListView(reorderLift: .constant(nil), editingMenuBar: editingMenuBar, sharePasteboard: pasteboard)
             .frame(width: PanelMetrics.width - 2 * PanelMetrics.margin)
             .padding(.horizontal, PanelMetrics.margin)
-            .coordinateSpace(name: "test")
+            .coordinateSpace(name: ReorderSpace.name)
             .onPreferenceChange(ReorderFramePreferenceKey.self) { frames.byID = $0 }
-            .environment(container)
-            .environment(container.layout)
-            .environment(container.dataStore)
-            .environment(container.renaming)
-            .environment(container.popover)
+            .openUsageEnvironment(container, updater: UpdaterController())
             .environment(\.colorScheme, .light)
         let (window, host) = editingMenuBar ? show(view.animationReduction(true), in: .titled) : show(view)
         return (window, host, frames)
     }
 
+    /// Finds a row's popover: the first visible window that was not showing when this was called.
+    private func windowOpenedFromNowOn() -> @MainActor () -> NSWindow? {
+        let shown = Set(NSApp.windows.filter(\.isVisible).map(ObjectIdentifier.init))
+        return { NSApp.windows.first { $0.isVisible && !shown.contains(ObjectIdentifier($0)) } }
+    }
+
     func testCachedHistoryFigureOpensAndUpdatesItsPopoverWhenDetailsArrive() async throws {
         let defaults = isolatedDefaults()
         let accounts = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
-        let account = accounts.add(kind: .codex, label: "Personal", credential: .apiKey("unused"))
+        let account = try accounts.add(kind: .codex, label: "Personal", credential: .apiKey("unused"))
         let snapshot = ProviderSnapshot(
             providerID: account.cardID, displayName: "ChatGPT",
             lines: [.values(label: "Yesterday", values: [MetricValue(number: 766_600_000, kind: .count, label: "tokens")])]
@@ -58,11 +55,9 @@ final class DashboardLiveLayoutTests: QuietWindowTestCase {
         let rowID = "\(account.cardID).yesterday"
         try await waitUntil { frames.byID[rowID] != nil }
         let row = try XCTUnwrap(frames.byID[rowID])
-        let shown = Set(NSApp.windows.filter(\.isVisible).map(ObjectIdentifier.init))
-        func detail() -> NSWindow? { NSApp.windows.first { $0.isVisible && !shown.contains(ObjectIdentifier($0)) } }
+        let detail = windowOpenedFromNowOn()
 
-        try hover(CGPoint(x: row.maxX - 12, y: row.midY), window, host)
-        try await waitUntil { detail() != nil }
+        try await hover(CGPoint(x: row.maxX - 12, y: row.midY), window, host) { detail() != nil }
         let opened = try XCTUnwrap(detail())
         let savedHeight = opened.frame.height
         container.dataStore.snapshots[account.cardID] = refreshed
@@ -74,8 +69,8 @@ final class DashboardLiveLayoutTests: QuietWindowTestCase {
     func testDefaultNamedSiblingAccountsCanBeReorderedByTheirCaptions() async throws {
         let defaults = isolatedDefaults()
         let accounts = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
-        let personal = accounts.add(kind: .claude, label: "Claude", credential: .apiKey("first"))
-        let work = accounts.add(kind: .claude, label: "Work", credential: .apiKey("second"))
+        let personal = try accounts.add(kind: .claude, label: "Claude", credential: .apiKey("first"))
+        let work = try accounts.add(kind: .claude, label: "Work", credential: .apiKey("second"))
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults)
         for account in [personal, work] {
             container.dataStore.snapshots[account.cardID] = ProviderSnapshot(
@@ -102,7 +97,7 @@ final class DashboardLiveLayoutTests: QuietWindowTestCase {
     func testTheProviderHeaderCopiesTheDashboardCardAsPNG() async throws {
         let defaults = isolatedDefaults()
         let accounts = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
-        let account = accounts.add(kind: .claude, label: "Personal", credential: .apiKey("unused"))
+        let account = try accounts.add(kind: .claude, label: "Personal", credential: .apiKey("unused"))
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults)
         container.dataStore.snapshots[account.cardID] = ProviderSnapshot(
             providerID: account.cardID, displayName: "Claude", lines: [.percent("Weekly", 30)]
@@ -113,18 +108,17 @@ final class DashboardLiveLayoutTests: QuietWindowTestCase {
         let rowID = "\(account.cardID).weekly"
         try await waitUntil { frames.byID[rowID] != nil }
         let row = try XCTUnwrap(frames.byID[rowID])
-        let button = CGPoint(x: row.maxX - 1.5 * DashboardGrid.iconSize - Theme.Spacing.s,
+        let button = CGPoint(x: row.maxX - 1.5 * DashboardGrid.iconSize - 6,
                              y: DashboardGrid.headerHeight / 2)
         container.popover.popoverShown = true
         let original = try pixels(of: host)
-        try hover(CGPoint(x: row.minX + 20, y: row.midY), window, host)
-        try await waitUntil {
+        try await hover(CGPoint(x: row.minX + 20, y: row.midY), window, host) {
             guard let image = try? self.pixels(of: host) else { return false }
             return image != original
         }
 
         click(button, window, host)
-        try await waitUntil { container.popover.shareNotice.value }
+        try await waitUntil { container.popover.shareNotice.id != nil }
         let data = try XCTUnwrap(pasteboard.data(forType: .png))
         let image = try XCTUnwrap(NSBitmapImageRep(data: data))
         XCTAssertGreaterThan(image.pixelsWide, 0)
@@ -133,17 +127,63 @@ final class DashboardLiveLayoutTests: QuietWindowTestCase {
         container.popover.popoverShown = false
         try await waitUntil(timeout: .seconds(4)) { (try? self.pixels(of: host)) == original }
     }
+
+    func testTheResetsPopoverStaysOpenWhenARefreshChangesTheExpiries() async throws {
+        let provider = Provider(id: "claude", kind: .claude)
+        var data = WidgetData(title: "Limit Resets", kind: .count, used: 2, limit: nil)
+        data.showsResetExpiries = true
+        data.values = [MetricValue(number: 2, kind: .count, label: "available")]
+        data.expiriesAt = [Date().addingTimeInterval(86_400), Date().addingTimeInterval(7 * 86_400)]
+        let descriptor = WidgetDescriptor(provider: provider, key: "resets", metricLabel: data.title, sample: data)
+        let live = LiveLine(DashboardLine(descriptor: descriptor, data: data))
+        let view = ResetRow(live: live).frame(width: PanelMetrics.width - 2 * PanelMetrics.margin).animationReduction(true)
+        let (window, host) = show(view)
+        let detail = windowOpenedFromNowOn()
+        defer {
+            HoverPopoverState.dismissAll()
+            ReducedMotionPopoverController.dismissAll()
+        }
+
+        try await hover(CGPoint(x: host.bounds.maxX - 12, y: host.bounds.midY), window, host) { detail() != nil }
+        let opened = try XCTUnwrap(detail())
+        let oldHeight = opened.frame.height
+        data.expiriesAt.removeFirst()
+        data.values = [MetricValue(number: 1, kind: .count, label: "available")]
+        live.line = DashboardLine(descriptor: descriptor, data: data)
+        try await waitUntil { opened.frame.height < oldHeight }
+        XCTAssertTrue(opened.isVisible, "A refresh after a claim dismissed the reset list")
+    }
+
+    /// A row's detail blurs account names in Privacy Mode like the row does, also with Reduce Motion on, where
+    /// AppKit hosts the detail.
+    func testARowsDetailKeepsPrivacyModeWithAndWithoutReduceMotion() async throws {
+        for reduceMotion in [false, true] {
+            let hover = HoverPopoverState()
+            let probe = PrivacyProbe()
+            let row = Color.clear.frame(width: 40, height: 20)
+                .hoverDetail(hover) { ProbedDetail(probe: probe) }
+                .environment(\.concealsAccountNames, true)
+                .animationReduction(reduceMotion)
+            let window = show(row).window
+            hover.openDetails()
+            try await waitUntil { probe.concealsAccountNames != nil }
+            XCTAssertEqual(probe.concealsAccountNames, true, "Reduce Motion \(reduceMotion ? "on" : "off")")
+            hover.dismiss()
+            ReducedMotionPopoverController.dismissAll()
+            window.close()
+        }
+    }
 }
 
 extension DashboardLiveLayoutTests {
-    private func menuBarFixture() -> (AppContainer, personal: String, work: String, other: String) {
+    private func menuBarFixture() throws -> (AppContainer, personal: String, work: String, other: String) {
         NSApplication.shared.setValue(true, forKey: "accessibilityEnhancedUserInterface")
         addTeardownBlock { @MainActor in NSApp.setValue(false, forKey: "accessibilityEnhancedUserInterface") }
         let defaults = isolatedDefaults()
         let accounts = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
-        let personal = accounts.add(kind: .claude, label: "Personal", credential: .apiKey("first"))
-        let work = accounts.add(kind: .claude, label: "Work", credential: .apiKey("second"))
-        let other = accounts.add(kind: .cursor, label: "Balance", credential: .apiKey("third"))
+        let personal = try accounts.add(kind: .claude, label: "Personal", credential: .apiKey("first"))
+        let work = try accounts.add(kind: .claude, label: "Work", credential: .apiKey("second"))
+        let other = try accounts.add(kind: .cursor, label: "Balance", credential: .apiKey("third"))
         let app = AppContainer.forTesting(accounts: accounts, defaults: defaults)
         app.popover.dashboardTab = .allUsage
         for account in [personal, work] {
@@ -180,7 +220,7 @@ extension DashboardLiveLayoutTests {
     }
 
     func testCustomizeOnlyAppearsOnAllUsageAndDoneKeepsItsPlace() async throws {
-        let (app, _, _, _) = menuBarFixture()
+        let (app, _, _, _) = try menuBarFixture()
         let popover = app.popover
         let footer = PopoverFooter(screen: .dashboard)
             .frame(width: PanelMetrics.width)
@@ -224,7 +264,7 @@ extension DashboardLiveLayoutTests {
     }
 
     func testMenuBarEditsApplyImmediatelyAndCountAccountsInsteadOfReadings() async throws {
-        let (app, personal, _, other) = menuBarFixture()
+        let (app, personal, _, other) = try menuBarFixture()
         let layout = app.layout
         let (_, host, _) = hostList(app, editingMenuBar: true)
         func ids() -> [String] { app.dataStore.menuBarItems(using: layout).map(\.id) }
@@ -254,7 +294,7 @@ extension DashboardLiveLayoutTests {
     }
 
     func testCustomizeCanUncheckASavedReadingBeforeItLoads() async throws {
-        let (app, _, _, other) = menuBarFixture()
+        let (app, _, _, other) = try menuBarFixture()
         let layout = app.layout
         let data = app.dataStore
         let credits = other + ".credits"
@@ -274,7 +314,7 @@ extension DashboardLiveLayoutTests {
     }
 
     func testCustomizeMovesReadingsAccountsAndProvidersWithoutTogglingAnything() async throws {
-        let (app, personal, work, other) = menuBarFixture()
+        let (app, personal, work, other) = try menuBarFixture()
         let layout = app.layout
         let data = app.dataStore
         let session = personal + ".session"
@@ -302,4 +342,28 @@ extension DashboardLiveLayoutTests {
         XCTAssertEqual(data.menuBarItems(using: layout).map(\.id), [other + ".credits", work + ".session", weekly, session])
         XCTAssertEqual(data.accounts(in: layout.displayGroups).last?.lines.map(\.id), [weekly, session])
     }
+}
+
+@MainActor private final class PrivacyProbe {
+    var concealsAccountNames: Bool?
+}
+
+private struct ProbedDetail: View {
+    let probe: PrivacyProbe
+    @Environment(\.concealsAccountNames) private var concealsAccountNames
+
+    var body: some View {
+        let _ = probe.concealsAccountNames = concealsAccountNames
+        Color.clear.frame(width: 20, height: 20)
+    }
+}
+
+@MainActor @Observable private final class LiveLine {
+    var line: DashboardLine
+    init(_ line: DashboardLine) { self.line = line }
+}
+
+private struct ResetRow: View {
+    let live: LiveLine
+    var body: some View { DashboardLiveRow(line: live.line) }
 }

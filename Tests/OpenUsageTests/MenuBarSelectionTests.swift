@@ -6,8 +6,8 @@ final class MenuBarSelectionTests: QuietWindowTestCase {
     func testDefaultReadingsUseOnlyThePreferredLimitsAndBalancesTheAccountReports() {
         func readings(_ kind: ProviderKind, _ lines: [MetricLine]) -> [String] {
             let account = Account(kind: kind, label: kind.displayName)
-            let provider = AccountProviderRuntime.provider(for: account)
-            let registry = WidgetRegistry(providers: [provider], descriptors: AccountProviderRuntime.widgetDescriptors(for: account))
+            let provider = account.provider
+            let registry = WidgetRegistry(providers: [provider], descriptors: provider.widgetDescriptors)
             let defaults = isolatedDefaults()
             let layout = LayoutStore(registry: registry, defaults: defaults)
             let data = WidgetDataStore.forTesting([], registry: registry, defaults: defaults)
@@ -95,8 +95,8 @@ final class MenuBarSelectionTests: QuietWindowTestCase {
     private func unifiedClaude(defaults: UserDefaults) -> (LayoutStore, WidgetDataStore) {
         let providers = ["personal", "work"].map { Provider(id: $0, kind: .claude) }
         let registry = WidgetRegistry(providers: providers, descriptors: providers.flatMap { provider in
-            [WidgetDescriptor.percent(key: "session", provider: provider, title: "Session"),
-             WidgetDescriptor.percent(key: "weekly", provider: provider, title: "Weekly")]
+            [provider.percent("session", "Session"),
+             provider.percent("weekly", "Weekly")]
         })
         let layout = LayoutStore(registry: registry, defaults: defaults)
         let data = WidgetDataStore.forTesting([], registry: registry, defaults: defaults)
@@ -151,8 +151,8 @@ final class MenuBarSelectionTests: QuietWindowTestCase {
     func testRemovingAnAccountRemovesItsSelections() async throws {
         let defaults = isolatedDefaults()
         let accounts = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
-        let personal = accounts.add(kind: .claude, label: "Personal", credential: .apiKey("key"))
-        let work = accounts.add(kind: .claude, label: "Work", credential: .apiKey("key"))
+        let personal = try accounts.add(kind: .claude, label: "Personal", credential: .apiKey("key"))
+        let work = try accounts.add(kind: .claude, label: "Work", credential: .apiKey("key"))
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: RoutingHTTPClient { _ in
             HTTPResponse(statusCode: 401, headers: [:], body: Data())
         })
@@ -161,7 +161,7 @@ final class MenuBarSelectionTests: QuietWindowTestCase {
         let cards = container.dataStore.accounts(in: layout.displayGroups)
         XCTAssertTrue(layout.setMenuBar(["\(personal.cardID).session", "\(work.cardID).session"], shown: true, in: cards))
 
-        accounts.remove(personal.id)
+        try accounts.remove(personal.id)
         try await waitUntil { layout.provider(id: personal.cardID) == nil }
 
         XCTAssertEqual(layout.state.menuBarSelections, [work.cardID: ["\(work.cardID).session"]])

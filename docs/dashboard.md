@@ -18,10 +18,8 @@ Priority shows what needs your attention, most urgent first. Choosing a reading 
   time it would run out, like `Out in 1h 8m`, in place of its reset. It stays listed until its pace eases to
   90% of the limit. What would run out soonest at your current pace comes first, then limits with no
   pace, least left first.
-- **Use It or Lose It** lists, with the setting of that name on, a limit that resets within 24 hours
-  with over 50% left, the same rule as the alert. Only windows longer than a day count, never the
-  5-hour session or a dollar spending cap. Each shows when it resets, like `Resets in 18h`, soonest
-  first.
+- **Use It or Lose It** lists each limit the [alert of that name](settings.md#alerts) covers, while
+  the alert's Priority switch is on. Each shows when it resets, like `Resets in 18h`, soonest first.
 - **All Clear** shows under Running Out when every account has a current reading and nothing
   is running low. It waits for accounts that haven't reported yet.
 - **Needs Attention** names an account whose refresh failed or whose provider sent a notice.
@@ -42,7 +40,8 @@ metric with data that you haven't hidden, in your order. Click **Customize** bes
 to edit All Usage in place. Check the readings you want in the [menu bar](menu-bar.md). Drag handles
 change the order in both places. Click **Done** to finish editing.
 
-- Time ranges always show, at 0 when the provider reports nothing.
+- Time ranges (Today, Yesterday, This Week, and the like) always show, at 0 when the provider reports
+  nothing.
 - Balances show even at `$0 left`.
 - Extra Usage shows while the provider has it on, even at `$0`, and hides while it's off.
 - A metric without a limit (a balance, a day's spend, a status) shows its value, such as

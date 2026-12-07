@@ -23,7 +23,7 @@ struct PriorityItem: Identifiable {
                 return
             }
             guard data.hasData, data.isBounded else { return nil }
-            if data.meterState(now: now) == .spent {
+            if data.isSpent {
                 self = .usedUp(resetsAt: data.resetsAt)
                 return
             }

@@ -6,12 +6,9 @@ struct AccountDetailView: View {
     @Environment(PopoverState.self) private var popover
     @Environment(WidgetDataStore.self) private var dataStore
     let providerID: String
-    let reorderSpaceName: String
     @Binding var reorderLift: ReorderLift?
     let frameStore: ReorderFrameStore
 
-    @State private var activeMetricID: String?
-    @State private var isConfirmingRemoval = false
     @State private var removalError: String?
     @State private var signsInWithKey = false
 
@@ -40,7 +37,13 @@ struct AccountDetailView: View {
                         if let field = container.accounts.account(cardID: providerID).flatMap(Self.replacedField) {
                             ReplaceKeyRow(field: field) { try await container.replaceKey($0, for: providerID) }
                         }
-                        removeAccountRow(provider)
+                        RemovalRow(
+                            title: "Remove Account…",
+                            question: String(localized: "Remove \(provider.fullName)?"),
+                            confirmation: "Remove Account",
+                            message: "Its sign-in is deleted from this Mac. You can add the account again at any time.",
+                            remove: removeAccount
+                        )
                     }
                     .cardSurface()
                     if let removalError {
@@ -77,30 +80,21 @@ struct AccountDetailView: View {
             ),
             grip: { ReorderGrip().highPriorityGesture(metricDragGesture(for: metric)) }
         )
-        .opacity(activeMetricID == metric.id ? 0 : 1)
-        .reorderFrame(id: metric.id, in: .named(reorderSpaceName))
+        .opacity(reorderLift?.id == metric.id ? 0 : 1)
+        .reorderFrame(id: metric.id)
     }
 
     private func metricDragGesture(for metric: WidgetDescriptor) -> some Gesture {
         reorderDragGesture(
             id: metric.id,
-            coordinateSpaceName: reorderSpaceName,
             frameStore: frameStore,
-            active: $activeMetricID,
             lift: $reorderLift,
-            makeLift: { value in
-                ReorderLift.make(
-                    id: metric.id,
-                    preview: AnyView(
-                        AccountMetricRow(
-                            title: metric.title,
-                            isShown: .constant(layout.isMetricShown(metric.id))
-                        ) { ReorderGrip() }
-                            .liftedRowSurface()
-                    ),
-                    value: value,
-                    frames: frameStore.frames
-                )
+            preview: {
+                AccountMetricRow(
+                    title: metric.title,
+                    isShown: .constant(layout.isMetricShown(metric.id))
+                ) { ReorderGrip() }
+                    .liftedRowSurface()
             },
             orderedIDs: { layout.orderedSupportedMetrics(for: providerID).map(\.id) },
             reorder: { layout.reorderMetric(dragged: metric.id, target: $0, in: providerID) }
@@ -138,45 +132,56 @@ struct AccountDetailView: View {
         } label: {
             Text("Sign In Again…")
                 .foregroundStyle(.tint)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 12)
-                .padding(.vertical, PanelMetrics.controlRowPadding)
-                .contentShape(Rectangle())
+                .actionRowLabel()
         }
         .buttonStyle(.plain)
         .cardSurface()
     }
 
-    private func removeAccountRow(_ provider: Provider) -> some View {
-        Button(role: .destructive) {
-            isConfirmingRemoval = true
-        } label: {
-            Text("Remove Account…")
-                .foregroundStyle(Color(nsColor: .systemRed))
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 12)
-                .padding(.vertical, PanelMetrics.controlRowPadding)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .confirmationDialog(
-            String(localized: "Remove \(provider.fullName)?"),
-            isPresented: $isConfirmingRemoval,
-            titleVisibility: .visible
-        ) {
-            Button("Remove Account", role: .destructive) { removeAccount() }
-        } message: {
-            Text("Its sign-in is deleted from this Mac. You can add the account again at any time.")
-        }
-    }
-
     private func removeAccount() {
         guard let account = container.accounts.account(cardID: providerID) else { return }
-        container.accounts.remove(account.id)
-        if container.accounts.account(cardID: providerID) != nil {
-            removalError = container.accounts.lastError ?? String(localized: "The account could not be removed.")
-        } else {
+        do {
+            try container.accounts.remove(account.id)
             popover.customizeProviderID = nil
+        } catch {
+            removalError = error.localizedDescription
+        }
+    }
+}
+
+extension View {
+    /// A text row of an Accounts card that acts when clicked anywhere along it.
+    func actionRowLabel() -> some View {
+        frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 12)
+            .padding(.vertical, PanelMetrics.controlRowPadding)
+            .contentShape(Rectangle())
+    }
+}
+
+/// Removes an account or a hub from its page, once the user confirms.
+struct RemovalRow: View {
+    let title: LocalizedStringKey
+    let question: String
+    let confirmation: LocalizedStringKey
+    let message: LocalizedStringKey
+    let remove: () -> Void
+
+    @State private var isConfirming = false
+
+    var body: some View {
+        Button(role: .destructive) {
+            isConfirming = true
+        } label: {
+            Text(title)
+                .foregroundStyle(Color(nsColor: .systemRed))
+                .actionRowLabel()
+        }
+        .buttonStyle(.plain)
+        .confirmationDialog(question, isPresented: $isConfirming, titleVisibility: .visible) {
+            Button(confirmation, role: .destructive, action: remove)
+        } message: {
+            Text(message)
         }
     }
 }
@@ -240,10 +245,7 @@ struct ReplaceKeyRow: View {
         } label: {
             Text("Replace \(field)…")
                 .foregroundStyle(.tint)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 12)
-                .padding(.vertical, PanelMetrics.controlRowPadding)
-                .contentShape(Rectangle())
+                .actionRowLabel()
         }
         .buttonStyle(.plain)
     }

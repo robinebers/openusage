@@ -5,12 +5,12 @@ extension ClaudeLogin {
     /// older sign-in then renews with the scopes it has.
     static func refresh(_ refreshToken: String, http: any HTTPClient, now: Date) async throws -> OAuthGrant {
         func renew(_ scope: String) async throws -> HTTPResponse {
-            try await LoginHTTP.postJSON(tokenURL, fields: [
+            try await http.post(tokenURL, json: [
                 "grant_type": "refresh_token",
                 "refresh_token": refreshToken,
                 "client_id": clientID,
                 "scope": scope
-            ], using: http)
+            ])
         }
         var response = try await renew(scopes)
         if response.statusCode == 400, OAuthTokenResponse.errorCode(response.body) == "invalid_scope" {
@@ -52,7 +52,7 @@ struct ClaudeUsageClient: Sendable {
     static let profileURL = URL(string: "https://api.anthropic.com/api/oauth/profile")!
     static let resetGrantsURL = URL(string: "https://api.anthropic.com/api/oauth/usage?cedar_ember=1&skip_spend=1")!
 
-    var httpClient: HTTPClient
+    var http: any HTTPClient
 
     func fetchUsage(accessToken: String) async throws -> HTTPResponse {
         try await sendUsageRequest(url: Self.usageURL, accessToken: accessToken)
@@ -70,24 +70,17 @@ struct ClaudeUsageClient: Sendable {
     }
 
     private func sendUsageRequest(url: URL, accessToken: String) async throws -> HTTPResponse {
-        try await httpClient.send(
-            HTTPRequest(method: "GET", url: url, headers: Self.claudeCodeHeaders(accessToken), timeout: 10)
-        )
+        try await http.get(url, headers: Self.claudeCodeHeaders(accessToken), timeout: 10)
     }
 
     func claimResetGrant(
         accessToken: String, organizationUUID: String, grantID: String, requestID: String
     ) async throws -> HTTPResponse {
-        let body = try JSONSerialization.data(withJSONObject: [
-            "program": "cedar_ember", "grant_id": grantID, "request_id": requestID
-        ])
-        return try await httpClient.send(HTTPRequest(
-            method: "POST",
-            url: Self.resetClaimURL(organizationUUID: organizationUUID),
-            headers: Self.claudeCodeHeaders(accessToken),
-            body: body,
-            timeout: 25
-        ))
+        try await http.post(
+            Self.resetClaimURL(organizationUUID: organizationUUID),
+            json: ["program": "cedar_ember", "grant_id": grantID, "request_id": requestID],
+            headers: Self.claudeCodeHeaders(accessToken), timeout: 25
+        )
     }
 
     static func resetClaimURL(organizationUUID: String) -> URL {
@@ -99,7 +92,7 @@ struct ClaudeUsageClient: Sendable {
 
     private static func claudeCodeHeaders(_ accessToken: String) -> [String: String] {
         [
-            "Authorization": "Bearer \(accessToken.trimmingCharacters(in: .whitespacesAndNewlines))",
+            "Authorization": "Bearer \(accessToken.trimmed)",
             "Accept": "application/json",
             "Content-Type": "application/json",
             "anthropic-beta": "oauth-2025-04-20",
@@ -112,25 +105,17 @@ struct ClaudeUsageClient: Sendable {
 
     func fetchProfile(accessToken: String) async throws -> HTTPResponse {
         do {
-            return try await httpClient.send(HTTPRequest(
-                method: "GET",
-                url: Self.profileURL,
-                headers: [
-                    "Authorization": "Bearer \(accessToken.trimmingCharacters(in: .whitespacesAndNewlines))",
-                    "Accept": "application/json",
-                    "anthropic-beta": "oauth-2025-04-20"
-                ],
-                timeout: 10
-            ))
+            return try await http.get(Self.profileURL, bearer: accessToken.trimmed, headers: [
+                "Accept": "application/json",
+                "anthropic-beta": "oauth-2025-04-20"
+            ], timeout: 10)
         } catch {
             throw ProviderError.connectionFailed
         }
     }
 
     static func decodeProfile(_ response: HTTPResponse) throws -> ClaudeAccountProfile {
-        guard (200..<300).contains(response.statusCode) else {
-            throw ProviderError.failed(response)
-        }
+        guard response.isSuccess else { throw ProviderError.failed(response) }
         guard let profile = try? JSONDecoder().decode(ClaudeAccountProfile.self, from: response.body) else {
             throw ProviderError.invalidResponse
         }

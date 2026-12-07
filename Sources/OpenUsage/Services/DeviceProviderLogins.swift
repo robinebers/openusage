@@ -30,12 +30,11 @@ struct CopilotLogin: ProviderLogin {
             http: http,
             prompt: prompt
         )
-        let profile = try await LoginHTTP.get(domain.apiURL("/user"), bearerToken: token.accessToken, using: http, headers: [
+        let user = try await http.get(domain.apiURL("/user"), bearer: token.accessToken, headers: [
             "Accept": "application/vnd.github+json",
             "User-Agent": "OpenUsage",
             "X-GitHub-Api-Version": "2022-11-28"
-        ])
-        let user = try LoginHTTP.decode(GitHubUser.self, from: profile)
+        ]).decoded(GitHubUser.self)
         let userID = user.id.map(String.init) ?? user.login
         var identity = "github:\(userID)"
         if case .enterprise(let host) = domain {
@@ -49,7 +48,7 @@ struct CopilotLogin: ProviderLogin {
     /// An enterprise sign-in reads usage once, so an account without a Copilot seat is never added.
     private func requireSeat(token: String, login: String) async throws {
         let usage = try await CopilotUsageClient(http: http).fetchUsage(token: token, domain: domain)
-        guard !(200..<300).contains(usage.statusCode) else { return }
+        guard !usage.isSuccess else { return }
         AppLog.warn(LogTag.auth("copilot"), "seat check on \(domain.host) failed with HTTP \(usage.statusCode)")
         if ProviderError.isAuthFailure(usage) || usage.statusCode == 404 {
             throw ProviderError.unavailable("\(login) has no Copilot seat on \(domain.host). Ask your GitHub admin for one, then try again.")
@@ -75,8 +74,10 @@ struct GrokLogin: ProviderLogin {
             http: http,
             prompt: prompt
         )
-        let claims = ProviderParse.jwtPayloadData(token.accessToken).flatMap { try? JSONDecoder().decode(GrokIDClaims.self, from: $0) }
-        return (claims?.email ?? "Grok Account", .oauth(token.tokens(extras: (claims?.sub ?? claims?.email).map { [OAuthTokens.identityKey: $0] } ?? [:])))
+        let claims = ProviderParse.jwtPayload(token.accessToken)
+        let email = claims?["email"] as? String
+        let identity = claims?["sub"] as? String ?? email
+        return (email ?? ProviderKind.grok.displayName, .oauth(token.tokens(extras: identity.map { [OAuthTokens.identityKey: $0] } ?? [:])))
     }
 }
 
@@ -161,10 +162,9 @@ struct OpenCodeLogin: ProviderLogin {
             prompt: prompt
         )
         guard let orgID = token.orgID else { throw LoginError.invalidResponse }
-        let response = try await LoginHTTP.get(
-            URL(string: "https://opencode.ai/console/api/user")!, bearerToken: token.accessToken, using: http, headers: ["x-org-id": orgID]
-        )
-        let user = try LoginHTTP.decode(OpenCodeUser.self, from: response)
+        let user = try await http.get(
+            URL(string: "https://opencode.ai/console/api/user")!, bearer: token.accessToken, headers: ["x-org-id": orgID]
+        ).decoded(OpenCodeUser.self)
         let extras = [OAuthTokens.identityKey: "opencode:\(user.id):\(orgID)", Self.orgKey: orgID]
         return (user.email, .oauth(token.tokens(extras: extras)))
     }
@@ -176,46 +176,40 @@ struct CursorLogin: ProviderLogin {
     func login(prompt: @Sendable (LoginPrompt) async -> Void, pastedCode: AsyncStream<String>) async throws -> (label: String, credential: AccountCredential) {
         let pkce = PKCE.generate()
         let uuid = UUID().uuidString
-        var components = URLComponents(string: "https://cursor.com/loginDeepControl")!
-        components.queryItems = [
+        let authorizeURL = URL(string: "https://cursor.com/loginDeepControl")!.appending(queryItems: [
             URLQueryItem(name: "challenge", value: pkce.challenge),
             URLQueryItem(name: "uuid", value: uuid),
             URLQueryItem(name: "mode", value: "login"),
             URLQueryItem(name: "redirectTarget", value: "cli")
-        ]
-        guard let authorizeURL = components.url else { throw LoginError.invalidResponse }
+        ])
         await prompt(.browser(authorizeURL, acceptsPastedCode: false))
+        let pollURL = URL(string: "https://api2.cursor.sh/auth/poll")!.appending(queryItems: [
+            URLQueryItem(name: "uuid", value: uuid),
+            URLQueryItem(name: "verifier", value: pkce.verifier)
+        ])
         let token: CursorTokenResponse = try await DeviceCodePoller.poll(interval: 2, expiresIn: 300) { [http] in
-            var poll = URLComponents(string: "https://api2.cursor.sh/auth/poll")!
-            poll.queryItems = [
-                URLQueryItem(name: "uuid", value: uuid),
-                URLQueryItem(name: "verifier", value: pkce.verifier)
-            ]
-            guard let url = poll.url else { return .failed("Grok Build sign-in URL was invalid.") }
-            let response = try await LoginHTTP.get(url, using: http)
-            if (200..<300).contains(response.statusCode),
-               let token = try? LoginHTTP.decode(CursorTokenResponse.self, from: response),
+            let response = try await http.get(pollURL)
+            if response.isSuccess,
+               let token = try? response.decoded(CursorTokenResponse.self),
                !token.accessToken.isEmpty, !token.refreshToken.isEmpty {
                 return .complete(token)
             }
             if response.statusCode == 404 || response.statusCode == 202 { return .pending }
             return .failed("Grok Build sign-in failed.")
         }
-        let userID = CursorUsageClient.session(from: token.accessToken)?.userID
-        return (await profileName(accessToken: token.accessToken) ?? "Grok Build Account", .oauth(OAuthTokens(
+        let client = CursorUsageClient(http: http, accessToken: token.accessToken)
+        return (await profileName(client) ?? ProviderKind.cursor.displayName, .oauth(OAuthTokens(
             accessToken: token.accessToken,
             refreshToken: token.refreshToken,
             expiresAt: ProviderParse.jwtExpiry(token.accessToken),
-            extras: userID.map { [OAuthTokens.identityKey: "cursor:\($0)"] } ?? [:]
+            extras: client.session.map { [OAuthTokens.identityKey: "cursor:\($0.userID)"] } ?? [:]
         )))
     }
 
-    private func profileName(accessToken: String) async -> String? {
+    private func profileName(_ client: CursorUsageClient) async -> String? {
         do {
-            guard let response = try await CursorUsageClient(http: http).fetchProfile(accessToken: accessToken) else {
-                throw LoginError.invalidResponse
-            }
-            let profile = try LoginHTTP.decode(CursorProfile.self, from: response)
+            guard let response = try await client.sessionGet(CursorUsageClient.profileURL) else { throw LoginError.invalidResponse }
+            let profile = try response.decoded(CursorProfile.self)
             return [profile.email, profile.name].compactMap { $0 }.first { !$0.isEmpty }
         } catch {
             AppLog.warn(LogTag.auth("cursor"), "profile read failed, naming the account Grok Build Account: \(error.logDescription)")
@@ -224,23 +218,23 @@ struct CursorLogin: ProviderLogin {
     }
 }
 
+/// Adds an account that reads usage with a pasted key, checked with one read. With `organization`, the
+/// key is a token that reads that organization's Copilot billing, and the organization names the account.
 struct APIKeyLogin: ProviderLogin {
     let kind: ProviderKind
+    var organization: String? = nil
     var http: any HTTPClient = URLSessionHTTPClient()
 
     func login(prompt: @Sendable (LoginPrompt) async -> Void, pastedCode: AsyncStream<String>) async throws -> (label: String, credential: AccountCredential) {
-        var iterator = pastedCode.makeAsyncIterator()
-        guard let value = await iterator.next() else { throw LoginError.cancelled }
-        let key = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !key.isEmpty else { throw LoginError.invalidCode }
-        let account = Account(kind: kind, label: kind.displayName)
+        let key = try await pastedCode.firstPasted()
+        let account = Account(kind: kind, label: kind.displayName, organization: organization)
         let runtime = await AccountProviderRuntime(account: account, vault: KeychainCredentialVault(), http: http)
         do {
             try await runtime.readSnapshot(using: .apiKey(key))
         } catch ProviderError.keyRejected(let message) {
             throw ProviderError.unavailable(message)
         }
-        guard kind == .ollama else { return (kind.displayName, .apiKey(key)) }
+        guard kind == .ollama else { return (organization ?? kind.displayName, .apiKey(key)) }
         let accountBody = await MainActor.run { runtime.planBodyRead.value }
         guard let email = accountBody.flatMap(OllamaUsageMapper.email(from:)) else {
             AppLog.warn(LogTag.auth("ollama"), "account read reported no email, naming the account Ollama")
@@ -250,28 +244,9 @@ struct APIKeyLogin: ProviderLogin {
     }
 }
 
-/// Adds an organization's Copilot billing as its own account, checked with one read of the report.
-struct CopilotOrganizationLogin: ProviderLogin {
-    let organization: String
-    var http: any HTTPClient = URLSessionHTTPClient()
-
-    func login(prompt: @Sendable (LoginPrompt) async -> Void, pastedCode: AsyncStream<String>) async throws -> (label: String, credential: AccountCredential) {
-        var iterator = pastedCode.makeAsyncIterator()
-        guard let value = await iterator.next() else { throw LoginError.cancelled }
-        let token = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !token.isEmpty else { throw LoginError.invalidCode }
-        do {
-            _ = try await CopilotUsageClient(http: http).organizationUsage(organization, token: token)
-        } catch ProviderError.keyRejected(let message) {
-            throw ProviderError.unavailable(message)
-        }
-        return (organization, .apiKey(token))
-    }
-}
-
 enum ProviderLoginCatalog {
     static func login(for kind: ProviderKind, method: ProviderAuthMethod, organization: String, domain: GitHubDomain) -> any ProviderLogin {
-        if method == .organizationToken { return CopilotOrganizationLogin(organization: organization) }
+        if method == .organizationToken { return APIKeyLogin(kind: .copilot, organization: organization) }
         return switch kind {
         case .claude: ClaudeLogin()
         case .codex: CodexLogin()
@@ -304,8 +279,7 @@ private func deviceAuthorization(
     var fields = startFields
     fields["client_id"] = clientID
     fields["scope"] = scopes
-    let start = try await LoginHTTP.postForm(startURL, fields: fields, using: http, headers: headers)
-    let device = try LoginHTTP.decode(DeviceCode.self, from: start)
+    let device = try await http.postForm(startURL, fields, headers: headers).decoded(DeviceCode.self)
     let page = verificationPage?.appending(queryItems: [URLQueryItem(name: "user_code", value: device.userCode)])
     let candidates = [page] + [device.verificationURIComplete, device.verificationURI].map { $0.flatMap { URL(string: $0, relativeTo: startURL)?.absoluteURL } }
     guard let verificationURL = candidates.compactMap({ $0 }).first(where: { $0.scheme == "https" && $0.host?.isEmpty == false }) else {
@@ -313,11 +287,11 @@ private func deviceAuthorization(
     }
     await prompt(.deviceCode(userCode: device.userCode, verificationURL: verificationURL))
     return try await DeviceCodePoller.poll(interval: device.interval ?? 5, expiresIn: TimeInterval(device.expiresIn)) {
-        let response = try await LoginHTTP.postForm(tokenURL, fields: [
+        let response = try await http.postForm(tokenURL, [
             "client_id": clientID,
             "device_code": device.deviceCode,
             "grant_type": "urn:ietf:params:oauth:grant-type:device_code"
-        ], using: http, headers: headers)
+        ], headers: headers)
         if let token = try? JSONDecoder().decode(OAuthTokenResponse.self, from: response.body) {
             return .complete(token)
         }
@@ -367,9 +341,4 @@ private struct CursorProfile: Decodable {
 private struct OpenCodeUser: Decodable {
     let id: String
     let email: String
-}
-
-private struct GrokIDClaims: Decodable {
-    let sub: String?
-    let email: String?
 }

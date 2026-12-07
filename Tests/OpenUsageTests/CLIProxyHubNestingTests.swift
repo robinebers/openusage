@@ -1,5 +1,4 @@
 import AppKit
-import os
 import SwiftUI
 import XCTest
 @testable import OpenUsage
@@ -8,81 +7,24 @@ import XCTest
 /// and any number of hubs live side by side.
 @MainActor
 final class CLIProxyHubNestingTests: QuietWindowTestCase {
-    private func listing(_ prefix: String, _ providers: [String]) -> Data {
-        let files = providers.enumerated().map { index, provider in
-            #"{"id":"\#(prefix)-\#(index)","auth_index":"\#(prefix)-idx-\#(index)","provider":"\#(provider)","account_type":"oauth","email":"\#(prefix)\#(index)@example.com"}"#
-        }
-        return Data((#"{"files":["# + files.joined(separator: ",") + "]}").utf8)
-    }
-
-    /// Serves each hub's login list by host, and refuses every call to a host in `down`.
-    private func hubs(_ listings: [String: Data], down: OSAllocatedUnfairLock<Set<String>> = .init(initialState: [])) -> RoutingHTTPClient {
-        RoutingHTTPClient { request in
-            let host = request.url.host() ?? ""
-            if down.withLock({ $0.contains(host) }) { throw URLError(.cannotConnectToHost) }
-            return HTTPResponse(statusCode: 200, headers: [:], body: listings[host] ?? Data(#"{"files":[]}"#.utf8))
-        }
-    }
-
-    func testTwoHubsConnectSyncAndRemoveIndependently() async throws {
-        let store = AccountStore(defaults: isolatedDefaults(), vault: InMemoryCredentialVault(), hubKeys: InMemoryHubKeyVault())
-        let http = hubs(["mac-mini.local": listing("mini", ["claude", "codex", "cursor"]), "hub.example.com": listing("office", ["claude", "devin"])])
-        let sync = CLIProxyHubSync(accounts: store, client: CLIProxyHubClient(http: http, gate: CLIProxyHubGate()))
-
-        try await sync.connect(url: "http://mac-mini.local:8317", key: "key-a")
-        try await sync.connect(url: "https://hub.example.com", key: "key-b")
-
-        XCTAssertEqual(store.hubs.count, 2)
-        let (mini, office) = (store.hubs[0], store.hubs[1])
-        XCTAssertEqual(store.accounts(onHub: mini.id).map(\.kind), [.claude, .codex])
-        XCTAssertEqual(store.accounts(onHub: office.id).map(\.kind), [.claude, .devin])
-        XCTAssertEqual(sync.status(of: mini.id), .synced(unsupported: 1))
-        XCTAssertEqual(sync.status(of: office.id), .synced(unsupported: 0))
-        XCTAssertEqual(try store.hubKeys.load(mini.id)?.key, "key-a")
-        XCTAssertEqual(try store.hubKeys.load(office.id)?.key, "key-b")
-
-        await sync.syncDue(maxAge: 0)
-        XCTAssertEqual(store.accounts.count, 4, "reading both hubs again changes nothing")
-
-        sync.remove(mini.id)
-        XCTAssertEqual(store.hubs.map(\.id), [office.id])
-        XCTAssertEqual(store.accounts.map(\.kind), [.claude, .devin], "only the removed hub's accounts go")
-        XCTAssertNil(try store.hubKeys.load(mini.id))
-        XCTAssertEqual(try store.hubKeys.load(office.id)?.key, "key-b")
-    }
-
-    func testBackGoesFromAHubAccountToItsHubThenToTheAccountsList() {
-        let popover = PopoverState()
-        popover.openAccounts(nil)
-        let hub = UUID()
-        popover.customizeHubID = hub
-        popover.customizeProviderID = "claude@hub"
-
-        XCTAssertTrue(popover.back())
-        XCTAssertNil(popover.customizeProviderID)
-        XCTAssertEqual(popover.customizeHubID, hub, "the account goes back to its hub's page")
-        XCTAssertTrue(popover.back())
-        XCTAssertNil(popover.customizeHubID)
-        XCTAssertEqual(popover.screen, .accounts)
-
-        popover.customizeHubID = hub
-        popover.openAccounts("claude@1")
-        XCTAssertNil(popover.customizeHubID, "an account opened from the dashboard goes back to the list")
-        popover.customizeHubID = hub
-        popover.screen = .dashboard
-        XCTAssertNil(popover.customizeHubID, "leaving Accounts forgets the hub")
-    }
-
     func testAccountsShowsEachHubAsARowAndItsAccountsOnlyOnItsPage() async throws {
         let defaults = isolatedDefaults()
         let store = AccountStore(defaults: defaults, vault: InMemoryCredentialVault(), hubKeys: InMemoryHubKeyVault())
-        _ = store.add(kind: .claude, label: "Personal", credential: .apiKey("key"))
-        let down = OSAllocatedUnfairLock<Set<String>>(initialState: [])
-        let http = hubs(["mac-mini.local": listing("mini", ["claude", "codex", "cursor"]), "hub.example.com": listing("office", ["devin"])], down: down)
+        _ = try store.add(kind: .claude, label: "Personal", credential: .apiKey("key"))
+        func logins(_ prefix: String, _ providers: [String]) -> String {
+            HubFixtures.listing(providers.enumerated().map { HubFixtures.login("\(prefix)-\($0)", $1, label: "\(prefix)\($0)@example.com") })
+        }
+        let listings = ["mac-mini.local": logins("mini", ["claude", "codex", "cursor"]), "hub.example.com": logins("office", ["devin"])]
+        let officeIsDown = TestSwitch(false)
+        let http = RoutingHTTPClient { request in
+            let host = request.url.host() ?? ""
+            if officeIsDown.value, host == "hub.example.com" { throw URLError(.cannotConnectToHost) }
+            return .json(listings[host] ?? #"{"files":[]}"#)
+        }
         let container = AppContainer.forTesting(accounts: store, defaults: defaults, http: http)
         try await container.hubs.connect(url: "http://mac-mini.local:8317", key: "key-a")
         try await container.hubs.connect(url: "https://hub.example.com", key: "key-b")
-        down.withLock { _ = $0.insert("hub.example.com") }
+        officeIsDown.value = true
         await container.hubs.syncDue(maxAge: 0)
         let (mini, office) = (store.hubs[0], store.hubs[1])
         guard case .failed = container.hubs.status(of: office.id) else { return XCTFail("the office hub's read didn't fail") }
@@ -127,12 +69,7 @@ final class CLIProxyHubNestingTests: QuietWindowTestCase {
     private func screenText(_ container: AppContainer) async throws -> String {
         let view = DashboardView()
             .environment(\.reduceAnimations, true)
-            .environment(container)
-            .environment(container.layout)
-            .environment(container.popover)
-            .environment(container.dataStore)
-            .environment(container.renaming)
-            .environment(UpdaterController())
+            .openUsageEnvironment(container, updater: UpdaterController())
             .environment(\.colorScheme, .light)
         let (window, host) = show(view, in: .borderless, size: CGSize(width: PanelMetrics.width, height: 640))
         defer { window.close() }

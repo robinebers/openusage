@@ -5,7 +5,8 @@ import Observation
 @Observable
 final class WidgetDataStore {
     @ObservationIgnored private var registry: WidgetRegistry
-    @ObservationIgnored private var providersByID: [String: ProviderRuntime]
+    /// Every account's runtime. The container swaps them in place on an account change.
+    @ObservationIgnored private(set) var providersByID: [String: ProviderRuntime]
     private let cache: ProviderSnapshotCache
     private let defaults: UserDefaults
     private let now: () -> Date
@@ -72,8 +73,7 @@ final class WidgetDataStore {
     init(
         registry: WidgetRegistry,
         providers: [ProviderRuntime],
-        cache: ProviderSnapshotCache = ProviderSnapshotCache(),
-        defaults: UserDefaults = .standard,
+        defaults: UserDefaults,
         now: @escaping () -> Date = Date.init,
         providerRefreshTimeout: TimeInterval = WidgetDataStore.defaultProviderRefreshTimeout,
         offlineRetryDelays: [TimeInterval] = RefreshSetting.offlineRetryDelays,
@@ -81,7 +81,7 @@ final class WidgetDataStore {
         precondition(providerRefreshTimeout > 0)
         self.registry = registry
         self.providersByID = Dictionary(uniqueKeysWithValues: providers.map { ($0.provider.id, $0) })
-        self.cache = cache
+        self.cache = ProviderSnapshotCache(userDefaults: defaults)
         self.defaults = defaults
         self.now = now
         self.providerRefreshTimeout = providerRefreshTimeout
@@ -92,9 +92,9 @@ final class WidgetDataStore {
             warning: defaults.object(forKey: Self.priorityWarningKey) as? Int ?? PriorityLimits.standard.warning,
             critical: defaults.object(forKey: Self.priorityCriticalKey) as? Int ?? PriorityLimits.standard.critical
         )
-        self.showsBurningFast = defaults.object(forKey: Self.priorityBurningFastKey) as? Bool ?? true
-        self.showsUseItOrLoseIt = defaults.object(forKey: Self.priorityUseItOrLoseItKey) as? Bool ?? true
-        self.showsPaceMarks = defaults.object(forKey: Self.paceMarksKey) as? Bool ?? false
+        self.showsBurningFast = defaults.bool(forKey: Self.priorityBurningFastKey, default: true)
+        self.showsUseItOrLoseIt = defaults.bool(forKey: Self.priorityUseItOrLoseItKey, default: true)
+        self.showsPaceMarks = defaults.bool(forKey: Self.paceMarksKey, default: false)
         self.snapshots = cache.load(for: registry.providers)
         for (id, snapshot) in snapshots { providersByID[id]?.restore(snapshot) }
     }
@@ -296,9 +296,8 @@ final class WidgetDataStore {
         var result: WidgetData
         if let snapshot = snapshots[descriptor.providerID],
            let line = snapshot.line(label: descriptor.metricLabel)
-               ?? descriptor.unreportedValues.map({ .values(label: descriptor.metricLabel, values: $0) }),
-           let data = resolve(line, descriptor: descriptor) {
-            result = data
+               ?? descriptor.unreportedValues.map({ .values(label: descriptor.metricLabel, values: $0) }) {
+            result = resolve(line, descriptor: descriptor)
             result.title = snapshot.lineTitles?[descriptor.metricLabel]?.localized ?? result.title
         } else {
             result = descriptor.sample
@@ -353,7 +352,7 @@ final class WidgetDataStore {
         return backoff?.providerAsked == true ? String(localized: "Waiting to retry after a rate limit.") : nil
     }
 
-    private func resolve(_ line: MetricLine, descriptor: WidgetDescriptor) -> WidgetData? {
+    private func resolve(_ line: MetricLine, descriptor: WidgetDescriptor) -> WidgetData {
         switch line {
         case .progress(_, let used, let limit, let format, let resetsAt, let periodDurationMs):
             let normalizedUsed = format == .percent ? ProviderParse.clampPercent(used) : used
@@ -366,7 +365,7 @@ final class WidgetDataStore {
                 resetsAt: resetsAt,
                 periodDurationMs: periodDurationMs
             )
-            result.sessionStartSignal = descriptor.sample.sessionStartSignal
+            result.startsOnFirstUse = descriptor.sample.startsOnFirstUse
             return result
         case .values(_, let values, let expiriesAt):
             var data = descriptor.sample

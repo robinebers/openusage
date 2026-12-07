@@ -5,29 +5,10 @@ enum Formatters {
         date.formatted(.dateTime.month(.abbreviated).day())
     }
 
-    static func whenLabel(
-        at date: Date,
-        mode: ResetDisplayMode,
-        now: Date = Date(),
-        calendar: Calendar = .current
-    ) -> String? {
-        switch mode {
-        case .relative:
-            let seconds = date.timeIntervalSince(now)
-            if seconds <= 5 * 60 { return imminent }
-            return duration(from: now, to: date, calendar: calendar)
-        case .absolute:
-            guard date.timeIntervalSince(now) > 0 else { return imminent }
-            let dayDiff = calendar.dateComponents(
-                [.day],
-                from: calendar.startOfDay(for: now),
-                to: calendar.startOfDay(for: date)
-            ).day ?? 0
-            let time = TimeFormatSetting.current.shortTime(date)
-            if dayDiff <= 0 { return String(localized: "today at \(time)") }
-            if dayDiff == 1 { return String(localized: "tomorrow at \(time)") }
-            return dateAndTime(date)
-        }
+    /// The countdown to `date`, or `imminent` within five minutes of it and after it.
+    static func whenLabel(at date: Date, now: Date) -> String? {
+        if date.timeIntervalSince(now) <= 5 * 60 { return imminent }
+        return duration(from: now, to: date)
     }
 
     static func dateAndTime(_ date: Date) -> String {
@@ -36,7 +17,8 @@ enum Formatters {
 
     static let imminent = String(localized: "soon")
 
-    static func compactClock(_ date: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
+    static func compactClock(_ date: Date, now: Date) -> String {
+        let calendar = Calendar.current
         let days = calendar.dateComponents(
             [.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date)
         ).day ?? 0

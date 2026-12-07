@@ -11,10 +11,7 @@ final class WidgetMeterStyleTests: XCTestCase {
         ]
 
         for item in cases {
-            let (store, descriptor) = makeStore(
-                format: item.format, used: item.used, limit: item.limit
-            )
-            await store.refreshAll()
+            let (store, descriptor) = await makeStore(format: item.format, used: item.used, limit: item.limit)
 
             let remaining = store.data(for: descriptor)
             XCTAssertEqual(remaining.valueText, item.remaining, item.name)
@@ -26,6 +23,26 @@ final class WidgetMeterStyleTests: XCTestCase {
             XCTAssertEqual(used.valueText, item.consumed, item.name)
             XCTAssertEqual(barValue(used.dashboardRow()), item.consumed, item.name)
             XCTAssertEqual(used.fraction, item.used / item.limit, accuracy: 0.0001, item.name)
+        }
+    }
+
+    func testOutOfRangePercentSamplesClampAcrossEveryRenderingPath() async {
+        for (suite, raw, clamped) in [("negative", -5.0, 0.0), ("over", 130.0, 100.0)] {
+            let (store, descriptor) = await makeStore(format: .percent, used: raw, limit: 100)
+            let usedText = "\(Int(clamped))%"
+            let remainingText = "\(100 - Int(clamped))%"
+
+            for (mode, value) in [
+                (WidgetDisplayMode.remaining, remainingText),
+                (.used, usedText)
+            ] {
+                store.meterStyle = mode
+                let data = store.data(for: descriptor)
+                XCTAssertEqual(data.used, clamped, suite)
+                XCTAssertEqual(data.valueText, value, suite)
+                XCTAssertEqual(data.dashboardRow().mark, .bar(fill: mode == .remaining ? 1 - clamped / 100 : clamped / 100, severity: clamped == 100 ? .critical : .normal, value: value, reset: nil, isUsedUp: clamped == 100), suite)
+                XCTAssertEqual(data.menuBarValue, value, suite)
+            }
         }
     }
 
@@ -46,33 +63,13 @@ final class WidgetMeterStyleTests: XCTestCase {
         return value
     }
 
-    private func makeStore(
-        format: ProgressFormat,
-        used: Double,
-        limit: Double
-    ) -> (WidgetDataStore, WidgetDescriptor) {
+    private func makeStore(format: ProgressFormat, used: Double, limit: Double) async -> (WidgetDataStore, WidgetDescriptor) {
         let provider = Provider(id: "test", kind: .codex)
         let descriptor = WidgetDescriptor(
-            provider: provider,
-            key: "metric",
-            metricLabel: "Metric",
-            sample: WidgetData(
-                title: "Metric",
-                kind: format.metricKind,
-                used: used,
-                limit: limit
-            )
+            provider: provider, key: "metric", metricLabel: "Metric",
+            sample: WidgetData(title: "Metric", kind: format.metricKind, used: used, limit: limit)
         )
-        let runtime = StubRuntime(
-            provider: provider,
-            descriptors: [descriptor],
-            snapshot: ProviderSnapshot(
-                providerID: provider.id,
-                displayName: provider.displayName,
-                lines: [.progress(label: "Metric", used: used, limit: limit, format: format)]
-            )
-        )
-        let store = WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults())
+        let store = await refreshedStore(provider, [descriptor], lines: [.progress(label: "Metric", used: used, limit: limit, format: format)])
         return (store, descriptor)
     }
 }

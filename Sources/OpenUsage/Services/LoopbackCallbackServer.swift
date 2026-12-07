@@ -50,16 +50,21 @@ final class LoopbackCallbackServer: @unchecked Sendable {
         return server
     }
 
+    /// The code the browser's callback brings; cancelling the wait stops the server.
     func waitForCode() async throws -> String {
-        try await withCheckedThrowingContinuation { continuation in
-            lock.lock()
-            if let result {
-                lock.unlock()
-                continuation.resume(with: result)
-            } else {
-                self.continuation = continuation
-                lock.unlock()
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                lock.lock()
+                if let result {
+                    lock.unlock()
+                    continuation.resume(with: result)
+                } else {
+                    self.continuation = continuation
+                    lock.unlock()
+                }
             }
+        } onCancel: {
+            cancel()
         }
     }
 

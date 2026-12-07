@@ -1,55 +1,10 @@
 import Foundation
 
-enum LoginHTTP {
-    static func postForm(
-        _ url: URL,
-        fields: [String: String],
-        using client: any HTTPClient,
-        headers: [String: String] = [:]
-    ) async throws -> HTTPResponse {
-        var requestHeaders = [
-            "Content-Type": "application/x-www-form-urlencoded",
-            "Accept": "application/json"
-        ]
-        requestHeaders.merge(headers) { _, new in new }
-        let body = fields
-            .map { "\($0.key)=\($0.value.urlFormEncoded)" }
-            .sorted()
-            .joined(separator: "&")
-            .data(using: .utf8)
-        return try await client.send(HTTPRequest(method: "POST", url: url, headers: requestHeaders, body: body))
-    }
-
-    static func postJSON(
-        _ url: URL,
-        fields: [String: String],
-        using client: any HTTPClient
-    ) async throws -> HTTPResponse {
-        let request = HTTPRequest(
-            method: "POST",
-            url: url,
-            headers: ["Content-Type": "application/json"],
-            body: try JSONSerialization.data(withJSONObject: fields)
-        )
-        return try await client.send(request)
-    }
-
-    static func get(
-        _ url: URL,
-        bearerToken: String? = nil,
-        using client: any HTTPClient,
-        headers: [String: String] = [:]
-    ) async throws -> HTTPResponse {
-        var requestHeaders = headers
-        if let bearerToken { requestHeaders["Authorization"] = "Bearer \(bearerToken)" }
-        return try await client.send(HTTPRequest(method: "GET", url: url, headers: requestHeaders))
-    }
-
-    static func decode<T: Decodable>(_ type: T.Type, from response: HTTPResponse) throws -> T {
-        guard (200..<300).contains(response.statusCode) else {
-            throw LoginError.requestFailed(response.statusCode)
-        }
-        return try JSONDecoder().decode(type, from: response.body)
+extension HTTPResponse {
+    /// A sign-in step's answer: a non-2xx status fails the sign-in with its status.
+    func decoded<T: Decodable>(_ type: T.Type) throws -> T {
+        guard isSuccess else { throw LoginError.requestFailed(statusCode) }
+        return try JSONDecoder().decode(type, from: body)
     }
 }
 
@@ -67,14 +22,13 @@ struct OAuthTokenResponse: Decodable {
         case idToken = "id_token"
         case orgID = "org_id"
     }
-    var expiry: Date? { expiresIn.map { Date().addingTimeInterval($0) } }
 
     func grant(now: Date) -> OAuthGrant {
         OAuthGrant(accessToken: accessToken, refreshToken: refreshToken, expiresAt: expiresIn.map { now.addingTimeInterval($0) })
     }
 
     func tokens(extras: [String: String]) -> OAuthTokens {
-        OAuthTokens(accessToken: accessToken, refreshToken: refreshToken, expiresAt: expiry, extras: extras)
+        OAuthTokens(accessToken: accessToken, refreshToken: refreshToken, expiresAt: grant(now: Date()).expiresAt, extras: extras)
     }
 }
 
@@ -87,11 +41,26 @@ extension OAuthTokenResponse {
             AppLog.warn(.auth, "\(kind.rawValue) sign-in renewal refused: \(code)")
             throw ProviderError.signInExpired(kind)
         }
-        guard (200..<300).contains(response.statusCode) else { throw ProviderError.failed(response) }
+        guard response.isSuccess else { throw ProviderError.failed(response) }
         guard let token = try? JSONDecoder().decode(Self.self, from: response.body), !token.accessToken.isEmpty else {
             throw ProviderError.invalidResponse
         }
         self = token
+    }
+
+    /// The refresh grant as the Codex and Grok clients send it: these three fields in this order, and no
+    /// `Accept` header.
+    static func renewed(
+        _ refreshToken: String, clientID: String, at tokenURL: URL, kind: ProviderKind, http: any HTTPClient
+    ) async throws -> OAuthTokenResponse {
+        let body =
+            "grant_type=refresh_token" +
+            "&client_id=\(clientID.urlFormEncoded)" +
+            "&refresh_token=\(refreshToken.urlFormEncoded)"
+        let response = try await http.send(HTTPRequest(
+            method: "POST", url: tokenURL, headers: ["Content-Type": "application/x-www-form-urlencoded"], body: Data(body.utf8)
+        ))
+        return try OAuthTokenResponse(renewal: response, kind: kind)
     }
 
     /// RFC 6749 sends `error` as a string; OpenAI also sends `error.code` or a top-level `code`.
@@ -134,9 +103,15 @@ enum LoginError: UserFacingError, Sendable {
     }
 }
 
-enum AuthorizationInput: Sendable {
-    case callback(String)
-    case pasted(String)
+extension AsyncStream<String> {
+    /// The first value the user pastes, trimmed: cancelled when the stream ends without one, an invalid code
+    /// when it's blank.
+    func firstPasted() async throws -> String {
+        var iterator = makeAsyncIterator()
+        guard let value = await iterator.next() else { throw LoginError.cancelled }
+        guard let pasted = value.trimmed.nilIfEmpty else { throw LoginError.invalidCode }
+        return pasted
+    }
 }
 
 func authorizeInBrowser(
@@ -163,48 +138,35 @@ func authorizeInBrowser(
     ] + extraQuery
     guard let url = components.url else { throw LoginError.invalidResponse }
     await prompt(.browser(url, acceptsPastedCode: true))
-    let input = try await withTaskCancellationHandler {
-        try await withThrowingTaskGroup(of: AuthorizationInput.self) { tasks in
-            tasks.addTask { .callback(try await server.waitForCode()) }
-            tasks.addTask {
-                var iterator = pastedCode.makeAsyncIterator()
-                guard let value = await iterator.next() else { throw LoginError.cancelled }
-                return .pasted(value)
-            }
-            guard let result = try await tasks.next() else { throw LoginError.cancelled }
-            server.cancel()
-            tasks.cancelAll()
-            return result
-        }
-    } onCancel: {
-        server.cancel()
+    // The browser's callback and a pasted code race; the first wins and the other is cancelled.
+    return try await withThrowingTaskGroup(of: String.self) { tasks in
+        defer { tasks.cancelAll() }
+        tasks.addTask { try await server.waitForCode() }
+        tasks.addTask { try authorizationCode(pasted: try await pastedCode.firstPasted(), expectedState: state) }
+        guard let code = try await tasks.next() else { throw LoginError.cancelled }
+        return code
     }
-    return try authorizationCode(from: input, expectedState: state)
 }
 
-func authorizationCode(from input: AuthorizationInput, expectedState: String) throws -> String {
-    switch input {
-    case .callback(let code):
-        return code
-    case .pasted(let value):
-        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        let parsed: (code: String?, state: String?)
-        // Only a whole callback URL is read for its query: `URL(string:)` also accepts a bare code or
-        // a `code#state` pair as a relative URL, which has no query at all.
-        if let url = URL(string: trimmed), url.scheme != nil, url.host != nil,
-           let components = URLComponents(url: url, resolvingAgainstBaseURL: false) {
-            parsed = (
-                components.queryItems?.first(where: { $0.name == "code" })?.value,
-                components.queryItems?.first(where: { $0.name == "state" })?.value
-            )
-        } else if trimmed.contains("#") {
-            let values = trimmed.split(separator: "#", maxSplits: 1).map(String.init)
-            parsed = (values.first, values.count > 1 ? values[1] : nil)
-        } else {
-            parsed = (trimmed, nil)
-        }
-        guard let code = parsed.code, !code.isEmpty else { throw LoginError.invalidCode }
-        guard parsed.state == expectedState else { throw LoginError.invalidState }
-        return code
+/// The code in what the user pasted: a whole callback URL, a `code#state` pair, or a bare code.
+func authorizationCode(pasted value: String, expectedState: String) throws -> String {
+    let trimmed = value.trimmed
+    let parsed: (code: String?, state: String?)
+    // Only a whole callback URL is read for its query: `URL(string:)` also accepts a bare code or
+    // a `code#state` pair as a relative URL, which has no query at all.
+    if let url = URL(string: trimmed), url.scheme != nil, url.host != nil,
+       let components = URLComponents(url: url, resolvingAgainstBaseURL: false) {
+        parsed = (
+            components.queryItems?.first(where: { $0.name == "code" })?.value,
+            components.queryItems?.first(where: { $0.name == "state" })?.value
+        )
+    } else if trimmed.contains("#") {
+        let values = trimmed.split(separator: "#", maxSplits: 1).map(String.init)
+        parsed = (values.first, values.count > 1 ? values[1] : nil)
+    } else {
+        parsed = (trimmed, nil)
     }
+    guard let code = parsed.code, !code.isEmpty else { throw LoginError.invalidCode }
+    guard parsed.state == expectedState else { throw LoginError.invalidState }
+    return code
 }

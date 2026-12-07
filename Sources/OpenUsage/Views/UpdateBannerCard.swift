@@ -25,7 +25,7 @@ struct UpdateBannerCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
 
             Button {
-                withAnimation(Motion.spring) { updater.dismissAvailableUpdate() }
+                withAnimation(Motion.spring) { updater.availableUpdateVersion = nil }
             } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 10, weight: .semibold))

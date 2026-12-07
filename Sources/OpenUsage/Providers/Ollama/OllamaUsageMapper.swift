@@ -33,24 +33,17 @@ enum OllamaUsageMapper {
     /// the local Ollama server lowercases them when it proxies the same response, so both spellings
     /// are accepted.
     static func plan(from body: Data) -> String? {
-        guard let root = ProviderParse.jsonObject(body),
-              let text = (root["Plan"] ?? root["plan"]) as? String,
-              let name = text.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
-        else { return nil }
-        return name.capitalized
+        ProviderParse.jsonObject(body).flatMap { ProviderParse.text($0["Plan"] ?? $0["plan"]) }?.capitalized
     }
 
     static func email(from body: Data) -> String? {
-        guard let root = ProviderParse.jsonObject(body),
-              let text = (root["Email"] ?? root["email"]) as? String
-        else { return nil }
-        return text.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+        ProviderParse.jsonObject(body).flatMap { ProviderParse.text($0["Email"] ?? $0["email"]) }
     }
 
     private static func legacyLine(_ entry: Any?, label: String, periodMs: Int) -> MetricLine? {
         guard let entry = entry as? [String: Any],
               let remaining = ProviderParse.number(entry["remaining_percent"]) else { return nil }
-        let resetsAt = date(entry["resets_at"])
+        let resetsAt = ProviderParse.date(entry["resets_at"])
         let used = ProviderParse.clampPercent(100 - remaining)
         return .percent(label, used, resetsAt: resetsAt, periodMs: resetsAt == nil ? nil : periodMs)
     }
@@ -59,8 +52,8 @@ enum OllamaUsageMapper {
         guard let allowance = ProviderParse.number(included["allowance_usd"]), allowance > 0,
               let balance = ProviderParse.number(included["balance_usd"]) else { return nil }
         let period = included["period"] as? [String: Any]
-        let from = date(period?["from"])
-        let until = date(period?["until"])
+        let from = ProviderParse.date(period?["from"])
+        let until = ProviderParse.date(period?["until"])
         var periodMs: Int?
         if let from, let until, until > from {
             periodMs = Int(until.timeIntervalSince(from) * 1000)
@@ -82,9 +75,5 @@ enum OllamaUsageMapper {
             label: "Purchased Credits",
             values: [MetricValue(number: max(0, balance), kind: .dollars)]
         )
-    }
-
-    private static func date(_ value: Any?) -> Date? {
-        (value as? String).flatMap(OpenUsageISO8601.date(from:))
     }
 }

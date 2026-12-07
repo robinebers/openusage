@@ -9,17 +9,10 @@ struct MuseUsageClient: Sendable {
     var http: any HTTPClient
 
     func account(token: String) async throws -> MuseAccount {
-        let response = try await http.send(HTTPRequest(
-            method: "POST",
-            url: Self.keyURL,
-            headers: [
-                "Authorization": "Bearer \(token)",
-                "Content-Type": "application/json",
-                "Accept": "application/json",
-                "x-api-version": "1.0.0"
-            ],
-            body: Data(#"{"onboard":false}"#.utf8)
-        ))
+        let response = try await http.post(
+            Self.keyURL, json: Data(#"{"onboard":false}"#.utf8), bearer: token,
+            headers: ["Accept": "application/json", "x-api-version": "1.0.0"]
+        )
         try ProviderError.requireSuccess(response, kind: .muse)
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .secondsSince1970

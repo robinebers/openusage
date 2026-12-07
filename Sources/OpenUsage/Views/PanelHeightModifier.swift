@@ -94,3 +94,9 @@ enum PanelHeightBridge {
         }
     }
 }
+
+@MainActor
+enum MenuBarPopover {
+    static var applyHeight: ((CGFloat) -> Void)?
+    static var clampHeight: ((CGFloat) -> CGFloat)?
+}

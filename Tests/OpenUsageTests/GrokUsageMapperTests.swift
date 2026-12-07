@@ -1,9 +1,12 @@
 import XCTest
 @testable import OpenUsage
 
+/// Grok's credits config is proto-JSON, so a zero-valued field is omitted rather than written; the
+/// mapper reads an absent percent or cap as 0 and a present but malformed one, a period that does
+/// not move forward, or a body without the config as `ProviderError.invalidResponse`.
 final class GrokUsageMapperTests: XCTestCase {
     func testA412OtherThanTheTeamPrincipalsRefusalIsARequestFailure() throws {
-        let other = HTTPResponse(statusCode: 412, headers: [:], body: Data(#"{"error":"precondition failed"}"#.utf8))
+        let other = HTTPResponse.json(#"{"error":"precondition failed"}"#, status: 412)
         XCTAssertThrowsError(try GrokUsageMapper.mapCreditsConfig(other)) { error in
             XCTAssertEqual(error as? ProviderError, .requestFailed(412))
         }
@@ -14,8 +17,52 @@ final class GrokUsageMapperTests: XCTestCase {
         {"config":{"currentPeriod":{"type":"USAGE_PERIOD_TYPE_WEEKLY","start":"2026-06-30T21:36:52Z",
          "end":"2026-07-07T21:36:52Z"},"onDemandCap":{"val":1e300}}}
         """#
-        XCTAssertThrowsError(try GrokUsageMapper.mapCreditsConfig(HTTPResponse(statusCode: 200, headers: [:], body: Data(body.utf8)))) { error in
+        XCTAssertThrowsError(try GrokUsageMapper.mapCreditsConfig(.json(body))) { error in
             XCTAssertEqual(error as? ProviderError, .invalidResponse)
         }
+    }
+
+    func testAbsentZeroValuedFieldsDecodeAsZero() throws {
+        guard case .progress(_, let used, _, _, _, _) = try GrokUsageMapper.mapCreditsConfig(Self.response(percent: nil)).lines.first
+        else { return XCTFail("expected Weekly limit") }
+        XCTAssertEqual(used, 0)
+        XCTAssertEqual(try GrokUsageMapper.mapCreditsConfig(Self.response(onDemandCap: nil)).lines.map(\.label), ["Weekly limit"],
+                       "a cap of 0 has no row")
+    }
+
+    func testRejectsNonNumericFields() {
+        for response in [Self.response(percent: "high"), Self.response(onDemandCap: "lots")] {
+            XCTAssertThrowsError(try GrokUsageMapper.mapCreditsConfig(response)) { error in
+                XCTAssertEqual(error as? ProviderError, .invalidResponse)
+            }
+        }
+    }
+
+    func testRejectsPeriodThatDoesNotMoveForward() {
+        let reversed = Self.response(start: "2026-07-07T21:36:52.140114+00:00", end: "2026-06-30T21:36:52.140114+00:00")
+        XCTAssertThrowsError(try GrokUsageMapper.mapCreditsConfig(reversed)) { error in
+            XCTAssertEqual(error as? ProviderError, .invalidResponse)
+        }
+    }
+
+    func testRejectsMissingConfigFields() {
+        for body in ["{}", #"{"config":{}}"#, #"{"config":{"currentPeriod":{}}}"#, "not json"] {
+            let response = HTTPResponse.json(body)
+            XCTAssertThrowsError(try GrokUsageMapper.mapCreditsConfig(response), body) { error in
+                XCTAssertEqual(error as? ProviderError, .invalidResponse)
+            }
+        }
+    }
+
+    private static func response(
+        percent: Any? = 99.0,
+        onDemandCap: Any? = 2500,
+        start: String = "2026-06-30T21:36:52.140114+00:00",
+        end: String = "2026-07-07T21:36:52.140114+00:00"
+    ) -> HTTPResponse {
+        var config: [String: Any] = ["currentPeriod": ["type": "USAGE_PERIOD_TYPE_WEEKLY", "start": start, "end": end]]
+        if let percent { config["creditUsagePercent"] = percent }
+        if let onDemandCap { config["onDemandCap"] = ["val": onDemandCap] }
+        return HTTPResponse(statusCode: 200, headers: [:], body: try! JSONSerialization.data(withJSONObject: ["config": config]))
     }
 }

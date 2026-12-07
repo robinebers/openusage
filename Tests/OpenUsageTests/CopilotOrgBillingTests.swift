@@ -63,7 +63,7 @@ final class CopilotOrgBillingTests: XCTestCase {
     }
 
     func testGitHubsRateLimitOnAnOrganizationReadIsARateLimit() async {
-        let http = RoutingHTTPClient { _ in HTTPResponse(statusCode: 403, headers: ["retry-after": "60"], body: Data("{}".utf8)) }
+        let http = RoutingHTTPClient { _ in .json("{}", status: 403, headers: ["retry-after": "60"]) }
 
         do {
             _ = try await CopilotUsageClient(http: http).organizationUsage("acme", token: "good")
@@ -93,8 +93,8 @@ final class CopilotOrgBillingTests: XCTestCase {
             request.headers["Authorization"] == "Bearer refused" ? .json("{}", status: 403) : .json(Self.orgBody)
         }
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: http)
-        let acme = accounts.add(kind: .copilot, label: "acme", organization: "acme", credential: .apiKey("old"))
-        let beta = accounts.add(kind: .copilot, label: "beta", organization: "beta", credential: .apiKey("classic"))
+        let acme = try accounts.add(kind: .copilot, label: "acme", organization: "acme", credential: .apiKey("old"))
+        let beta = try accounts.add(kind: .copilot, label: "beta", organization: "beta", credential: .apiKey("classic"))
 
         do {
             try await container.replaceKey("refused", for: acme.cardID)
@@ -116,6 +116,6 @@ final class CopilotOrgBillingTests: XCTestCase {
         let (input, continuation) = AsyncStream.makeStream(of: String.self)
         continuation.yield(token)
         continuation.finish()
-        return try await CopilotOrganizationLogin(organization: "acme", http: http).login(prompt: { _ in }, pastedCode: input)
+        return try await APIKeyLogin(kind: .copilot, organization: "acme", http: http).login(prompt: { _ in }, pastedCode: input)
     }
 }

@@ -27,8 +27,7 @@ enum DevinUsageMapper {
         guard !lines.isEmpty else {
             throw ProviderError.unavailable("Devin reports no quota for this account.")
         }
-        let plan = (planInfo["planName"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
-        return ProviderUsage(plan: plan, lines: lines)
+        return ProviderUsage(plan: ProviderParse.text(planInfo["planName"]), lines: lines)
     }
 
     /// Devin reports the share of a quota left. Proto3 JSON omits a zero, so a window with a reset and

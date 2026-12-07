@@ -5,16 +5,12 @@ import XCTest
 
 @MainActor
 final class PriorityDashboardTests: QuietWindowTestCase {
-    private final class Frames {
-        var byID: [String: CGRect] = [:]
-    }
-
     private struct Hosted {
         let window: NSWindow
         let host: NSView
         let defaults: UserDefaults
         let popover: PopoverState
-        let frames: Frames
+        let frames: ReorderFrames
         let accounts: [String]
     }
 
@@ -23,7 +19,7 @@ final class PriorityDashboardTests: QuietWindowTestCase {
         let defaults = isolatedDefaults()
         let store = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
         let accounts = ["One", "Two", "Three", "Four", "Five", "Six"].map {
-            store.add(kind: .claude, label: $0, credential: .apiKey("key")).cardID
+            try! store.add(kind: .claude, label: $0, credential: .apiKey("key")).cardID
         }
         let container = AppContainer.forTesting(accounts: store, defaults: defaults)
         container.popover.dashboardTab = tab
@@ -35,17 +31,12 @@ final class PriorityDashboardTests: QuietWindowTestCase {
                 }
             )
         }
-        let frames = Frames()
+        let frames = ReorderFrames()
         let view = DashboardView()
             .defaultAppStorage(defaults)
             .onPreferenceChange(ReorderFramePreferenceKey.self) { frames.byID = $0 }
             .environment(\.reduceAnimations, true)
-            .environment(container)
-            .environment(container.layout)
-            .environment(container.popover)
-            .environment(container.dataStore)
-            .environment(container.renaming)
-            .environment(UpdaterController())
+            .openUsageEnvironment(container, updater: UpdaterController())
             .environment(\.colorScheme, .light)
         let (window, host) = show(view, in: .titled, size: CGSize(width: PanelMetrics.width, height: 300))
         return Hosted(window: window, host: host, defaults: defaults, popover: container.popover, frames: frames, accounts: accounts)
@@ -100,7 +91,7 @@ final class PriorityDashboardTests: QuietWindowTestCase {
         for tab in DashboardTab.allCases {
             let popover = PopoverState()
             popover.dashboardTab = tab
-            let view = DashboardContentView(reorderSpaceName: "reorder", reorderLift: .constant(nil), scrollPosition: .constant(ScrollPosition(edge: .top)))
+            let view = DashboardContentView(reorderLift: .constant(nil), scrollPosition: .constant(ScrollPosition(edge: .top)))
                 .environment(LayoutStore(registry: registry, defaults: defaults))
                 .environment(popover)
                 .environment(UpdaterController())
@@ -124,7 +115,7 @@ final class PriorityDashboardTests: QuietWindowTestCase {
         let provider = Provider(id: "claude@1", kind: .claude, accountLabel: "Personal")
         func line(_ title: String, used: Double) -> DashboardLine {
             let data = WidgetData(title: title, kind: .percent, used: used, limit: 100)
-            return DashboardLine(descriptor: WidgetDescriptor(provider: provider, key: title, metricLabel: title, sample: data), data: data)
+            return DashboardLine(provider, data)
         }
         let session = line("Session", used: 10)
         func render(_ board: PriorityBoard) throws -> (rep: NSBitmapImageRep, scale: CGFloat) {
@@ -176,8 +167,7 @@ final class PriorityDashboardTests: QuietWindowTestCase {
 
     /// Used Up is the least important section, so it comes last, after Running Out, Use It or Lose It, and Needs Attention.
     func testUsedUpIsAlwaysTheLastSection() async throws {
-        NSApplication.shared.setValue(true, forKey: "accessibilityEnhancedUserInterface")
-        defer { NSApplication.shared.setValue(false, forKey: "accessibilityEnhancedUserInterface") }
+        useAccessibilityTree()
         let now = Date()
         let claude = Provider(id: "claude@1", kind: .claude, accountLabel: "Personal")
         let chatGPT = Provider(id: "codex@1", kind: .codex, accountLabel: "ChatGPT")
@@ -186,7 +176,7 @@ final class PriorityDashboardTests: QuietWindowTestCase {
             var data = WidgetData(title: title, kind: .percent, used: used, limit: 100)
             data.resetsAt = now.addingTimeInterval(resetsIn)
             data.periodDurationMs = MetricPeriod.weekMs
-            return DashboardLine(descriptor: WidgetDescriptor(provider: provider, key: title, metricLabel: title, sample: data), data: data)
+            return DashboardLine(provider, data)
         }
         let board = PriorityBoard.make(accounts: [
             DashboardAccount(provider: claude, lines: [line(claude, "Weekly", used: 100, resetsIn: 3600),
@@ -198,10 +188,10 @@ final class PriorityDashboardTests: QuietWindowTestCase {
 
         let (window, host) = show(PriorityBoardList(board: board, now: now).frame(width: PanelMetrics.width - 2 * PanelMetrics.margin))
         defer { window.close() }
-        func headings(in element: Any) -> [String] {
-            guard let node = element as? NSObject else { return [] }
-            let heading = node.value(forKey: "accessibilityRole") as? String == "AXHeading" ? node.value(forKey: "accessibilityLabel") as? String : nil
-            return [heading].compactMap { $0 } + (node.value(forKey: "accessibilityChildren") as? [Any] ?? []).flatMap(headings)
+        func headings(in view: NSView) -> [String] {
+            accessibilityNodes(in: view).compactMap { node in
+                node.value(forKey: "accessibilityRole") as? String == "AXHeading" ? node.value(forKey: "accessibilityLabel") as? String : nil
+            }
         }
         try await waitUntil { headings(in: host).count >= 4 }
         XCTAssertEqual(headings(in: host), ["Running Out", "Use It or Lose It", "Needs Attention", "Used Up"])
@@ -222,7 +212,7 @@ final class PriorityDashboardTests: QuietWindowTestCase {
 
         let lines = ["Session", "Weekly"].map { title in
             let data = WidgetData(title: title, kind: .percent, used: 40, limit: 100)
-            return DashboardLine(descriptor: WidgetDescriptor(provider: chatGPT, key: title, metricLabel: title, sample: data), data: data)
+            return DashboardLine(chatGPT, data)
         }
         let rowWidth = PanelMetrics.width - 2 * PanelMetrics.margin - 2 * DashboardGrid.cardPadding
         let waiting = DashboardAccountRows(account: DashboardAccount(provider: chatGPT, lines: [], waitingMetricIDs: lines.map(\.id)))

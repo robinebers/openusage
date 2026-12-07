@@ -2,19 +2,7 @@ import Foundation
 
 extension GrokLogin {
     static func refresh(_ refreshToken: String, http: any HTTPClient, now: Date) async throws -> OAuthGrant {
-        let body =
-            "grant_type=refresh_token" +
-            "&client_id=\(clientID.urlFormEncoded)" +
-            "&refresh_token=\(refreshToken.urlFormEncoded)"
-
-        let response = try await http.send(HTTPRequest(
-            method: "POST",
-            url: tokenURL,
-            headers: ["Content-Type": "application/x-www-form-urlencoded"],
-            body: Data(body.utf8),
-            timeout: 15
-        ))
-        return try OAuthTokenResponse(renewal: response, kind: .grok).grant(now: now)
+        try await OAuthTokenResponse.renewed(refreshToken, clientID: clientID, at: tokenURL, kind: .grok, http: http).grant(now: now)
     }
 }
 
@@ -24,32 +12,21 @@ struct GrokUsageClient: Sendable {
 
     static let creditsConfigURL = URL(string: "https://cli-chat-proxy.grok.com/v1/billing?format=credits")!
 
-    var httpClient: HTTPClient
+    var http: any HTTPClient
 
     func fetchCreditsConfig(accessToken: String) async throws -> HTTPResponse {
-        try await httpClient.send(HTTPRequest(
-            method: "GET",
-            url: Self.creditsConfigURL,
-            headers: authHeaders(accessToken: accessToken),
-            timeout: 10
-        ))
+        try await get(Self.creditsConfigURL, accessToken: accessToken)
     }
 
     func fetchSettings(accessToken: String) async throws -> HTTPResponse {
-        try await httpClient.send(HTTPRequest(
-            method: "GET",
-            url: Self.settingsURL,
-            headers: authHeaders(accessToken: accessToken),
-            timeout: 10
-        ))
+        try await get(Self.settingsURL, accessToken: accessToken)
     }
 
-    private func authHeaders(accessToken: String) -> [String: String] {
-        [
-            "Authorization": "Bearer \(accessToken.trimmingCharacters(in: .whitespacesAndNewlines))",
+    private func get(_ url: URL, accessToken: String) async throws -> HTTPResponse {
+        try await http.get(url, bearer: accessToken.trimmed, headers: [
             "X-XAI-Token-Auth": Self.tokenAuthHeader,
             "Accept": "application/json",
             "User-Agent": "OpenUsage"
-        ]
+        ], timeout: 10)
     }
 }

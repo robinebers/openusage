@@ -6,15 +6,10 @@ import XCTest
 final class ContainerTelemetryTests: XCTestCase {
     func testDailyTelemetryCountsDirectAndMirroredAccountsByProvider() throws {
         let defaults = isolatedDefaults()
-        let accounts = AccountStore(defaults: defaults, vault: InMemoryCredentialVault(), hubKeys: InMemoryHubKeyVault())
-        accounts.add(kind: .claude, label: "Home", credential: .apiKey("key-home"))
-        accounts.add(kind: .claude, label: "Work", credential: .apiKey("key-work"))
-        let hub = CLIProxyHub(url: URL(string: "https://hub.example")!)
-        try accounts.addHub(hub, key: "management-key")
-        try accounts.mirror([
-            HubLogin(id: "a", authIndex: "index-a", provider: "claude", label: "Hub Claude", isOAuth: true, isDisabled: false, chatGPTAccountID: nil),
-            HubLogin(id: "b", authIndex: "index-b", provider: "codex", label: "Hub Codex", isOAuth: true, isDisabled: false, chatGPTAccountID: nil)
-        ], from: hub.id)
+        let (accounts, hub) = try makeHubStore(defaults: defaults)
+        try accounts.add(kind: .claude, label: "Home", credential: .apiKey("key-home"))
+        try accounts.add(kind: .claude, label: "Work", credential: .apiKey("key-work"))
+        try accounts.mirror([HubFixtures.login("a", "claude"), HubFixtures.login("b", "codex")], from: hub.id)
         let sink = RecordingTelemetrySink()
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, telemetry: sink)
         let recorder = container.telemetry

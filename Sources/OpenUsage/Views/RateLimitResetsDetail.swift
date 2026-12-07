@@ -1,18 +1,19 @@
 import SwiftUI
 
-/// When a `claim` closure is supplied, each usable reset also becomes claimable: hovering its node reveals
+/// With a claim `service`, each usable reset also becomes claimable: hovering its node reveals
 /// a "Use" affordance, clicking it expands that node in place into an inline confirm, and confirming spends
-/// exactly that row's reset and shows the outcome. `claim` is `nil` for a read-only timeline. Each claim carries
+/// exactly that row's reset and shows the outcome. `service` is `nil` for a read-only timeline. Each claim carries
 /// an idempotency key (a UUID minted when its row enters confirm and reused for any retry until the claim
 /// settles), so a retried claim can never double-spend: the server answers it as already used, which
 /// counts as success.
 struct RateLimitResetsDetail: View {
-    let count: Int
-    let expiries: [Date]
-    var items: [ResetItem] = []
-    var showsActions = false
-    var onPinChange: ((Bool) -> Void)?
-    var claim: ((_ item: ResetItem, _ requestID: String) async -> ResetClaimOutcome)?
+    /// The Limit Resets row's reading: how many resets, and when each one ends.
+    let data: WidgetData
+    let service: ResetClaimService?
+    /// The popover this is in: opened by a click it shows every Use, and it stays open through a claim.
+    let hover: HoverPopoverState
+
+    private var items: [ResetItem] { service?.items ?? [] }
 
     @State private var claimed: [ResetClaimRef: Int] = [:]
     @State private var itemsVersion = 0
@@ -29,7 +30,7 @@ struct RateLimitResetsDetail: View {
     private var claimInProgress: Bool { confirming != nil || claiming != nil }
 
     private var content: Content {
-        Self.content(count: count, expiries: expiries, items: items, claimed: claimed)
+        Self.content(count: data.resetCreditCount, expiries: data.expiriesAt, items: items, claimed: claimed)
     }
 
     var body: some View {
@@ -61,17 +62,10 @@ struct RateLimitResetsDetail: View {
         .onChange(of: items) { _, newValue in
             itemsVersion += 1
             claimed = [:]
-            dropConfirmUnlisted(Self.content(count: count, expiries: expiries, items: newValue))
+            // A refresh that takes away the row being confirmed takes its confirmation with it.
+            let listed = Self.content(count: data.resetCreditCount, expiries: data.expiriesAt, items: newValue).entries
+            if let confirming, !listed.contains(where: { $0.key == confirming }) { cancelConfirm() }
         }
-        .onChange(of: expiries) { _, newValue in
-            guard items.isEmpty else { return }
-            dropConfirmUnlisted(Self.content(count: count, expiries: newValue, items: items))
-        }
-    }
-
-    /// A refresh that takes away the row being confirmed takes its confirmation with it.
-    private func dropConfirmUnlisted(_ content: Content) {
-        if let confirming, !content.entries.contains(where: { $0.key == confirming }) { cancelConfirm() }
     }
 
     private var emptyState: some View {
@@ -223,7 +217,7 @@ struct RateLimitResetsDetail: View {
     @ViewBuilder
     private func trailing(_ entry: Entry) -> some View {
         Group {
-            if let item = usableItem(entry), showsActions || hovered == entry.key, !claimInProgress {
+            if let item = usableItem(entry), hover.openedExplicitly || hovered == entry.key, !claimInProgress {
                 let blocked = nothingToReset.contains(item.kind)
                 Button("Use") { beginConfirm(entry, item) }
                     .controlSize(.small)
@@ -303,7 +297,7 @@ struct RateLimitResetsDetail: View {
     private static let flowAnimation: Animation = .snappy(duration: 0.25)
 
     private func usableItem(_ entry: Entry) -> ResetItem? {
-        guard claim != nil, let item = entry.item, item.usable else { return nil }
+        guard service != nil, let item = entry.item, item.usable else { return nil }
         return item
     }
 
@@ -314,30 +308,30 @@ struct RateLimitResetsDetail: View {
             hovered = nil
             confirming = entry.key
         }
-        onPinChange?(true)
+        hover.setPinned(true)
     }
 
     private func cancelConfirm() {
         withAnimation(Self.flowAnimation) {
             confirming = nil
         }
-        onPinChange?(false)
+        hover.setPinned(false)
     }
 
     private func runClaim(_ entry: Entry) {
-        guard let claim, let item = entry.item, let requestID = requestIDs[item.claim] else { return }
+        guard let service, let item = entry.item, let requestID = requestIDs[item.claim] else { return }
         withAnimation(Self.flowAnimation) {
             confirming = nil
             claiming = entry.key
         }
         let versionAtClaim = itemsVersion
         Task {
-            let outcome = await claim(item, requestID)
+            let outcome = await service.claim(item, requestID: requestID)
             withAnimation(Self.flowAnimation) {
                 claiming = nil
                 apply(outcome, for: item, refreshed: itemsVersion != versionAtClaim)
             }
-            onPinChange?(false)
+            hover.setPinned(false)
         }
     }
 
@@ -362,8 +356,8 @@ struct RateLimitResetsDetail: View {
         banner = Self.banner(for: outcome)
     }
 
-    static func banner(for outcome: ResetClaimOutcome, now: Date = Date()) -> Banner {
-        let text = outcome.message(now: now)
+    private static func banner(for outcome: ResetClaimOutcome) -> Banner {
+        let text = outcome.message()
         switch outcome {
         case .success:
             return Banner(text: text, icon: "checkmark.circle.fill", tint: .green)
@@ -378,7 +372,7 @@ struct RateLimitResetsDetail: View {
         }
     }
 
-    struct Banner: Equatable {
+    private struct Banner {
         let text: String
         let icon: String
         let tint: Color

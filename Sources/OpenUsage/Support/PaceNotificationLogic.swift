@@ -35,19 +35,11 @@ extension PaceMilestone {
     }
 }
 
-enum PaceBucket: Int, Comparable, Hashable, Sendable {
-    case untracked = -1
-    case healthy
-    case close
-    case runningOut
-
-    static func < (lhs: PaceBucket, rhs: PaceBucket) -> Bool { lhs.rawValue < rhs.rawValue }
-}
-
 struct NotificationState: Equatable, Sendable {
     var resetsAt: Date?
     var firedMilestones: Set<PaceMilestone> = []
-    var previousBucket: PaceBucket = .untracked
+    /// On pace to run out before its reset, or spent, at the last reading with a pace.
+    var wasRunningOut = false
     var previousSeverity: WidgetData.MeterSeverity = .normal
     var primed: Bool = false
 }
@@ -56,15 +48,6 @@ enum PaceNotificationLogic {
     struct Transition: Equatable {
         var fire: [PaceMilestone]
         var newState: NotificationState
-    }
-
-    static func bucket(for state: WidgetData.MeterState) -> PaceBucket {
-        switch state {
-        case .noData, .unpaced: return .untracked
-        case .healthy: return .healthy
-        case .closeToLimit: return .close
-        case .runningOut, .spent: return .runningOut
-        }
     }
 
     static func transitions(
@@ -76,7 +59,7 @@ enum PaceNotificationLogic {
         now: Date
     ) -> Transition {
         var next = carriedOver(previous, resetsAt: resetsAt, now: now)
-        let currentBucket = bucket(for: state)
+        let isRunningOut = state == .runningOut || state == .spent
 
         if state == .noData {
             return Transition(fire: [], newState: next)
@@ -84,7 +67,7 @@ enum PaceNotificationLogic {
 
         if !next.primed {
             next.primed = true
-            next.previousBucket = currentBucket
+            next.wasRunningOut = isRunningOut
             next.previousSeverity = severity
             next.firedMilestones = unusedNearReset ? [.useItOrLoseIt] : []
             return Transition(fire: [], newState: next)
@@ -95,12 +78,11 @@ enum PaceNotificationLogic {
             if !next.firedMilestones.contains(milestone) { fire.append(milestone) }
         }
 
-        if currentBucket != .untracked {
-            let previousBucket = next.previousBucket
-            if currentBucket >= .runningOut, previousBucket < .runningOut { candidate(.burningFast) }
+        if state != .unpaced {
+            if isRunningOut, !next.wasRunningOut { candidate(.burningFast) }
             // Re-arms only once the pace eases to 90% of the limit, where Priority stops listing it as burning fast.
-            if currentBucket == .healthy { next.firedMilestones.remove(.burningFast) }
-            next.previousBucket = currentBucket
+            if state == .healthy { next.firedMilestones.remove(.burningFast) }
+            next.wasRunningOut = isRunningOut
         }
 
         if severity == .critical, next.previousSeverity != .critical { candidate(.critical) }
@@ -119,7 +101,7 @@ enum PaceNotificationLogic {
         if resetWindowAdvanced(resetsAt: resetsAt, previousReset: previous.resetsAt, now: now) {
             next.firedMilestones = []
             next.previousSeverity = .normal
-            next.previousBucket = .untracked
+            next.wasRunningOut = false
         }
         next.resetsAt = resetsAt ?? previous.resetsAt
         return next

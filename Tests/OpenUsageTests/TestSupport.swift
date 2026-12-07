@@ -21,8 +21,13 @@ final class RoutingHTTPClient: HTTPClient, @unchecked Sendable {
 }
 
 extension HTTPResponse {
-    static func json(_ text: String, status: Int = 200) -> HTTPResponse {
-        HTTPResponse(statusCode: status, headers: [:], body: Data(text.utf8))
+    static func json(_ text: String, status: Int = 200, headers: [String: String] = [:]) -> HTTPResponse {
+        HTTPResponse(statusCode: status, headers: headers, body: Data(text.utf8))
+    }
+
+    /// A response with no body.
+    static func status(_ status: Int, headers: [String: String] = [:]) -> HTTPResponse {
+        HTTPResponse(statusCode: status, headers: headers, body: Data())
     }
 }
 
@@ -52,6 +57,41 @@ func completeLoopbackCallback(_ authorizeURL: URL) async -> Int? {
 extension HTTPRequest {
     /// Claude's hourly reset-grants check, which shares the usage endpoint's path.
     var isClaudeResetGrantsCheck: Bool { url.query?.contains("cedar_ember=1") == true }
+
+    /// The body as a JSON object, or nil when there is none or it is something else.
+    var jsonBody: [String: Any]? {
+        body.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+    }
+
+    /// The fields of a form-encoded body.
+    var formFields: [String: String] {
+        guard
+            let body = body.flatMap({ String(data: $0, encoding: .utf8) }),
+            let items = URLComponents(string: "https://example.invalid/?\(body)")?.queryItems
+        else { return [:] }
+        return Dictionary(items.compactMap { item in item.value.map { (item.name, $0) } }, uniquingKeysWith: { _, last in last })
+    }
+}
+
+extension LoginPrompt {
+    var browserURL: URL? {
+        guard case .browser(let url, _) = self else { return nil }
+        return url
+    }
+
+    var deviceCode: (userCode: String, verificationURL: URL)? {
+        guard case .deviceCode(let userCode, let verificationURL) = self else { return nil }
+        return (userCode, verificationURL)
+    }
+}
+
+/// An unsigned JWT carrying `payload`.
+func unsignedJWT(_ payload: String) -> String {
+    let encoded = Data(payload.utf8).base64EncodedString()
+        .replacingOccurrences(of: "+", with: "-")
+        .replacingOccurrences(of: "/", with: "_")
+        .replacingOccurrences(of: "=", with: "")
+    return "eyJhbGciOiJub25lIn0.\(encoded).signature"
 }
 
 final class TestClock: @unchecked Sendable {
@@ -79,10 +119,10 @@ final class TestSwitch<Value: Sendable>: @unchecked Sendable {
 final class StubRuntime: ProviderRuntime {
     let provider: Provider
     let widgetDescriptors: [WidgetDescriptor]
-    var answer: @MainActor (Int) -> Result<ProviderSnapshot, RefreshFailure>
+    var answer: @MainActor (Int) async -> Result<ProviderSnapshot, RefreshFailure>
     private(set) var refreshCount = 0
 
-    init(provider: Provider, descriptors: [WidgetDescriptor], answer: @escaping @MainActor (Int) -> Result<ProviderSnapshot, RefreshFailure>) {
+    init(provider: Provider, descriptors: [WidgetDescriptor], answer: @escaping @MainActor (Int) async -> Result<ProviderSnapshot, RefreshFailure>) {
         self.provider = provider
         self.widgetDescriptors = descriptors
         self.answer = answer
@@ -90,6 +130,10 @@ final class StubRuntime: ProviderRuntime {
 
     convenience init(provider: Provider, descriptors: [WidgetDescriptor], snapshot: ProviderSnapshot) {
         self.init(provider: provider, descriptors: descriptors) { _ in .success(snapshot) }
+    }
+
+    convenience init(provider: Provider, descriptors: [WidgetDescriptor], lines: [MetricLine]) {
+        self.init(provider: provider, descriptors: descriptors, snapshot: ProviderSnapshot(provider: provider, plan: nil, lines: lines))
     }
 
     convenience init(provider: Provider, descriptors: [WidgetDescriptor], failure: RefreshFailure) {
@@ -102,7 +146,7 @@ final class StubRuntime: ProviderRuntime {
 
     func refresh() async -> Result<ProviderSnapshot, RefreshFailure> {
         defer { refreshCount += 1 }
-        return answer(refreshCount)
+        return await answer(refreshCount)
     }
 }
 
@@ -112,24 +156,19 @@ extension Result where Success == ProviderSnapshot, Failure == RefreshFailure {
     }
 }
 
-@MainActor
-final class HangingProviderRuntime: ProviderRuntime {
-    let provider: Provider
-    let widgetDescriptors: [WidgetDescriptor]
-    private(set) var wasCancelled = false
+/// A sign-in that shows `prompt`, when it has one, and then answers with `finish`.
+struct StubLogin: ProviderLogin {
+    var prompt: LoginPrompt?
+    let finish: @Sendable (AsyncStream<String>) async throws -> (label: String, credential: AccountCredential)
 
-    init(provider: Provider, descriptors: [WidgetDescriptor]) {
-        self.provider = provider
-        self.widgetDescriptors = descriptors
+    init(prompt: LoginPrompt? = nil, finish: @escaping @Sendable (AsyncStream<String>) async throws -> (label: String, credential: AccountCredential)) {
+        self.prompt = prompt
+        self.finish = finish
     }
 
-    func refresh() async -> Result<ProviderSnapshot, RefreshFailure> {
-        do {
-            try await Task.sleep(for: .seconds(60))
-        } catch {
-            wasCancelled = true
-        }
-        return .failure(RefreshFailure("hung", kind: .refused))
+    func login(prompt show: @Sendable (LoginPrompt) async -> Void, pastedCode: AsyncStream<String>) async throws -> (label: String, credential: AccountCredential) {
+        if let prompt { await show(prompt) }
+        return try await finish(pastedCode)
     }
 }
 
@@ -160,11 +199,26 @@ extension AppContainer {
     }
 }
 
+extension AccountProviderRuntime {
+    /// A runtime for a new account whose credential sits in its own in-memory vault.
+    static func forTesting(
+        _ kind: ProviderKind,
+        label: String = "Work",
+        credential: AccountCredential,
+        http: any HTTPClient,
+        now: @escaping () -> Date = Date.init
+    ) throws -> AccountProviderRuntime {
+        let account = Account(kind: kind, label: label)
+        let vault = InMemoryCredentialVault()
+        try vault.save(credential, for: account.id)
+        return AccountProviderRuntime(account: account, vault: vault, http: http, now: now)
+    }
+}
+
 extension WidgetDataStore {
     static func forTesting(
         _ runtimes: [ProviderRuntime],
         registry: WidgetRegistry? = nil,
-        cache: ProviderSnapshotCache? = nil,
         defaults: UserDefaults,
         now: @escaping () -> Date = Date.init,
         providerRefreshTimeout: TimeInterval = WidgetDataStore.defaultProviderRefreshTimeout,
@@ -174,7 +228,6 @@ extension WidgetDataStore {
         WidgetDataStore(
             registry: registry ?? .from(runtimes),
             providers: runtimes,
-            cache: cache ?? ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots"),
             defaults: defaults,
             now: now,
             providerRefreshTimeout: providerRefreshTimeout,
@@ -183,55 +236,51 @@ extension WidgetDataStore {
     }
 }
 
-final class InMemoryHubKeyVault: HubKeyVault, @unchecked Sendable {
-    private let keys = OSAllocatedUnfairLock(initialState: [UUID: HubKey]())
-
-    func load(_ hubID: UUID) throws -> HubKey? { keys.withLock { $0[hubID] } }
-    func save(_ key: HubKey, for hubID: UUID) throws { keys.withLock { $0[hubID] = key } }
-    func delete(_ hubID: UUID) throws { keys.withLock { $0[hubID] = nil } }
-}
-
-final class InMemoryCredentialVault: CredentialVault, @unchecked Sendable {
-    private let credentials = OSAllocatedUnfairLock(initialState: [UUID: AccountCredential]())
-
-    func load(_ id: UUID) throws -> AccountCredential? { credentials.withLock { $0[id] } }
-    func save(_ credential: AccountCredential, for id: UUID) throws { credentials.withLock { $0[id] = credential } }
-    func delete(_ id: UUID) throws { credentials.withLock { $0[id] = nil } }
-
-    func update(_ credential: AccountCredential, for id: UUID) throws {
-        try credentials.withLock {
-            guard $0[id] != nil else { throw CredentialVaultError.missingCredential }
-            $0[id] = credential
-        }
+extension XCTestCase {
+    /// A store whose one account has reported `lines`.
+    @MainActor
+    func refreshedStore(_ provider: Provider, _ descriptors: [WidgetDescriptor], lines: [MetricLine]) async -> WidgetDataStore {
+        let runtime = StubRuntime(provider: provider, descriptors: descriptors, lines: lines)
+        let store = WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults())
+        await store.refreshAll()
+        return store
     }
 }
 
-final class FailingVault: CredentialVault, @unchecked Sendable {
-    let loadError = TestSwitch<(any Error)?>(nil)
-    let saveError = TestSwitch<(any Error)?>(nil)
-    let updateError = TestSwitch<(any Error)?>(nil)
-    let deleteError = TestSwitch<(any Error)?>(nil)
+/// An in-memory vault a test can intercept: a hook runs before its operation, and may throw or block.
+final class HookedVault: CredentialVault, @unchecked Sendable {
+    typealias Hook = @Sendable (AccountCredential?) throws -> Void
+    let onLoad = TestSwitch<Hook?>(nil)
+    let onSave = TestSwitch<Hook?>(nil)
+    let onUpdate = TestSwitch<Hook?>(nil)
+    let onDelete = TestSwitch<Hook?>(nil)
     private let stored = InMemoryCredentialVault()
 
     func load(_ id: UUID) throws -> AccountCredential? {
-        if let error = loadError.value { throw error }
+        try onLoad.value?(nil)
         return try stored.load(id)
     }
 
     func save(_ credential: AccountCredential, for id: UUID) throws {
-        if let error = saveError.value { throw error }
+        try onSave.value?(credential)
         try stored.save(credential, for: id)
     }
 
     func update(_ credential: AccountCredential, for id: UUID) throws {
-        if let error = updateError.value { throw error }
+        try onUpdate.value?(credential)
         try stored.update(credential, for: id)
     }
 
     func delete(_ id: UUID) throws {
-        if let error = deleteError.value { throw error }
+        try onDelete.value?(nil)
         try stored.delete(id)
     }
+}
+
+/// The smallest usage answers, for tests that need a read to succeed and care about nothing in it.
+enum ProviderFixtures {
+    static let claudeUsage = #"{"five_hour":{"utilization":42,"resets_at":"2099-01-01T00:00:00.000Z"}}"#
+    static let openCodeUsage = #"{"usage":{"rolling":{"percent":12,"resetsAt":"2026-07-12T13:30:00Z"},"weekly":{"percent":8,"resetsAt":"2026-07-13T00:00:00Z"},"monthly":{"percent":40,"resetsAt":"2026-08-04T11:18:32Z"}}}"#
 }
 
 /// A stored account list with a Claude account and an entry of a kind this build does not have, with a
@@ -274,10 +323,9 @@ extension QuietWindowTestCase {
     /// height bridge on `MenuBarPopover`, cleared when the test ends, and then calls `open()`.
     func hostPopover(accounts labels: [String]) async throws -> HostedPopover {
         let defaults = isolatedDefaults()
-        let store = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
-        let container = AppContainer.forTesting(accounts: store, defaults: defaults)
-        let ids = labels.map { store.add(kind: .claude, label: $0, credential: .apiKey("key")).cardID }
-        for _ in 0..<400 where container.layout.displayGroups.count < ids.count { try await Task.sleep(for: .milliseconds(5)) }
+        let container = makeContainer(defaults: defaults)
+        let ids = try labels.map { try container.accounts.add(kind: .claude, label: $0, credential: .apiKey("key")).cardID }
+        try await waitUntil { container.layout.displayGroups.count >= ids.count }
         XCTAssertEqual(container.layout.displayGroups.count, ids.count, "the accounts never reached the dashboard")
         for id in ids {
             container.dataStore.snapshots[id] = ProviderSnapshot(
@@ -292,12 +340,7 @@ extension QuietWindowTestCase {
             DashboardView()
                 .defaultAppStorage(defaults)
                 .environment(\.reduceAnimations, false)
-                .environment(container)
-                .environment(container.layout)
-                .environment(container.popover)
-                .environment(container.dataStore)
-                .environment(container.renaming)
-                .environment(UpdaterController())
+                .openUsageEnvironment(container, updater: UpdaterController())
                 .environment(\.colorScheme, .light)
         ))
         let panel = QuietMenuBarPanel(contentRect: NSRect(x: 0, y: 0, width: PanelMetrics.width, height: PanelHeightController.defaultHeight))
@@ -308,7 +351,7 @@ extension QuietWindowTestCase {
             MenuBarPopover.clampHeight = nil
         }
         QuietTestProcess.show(panel, in: self)
-        return HostedPopover(panel: panel, host: hosting, popover: container.popover, defaults: defaults, dataStore: container.dataStore, accounts: store)
+        return HostedPopover(panel: panel, host: hosting, popover: container.popover, defaults: defaults, dataStore: container.dataStore, accounts: container.accounts)
     }
 }
 
@@ -336,6 +379,20 @@ extension XCTestCase {
         defaults.removePersistentDomain(forName: suite)
         addTeardownBlock { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite) }
         return defaults
+    }
+
+    /// An account store on its own defaults suite, with in-memory vaults.
+    @MainActor
+    func makeAccountStore(vault: any CredentialVault = InMemoryCredentialVault()) -> AccountStore {
+        AccountStore(defaults: isolatedDefaults(), vault: vault, hubKeys: InMemoryHubKeyVault())
+    }
+
+    /// An app container over an empty account store, both on one defaults suite.
+    @MainActor
+    func makeContainer(defaults: UserDefaults? = nil) -> AppContainer {
+        let defaults = defaults ?? isolatedDefaults()
+        let accounts = AccountStore(defaults: defaults, vault: InMemoryCredentialVault(), hubKeys: InMemoryHubKeyVault())
+        return .forTesting(accounts: accounts, defaults: defaults)
     }
 }
 

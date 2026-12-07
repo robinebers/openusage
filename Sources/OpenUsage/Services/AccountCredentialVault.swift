@@ -9,18 +9,21 @@ protocol CredentialVault: Sendable {
     func delete(_ id: UUID) throws
 }
 
-/// Holds one sign-in in memory, so a new one proves itself without seeing the sign-in it would replace.
-struct ProvisionalCredentialVault: CredentialVault {
-    private let stored: OSAllocatedUnfairLock<AccountCredential?>
+/// Sign-ins held in memory, behaving like the Keychain's: a new sign-in proves itself here without seeing
+/// the one it would replace, and sample data and tests touch no Keychain item.
+struct InMemoryCredentialVault: CredentialVault {
+    private let credentials = OSAllocatedUnfairLock(initialState: [UUID: AccountCredential]())
 
-    init(_ credential: AccountCredential) {
-        stored = OSAllocatedUnfairLock(initialState: credential)
+    func load(_ id: UUID) throws -> AccountCredential? { credentials.withLock { $0[id] } }
+    func save(_ credential: AccountCredential, for id: UUID) throws { credentials.withLock { $0[id] = credential } }
+    func delete(_ id: UUID) throws { credentials.withLock { $0[id] = nil } }
+
+    func update(_ credential: AccountCredential, for id: UUID) throws {
+        try credentials.withLock {
+            guard $0[id] != nil else { throw CredentialVaultError.missingCredential }
+            $0[id] = credential
+        }
     }
-
-    func load(_ id: UUID) throws -> AccountCredential? { stored.withLock { $0 } }
-    func save(_ credential: AccountCredential, for id: UUID) throws { stored.withLock { $0 = credential } }
-    func update(_ credential: AccountCredential, for id: UUID) throws { stored.withLock { $0 = credential } }
-    func delete(_ id: UUID) throws { stored.withLock { $0 = nil } }
 }
 
 enum CredentialVaultError: UserFacingError {

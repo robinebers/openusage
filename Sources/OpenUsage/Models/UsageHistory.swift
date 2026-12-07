@@ -58,6 +58,12 @@ struct UsageDay: Hashable, Sendable {
     var totals: UsageTotals
     /// What the provider reported by model for the day; nil when it named none.
     var byModel: [String: UsageTotals]?
+
+    /// Adds another reading's figures, in total and model by model.
+    mutating func add(_ other: UsageDay) {
+        totals = totals.adding(other.totals)
+        if let models = other.byModel { byModel = (byModel ?? [:]).merging(models) { $0.adding($1) } }
+    }
 }
 
 enum UsageWindow: Codable, Hashable, Sendable {
@@ -120,38 +126,24 @@ struct UsageHistory: Hashable, Sendable {
         return offsets.compactMap { calendar.date(byAdding: .day, value: -$0, to: today).map(calendar.startOfDay) }
     }
 
-    /// The sum of the window's days that have been read, under what the provider reported for the window;
-    /// nil when neither exists.
-    func totals(over window: UsageWindow) -> UsageTotals? {
-        let days = days(in: window)
-        let summed = days.first.map { first in days.dropFirst().reduce(first.totals) { $0.adding($1.totals) } }
-        guard let reported = reported[window] else { return summed }
-        return UsageTotals(values: reported.values.merging(summed?.values ?? [:]) { reported, _ in reported })
-    }
-
-    /// What the window's days report by model, added up.
-    func models(over window: UsageWindow) -> [String: UsageTotals] {
-        var models: [String: UsageTotals] = [:]
-        for day in days(in: window) {
-            for (name, totals) in day.byModel ?? [:] {
-                models[name] = models[name].map { $0.adding(totals) } ?? totals
-            }
-        }
-        return models
-    }
-
-    /// Sources record a successfully read date even when the provider had no activity to report.
-    func unreadDays(in window: UsageWindow) -> Int {
-        guard reported[window] == nil, let offsets = window.dayOffsets else { return 0 }
-        return Self.dayStarts(offsets, now: asOf, calendar: calendar).count { days[$0] == nil }
-    }
-
-    private func days(in window: UsageWindow) -> [UsageDay] {
+    /// The window's read days added up, each measure the provider reported for the window standing in for
+    /// its sum, and how many of the window's days are unread. Sources record a successfully read date even
+    /// when the provider had no activity to report, and a window the provider reported has no unread day.
+    func summary(over window: UsageWindow) -> (usage: UsageDay, unread: Int) {
+        var usage = UsageDay(totals: UsageTotals())
+        var unread = 0
         if let offsets = window.dayOffsets {
-            return Self.dayStarts(offsets, now: asOf, calendar: calendar).compactMap { days[$0] }
+            for start in Self.dayStarts(offsets, now: asOf, calendar: calendar) {
+                if let day = days[start] { usage.add(day) } else { unread += 1 }
+            }
+        } else if let interval = calendar.dateInterval(of: window == .thisWeek ? .weekOfYear : .month, for: asOf) {
+            for day in days.filter({ interval.contains($0.key) }).values { usage.add(day) }
         }
-        guard let interval = calendar.dateInterval(of: window == .thisWeek ? .weekOfYear : .month, for: asOf) else { return [] }
-        return days.filter { interval.contains($0.key) }.map(\.value)
+        if let reported = reported[window] {
+            usage.totals.values.merge(reported.values) { _, reported in reported }
+            unread = 0
+        }
+        return (usage, unread)
     }
 }
 
@@ -218,8 +210,9 @@ struct UsageBreakdown: Codable, Hashable, Sendable {
     var modelFigures: [ModelFigure] { ModelFigure.allCases.filter { rankings[$0] != nil } }
 
     init(_ window: UsageWindow, in history: UsageHistory) {
-        let totals = history.totals(over: window) ?? UsageTotals()
-        let models = history.models(over: window)
+        let (usage, unread) = history.summary(over: window)
+        let totals = usage.totals
+        let models = usage.byModel ?? [:]
         func isReported(_ measure: UsageMeasure) -> Bool {
             models.values.contains { ($0[measure] ?? 0) > 0 }
         }
@@ -246,7 +239,7 @@ struct UsageBreakdown: Codable, Hashable, Sendable {
         }
         let figures: [ModelFigure] = (dollars == nil ? [] : [.cost]) + (hasTokens ? [.tokens] : [])
         let available: [ModelFigure] = figures.isEmpty && share != nil ? [.share] : figures
-        unreadDays = history.unreadDays(in: window)
+        unreadDays = unread
         rankings = Dictionary(uniqueKeysWithValues: available.map { ($0, Self.rank(everyModel, by: $0)) })
     }
 

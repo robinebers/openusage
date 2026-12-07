@@ -13,7 +13,7 @@ struct AntigravityLogin: ProviderLogin {
             let output = try await cli.signIn(profile: id, prompt: prompt, pastedCode: pastedCode)
             try Task.checkCancellation()
             let email = Self.email(in: output)
-            return (email ?? ProviderKind.antigravity.defaultAccountName, .antigravity(.init(id: id, email: email)))
+            return (email ?? ProviderKind.antigravity.displayName, .antigravity(.init(id: id, email: email)))
         } catch {
             if !Task.isCancelled { AppLog.error(LogTag.auth("antigravity"), "sign-in failed: \(error.logDescription)") }
             try cli.remove(profile: id)
@@ -23,7 +23,7 @@ struct AntigravityLogin: ProviderLogin {
 
     static func authorizationURL(in output: Data) throws -> URL? {
         for line in String(decoding: output, as: UTF8.self).components(separatedBy: "\n").dropLast() {
-            let text = line.trimmingCharacters(in: .whitespacesAndNewlines)
+            let text = line.trimmed
             guard text.contains("/o/oauth2/") else { continue }
             guard let url = URL(string: text, encodingInvalidCharacters: false),
                   url.scheme == "https", url.host == "accounts.google.com", url.port == nil,

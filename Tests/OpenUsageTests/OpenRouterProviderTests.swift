@@ -34,21 +34,17 @@ enum OpenRouterFixtures {
 
     static func managementAccount(_ request: HTTPRequest) -> HTTPResponse {
         switch request.url.path() {
-        case "/api/v1/key": return response(200, managementKey)
-        case "/api/v1/credits": return response(200, credits)
-        case "/api/v1/keys" where offset(request) == "0": return response(200, keysPage(100, daily: 0.25, weekly: 0.5, monthly: 1))
-        case "/api/v1/keys" where offset(request) == "100": return response(200, keysPage(1, daily: 1.5, weekly: 4, monthly: 12))
+        case "/api/v1/key": return .json(managementKey)
+        case "/api/v1/credits": return .json(credits)
+        case "/api/v1/keys" where offset(request) == "0": return .json(keysPage(100, daily: 0.25, weekly: 0.5, monthly: 1))
+        case "/api/v1/keys" where offset(request) == "100": return .json(keysPage(1, daily: 1.5, weekly: 4, monthly: 12))
         case "/api/v1/activity": return OpenRouterUsageHistoryTests.activity(request)
-        default: return response(404)
+        default: return .status(404)
         }
     }
 
     static func offset(_ request: HTTPRequest) -> String? {
         URLComponents(url: request.url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "offset" }?.value
-    }
-
-    static func response(_ status: Int, _ body: String = "") -> HTTPResponse {
-        HTTPResponse(statusCode: status, headers: [:], body: Data(body.utf8))
     }
 }
 
@@ -58,11 +54,8 @@ final class OpenRouterProviderTests: XCTestCase {
 
     private func runtime(_ handler: @escaping @Sendable (HTTPRequest) async throws -> HTTPResponse) throws
         -> (AccountProviderRuntime, RoutingHTTPClient) {
-        let account = Account(kind: .openrouter, label: "Work")
-        let vault = InMemoryCredentialVault()
-        try vault.save(.apiKey("key"), for: account.id)
         let http = RoutingHTTPClient(handler: handler)
-        return (AccountProviderRuntime(account: account, vault: vault, http: http, now: { Self.now }), http)
+        return (try AccountProviderRuntime.forTesting(.openrouter, credential: .apiKey("key"), http: http, now: { Self.now }), http)
     }
 
     private func shownRows(_ snapshot: ProviderSnapshot, _ runtime: AccountProviderRuntime) -> [String] {
@@ -83,20 +76,20 @@ final class OpenRouterProviderTests: XCTestCase {
         let handlers: [@Sendable (HTTPRequest) async throws -> HTTPResponse] = [
             { request in
                 request.url.path() == "/api/v1/key"
-                    ? OpenRouterFixtures.response(200, standard)
-                    : OpenRouterFixtures.response(403, OpenRouterFixtures.forbidden)
+                    ? .json(standard)
+                    : .json(OpenRouterFixtures.forbidden, status: 403)
             },
             { request in
                 switch request.url.path() {
-                case "/api/v1/keys": OpenRouterFixtures.response(200, OpenRouterFixtures.keysPage(1, daily: 0, weekly: 0, monthly: 0))
-                case "/api/v1/activity": OpenRouterFixtures.response(500)
+                case "/api/v1/keys": .json(OpenRouterFixtures.keysPage(1, daily: 0, weekly: 0, monthly: 0))
+                case "/api/v1/activity": .status(500)
                 default: OpenRouterFixtures.managementAccount(request)
                 }
             },
             { request in
                 switch request.url.path() {
-                case "/api/v1/keys": OpenRouterFixtures.response(200, OpenRouterFixtures.keysPage(1, daily: 0, weekly: 0, monthly: 0))
-                case "/api/v1/activity": OpenRouterFixtures.response(200, #"{"data":[]}"#)
+                case "/api/v1/keys": .json(OpenRouterFixtures.keysPage(1, daily: 0, weekly: 0, monthly: 0))
+                case "/api/v1/activity": .json(#"{"data":[]}"#)
                 default: OpenRouterFixtures.managementAccount(request)
                 }
             }
@@ -113,25 +106,6 @@ final class OpenRouterProviderTests: XCTestCase {
                 XCTAssertTrue(try XCTUnwrap(store.usageBreakdown(for: descriptor), key).isEmpty, key)
             }
         }
-    }
-
-    /// The build before rows went dollars-only saved BYOK beside them. This build never shows that snapshot,
-    /// even on a launch within the refresh interval, and reads OpenRouter instead.
-    func testASnapshotAnEarlierBuildSavedWithBYOKIsNotShown() async throws {
-        let (runtime, _) = try runtime(OpenRouterFixtures.managementAccount)
-        let defaults = isolatedDefaults()
-        let saved = ["Today", "This Week", "This Month"].map { label in
-            MetricLine.values(label: label, values: [MetricValue(number: 0, kind: .dollars), MetricValue(number: 0, kind: .dollars, label: "BYOK")])
-        }
-        ProviderSnapshotCache(userDefaults: defaults, storageKey: "openusage.providerSnapshots.v11")
-            .save([runtime.provider.id: ProviderSnapshot(provider: runtime.provider, plan: "Pay-as-you-go", lines: saved, refreshedAt: Self.now)])
-        let store = WidgetDataStore.forTesting([runtime], cache: ProviderSnapshotCache(userDefaults: defaults), defaults: defaults, now: { Self.now })
-
-        let outcome = await store.refresh(providerID: runtime.provider.id)
-
-        XCTAssertEqual(outcome, .refreshed)
-        let today = try XCTUnwrap(runtime.widgetDescriptors.first { $0.key == "today" })
-        XCTAssertEqual(store.data(for: today).dashboardRow(now: Self.now).mark, .value("$26.50"))
     }
 
     func testAManagementKeyShowsTheAccountsSpendSummedOverEveryPageOfKeys() async throws {
@@ -160,7 +134,7 @@ final class OpenRouterProviderTests: XCTestCase {
     func testAWorkspaceScopedManagementKeyShowsItsWorkspacesSpendWithoutCredits() async throws {
         let (runtime, http) = try runtime { request in
             request.url.path() == "/api/v1/credits"
-                ? OpenRouterFixtures.response(403, OpenRouterFixtures.forbidden)
+                ? .json(OpenRouterFixtures.forbidden, status: 403)
                 : OpenRouterFixtures.managementAccount(request)
         }
 
@@ -176,8 +150,8 @@ final class OpenRouterProviderTests: XCTestCase {
     func testAStandardKeyShowsItsOwnSpendAndLimitWithoutAskingForTheAccountsCredits() async throws {
         let (runtime, http) = try runtime { request in
             request.url.path() == "/api/v1/key"
-                ? OpenRouterFixtures.response(200, OpenRouterFixtures.standardKey)
-                : OpenRouterFixtures.response(403, OpenRouterFixtures.forbidden)
+                ? .json(OpenRouterFixtures.standardKey)
+                : .json(OpenRouterFixtures.forbidden, status: 403)
         }
 
         let snapshot = try await runtime.refresh().get()

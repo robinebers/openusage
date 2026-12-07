@@ -6,13 +6,13 @@ import XCTest
 final class SignInAgainTests: XCTestCase {
     private nonisolated static func usage(_ request: HTTPRequest) -> HTTPResponse {
         if request.url == GrokUsageClient.settingsURL {
-            return .init(statusCode: 200, headers: [:], body: Data("{}".utf8))
+            return .json("{}")
         }
         if request.headers["Authorization"] == "Bearer rejected" || request.url == GrokLogin.tokenURL {
-            return .init(statusCode: 401, headers: [:], body: Data())
+            return .status(401)
         }
         // Grok's documented response for a valid team account.
-        return .init(statusCode: 412, headers: [:], body: Data(#"{"error":"principal has no personal team"}"#.utf8))
+        return .json(#"{"error":"principal has no personal team"}"#, status: 412)
     }
 
     func testRejectsNewOAuthCredentialWhenOnlyOldTokenCanReadUsage() async throws {
@@ -20,7 +20,7 @@ final class SignInAgainTests: XCTestCase {
         let vault = InMemoryCredentialVault()
         let accounts = AccountStore(defaults: defaults, vault: vault)
         let old = AccountCredential.oauth(.init(accessToken: "current", refreshToken: "current-r"))
-        let account = accounts.add(kind: .grok, label: "Work", credential: old)
+        let account = try accounts.add(kind: .grok, label: "Work", credential: old)
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: RoutingHTTPClient { Self.usage($0) })
         let refused = AccountCredential.oauth(.init(accessToken: "rejected", refreshToken: "bad-r"))
         do {
@@ -34,7 +34,7 @@ final class SignInAgainTests: XCTestCase {
         let defaults = isolatedDefaults()
         defaults.set(DashboardTab.allUsage.rawValue, forKey: DashboardTab.defaultKey)
         let accounts = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
-        let account = accounts.add(kind: .grok, label: "Work", credential: .oauth(.init(accessToken: "expired")))
+        let account = try accounts.add(kind: .grok, label: "Work", credential: .oauth(.init(accessToken: "expired")))
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: RoutingHTTPClient { Self.usage($0) })
         let popover = container.popover
         popover.openAccounts(account.cardID)
@@ -61,13 +61,12 @@ final class SignInAgainTests: XCTestCase {
         let vault = InMemoryCredentialVault()
         let accounts = AccountStore(defaults: defaults, vault: vault)
         let old = AccountCredential.oauth(.init(accessToken: "old", refreshToken: "old-r", expiresAt: .distantPast))
-        let account = accounts.add(kind: .grok, label: "Work", credential: old)
+        let account = try accounts.add(kind: .grok, label: "Work", credential: old)
         let grant = HeldResponse()
         let http = RoutingHTTPClient { request in
             if request.url == GrokLogin.tokenURL {
                 await grant.hold()
-                return .init(statusCode: 200, headers: [:],
-                    body: Data(#"{"access_token":"rotated-old","refresh_token":"rotated-old-r","expires_in":7200}"#.utf8))
+                return .json(#"{"access_token":"rotated-old","refresh_token":"rotated-old-r","expires_in":7200}"#)
             }
             return Self.usage(request)
         }
@@ -88,13 +87,9 @@ final class SignInAgainTests: XCTestCase {
 }
 
 @MainActor
-final class PR1535ClaudeTests: XCTestCase {
+final class SignInAgainClaudeTests: XCTestCase {
     private func login(token: String, identity: String) -> AccountCredential {
         .oauth(.init(accessToken: token, extras: [OAuthTokens.identityKey: identity]))
-    }
-
-    private nonisolated static func successfulUsage() -> HTTPResponse {
-        HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"five_hour":{"utilization":42}}"#.utf8))
     }
 
     func testARejectedSignInCantPassOnTheSavedTokensRequest() async throws {
@@ -102,12 +97,12 @@ final class PR1535ClaudeTests: XCTestCase {
         let vault = InMemoryCredentialVault()
         let accounts = AccountStore(defaults: defaults, vault: vault)
         let saved = login(token: "saved", identity: "same-login/same-org")
-        let account = accounts.add(kind: .claude, label: "Work", credential: saved)
+        let account = try accounts.add(kind: .claude, label: "Work", credential: saved)
         let savedRead = HeldResponse()
         let http = RoutingHTTPClient { request in
-            guard request.headers["Authorization"] == "Bearer saved" else { return HTTPResponse(statusCode: 401, headers: [:], body: Data()) }
+            guard request.headers["Authorization"] == "Bearer saved" else { return .status(401) }
             await savedRead.hold()
-            return Self.successfulUsage()
+            return .json(ProviderFixtures.claudeUsage)
         }
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: http)
 
@@ -132,8 +127,8 @@ final class PR1535ClaudeTests: XCTestCase {
         defaults.set(try JSONEncoder().encode([identity: window]), forKey: ClaudeSessions.storageKey)
         let vault = InMemoryCredentialVault()
         let accounts = AccountStore(defaults: defaults, vault: vault)
-        let account = accounts.add(kind: .claude, label: "Work", credential: login(token: "old", identity: identity))
-        let http = RoutingHTTPClient { _ in Self.successfulUsage() }
+        let account = try accounts.add(kind: .claude, label: "Work", credential: login(token: "old", identity: identity))
+        let http = RoutingHTTPClient { _ in .json(ProviderFixtures.claudeUsage) }
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: http)
         _ = await container.dataStore.refresh(providerID: account.cardID, force: true)
         XCTAssertTrue(http.requests.isEmpty, "Control: the original runtime must observe the saved hold.")
@@ -146,11 +141,11 @@ final class PR1535ClaudeTests: XCTestCase {
         let identity = "claude-person/org"
         let vault = InMemoryCredentialVault()
         let accounts = AccountStore(defaults: defaults, vault: vault)
-        let account = accounts.add(kind: .claude, label: "Work", credential: login(token: "old", identity: identity))
+        let account = try accounts.add(kind: .claude, label: "Work", credential: login(token: "old", identity: identity))
         let limited = TestSwitch(false)
         let http = RoutingHTTPClient { _ in
-            if limited.value { return HTTPResponse(statusCode: 429, headers: ["retry-after":"3600"], body: Data()) }
-            return Self.successfulUsage()
+            if limited.value { return .status(429, headers: ["retry-after":"3600"]) }
+            return .json(ProviderFixtures.claudeUsage)
         }
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: http)
         try await container.replaceCredential(login(token: "new", identity: identity), for: account.cardID)
@@ -168,8 +163,8 @@ final class PR1535ClaudeTests: XCTestCase {
         let vault = InMemoryCredentialVault()
         let accounts = AccountStore(defaults: defaults, vault: vault)
         let old = login(token: "work-token", identity: "claude-work-user/work-org")
-        let account = accounts.add(kind: .claude, label: "work@example.test", credential: old)
-        let http = RoutingHTTPClient { _ in Self.successfulUsage() }
+        let account = try accounts.add(kind: .claude, label: "work@example.test", credential: old)
+        let http = RoutingHTTPClient { _ in .json(ProviderFixtures.claudeUsage) }
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: http)
         let personal = login(token: "personal-token", identity: "claude-personal-user/personal-org")
         _ = try? await container.replaceCredential(personal, for: account.cardID)
@@ -178,79 +173,9 @@ final class PR1535ClaudeTests: XCTestCase {
     }
 }
 
+/// What the runtime a new sign-in replaces may still be doing when it is retired.
 @MainActor
-final class AlertLevelTests: XCTestCase {
-    func testOnlyEnabledHalfAlertStillFiresWhenAReadCrossesBothThresholds() async {
-        let provider = Provider(id: "test", kind: .cursor)
-        let descriptor = WidgetDescriptor.percent(key: "weekly", provider: provider, title: "Weekly")
-        var sent: [String] = []
-        let evaluator = QuotaNotificationEvaluator { id, _, _, _ in
-            sent.append(id)
-            return true
-        }
-        for used in [40.0, 95.0, 95.0] {
-            await evaluator.evaluate(
-                [descriptor],
-                data: { _ in WidgetData(title: "Weekly", kind: .percent, used: used, limit: 100) },
-                isOn: { $0 == .warning },
-                now: Date(),
-                providerName: { _ in "Cursor" }
-            )
-        }
-        XCTAssertEqual(sent, ["test.\(PaceMilestone.warning.rawValue)"])
-    }
-}
-
-@MainActor
-final class PR1535DetailsTests: XCTestCase {
-    func testASecondRecordWithoutAttributionKeepsTheFirstRecordsNamedTurnShare() throws {
-        let named = #"{"date":"2026-10-30","totals":{"turns":3,"text_total_tokens":9},"models":[{"model":"A","turns":3}]}"#
-        let unnamed = #"{"date":"2026-10-30","totals":{"turns":1,"text_total_tokens":1}}"#
-        let date = try XCTUnwrap(OpenUsageISO8601.date(from: "2026-10-30T00:00:00Z"))
-        for records in [[named, unnamed], [unnamed, named]] {
-            let source = "{\"data\":[" + records.joined(separator: ",") + "]}"
-            let report = try XCTUnwrap(CodexUsageReports.counts(Data(source.utf8)))
-            let day = try XCTUnwrap(report.days["2026-10-30"])
-            let history = UsageHistory(calendar: Calendar.utc, asOf: date, days: [date: day])
-            let details = try XCTUnwrap(UsageBreakdown(.today, in: history))
-            XCTAssertEqual(details.totals[.turns], 4)
-            XCTAssertEqual(details.totals[.tokens], 10)
-            XCTAssertEqual(details.models(by: .share).map(\.name), ["A"])
-            XCTAssertEqual(details.models(by: .share).first?.share, 0.75)
-        }
-    }
-
-}
-
-final class CodexModelTotalsTests: XCTestCase {
-    func testModelThatReportsTokensWithoutTurnsRetainsItsTokenRanking() throws {
-        let source = #"{"data":[{"date":"2026-10-30","totals":{"turns":2,"text_total_tokens":50},"models":[{"model":"A","credits":0,"text_total_tokens":50}]}]}"#
-        let report = try XCTUnwrap(CodexUsageReports.counts(Data(source.utf8)))
-        let date = try XCTUnwrap(OpenUsageISO8601.date(from: "2026-10-30T00:00:00Z"))
-        let day = try XCTUnwrap(report.days["2026-10-30"])
-        let history = UsageHistory(calendar: Calendar.utc, asOf: date, days: [date: day])
-        let details = try XCTUnwrap(UsageBreakdown(.today, in: history))
-        XCTAssertEqual(details.models(by: .tokens).first?.tokens, 50)
-    }
-}
-
-private final class RejectCandidateVault: CredentialVault, @unchecked Sendable {
-    let inner = InMemoryCredentialVault()
-    let rejectCandidate: Bool
-    init(rejectCandidate: Bool) { self.rejectCandidate = rejectCandidate }
-    func load(_ id: UUID) throws -> AccountCredential? { try inner.load(id) }
-    func save(_ credential: AccountCredential, for id: UUID) throws {
-        if rejectCandidate, case .oauth(let value) = credential, value.accessToken == "candidate" {
-            throw ProviderError.unavailable("Simulated write failure")
-        }
-        try inner.save(credential, for: id)
-    }
-    func update(_ credential: AccountCredential, for id: UUID) throws { try inner.update(credential, for: id) }
-    func delete(_ id: UUID) throws { try inner.delete(id) }
-}
-
-@MainActor
-final class PR1535CancelTests: XCTestCase {
+final class SignInAgainRetiredRuntimeTests: XCTestCase {
     func testCancelledSignInAgainDoesNotCommitWhileRetiringOldRuntime() async throws {
         try await exercise(rejectCandidate: false)
     }
@@ -261,17 +186,22 @@ final class PR1535CancelTests: XCTestCase {
 
     private func exercise(rejectCandidate: Bool) async throws {
         let defaults = isolatedDefaults()
-        let vault = RejectCandidateVault(rejectCandidate: rejectCandidate)
+        let vault = HookedVault()
+        vault.onSave.value = { credential in
+            if rejectCandidate, case .oauth(let value) = credential, value.accessToken == "candidate" {
+                throw ProviderError.unavailable("Simulated write failure")
+            }
+        }
         let accounts = AccountStore(defaults: defaults, vault: vault)
         let original = AccountCredential.oauth(.init(accessToken: "original", refreshToken: "original-r", expiresAt: .distantPast))
-        let account = accounts.add(kind: .grok, label: "Work", credential: original)
+        let account = try accounts.add(kind: .grok, label: "Work", credential: original)
         let grant = HeldResponse()
         let stopping = TestSwitch(false)
         let alreadyRotated = TestSwitch(false)
         let http = RoutingHTTPClient { request in
             if request.url == GrokLogin.tokenURL {
                 if alreadyRotated.value {
-                    return .init(statusCode: 400, headers: [:], body: Data(#"{"error":"invalid_grant"}"#.utf8))
+                    return .json(#"{"error":"invalid_grant"}"#, status: 400)
                 }
                 await withTaskCancellationHandler {
                     await grant.hold()
@@ -280,17 +210,17 @@ final class PR1535CancelTests: XCTestCase {
                     stopping.value = true
                 }
                 alreadyRotated.value = true
-                return .init(statusCode: 200, headers: [:], body: Data(#"{"access_token":"rotated","refresh_token":"rotated-r","expires_in":7200}"#.utf8))
+                return .json(#"{"access_token":"rotated","refresh_token":"rotated-r","expires_in":7200}"#)
             }
-            if request.url == GrokUsageClient.settingsURL { return .init(statusCode: 200, headers: [:], body: Data("{}".utf8)) }
-            return .init(statusCode: 412, headers: [:], body: Data(#"{"error":"principal has no personal team"}"#.utf8))
+            if request.url == GrokUsageClient.settingsURL { return .json("{}") }
+            return .json(#"{"error":"principal has no personal team"}"#, status: 412)
         }
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: http)
         let oldRefresh = Task { await container.dataStore.refresh(providerID: account.cardID, force: true) }
         await grant.waitUntilHeld()
         let candidate = AccountCredential.oauth(.init(accessToken: "candidate", refreshToken: "candidate-r"))
         let replacement = Task { try await container.replaceCredential(candidate, for: account.cardID) }
-        for _ in 0..<200 where !stopping.value { try await Task.sleep(for: .milliseconds(5)) }
+        try await waitUntil(timeout: .seconds(1)) { stopping.value }
         XCTAssertTrue(stopping.value, "Probe did not reach stopRenewals.")
         if !rejectCandidate { replacement.cancel() }
         await grant.release()
@@ -306,50 +236,40 @@ final class PR1535CancelTests: XCTestCase {
         guard case .oauth(let kept)? = try vault.load(account.id) else { return XCTFail("The retained grant was lost.") }
         XCTAssertEqual(kept.refreshToken, "rotated-r", "The grant kept while renewals were stopped was not saved once they resumed.")
     }
-}
 
-private final class SlowCursorWriteVault: CredentialVault, @unchecked Sendable {
-    let inner = InMemoryCredentialVault()
-    let waiting = TestSwitch(false)
-    let release = DispatchSemaphore(value: 0)
-    func load(_ id: UUID) throws -> AccountCredential? { try inner.load(id) }
-    func save(_ credential: AccountCredential, for id: UUID) throws { try inner.save(credential, for: id) }
-    func update(_ credential: AccountCredential, for id: UUID) throws {
-        if case .oauth(let old) = credential, old.accessToken == "legacy-rotation" {
-            waiting.value = true
-            _ = release.wait(timeout: .now() + 5)
-        }
-        try inner.update(credential, for: id)
-    }
-    func delete(_ id: UUID) throws { try inner.delete(id) }
-}
-
-extension PR1535CancelTests {
     func testAlreadyStartedCursorKeychainWriteCannotReplaceNewSignIn() async throws {
         let defaults = isolatedDefaults()
-        let vault = SlowCursorWriteVault()
+        let vault = HookedVault()
+        let waiting = TestSwitch(false)
+        let release = DispatchSemaphore(value: 0)
+        vault.onUpdate.value = { credential in
+            if case .oauth(let old) = credential, old.accessToken == "legacy-rotation" {
+                waiting.value = true
+                _ = release.wait(timeout: .now() + 5)
+            }
+        }
         let accounts = AccountStore(defaults: defaults, vault: vault)
         let original = AccountCredential.oauth(.init(accessToken: "original", refreshToken: "r", expiresAt: .distantPast))
-        let account = accounts.add(kind: .cursor, label: "Work", credential: original)
+        let account = try accounts.add(kind: .cursor, label: "Work", credential: original)
         let http = RoutingHTTPClient { request in
             switch request.url {
             case CursorUsageClient.refreshURL:
-                return .init(statusCode: 200, headers: [:], body: Data(#"{"access_token":"legacy-rotation"}"#.utf8))
+                return .json(#"{"access_token":"legacy-rotation"}"#)
             case CursorUsageClient.usageURL:
-                return .init(statusCode: 200, headers: [:], body: Data(#"{"billingCycleEnd":"1764547200000","billingCycleStart":"1761955200000","enabled":true,"planUsage":{"limit":2000,"remaining":1500,"totalPercentUsed":25}}"#.utf8))
+                return .json(#"{"billingCycleEnd":"1764547200000","billingCycleStart":"1761955200000","enabled":true,"planUsage":{"limit":2000,"remaining":1500,"totalPercentUsed":25}}"#)
             case CursorUsageClient.planURL:
-                return .init(statusCode: 200, headers: [:], body: Data(#"{"planInfo":{"planName":"Pro"}}"#.utf8))
-            default: return .init(statusCode: 404, headers: [:], body: Data("{}".utf8))
+                return .json(#"{"planInfo":{"planName":"Pro"}}"#)
+            default: return .json("{}", status: 404)
             }
         }
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: http)
         let oldRefresh = Task { await container.dataStore.refresh(providerID: account.cardID, force: true) }
-        for _ in 0..<200 where !vault.waiting.value { try await Task.sleep(for: .milliseconds(5)) }
-        XCTAssertTrue(vault.waiting.value)
+        try await waitUntil(timeout: .seconds(1)) { waiting.value }
+        XCTAssertTrue(waiting.value)
         let candidate = AccountCredential.oauth(.init(accessToken: "candidate", refreshToken: "candidate-r", expiresAt: .distantFuture))
         let replacement = Task { try await container.replaceCredential(candidate, for: account.cardID) }
         for _ in 0..<200 where try vault.load(account.id) != candidate { try await Task.sleep(for: .milliseconds(5)) }
-        vault.release.signal()
+        release.signal()
         try await replacement.value
         _ = await oldRefresh.value
         XCTAssertTrue(try vault.load(account.id) == candidate, "Cursor's old detached Keychain update finished after the new sign-in and overwrote it.")

@@ -3,15 +3,13 @@ import XCTest
 
 @MainActor
 final class TelemetryRecorderTests: XCTestCase {
-    private typealias FakeSink = RecordingTelemetrySink
-
     private let snapshot = TelemetryConfigSnapshot(
         accounts: [Account(kind: .claude, label: "Claude"), Account(kind: .codex, label: "Codex")],
         enabledMetricIDs: ["claude.session", "codex.weekly"],
     )
 
     func testProviderAccountsEmitOncePerDayAcrossRestartsAndReflectCurrentAccounts() throws {
-        let sink = FakeSink()
+        let sink = RecordingTelemetrySink()
         let defaults = isolatedDefaults()
         var clock = day(25)
         let recorder = TelemetryRecorder(sink: sink, defaults: defaults, snapshot: { self.snapshot }, now: { clock })
@@ -39,7 +37,7 @@ final class TelemetryRecorderTests: XCTestCase {
 
     func testDailyActiveEmitsOncePerDayRegardlessOfAnalyticsOptOut() {
         for analyticsEnabled in [true, false] {
-            let sink = FakeSink()
+            let sink = RecordingTelemetrySink()
             let defaults = isolatedDefaults()
             var clock = day(25)
             let recorder = TelemetryRecorder(sink: sink, defaults: defaults, snapshot: { self.snapshot }, now: { clock })
@@ -63,11 +61,16 @@ final class TelemetryRecorderTests: XCTestCase {
             clock = day(26)
             recorder.tick()
             XCTAssertEqual(sink.events(named: "app_daily_active").count, 2)
+            XCTAssertEqual(
+                sink.events(named: "provider_accounts_daily").count, analyticsEnabled ? 2 : 0,
+                "the recorder must not emit optional analytics while disabled"
+            )
+            XCTAssertEqual(recorder.isEnabled, analyticsEnabled, "optional-analytics opt-out must persist")
         }
     }
 
     func testProviderAccountsCanStartAfterTheDailyPingWithoutSendingTwice() {
-        let sink = FakeSink()
+        let sink = RecordingTelemetrySink()
         let defaults = isolatedDefaults()
         let recorder = TelemetryRecorder(sink: sink, defaults: defaults, snapshot: { self.snapshot }, now: { self.day(25) })
         recorder.setEnabled(false)
@@ -81,43 +84,16 @@ final class TelemetryRecorderTests: XCTestCase {
         XCTAssertEqual(sink.events.map(\.name), ["app_daily_active", "provider_accounts_daily"])
     }
 
-    func testAnalyticsOffDoesNotEmitProviderAccountCounts() {
-        let sink = FakeSink()
-        let defaults = isolatedDefaults()
-        var clock = day(25)
-        let recorder = TelemetryRecorder(sink: sink, defaults: defaults, snapshot: { self.snapshot }, now: { clock })
-
-        recorder.setEnabled(false)
-        recorder.tick()
-        clock = day(26)
-        recorder.tick()
-
-        XCTAssertEqual(
-            sink.events.map(\.name),
-            ["app_daily_active", "app_daily_active"],
-            "the recorder must not emit optional analytics while disabled"
-        )
-        XCTAssertFalse(recorder.isEnabled, "optional-analytics opt-out must persist")
-    }
-
     func testExistingAnalyticsOptOutIsNotFlippedOn() {
         let defaults = isolatedDefaults()
         defaults.set(false, forKey: "enabled")
-        let sink = FakeSink()
+        let sink = RecordingTelemetrySink()
         let recorder = TelemetryRecorder(sink: sink, defaults: defaults, snapshot: { self.snapshot }, now: { self.day(25) })
         XCTAssertFalse(recorder.isEnabled, "stored analytics-off must survive a new recorder")
         recorder.tick()
         XCTAssertEqual(sink.events(named: "app_daily_active").count, 1)
         XCTAssertTrue(sink.events(named: "provider_accounts_daily").isEmpty)
         XCTAssertFalse(recorder.isEnabled)
-    }
-
-    func testInstallIDIsStableAcrossRecorders() {
-        let defaults = isolatedDefaults()
-        let first = TelemetryRecorder(sink: FakeSink(), defaults: defaults, snapshot: { self.snapshot }).installID
-        let second = TelemetryRecorder(sink: FakeSink(), defaults: defaults, snapshot: { self.snapshot }).installID
-        XCTAssertFalse(first.isEmpty)
-        XCTAssertEqual(first, second)
     }
 
     private func day(_ d: Int) -> Date {

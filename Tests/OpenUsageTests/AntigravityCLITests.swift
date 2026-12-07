@@ -76,7 +76,7 @@ final class AntigravityCLITests: XCTestCase {
     func testGenericSuccessHasNoInventedIdentity() async throws {
         let cli = try fixture("echo '\(Self.authorization)'; read code; echo 'Logged in.'")
         let result = try await AntigravityLogin(cli: cli).login(prompt: { _ in }, pastedCode: Self.code("code"))
-        XCTAssertEqual(result.label, "Antigravity Account")
+        XCTAssertEqual(result.label, ProviderKind.antigravity.displayName)
         XCTAssertNil(result.credential.signInIdentity)
     }
 
@@ -188,7 +188,7 @@ final class AntigravityCLITests: XCTestCase {
         let saved = UUID()
         try cli.create(profile: saved)
         try cli.markPending(saved)
-        store.add(kind: .antigravity, label: "Saved", credential: .antigravity(.init(id: saved, email: nil)))
+        try store.add(kind: .antigravity, label: "Saved", credential: .antigravity(.init(id: saved, email: nil)))
         let unrelated = UUID()
         let fm = FileManager.default
         try fm.createDirectory(at: cli.root.appending(path: unrelated.uuidString), withIntermediateDirectories: false)

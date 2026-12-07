@@ -15,13 +15,11 @@ final class AppContainer {
     let telemetry: TelemetryRecorder
     let hubs: CLIProxyHubSync
     private(set) var isRefreshingNow = false
-    @ObservationIgnored private var providers: [ProviderRuntime]
     @ObservationIgnored private let makeRuntimes: RuntimeFactory
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let claudeSessions: ClaudeSessions
-    @ObservationIgnored private let hubGate = CLIProxyHubGate()
     @ObservationIgnored private let quotaNotifications = QuotaNotificationEvaluator()
     #if OPENUSAGE_DEVELOPMENT
     @ObservationIgnored var demo: DemoSession?
@@ -40,7 +38,7 @@ final class AppContainer {
         self.hideFromScreenShare = HideFromScreenShareSetting(defaults: defaults)
         let claudeSessions = ClaudeSessions(defaults: defaults)
         self.claudeSessions = claudeSessions
-        let hubGate = self.hubGate
+        let hubGate = CLIProxyHubGate()
         let hubs = CLIProxyHubSync(accounts: accounts, client: CLIProxyHubClient(http: http, gate: hubGate))
         self.hubs = hubs
         let makeRuntimes: RuntimeFactory = runtimeFactory ?? { currentAccounts, existing in
@@ -54,13 +52,7 @@ final class AppContainer {
         let providers = makeRuntimes(accounts.accounts, [])
         let registry = WidgetRegistry.from(providers)
         let layout = LayoutStore(registry: registry, defaults: defaults)
-        let dataStore = WidgetDataStore(
-            registry: registry,
-            providers: providers,
-            cache: ProviderSnapshotCache(userDefaults: defaults),
-            defaults: defaults
-        )
-        self.providers = providers
+        let dataStore = WidgetDataStore(registry: registry, providers: providers, defaults: defaults)
         self.layout = layout
         self.dataStore = dataStore
         self.renaming = AccountRenameStore(accounts: accounts)
@@ -83,19 +75,12 @@ final class AppContainer {
     }
 
     func resetClaim(for providerID: String) -> ResetClaimService? {
+        guard let runtime = dataStore.providersByID[providerID] else { return nil }
         var expiries: [Date] = []
-        if case .values(_, _, let dates)? = dataStore.snapshots[providerID]?.line(label: ClaudeResetGrantStatus.lineLabel) {
+        if case .values(_, _, let dates)? = dataStore.snapshots[providerID]?.line(label: MetricLine.resetsLabel) {
             expiries = dates
         }
-        #if OPENUSAGE_DEVELOPMENT
-        if let demo = providers.first(where: { $0.provider.id == providerID }) as? DemoProviderRuntime {
-            return demo.resetClaimService(expiries: expiries) { [dataStore] in
-                await dataStore.refresh(providerID: providerID, force: true, rereadHourly: false)
-            }
-        }
-        #endif
-        guard let runtime = providers.first(where: { $0.provider.id == providerID }) as? AccountProviderRuntime else { return nil }
-        let rereadsResets = runtime.account.kind == .zai
+        let rereadsResets = runtime.provider.kind == .zai
         return runtime.resetClaimService(expiries: expiries) { [dataStore] in
             await dataStore.refresh(providerID: providerID, force: true, rereadHourly: rereadsResets)
         }
@@ -103,7 +88,7 @@ final class AppContainer {
 
     /// An OpenCode account still on the API key OpenCode took before its Console sign-in.
     func signsInWithKey(_ providerID: String) async -> Bool {
-        guard let runtime = providers.first(where: { $0.provider.id == providerID }) as? AccountProviderRuntime,
+        guard let runtime = dataStore.providersByID[providerID] as? AccountProviderRuntime,
               runtime.account.kind == .opencodeGo, runtime.account.hub == nil,
               case .apiKey? = try? await runtime.loadCredential() else { return false }
         return true
@@ -112,12 +97,12 @@ final class AppContainer {
     /// Saves a pasted key only once the account's usage read accepts it and the account is still added,
     /// so a refused key never replaces one that works and a removed account's key never comes back.
     func replaceKey(_ key: String, for providerID: String) async throws {
-        try await replaceCredential(.apiKey(key.trimmingCharacters(in: .whitespacesAndNewlines)), for: providerID)
+        try await replaceCredential(.apiKey(key.trimmed), for: providerID)
     }
 
     /// Keeps the account, its name and its place: only the sign-in changes, once its usage read works.
     func replaceCredential(_ credential: AccountCredential, for providerID: String) async throws {
-        guard let runtime = providers.first(where: { $0.provider.id == providerID }) as? AccountProviderRuntime else { return }
+        guard let runtime = dataStore.providersByID[providerID] as? AccountProviderRuntime else { return }
         let account = runtime.account
         if let signedIn = credential.signInIdentity,
            let savedIdentity = try? accounts.credential(for: account.id)?.signInIdentity, savedIdentity != signedIn {
@@ -126,7 +111,8 @@ final class AppContainer {
         try accounts.checkForDuplicate(credential, kind: account.kind, organization: account.organization, excluding: account.id)
         // The new sign-in reads into its own runtime and vault: the previous sign-in's history and plan
         // can't be reused, and a refused token can't fall back on the stored one.
-        let provisional = ProvisionalCredentialVault(credential)
+        let provisional = InMemoryCredentialVault()
+        try provisional.save(credential, for: account.id)
         let replacement = AccountProviderRuntime(account: account, vault: provisional, http: runtime.http, claudeSessions: claudeSessions)
         replacement.antigravityUsage = runtime.antigravityUsage
         replacement.isCheckingNewSignIn = true
@@ -140,15 +126,14 @@ final class AppContainer {
         await runtime.stopRenewals()
         do {
             try Task.checkCancellation()
-            guard let index = providers.firstIndex(where: { $0.provider.id == providerID }) else { return }
-            guard providers[index] === runtime else {
+            guard let current = dataStore.providersByID[providerID] else { return }
+            guard current === runtime else {
                 throw ProviderError.unavailable("This account’s sign-in changed while OpenUsage was checking it. Try again.")
             }
             // A read can renew the sign-in, so what's saved is what the read ended on.
             try accounts.replaceCredential(provisional.load(account.id) ?? credential, for: account.id)
             replacement.adopt(accounts.credentialVault)
-            replacement.update(runtime.account) // The account may have been renamed during the read.
-            providers[index] = replacement
+            replacement.account = runtime.account // The account may have been renamed during the read.
             dataStore.replaceProvider(replacement, snapshot: snapshot)
         } catch {
             runtime.resumeRenewals()
@@ -165,8 +150,7 @@ final class AppContainer {
     /// Saves a hub's new management key once the hub accepts it, then refreshes the hub's accounts.
     func replaceHubKey(_ key: String, for hubID: UUID) async throws {
         try await hubs.replaceKey(key, for: hubID)
-        let ids = Set(accounts.accounts(onHub: hubID).map(\.cardID))
-        await dataStore.refresh(providerIDs: providers.map(\.provider.id).filter(ids.contains), force: true)
+        await dataStore.refresh(providerIDs: accounts.accounts(onHub: hubID).map(\.cardID), force: true)
     }
 
     /// The Refresh button: every hub's login list is read first, so a login turned off on its hub is gone
@@ -181,16 +165,17 @@ final class AppContainer {
 
     func startRefreshing() {
         guard refreshTask == nil else { return }
-        refreshTask = Task {
+        // The loop holds what it reads, never the container, so releasing the container ends it.
+        refreshTask = Task { [hubs, dataStore, quotaNotifications, layout, defaults, telemetry] in
             while !Task.isCancelled {
                 await hubs.syncDue()
                 await dataStore.refreshAll()
                 await quotaNotifications.evaluate(
                     layout.visibleDescriptors,
                     data: dataStore.data(for:),
-                    isOn: { [defaults] in defaults.bool(forKey: $0.settingKey) },
+                    isOn: { defaults.bool(forKey: $0.settingKey) },
                     now: Date(),
-                    providerName: { [layout] id in layout.provider(id: id)?.fullName ?? id }
+                    providerName: { id in layout.provider(id: id)?.fullName ?? id }
                 )
                 telemetry.tick()
                 let next = ContinuousClock.now + .seconds(RefreshSetting.interval)
@@ -203,15 +188,15 @@ final class AppContainer {
     }
 
     private func syncAccounts() {
-        let previous = providers.map { ObjectIdentifier($0) }
-        providers = makeRuntimes(accounts.accounts, providers)
+        let previous = dataStore.providersByID
+        let providers = makeRuntimes(accounts.accounts, Array(previous.values))
         let registry = WidgetRegistry.from(providers)
         layout.apply(registry: registry)
         if let id = popover.customizeProviderID, registry.provider(id: id) == nil {
             popover.customizeProviderID = nil
         }
         dataStore.apply(providers: providers, registry: registry)
-        for runtime in providers where !previous.contains(ObjectIdentifier(runtime)) {
+        for runtime in providers where previous[runtime.provider.id] !== runtime {
             Task { await dataStore.refresh(providerID: runtime.provider.id, force: true) }
         }
     }

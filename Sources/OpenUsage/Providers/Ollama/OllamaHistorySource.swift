@@ -13,29 +13,16 @@ struct OllamaHistorySource: UsageHistorySource {
 
     var calendar: Calendar { .utc }
     /// Hourly, so history adds one call an hour per account.
-    var rereadInterval: TimeInterval? { 3600 }
+    var rereadsHourly: Bool { true }
 
-    func read(_ days: [Date], asOf: Date, calendar: Calendar) async -> (days: [Date: UsageDay], rateLimitedFor: TimeInterval?) {
-        let tag = LogTag.plugin("ollama")
+    func read(_ days: [Date], asOf: Date) async -> (days: [Date: UsageDay], rateLimitedFor: TimeInterval?) {
         let weekAgo = calendar.date(byAdding: .day, value: -7, to: calendar.startOfDay(for: asOf)) ?? .distantFuture
-        let response: HTTPResponse
-        do {
-            response = try await client.fetchUsage(apiKey: apiKey, range: days.allSatisfy { $0 >= weekAgo } ? "7d" : "30d")
-        } catch {
-            AppLog.warn(tag, "\(accountID) usage history: request failed")
-            return ([:], nil)
+        return await readDays(days, label: "\(accountID) usage history", tag: LogTag.plugin("ollama"), request: {
+            try await client.fetchUsage(apiKey: apiKey, range: days.allSatisfy { $0 >= weekAgo } ? "7d" : "30d")
+        }, parse: { Self.days($0, calendar: calendar) }) { read, day in
+            // The request covered these dates even when Ollama supplied no figures for one of them.
+            read[day] ?? UsageDay(totals: UsageTotals())
         }
-        guard (200..<300).contains(response.statusCode) else {
-            AppLog.warn(tag, "\(accountID) usage history: HTTP \(response.statusCode)")
-            return ([:], nil)
-        }
-        guard let read = Self.days(response.body, calendar: calendar) else {
-            AppLog.warn(tag, "\(accountID) usage history: invalid response")
-            return ([:], nil)
-        }
-        // The request covered these dates even when Ollama supplied no figures for one of them.
-        let unreported = UsageDay(totals: UsageTotals())
-        return (Dictionary(uniqueKeysWithValues: days.map { ($0, read[$0] ?? unreported) }), nil)
     }
 
     /// Every bucket keyed by its UTC day, or nil when any bucket is not one, so a read is never partly used.
@@ -47,8 +34,8 @@ struct OllamaHistorySource: UsageHistorySource {
         var days: [Date: UsageDay] = [:]
         for rawBucket in buckets {
             guard let bucket = rawBucket as? [String: Any],
-                  let from = (bucket["from"] as? String).flatMap(OpenUsageISO8601.date(from:)),
-                  let until = (bucket["until"] as? String).flatMap(OpenUsageISO8601.date(from:)),
+                  let from = ProviderParse.date(bucket["from"]),
+                  let until = ProviderParse.date(bucket["until"]),
                   calendar.startOfDay(for: from) == from, days[from] == nil,
                   let end = calendar.date(byAdding: .day, value: 1, to: from), from < until, until <= end,
                   let totals = totals(bucket)

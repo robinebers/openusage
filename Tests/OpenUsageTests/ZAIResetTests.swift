@@ -65,7 +65,7 @@ final class ZAIResetTests: XCTestCase {
         let replacement = ZAIReset(window: .fiveHour, recordID: 99, expiresAt: Self.session11.expiresAt, grantType: "GLOBAL")
         let replaced = self.entries([replacement, Self.weekly21, Self.session12])
         XCTAssertNotEqual(replaced[0].key, entries[0].key, "a confirm never carries over to another record")
-        XCTAssertEqual(entries.map(\.date), entries.compactMap(\.item?.expiresAt), "each date keeps its own record")
+        XCTAssertEqual(entries.map(\.key.date), entries.compactMap(\.item?.expiresAt), "each date keeps its own record")
     }
 
     func testUseRequestNamesTheExactRecordAndWindow() async throws {
@@ -92,7 +92,7 @@ final class ZAIResetTests: XCTestCase {
         let runtime = try makeRuntime(RoutingHTTPClient { Self.route($0) })
         let snapshot = try await runtime.refresh().get()
 
-        XCTAssertEqual(snapshot.lines.last, ZAIResetsMapper.line([Self.session11, Self.weekly21, Self.session12]))
+        XCTAssertEqual(snapshot.lines.last, .resets(count: 3, expiriesAt: [Self.session11, Self.weekly21, Self.session12].map(\.expiresAt)))
         let service = try XCTUnwrap(runtime.resetClaimService { .refreshed })
         XCTAssertEqual(service.items.map(\.claim), [.zai(Self.session11), .zai(Self.weekly21), .zai(Self.session12)])
         XCTAssertEqual(runtime.widgetDescriptors.map(\.key), ["session", "weekly", "webSearches", "rateLimitResets"])
@@ -125,9 +125,9 @@ final class ZAIResetTests: XCTestCase {
         }
         let defaults = isolatedDefaults()
         let accounts = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
-        let account = accounts.add(kind: .zai, label: "Personal", credential: .apiKey("key"))
+        let account = try accounts.add(kind: .zai, label: "Personal", credential: .apiKey("key"))
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: http)
-        let row = try XCTUnwrap(AccountProviderRuntime.widgetDescriptors(for: account).last)
+        let row = try XCTUnwrap(account.provider.widgetDescriptors.last)
         await container.dataStore.refresh(providerID: account.cardID)
         XCTAssertEqual(container.dataStore.data(for: row).unboundedDetail, "1 available")
         let service = try XCTUnwrap(container.resetClaim(for: account.cardID))
@@ -135,11 +135,56 @@ final class ZAIResetTests: XCTestCase {
         let outcome = await service.claim(try XCTUnwrap(service.items.first), requestID: "request-1")
 
         XCTAssertEqual(outcome, .success)
-        for _ in 0..<500 where container.dataStore.data(for: row).unboundedDetail != "0 available" {
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        try await waitUntil(timeout: .seconds(5)) { container.dataStore.data(for: row).unboundedDetail == "0 available" }
         XCTAssertEqual(container.dataStore.data(for: row).unboundedDetail, "0 available", "the post-claim refresh rereads the list")
         XCTAssertEqual(http.requests.filter { $0.url == ZAIUsageClient.useResetURL }.count, 1)
+    }
+
+    /// A rate-limited account turns away the refresh behind a claim. The list is still read again by the
+    /// next refresh that runs, so the row doesn't offer the spent reset for another hour.
+    func testASpentResetLeavesTheRowWhenTheRefreshBehindTheClaimIsTurnedAway() async throws {
+        for spentElsewhere in [false, true] {
+            let expiry = Self.zaiTime(Date().addingTimeInterval(2 * 86_400))
+            let spent = TestSwitch(false)
+            let rateLimited = TestSwitch(false)
+            let http = RoutingHTTPClient { request in
+                switch request.url {
+                case ZAIUsageClient.quotaURL where rateLimited.value:
+                    return .status(429, headers: ["retry-after": "0.2"])
+                case ZAIUsageClient.resetListURL:
+                    let record = #"{"recordId":7,"available":\#(!spent.value),"expireTime":"\#(expiry)","grantType":"GLOBAL"}"#
+                    return .json(#"{"success":true,"data":{"weekResets":[\#(record)]}}"#)
+                case ZAIUsageClient.useResetURL:
+                    spent.value = true
+                    return .json(#"{"success":true}"#)
+                default:
+                    return Self.route(request)
+                }
+            }
+            let defaults = isolatedDefaults()
+            let accounts = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
+            let account = try accounts.add(kind: .zai, label: "Personal", credential: .apiKey("key"))
+            let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: http)
+            let row = try XCTUnwrap(account.provider.widgetDescriptors.last)
+            await container.dataStore.refresh(providerID: account.cardID)
+            let service = try XCTUnwrap(container.resetClaim(for: account.cardID))
+            rateLimited.value = true
+            let limited = await container.dataStore.refresh(providerID: account.cardID, force: true)
+            XCTAssertEqual(limited, .failed)
+            rateLimited.value = false
+            spent.value = spentElsewhere
+
+            let outcome = await service.claim(try XCTUnwrap(service.items.first), requestID: "request-1")
+
+            XCTAssertEqual(outcome, spentElsewhere ? .noCredit : .success)
+            var next = WidgetDataStore.RefreshOutcome.backedOff
+            for _ in 0..<500 where next == .backedOff {
+                try await Task.sleep(for: .milliseconds(10))
+                next = await container.dataStore.refresh(providerID: account.cardID, force: true)
+            }
+            XCTAssertEqual(next, .refreshed)
+            XCTAssertEqual(container.dataStore.data(for: row).unboundedDetail, "0 available", "spent elsewhere: \(spentElsewhere)")
+        }
     }
 
     private nonisolated static func zaiTime(_ date: Date) -> String {
@@ -159,7 +204,7 @@ final class ZAIResetTests: XCTestCase {
         for confirmed in stale {
             let http = RoutingHTTPClient { Self.route($0) }
             let claimRuntime = try makeRuntime(http)
-            let outcome = await claimRuntime.claimZAIReset(confirmed, requestID: "request-1")
+            let outcome = await claimRuntime.claimReset(.zai(confirmed), requestID: "request-1")
             XCTAssertEqual(outcome, .noCredit, "\(confirmed)")
             XCTAssertFalse(http.requests.contains { $0.url == ZAIUsageClient.useResetURL }, "\(confirmed)")
         }
@@ -170,16 +215,13 @@ final class ZAIResetTests: XCTestCase {
             if request.url == ZAIUsageClient.useResetURL { throw URLError(.timedOut) }
             return Self.route(request)
         }
-        let outcome = await (try makeRuntime(http)).claimZAIReset(Self.session11, requestID: "request-1")
+        let outcome = await (try makeRuntime(http)).claimReset(.zai(Self.session11), requestID: "request-1")
         XCTAssertEqual(outcome, .failed(.connection))
         XCTAssertEqual(http.requests.filter { $0.url == ZAIUsageClient.useResetURL }.count, 1)
     }
 
     private func makeRuntime(_ http: RoutingHTTPClient) throws -> AccountProviderRuntime {
-        let account = Account(kind: .zai, label: "Personal")
-        let vault = InMemoryCredentialVault()
-        try vault.save(.apiKey("key"), for: account.id)
-        return AccountProviderRuntime(account: account, vault: vault, http: http, now: { Self.now })
+        return try AccountProviderRuntime.forTesting(.zai, label: "Personal", credential: .apiKey("key"), http: http, now: { Self.now })
     }
 
     private nonisolated static func route(_ request: HTTPRequest) -> HTTPResponse {

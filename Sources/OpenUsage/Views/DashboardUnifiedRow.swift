@@ -8,7 +8,6 @@ struct DashboardUnifiedRow: View {
     var onToggleMeterStyle: (() -> Void)?
     var onToggleResetDisplay: (() -> Void)?
 
-    @Environment(\.reduceAnimations) private var reduceAnimations
     @State private var hover = HoverPopoverState()
 
     var body: some View {
@@ -24,27 +23,13 @@ struct DashboardUnifiedRow: View {
         .contentShape(Rectangle())
         .onTapGesture { hover.openDetails() }
         .hoverHighlight(hover.overInline || hover.isPresented)
-        .onContinuousHover { phase in
-            if case .active = phase { hover.inlineHover(true) } else { hover.inlineHover(false) }
-        }
         .accessibilityAddTraits(.isButton)
         .accessibilityHint("Show each account")
-        .motionAwareHoverPopover(
-            isPresented: Binding(get: { hover.isPresented }, set: { if !$0 { hover.dismiss() } }),
-            reduceAnimations: reduceAnimations
-        ) {
-            Group {
-                if line.data.showsResetExpiries {
-                    UnifiedResetsDetail(
-                        line: line, resetClaim: resetClaim, showsActions: hover.openedExplicitly,
-                        onPinChange: { hover.setPinned($0) }
-                    )
-                } else {
-                    UnifiedLimitDetail(line: line)
-                }
-            }
-            .onContinuousHover { phase in
-                if case .active = phase { hover.detailHover(true) } else { hover.detailHover(false) }
+        .hoverDetail(hover) {
+            if line.data.showsResetExpiries {
+                UnifiedResetsDetail(line: line, resetClaim: resetClaim, hover: hover)
+            } else {
+                UnifiedLimitDetail(line: line)
             }
         }
         .onDisappear { hover.dismiss() }
@@ -66,7 +51,7 @@ struct UnifiedLimitDetail: View {
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                 }
-                .padding(.bottom, Theme.Spacing.xs)
+                .padding(.bottom, 4)
                 ForEach(line.members) { member in
                     DashboardMetricRow(model: row(of: member, now: context.date), account: member.provider)
                 }
@@ -87,32 +72,20 @@ struct UnifiedLimitDetail: View {
 struct UnifiedResetsDetail: View {
     let line: DashboardLine
     let resetClaim: (String) -> ResetClaimService?
-    let showsActions: Bool
-    let onPinChange: (Bool) -> Void
+    let hover: HoverPopoverState
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(line.members) { member in
-                let service = resetClaim(member.provider.id)
                 Text(member.provider.accountName)
                     .font(DashboardGrid.captionFont)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
-                    .truncationMode(member.provider.isNamedByEmail ? .middle : .tail)
-                    .concealingAccountName(of: member.provider)
+                    .accountNameStyle(of: member.provider)
                     .padding(.horizontal, 14)
                     .padding(.top, 12)
                     .padding(.bottom, 8)
-                RateLimitResetsDetail(
-                    count: member.line.data.resetCreditCount,
-                    expiries: member.line.data.expiriesAt,
-                    items: service?.items ?? [],
-                    showsActions: showsActions,
-                    onPinChange: onPinChange,
-                    claim: service.map { service in
-                        { item, requestID in await service.claim(item, requestID: requestID) }
-                    }
-                )
+                RateLimitResetsDetail(data: member.line.data, service: resetClaim(member.provider.id), hover: hover)
             }
         }
         .padding(.bottom, 14)

@@ -21,37 +21,52 @@ final class CursorUsageEventsParserTests: XCTestCase {
     ]}
     """#
 
-    func testOnlyOnDemandEventsCountWhatCursorCharged() throws {
-        let page = try XCTUnwrap(CursorUsageEvents.parsePage(Data(Self.mixedPage.utf8)))
+    /// The UTC day every event of `mixedPage` falls on.
+    private static let mixedDay = Calendar.utc.startOfDay(for: Date(timeIntervalSince1970: 1_793_000_000))
+    private static let zero = UsageTotals.zero([.spend, .usageEvents, .tokens, .inputTokens, .cacheReadTokens, .cacheWriteTokens, .outputTokens])
 
-        XCTAssertEqual(page.totalCount, 7)
-        XCTAssertEqual(page.events.map { $0.totals[.spend] }, [124.73, 0, 0, 0, 0, 3.5, 0].map { $0 / 100 })
-        XCTAssertEqual(page.events.first?.date, Date(timeIntervalSince1970: 1_793_000_000))
-        XCTAssertEqual(page.events.last?.date, Date(timeIntervalSince1970: 1_793_000_005))
+    /// The day `page` sums to as the only page of the UTC day that starts at `start`; nil when it is refused.
+    private func day(_ page: String, of start: Date = mixedDay) -> UsageDay? {
+        var events = CursorUsageEvents()
+        return events.add(page: Data(page.utf8), of: start, calendar: .utc).map { _ in events.day }
+    }
+
+    func testOnlyOnDemandEventsCountWhatCursorCharged() throws {
+        var events = CursorUsageEvents()
+        let page = try XCTUnwrap(events.add(page: Data(Self.mixedPage.utf8), of: Self.mixedDay, calendar: .utc))
+
+        XCTAssertEqual(page.total, 7)
+        XCTAssertEqual(page.events, 7)
+        XCTAssertEqual(events.day.byModel?.mapValues { $0[.spend] }, ["claude-4.6-opus-high-thinking": 124.73 / 100, "composer-2": 3.5 / 100, "gpt-5": 0])
+        XCTAssertEqual(try XCTUnwrap(events.day.totals[.spend]), (124.73 + 3.5) / 100, accuracy: 1e-12)
+
+        let midnight = Int(Self.mixedDay.timeIntervalSince1970 * 1000)
+        for (timestamp, isInTheDay) in [(midnight, true), (midnight - 1, false), (midnight + 86_400_000, false)] {
+            let event = #"{"totalUsageEventsCount":1,"usageEventsDisplay":[{"timestamp":"\#(timestamp)"}]}"#
+            XCTAssertEqual(day(event)?.totals[.usageEvents], isInTheDay ? 1 : nil, "an event on another day refuses the page")
+        }
     }
 
     func testTokensAreEveryKindCursorReportedOnAnyEventKindAndZeroWithoutTokenUsage() throws {
-        let page = try XCTUnwrap(CursorUsageEvents.parsePage(Data(Self.mixedPage.utf8)))
+        let day = try XCTUnwrap(day(Self.mixedPage))
 
-        XCTAssertEqual(page.events.map { $0.totals[.tokens] }, [132_679, 3_514, 0, 0, 0, 0, 0])
-        XCTAssertEqual(page.events[0].totals.values, [
+        XCTAssertEqual(day.byModel?["claude-4.6-opus-high-thinking"]?.values, [
             .spend: 124.73 / 100, .usageEvents: 1, .tokens: 132_679,
             .inputTokens: 3, .cacheReadTokens: 0, .cacheWriteTokens: 112_151, .outputTokens: 20_525
         ])
-        XCTAssertEqual(page.events.map(\.model), ["claude-4.6-opus-high-thinking", "composer-2", "gpt-5", "gpt-5",
-                                                   "composer-2", "composer-2", "composer-2"])
-
-        var events = page.events
-        events[0].model = nil
-        let day = CursorUsageEvents.day(events)
-        XCTAssertEqual(day.byModel?["composer-2"]?[.tokens], 3_514, "an unnamed event preserves the named model totals")
-        XCTAssertEqual(day.totals[.tokens], 136_193, "the total includes the event with no model name")
+        XCTAssertEqual(day.byModel?["gpt-5"], Self.zero.adding(UsageTotals(values: [.usageEvents: 2])))
+        XCTAssertEqual(day.totals[.tokens], 136_193)
         XCTAssertEqual(day.totals[.usageEvents], 7)
-        XCTAssertEqual(CursorUsageEvents.day([]).totals, .zero(CursorUsageEvents.measures), "a quiet day is zeros, not a gap")
+
+        let unnamed = try XCTUnwrap(self.day(Self.mixedPage.replacingOccurrences(of: #""model":"claude-4.6-opus-high-thinking","#, with: "")))
+        XCTAssertEqual(unnamed.byModel?.mapValues { $0[.tokens] }, ["composer-2": 3_514, "gpt-5": 0], "an unnamed event preserves the named model totals")
+        XCTAssertEqual(unnamed.totals, day.totals, "the total includes the event with no model name")
     }
 
     func testAnEmptyPageLeavesOutItsEventListButNotItsCount() throws {
-        XCTAssertEqual(CursorUsageEvents.parsePage(Data(#"{"totalUsageEventsCount":0}"#.utf8))?.events, [])
+        XCTAssertEqual(day(#"{"totalUsageEventsCount":0}"#), UsageDay(totals: Self.zero, byModel: [:]), "a quiet day is zeros, not a gap")
+        let epoch = Date(timeIntervalSince1970: 0)
+        XCTAssertNotNil(day(#"{"totalUsageEventsCount":1,"usageEventsDisplay":[{"timestamp":"1"}]}"#, of: epoch))
         for body in [
             #"{"error":"unauthorized"}"#,
             #"{"usageEventsDisplay":[]}"#,
@@ -61,20 +76,14 @@ final class CursorUsageEventsParserTests: XCTestCase {
             #"{"totalUsageEventsCount":1,"usageEventsDisplay":[{"timestamp":"1","tokenUsage":{"inputTokens":-1}}]}"#,
             #"{"totalUsageEventsCount":1,"usageEventsDisplay":[{"timestamp":"1","tokenUsage":"lots"}]}"#
         ] {
-            XCTAssertNil(CursorUsageEvents.parsePage(Data(body.utf8)), body)
+            XCTAssertNil(day(body, of: epoch), body)
         }
     }
 }
 
 @MainActor
 final class CursorUsageHistoryTests: XCTestCase {
-    nonisolated private static let accessToken = "e30." + Data(#"{"sub":"auth0|user_fake"}"#.utf8).base64EncodedString()
-        .replacingOccurrences(of: "=", with: "") + ".sig"
-    nonisolated private static let usage = #"""
-    {"autoBucketModels":["fake-model"],"billingCycleEnd":"1764547200000","billingCycleStart":"1761955200000","enabled":true,
-     "planUsage":{"apiPercentUsed":40,"autoPercentUsed":20,"limit":40000,"remaining":30000,"totalPercentUsed":25},
-     "spendLimitUsage":{"individualLimit":50000,"individualRemaining":38000,"limitType":"user"}}
-    """#
+    nonisolated private static let accessToken = CursorFixtures.accessToken
     nonisolated private static let planInfo = #"{"planInfo":{"planName":"Ultra"}}"#
     private let now = Date(timeIntervalSince1970: 1_793_000_000)
 
@@ -85,7 +94,7 @@ final class CursorUsageHistoryTests: XCTestCase {
               let start = (body["startDate"] as? String).flatMap(Int.init),
               let end = (body["endDate"] as? String).flatMap(Int.init),
               body["page"] as? Int == 1
-        else { return HTTPResponse(statusCode: 400, headers: [:], body: Data()) }
+        else { return .status(400) }
         let timestamp = min(start + 3_600_000, end)
         let page = """
         {"totalUsageEventsCount":2,"usageEventsDisplay":[
@@ -94,33 +103,34 @@ final class CursorUsageHistoryTests: XCTestCase {
          {"timestamp":"\(timestamp)","model":"composer-2","kind":"USAGE_EVENT_KIND_INCLUDED_IN_PRO","isChargeable":false,
           "chargedCents":999,"tokenUsage":{"inputTokens":3000,"outputTokens":100,"totalCents":999}}]}
         """
-        return HTTPResponse(statusCode: 200, headers: [:], body: Data(page.utf8))
+        return .json(page)
     }
 
     private func makeAccount(
         events: TestSwitch<Int?>, retryAfter: String? = nil, clock: TestClock? = nil
     ) throws -> (WidgetDataStore, AccountProviderRuntime, RoutingHTTPClient) {
-        let account = Account(kind: .cursor, label: "Cursor")
-        let vault = InMemoryCredentialVault()
-        try vault.save(.oauth(OAuthTokens(accessToken: Self.accessToken, refreshToken: "refresh")), for: account.id)
         let clock = clock ?? TestClock(now)
         let http = RoutingHTTPClient { request in
             switch request.url.path {
             case CursorUsageClient.usageURL.path:
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data(Self.usage.utf8))
+                return .json(CursorFixtures.individualUsage)
             case CursorUsageClient.planURL.path:
-                return HTTPResponse(statusCode: 200, headers: [:], body: Data(Self.planInfo.utf8))
+                return .json(Self.planInfo)
             case CursorUsageClient.usageEventsURL.path:
                 if let status = events.value {
                     if status == 429 { clock.set(clock.now.addingTimeInterval(15)) }
-                    return HTTPResponse(statusCode: status, headers: retryAfter.map { ["retry-after": $0] } ?? [:], body: Data())
+                    return .status(status, headers: retryAfter.map { ["retry-after": $0] } ?? [:])
                 }
                 return Self.eventsPage(request)
             default:
-                return HTTPResponse(statusCode: 404, headers: [:], body: Data())
+                return .status(404)
             }
         }
-        let runtime = AccountProviderRuntime(account: account, vault: vault, http: http, now: { clock.now })
+        let runtime = try AccountProviderRuntime.forTesting(
+            .cursor, label: "Cursor",
+            credential: .oauth(OAuthTokens(accessToken: Self.accessToken, refreshToken: "refresh")),
+            http: http, now: { clock.now }
+        )
         return (WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults(), now: { clock.now }), runtime, http)
     }
 
@@ -144,6 +154,16 @@ final class CursorUsageHistoryTests: XCTestCase {
 
         XCTAssertNil(store.errorMessage(for: runtime.provider.id))
         XCTAssertEqual(spend(store, runtime), ["Today": 1.25, "Yesterday": 1.25, "Last 30 Days": 37.5])
+        var rows: [String: String] = [:]
+        for descriptor in runtime.widgetDescriptors where descriptor.historyRow != nil {
+            let data = store.data(for: descriptor)
+            if data.hasData { rows[descriptor.key] = data.unboundedDetail }
+        }
+        XCTAssertEqual(rows, [
+            "today": "$1.25 · 3.3K tokens",
+            "yesterday": "$1.25 · 3.3K tokens",
+            "last30": "$37.50 · 99.1K tokens"
+        ], "each row adds the tokens Cursor reported")
         let requests = eventRequests(http)
         XCTAssertEqual(requests.count, 30, "one page for each of the 30 days")
         let request = try XCTUnwrap(requests.first)
@@ -208,23 +228,6 @@ final class CursorUsageHistoryTests: XCTestCase {
         }
     }
 
-    func testTheRowsAddTheTokensCursorReported() async throws {
-        let (store, runtime, _) = try makeAccount(events: TestSwitch(nil))
-
-        _ = await store.refresh(providerID: runtime.provider.id, force: true)
-
-        var rows: [String: String] = [:]
-        for descriptor in runtime.widgetDescriptors where descriptor.historyRow != nil {
-            let data = store.data(for: descriptor)
-            if data.hasData { rows[descriptor.key] = data.unboundedDetail }
-        }
-        XCTAssertEqual(rows, [
-            "today": "$1.25 · 3.3K tokens",
-            "yesterday": "$1.25 · 3.3K tokens",
-            "last30": "$37.50 · 99.1K tokens"
-        ])
-    }
-
     func testEachWindowRowHasABreakdownOfWhatCursorReported() async throws {
         let (store, runtime, _) = try makeAccount(events: TestSwitch(nil))
         let descriptor = { (key: String) in try XCTUnwrap(runtime.widgetDescriptors.first { $0.key == key }) }
@@ -253,13 +256,10 @@ final class CursorHistorySourceTests: XCTestCase {
         calendar.timeZone = TimeZone(identifier: "Asia/Dubai")!
         return calendar
     }()
-    private let accessToken = "e30." + Data(#"{"sub":"auth0|user_fake"}"#.utf8).base64EncodedString()
-        .replacingOccurrences(of: "=", with: "") + ".sig"
-
     private var span: [Date] { UsageHistory.dayStarts(0..<30, now: now, calendar: calendar) }
 
     private func source(_ http: RoutingHTTPClient) -> CursorHistorySource {
-        CursorHistorySource(client: CursorUsageClient(http: http), accessToken: accessToken, accountID: "cursor@1")
+        CursorHistorySource(client: CursorUsageClient(http: http, accessToken: CursorFixtures.accessToken), accountID: "cursor@1", calendar: calendar)
     }
 
     private static func page(_ request: HTTPRequest) -> (start: Int, page: Int) {
@@ -270,7 +270,7 @@ final class CursorHistorySourceTests: XCTestCase {
     private static func events(total: Int, at milliseconds: Int, cents: [Double]) -> HTTPResponse {
         let events = cents.map { #"{"timestamp":"\#(milliseconds)","kind":"USAGE_EVENT_KIND_USAGE_BASED","chargedCents":\#($0)}"# }
         let body = #"{"totalUsageEventsCount":\#(total),"usageEventsDisplay":[\#(events.joined(separator: ","))]}"#
-        return HTTPResponse(statusCode: 200, headers: [:], body: Data(body.utf8))
+        return .json(body)
     }
 
     @MainActor
@@ -285,10 +285,11 @@ final class CursorHistorySourceTests: XCTestCase {
         var source = source(http)
         source.pageSize = 2
 
-        let days = await source.read(span, asOf: now, calendar: calendar).days
+        let days = await source.read(span, asOf: now).days
 
         XCTAssertEqual(days.count, 29)
         XCTAssertNil(days[span[2]], "a page that ends before the count leaves the day unread")
+        XCTAssertEqual(days[span[0]]?.byModel, [:], "events that name no model count in the day's totals only")
         XCTAssertEqual(days[span[0]]?.totals[.spend] ?? 0, 2.255, accuracy: 1e-9)
         XCTAssertEqual(days[span[1]]?.totals[.spend] ?? 0, 2.255, accuracy: 1e-9)
         let history = UsageHistory(calendar: calendar, asOf: now, days: days)
@@ -316,7 +317,7 @@ final class CursorHistorySourceTests: XCTestCase {
         ledger.record([span[9]: UsageDay(totals: UsageTotals(values: [.spend: 0.03]))], due: [span[9]], span: span)
 
         let due = ledger.due(span)
-        ledger.record(await source.read(due, asOf: now, calendar: calendar).days, due: due, span: span)
+        ledger.record(await source.read(due, asOf: now).days, due: due, span: span)
 
         XCTAssertEqual(due.count, 29, "a day read before is not read again")
         XCTAssertEqual(ledger.days.mapValues { $0.totals[.spend] }, [span[0]: 0.07, span[9]: 0.03])
@@ -328,7 +329,9 @@ final class CursorHistorySourceTests: XCTestCase {
         let september6 = Date(timeIntervalSince1970: 1_788_667_200)
         let http = RoutingHTTPClient { _ in Self.events(total: 0, at: 0, cents: []) }
 
-        let days = await source(http).read([september6], asOf: Date(timeIntervalSince1970: 1_788_793_200), calendar: santiago).days
+        var source = source(http)
+        source.calendar = santiago
+        let days = await source.read([september6], asOf: Date(timeIntervalSince1970: 1_788_793_200)).days
 
         XCTAssertNotNil(days[september6])
         let body = try XCTUnwrap(http.requests.first?.body.flatMap(ProviderParse.jsonObject))

@@ -5,20 +5,13 @@ import XCTest
 
 @MainActor
 final class DisplaySettingsTests: QuietWindowTestCase {
-    override func setUp() {
-        super.setUp()
-        MainActor.assumeIsolated { NSApplication.shared.setValue(true, forKey: "accessibilityEnhancedUserInterface") }
-    }
-
-    override func tearDown() {
-        MainActor.assumeIsolated { NSApplication.shared.setValue(false, forKey: "accessibilityEnhancedUserInterface") }
-        super.tearDown()
-    }
-
-    func testGeneralEndsWithAppearanceThenUpdates() async throws {
-        try await assertHeadingsAndPickers(.general, [
-            DashboardTab.priority.label, "Appearance", AppearanceSetting.system.label, TimeFormatSetting.auto.label, "Updates",
-        ])
+    /// General ends with Appearance then Updates, and Alerts opens with Thresholds above Alerts.
+    func testGeneralAndAlertsListTheirHeadingsAndPickersInOrder() async throws {
+        let tabs: [(SettingsTab, [String])] = [
+            (.general, [DashboardTab.priority.label, "Appearance", AppearanceSetting.system.label, TimeFormatSetting.auto.label, "Updates"]),
+            (.alerts, ["Thresholds", "30% left", "10% left", "Alerts"]),
+        ]
+        for (tab, expected) in tabs { try await assertHeadingsAndPickers(tab, expected) }
     }
 
     func testDisplayStartsWithUsageAndResetSettings() async throws {
@@ -28,10 +21,6 @@ final class DisplaySettingsTests: QuietWindowTestCase {
         ])
     }
 
-    func testAlertsOpensWithThresholdsAboveAlerts() async throws {
-        try await assertHeadingsAndPickers(.alerts, ["Thresholds", "30% left", "10% left", "Alerts"])
-    }
-
     func testEachDisplayRowExplainsItselfInAnInfoTooltipInsteadOfASecondLine() async throws {
         try await assertExplainedByInfoIcons(.display, [
             "Where usage would be at an even pace",
@@ -39,18 +28,18 @@ final class DisplaySettingsTests: QuietWindowTestCase {
         ])
     }
 
-    func testEachAlertExplainsItselfInAnInfoTooltipInsteadOfASecondLine() async throws {
-        try await assertExplainedByInfoIcons(.alerts, [
-            "When a limit turns into a priority", "When a limit turns critically low", "Will run out before it resets",
-            "Over 50% left a day before its reset",
-        ])
-    }
-
-    func testEachAdvancedRowExplainsItselfInAnInfoTooltipInsteadOfAFooterNote() async throws {
-        try await assertExplainedByInfoIcons(.advanced, [
-            "Hide usage and account names from screen recordings", "Share additional anonymous usage stats that tell the team where to improve.",
-            "Adds a global openusage command that prints the usage the app last fetched.", "How much detail OpenUsage writes to the macOS log. Choose Debug while you reproduce a problem.",
-        ])
+    func testEachAlertsAndAdvancedRowExplainsItselfInAnInfoTooltipInsteadOfASecondLineOrAFooterNote() async throws {
+        let tabs: [(SettingsTab, [String])] = [
+            (.alerts, [
+                "When a limit turns into a priority", "When a limit turns critically low", "Will run out before it resets",
+                "Over 50% left a day before its reset",
+            ]),
+            (.advanced, [
+                "Hide usage and account names from screen recordings", "Share additional anonymous usage stats that tell the team where to improve.",
+                "Adds a global openusage command that prints the usage the app last fetched.", "How much detail OpenUsage writes to the macOS log. Choose Debug while you reproduce a problem.",
+            ]),
+        ]
+        for (tab, explainers) in tabs { try await assertExplainedByInfoIcons(tab, explainers) }
     }
 
     func testDisplayShowsTheSavedAccountLimitAndPrioritySwitch() async throws {
@@ -59,7 +48,7 @@ final class DisplaySettingsTests: QuietWindowTestCase {
         let (container, window, host) = showSettings(.display, defaults: defaults)
         defer { window.close() }
         func prioritySwitch() -> NSObject? {
-            let all = nodes(in: host)
+            let all = accessibilityNodes(in: host)
             guard let heading = all.firstIndex(where: { $0.value(forKey: "accessibilityLabel") as? String == "Menu Bar" }) else { return nil }
             return all.dropFirst(heading + 1).first { $0.value(forKey: "accessibilityRole") as? String == NSAccessibility.Role.checkBox.rawValue }
         }
@@ -78,7 +67,7 @@ final class DisplaySettingsTests: QuietWindowTestCase {
         let (container, window, host) = showSettings(.display, defaults: defaults)
         defer { window.close() }
         func unifySwitches() -> [(label: String, isOn: Bool, node: NSObject)] {
-            let all = nodes(in: host)
+            let all = accessibilityNodes(in: host)
             guard let heading = all.firstIndex(where: { $0.value(forKey: "accessibilityLabel") as? String == "Unify Accounts" }) else { return [] }
             let rows = all[(heading + 1)...]
             return zip(rows, rows.dropFirst()).compactMap { title, control in
@@ -105,7 +94,7 @@ final class DisplaySettingsTests: QuietWindowTestCase {
         let (_, window, host) = showSettings(.alerts, defaults: defaults, notifications: AppNotifications(authorizationStatus: { .authorized }))
         defer { window.close() }
         func switches() -> [String: NSObject] {
-            Dictionary(nodes(in: host).compactMap { node in
+            Dictionary(accessibilityNodes(in: host).compactMap { node in
                 guard node.value(forKey: "accessibilityRole") as? String == NSAccessibility.Role.checkBox.rawValue,
                       let label = node.value(forKey: "accessibilityLabel") as? String else { return nil }
                 return (label, node)
@@ -146,11 +135,6 @@ final class DisplaySettingsTests: QuietWindowTestCase {
         }
     }
 
-    private func nodes(in element: Any) -> [NSObject] {
-        guard let node = element as? NSObject else { return [] }
-        return [node] + children(of: node).flatMap(nodes)
-    }
-
     private func assertHeadingsAndPickers(_ tab: SettingsTab, _ expected: [String], line: UInt = #line) async throws {
         let (_, window, host) = showSettings(tab)
         defer { window.close() }
@@ -161,31 +145,25 @@ final class DisplaySettingsTests: QuietWindowTestCase {
     private func assertExplainedByInfoIcons(_ tab: SettingsTab, _ explainers: [String], line: UInt = #line) async throws {
         let (_, window, host) = showSettings(tab)
         defer { window.close() }
-        func tips(in element: Any) -> [String] {
-            guard let node = element as? NSObject else { return [] }
-            let tip = node.value(forKey: "accessibilityHelp") as? String
-            return [tip].compactMap { $0 }.filter { !$0.isEmpty }
-                + (node.value(forKey: "accessibilityChildren") as? [Any] ?? []).flatMap(tips)
+        func tips(in view: NSView) -> [String] {
+            accessibilityNodes(in: view).compactMap { $0.value(forKey: "accessibilityHelp") as? String }.filter { !$0.isEmpty }
         }
         try await waitUntil { Set(explainers).isSubset(of: tips(in: host)) }
-        XCTAssertEqual(tips(in: host).filter(explainers.contains), explainers, "each row's info icon carries what it does, in order", line: line)
-        XCTAssertTrue(Set(texts(in: host)).isDisjoint(with: explainers), "no explainer shows as a second line", line: line)
+        XCTAssertEqual(tips(in: host).filter(explainers.contains), explainers, "\(tab): each row's info icon carries what it does, in order", line: line)
+        XCTAssertTrue(Set(texts(in: host)).isDisjoint(with: explainers), "\(tab): no explainer shows as a second line", line: line)
     }
 
     private func showSettings(
         _ tab: SettingsTab, defaults: UserDefaults? = nil, notifications: AppNotifications = .shared
     ) -> (AppContainer, NSWindow, NSView) {
+        useAccessibilityTree()
         let defaults = defaults ?? isolatedDefaults()
-        let container = AppContainer.forTesting(accounts: AccountStore(defaults: defaults, vault: InMemoryCredentialVault()), defaults: defaults)
+        let container = makeContainer(defaults: defaults)
         container.popover.screen = .settings
         container.popover.settingsTab = tab
         let settings = SettingsScreen(notifications: notifications)
             .defaultAppStorage(defaults)
-            .environment(container)
-            .environment(container.layout)
-            .environment(container.popover)
-            .environment(container.dataStore)
-            .environment(UpdaterController())
+            .openUsageEnvironment(container, updater: UpdaterController())
         let (window, host) = show(settings, size: CGSize(width: PanelMetrics.width, height: 900))
         return (container, window, host)
     }

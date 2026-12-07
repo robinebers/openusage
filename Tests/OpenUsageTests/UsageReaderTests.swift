@@ -25,9 +25,9 @@ final class UsageReaderTests: XCTestCase {
     func testPrintsEveryCachedAccountFromTheAppDomain() throws {
         let defaults = isolatedDefaults()
         let store = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
-        let codex = store.add(kind: .codex, label: "Work", credential: .apiKey("k"))
-        let claude = store.add(kind: .claude, label: "Claude", credential: .apiKey("k"))
-        store.add(kind: .codex, label: "Home", credential: .apiKey("k"))
+        let codex = try store.add(kind: .codex, label: "Work", credential: .apiKey("k"))
+        let claude = try store.add(kind: .claude, label: "Claude", credential: .apiKey("k"))
+        try store.add(kind: .codex, label: "Home", credential: .apiKey("k"))
         cache(weekly(codex, used: 20), in: defaults)
         cache(weekly(claude, used: 30), in: defaults)
 
@@ -44,9 +44,9 @@ final class UsageReaderTests: XCTestCase {
     func testProviderKindNamesEveryAccountOfThatKindAndCardIDNamesOne() throws {
         let defaults = isolatedDefaults()
         let store = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
-        let first = store.add(kind: .codex, label: "Work", credential: .apiKey("k"))
-        let second = store.add(kind: .codex, label: "Home", credential: .apiKey("k"))
-        let claude = store.add(kind: .claude, label: "Claude", credential: .apiKey("k"))
+        let first = try store.add(kind: .codex, label: "Work", credential: .apiKey("k"))
+        let second = try store.add(kind: .codex, label: "Home", credential: .apiKey("k"))
+        let claude = try store.add(kind: .claude, label: "Claude", credential: .apiKey("k"))
         for account in [first, second, claude] {
             cache(weekly(account, used: 10), in: defaults)
         }
@@ -60,8 +60,8 @@ final class UsageReaderTests: XCTestCase {
     func testAnAccountIsStaleOnlyOnceTheAppShowsItsValuesAsOld() throws {
         let defaults = isolatedDefaults()
         let store = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
-        let recent = store.add(kind: .claude, label: "Recent", credential: .apiKey("k"))
-        let old = store.add(kind: .claude, label: "Old", credential: .apiKey("k"))
+        let recent = try store.add(kind: .claude, label: "Recent", credential: .apiKey("k"))
+        let old = try store.add(kind: .claude, label: "Old", credential: .apiKey("k"))
         let now = Date()
         cache(weekly(recent, used: 10, refreshedAt: now.addingTimeInterval(-6 * 60)), in: defaults)
         cache(weekly(old, used: 10, refreshedAt: now.addingTimeInterval(-11 * 60)), in: defaults)
@@ -76,10 +76,10 @@ final class UsageReaderTests: XCTestCase {
         XCTAssertNotNil(app.stalenessHint(for: old.cardID))
     }
 
-    func testUnknownProviderThrowsEvenWhenNothingIsCached() {
+    func testUnknownProviderThrowsEvenWhenNothingIsCached() throws {
         let defaults = isolatedDefaults()
         let store = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
-        store.add(kind: .codex, label: "Work", credential: .apiKey("k"))
+        try store.add(kind: .codex, label: "Work", credential: .apiKey("k"))
 
         XCTAssertThrowsError(try UsageReader.read(defaults, providerID: "cursor")) { error in
             guard case UsageReaderError.unknownProvider(let token) = error else {
@@ -107,7 +107,7 @@ final class UsageReaderTests: XCTestCase {
         XCTAssertTrue(try providers(in: empty).isEmpty)
 
         let store = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
-        store.add(kind: .codex, label: "Work", credential: .apiKey("k"))
+        try store.add(kind: .codex, label: "Work", credential: .apiKey("k"))
         let unfetched = try UsageReader.read(defaults, providerID: "codex")
         XCTAssertFalse(unfetched.hasSnapshots)
         XCTAssertTrue(try providers(in: unfetched).isEmpty)

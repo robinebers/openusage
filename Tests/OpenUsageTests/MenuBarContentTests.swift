@@ -11,15 +11,6 @@ final class MenuBarContentTests: XCTestCase {
         WidgetData(title: title, kind: .percent, used: used, limit: 100)
     }
 
-    private func account(_ provider: Provider, _ lines: WidgetData...) -> DashboardAccount {
-        DashboardAccount(provider: provider, lines: lines.map { data in
-            DashboardLine(
-                descriptor: WidgetDescriptor(provider: provider, key: data.title, metricLabel: data.title, sample: data),
-                data: data
-            )
-        })
-    }
-
     private func remaining(_ title: String, used: Double) -> WidgetData {
         var data = limit(title, used: used)
         data.displayMode = .remaining
@@ -27,7 +18,7 @@ final class MenuBarContentTests: XCTestCase {
     }
 
     private func sevenLimits() -> DashboardAccount {
-        account(personal, limit("A", used: 99), limit("B", used: 98), limit("C", used: 97), limit("D", used: 96),
+        DashboardAccount(personal, limit("A", used: 99), limit("B", used: 98), limit("C", used: 97), limit("D", used: 96),
                 limit("E", used: 95), limit("F", used: 94), limit("G", used: 93))
     }
 
@@ -42,8 +33,8 @@ final class MenuBarContentTests: XCTestCase {
     }
 
     func testOnlyCheckedReadingsAppearEvenWhenOtherLimitsRunLow() {
-        let quiet = account(personal, limit("Weekly", used: 10))
-        let low = account(chatGPT, limit("Session", used: 96))
+        let quiet = DashboardAccount(personal, limit("Weekly", used: 10))
+        let low = DashboardAccount(chatGPT, limit("Session", used: 96))
         let selected: Set<String> = ["claude@1.Weekly"]
         XCTAssertEqual(strip([quiet, low], selected: selected), strip([quiet], selected: selected))
         XCTAssertTrue(strip([quiet, low]).isEmpty)
@@ -52,9 +43,9 @@ final class MenuBarContentTests: XCTestCase {
     }
 
     func testAccountLimitCountsSeparateAccountsOfOneProviderAndUnifiedAccountsOnce() {
-        let first = account(personal, limit("Weekly", used: 15))
-        let work = account(Provider(id: "claude@2", kind: .claude), limit("Weekly", used: 85))
-        let other = account(chatGPT, limit("Session", used: 50))
+        let first = DashboardAccount(personal, limit("Weekly", used: 15))
+        let work = DashboardAccount(Provider(id: "claude@2", kind: .claude), limit("Weekly", used: 85))
+        let other = DashboardAccount(chatGPT, limit("Session", used: 50))
         let accounts = [first, work, other]
         let selected = Set(accounts.flatMap(\.lines).map(\.id))
         let separate = MenuBarContentBuilder.items(accounts: accounts, selected: selected, limit: .upToTwo)
@@ -66,14 +57,14 @@ final class MenuBarContentTests: XCTestCase {
     }
 
     func testAFullMenuBarKeepsTheFirstCheckedReadingsInDashboardOrder() {
-        let accounts = [account(personal, limit("Weekly", used: 10)), account(chatGPT, limit("Session", used: 96), limit("Other", used: 98))]
+        let accounts = [DashboardAccount(personal, limit("Weekly", used: 10)), DashboardAccount(chatGPT, limit("Session", used: 96), limit("Other", used: 98))]
         let result = strip(accounts, selected: ["claude@1.Weekly", "codex@1.Session"], width: 100)
         XCTAssertEqual(visible(result).map(\.id), ["claude@1.Weekly"])
         XCTAssertTrue(result.accessibilityText.contains("Session 96%"))
     }
 
     func testSpentSelectionsRemainVisibleAndAnEmptySelectionUsesTheAppIcon() {
-        let accounts = [account(personal, limit("Quiet", used: 10), limit("Spent", used: 100), limit("Low", used: 90))]
+        let accounts = [DashboardAccount(personal, limit("Quiet", used: 10), limit("Spent", used: 100), limit("Low", used: 90))]
         let selected: Set<String> = ["claude@1.Quiet", "claude@1.Spent"]
         XCTAssertEqual(strip(accounts, selected: selected).items.map(\.label), ["Quiet", "Spent"])
         XCTAssertTrue(strip(accounts).isEmpty)
@@ -83,8 +74,8 @@ final class MenuBarContentTests: XCTestCase {
     func testIndependentReadingsKeepTheirNamesAndAnUnavailableSlot() throws {
         var missing = limit("Session", used: 30)
         missing.hasData = false
-        let accounts = [account(personal, missing, limit("Weekly", used: 45), limit("Fable", used: 5)),
-                        account(Provider(id: "claude@2", kind: .claude, badge: "W"), limit("Weekly", used: 41))]
+        let accounts = [DashboardAccount(personal, missing, limit("Weekly", used: 45), limit("Fable", used: 5)),
+                        DashboardAccount(Provider(id: "claude@2", kind: .claude, badge: "W"), limit("Weekly", used: 41))]
         let content = strip(accounts, selected: Set(accounts.flatMap(\.lines).map(\.id)), width: 400)
         XCTAssertEqual(content.items.first?.value, "—")
         let columns = MenuBarStripLayout.columns(for: content)
@@ -98,7 +89,7 @@ final class MenuBarContentTests: XCTestCase {
     }
 
     func testValuesFollowUsedOrLeftInTheSamePair() {
-        let account = account(personal, limit("Session", used: 90), remaining("Weekly", used: 75))
+        let account = DashboardAccount(personal, limit("Session", used: 90), remaining("Weekly", used: 75))
         let numbers = strip([account], selected: Set(account.lines.map(\.id)))
         XCTAssertEqual(numbers.items.map(\.value), ["90%", "25%"])
         XCTAssertTrue(numbers.accessibilityText.contains("Weekly 25%"))
@@ -127,8 +118,8 @@ final class MenuBarContentTests: XCTestCase {
             Provider(id: "b", kind: .antigravity, accountLabel: "rob@beta.example"),
         ], descriptors: []).providers
         let accounts = [
-            account(providers[0], remaining("Gemini Weekly", used: 0)),
-            account(providers[1], remaining("Gemini 5h", used: 11), remaining("Gemini Weekly", used: 3),
+            DashboardAccount(providers[0], remaining("Gemini Weekly", used: 0)),
+            DashboardAccount(providers[1], remaining("Gemini 5h", used: 11), remaining("Gemini Weekly", used: 3),
                     remaining("Claude/GPT 5h", used: 0), remaining("Claude/GPT Weekly", used: 0)),
         ]
         let selected = Set(accounts.flatMap(\.lines).map(\.id))
@@ -151,8 +142,8 @@ final class MenuBarContentTests: XCTestCase {
     }
 
     func testChangingTitlesOnlyChangesTheAccessibleDescription() throws {
-        let short = account(personal, limit("A", used: 10), limit("B", used: 20), limit("C", used: 30))
-        let long = account(personal, limit("Gemini Weekly", used: 10), limit("Claude/GPT 5h", used: 20),
+        let short = DashboardAccount(personal, limit("A", used: 10), limit("B", used: 20), limit("C", used: 30))
+        let long = DashboardAccount(personal, limit("Gemini Weekly", used: 10), limit("Claude/GPT 5h", used: 20),
                            limit("Gemini 5h", used: 30))
         let images = try [short, long].map { account in
             let content = strip([account], selected: Set(account.lines.map(\.id)))
@@ -165,7 +156,7 @@ final class MenuBarContentTests: XCTestCase {
     }
 
     func testNarrowSpaceCanFitAPairEvenWhenTheLargeFirstValueWouldNotFit() throws {
-        let readings = account(personal, limit("Session", used: 100), limit("Weekly", used: 90))
+        let readings = DashboardAccount(personal, limit("Session", used: 100), limit("Weekly", used: 90))
         let selected = Set(readings.lines.map(\.id))
         let pair = strip([readings], selected: selected)
         let width = try XCTUnwrap(MenuBarStripLayout.columns(for: pair).first?.totalWidth)
@@ -195,7 +186,7 @@ final class MenuBarContentTests: XCTestCase {
     }
 
     func testNarrowerLayoutsPreserveOrderAndFitTheAvailableWidth() throws {
-        let accounts = [sevenLimits(), account(chatGPT, limit("Quiet", used: 20))]
+        let accounts = [sevenLimits(), DashboardAccount(chatGPT, limit("Quiet", used: 20))]
         let ids = accounts.flatMap(\.lines).map(\.id)
         for width in [80, 135, 248, 400] {
             let content = strip(accounts, selected: Set(ids), width: CGFloat(width))
@@ -207,7 +198,7 @@ final class MenuBarContentTests: XCTestCase {
 
     func testBalanceKeepsItsDollarValueAndFullAccessibleName() {
         let provider = Provider(id: "openrouter", kind: .openrouter)
-        let descriptor = WidgetDescriptor.values(key: "balance", provider: provider, title: "Balance")
+        let descriptor = provider.metric("balance", "Balance")
         var data = descriptor.sample
         data.values = [MetricValue(number: 12, kind: .dollars)]
         let account = DashboardAccount(provider: provider, lines: [DashboardLine(descriptor: descriptor, data: data)])

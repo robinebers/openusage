@@ -78,10 +78,6 @@ final class UpdaterController: NSObject, SPUUpdaterDelegate, SPUStandardUserDriv
         }
     }
 
-    func dismissAvailableUpdate() {
-        availableUpdateVersion = nil
-    }
-
     /// The app runs as an accessory (no Dock icon), so Sparkle's update window would open behind
     /// everything and without focus. Become a regular app while the update UI is on screen.
     /// `NSApplication.activate()` is unreliable when another app is active (sparkle-project/Sparkle#2889),

@@ -14,7 +14,7 @@ reading, choose **Refresh** to load it.
 | Every 5 minutes | All except Antigravity. A pass missed during sleep runs on wake |
 | Adding an account | That account |
 | **⌘R**, or clicking **Next update in …** | Every account, skipping the cache and the wait after a failure |
-| An account's **Refresh** menu item | Its accounts, like ⌘R |
+| A provider's or an account's **Refresh** menu item | Its accounts, like ⌘R |
 | Claiming a rate-limit reset | That account |
 | Launch, opening Accounts, **⌘R**, and hourly | Each [CLIProxyAPI hub](cliproxyapi.md#staying-in-sync)'s login list. ⌘R reads it before usage |
 | Replacing a hub's management key | Every account from that hub |
@@ -37,8 +37,8 @@ Usage history:
 
 - [Grok Build](providers.md#grok-build) reads today and yesterday every refresh, and each older day until
   one read of it succeeds.
-- [Ollama](providers.md#ollama) and [ChatGPT](providers.md#chatgpt) read it hourly, at the start
-  of a UTC day, and on ⌘R.
+- [Ollama](providers.md#ollama), [ChatGPT](providers.md#chatgpt), and
+  [OpenRouter](providers.md#openrouter) read it hourly, at the start of a UTC day, and on ⌘R.
 
 The last values are saved on disk and shown at launch. They stay fresh for 5 minutes, across a
 relaunch too.
@@ -72,9 +72,10 @@ Values more than two refresh cycles old get a clock next to the account's name, 
 
 ## Expired sign-ins
 
-The Antigravity CLI manages its own sign-in. Other OAuth accounts renew their sign-in 5 minutes
-before it expires. Grok Build renews in the last 7 days of its 60-day token. If Claude, ChatGPT, or Grok refuses the token anyway (HTTP 401),
-OpenUsage renews once and retries.
+The Antigravity CLI manages its own sign-in. Other sign-ins that can be renewed (Claude, ChatGPT,
+Grok, Amp, and OpenCode) renew 5 minutes before they expire. Grok Build renews in the last 7 days of
+its 60-day token. If the provider refuses the token anyway (HTTP 401), OpenUsage renews once and
+retries.
 
 If the provider still refuses the token or refuses the renewal, the warning says the sign-in
 expired. Use **Sign In Again…** on the account's page.

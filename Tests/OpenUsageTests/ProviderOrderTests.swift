@@ -129,13 +129,13 @@ private final class OrderingApp {
 
     @discardableResult
     func add(_ kind: ProviderKind) -> Account {
-        let account = accounts.add(kind: kind, label: kind.displayName, credential: .apiKey("key"))
+        let account = try! accounts.add(kind: kind, label: kind.displayName, credential: .apiKey("key"))
         layout.apply(registry: Self.registry(accounts))
         return account
     }
 
     func remove(_ account: Account) {
-        accounts.remove(account.id)
+        try! accounts.remove(account.id)
         layout.apply(registry: Self.registry(accounts))
     }
 
@@ -162,6 +162,6 @@ private final class OrderingApp {
     var dashboardFamilies: [String] { dashboard.flatMap(\.keys) }
 
     private static func registry(_ accounts: AccountStore) -> WidgetRegistry {
-        WidgetRegistry.from(ProviderCatalog.make(accounts: accounts.accounts, vault: accounts.credentialVault))
+        WidgetRegistry.from(ProviderCatalog.make(accounts: accounts.accounts, vault: accounts.credentialVault, hubKeys: InMemoryHubKeyVault()))
     }
 }

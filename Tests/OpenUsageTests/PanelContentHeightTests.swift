@@ -84,12 +84,7 @@ final class PanelContentHeightTests: QuietWindowTestCase {
         let from = hosted.popover.dashboardTab
         let to: DashboardTab = from == .priority ? .allUsage : .priority
         let start = hosted.panel.frame.height
-        nonisolated(unsafe) var heights: [CGFloat] = []
-        let panel = hosted.panel
-        let observer = NotificationCenter.default.addObserver(forName: NSWindow.didResizeNotification, object: panel, queue: nil) { _ in
-            MainActor.assumeIsolated { heights.append(panel.frame.height) }
-        }
-        defer { NotificationCenter.default.removeObserver(observer) }
+        let log = HeightLog(hosted.panel)
 
         let segmentWidth = (PanelMetrics.width - 2 * PanelMetrics.margin) / 2
         let index = CGFloat(DashboardTab.allCases.firstIndex(of: to) ?? 0)
@@ -98,7 +93,7 @@ final class PanelContentHeightTests: QuietWindowTestCase {
         try await Task.sleep(for: .milliseconds(700))
         try await waitUntil { self.fitsContent(hosted) }
 
-        XCTAssertEqual(heights.count, 1, "the panel animated through \(heights)")
+        XCTAssertEqual(log.heights.count, 1, "the panel animated through \(log.heights)")
     }
 
     /// A screen switch slides at AppKit's 0.25 s pace and drops the outgoing screen when it ends. The
@@ -127,7 +122,7 @@ final class PanelContentHeightTests: QuietWindowTestCase {
         let log = HeightLog(hosted.panel)
         hosted.popover.toggle(.accounts)
         try await Task.sleep(for: .milliseconds(120))
-        _ = hosted.accounts.add(kind: .claude, label: "Team", credential: .apiKey("key"))
+        _ = try hosted.accounts.add(kind: .claude, label: "Team", credential: .apiKey("key"))
         try await settle(hosted)
 
         assertMovesOnce(log.heights, from: start, to: hosted.panel.frame.height)
@@ -145,7 +140,7 @@ final class PanelContentHeightTests: QuietWindowTestCase {
         hosted.popover.toggle(.accounts)
         try await Task.sleep(for: .milliseconds(60))
         let corrected = log.heights.count
-        _ = hosted.accounts.add(kind: .claude, label: "Team", credential: .apiKey("key"))
+        _ = try hosted.accounts.add(kind: .claude, label: "Team", credential: .apiKey("key"))
         XCTAssertLessThan(ContinuousClock.now - opened, .milliseconds(300))
         try await settle(hosted)
 
@@ -214,7 +209,7 @@ final class PanelContentHeightTests: QuietWindowTestCase {
     func testOpeningOnAnotherScreenTakesItsHeightInOneStep() async throws {
         let log = HeightLog(nil)
         let hosted = try await openWithController(accounts: ["Personal", "Work"], screen: .accounts, log: log)
-        _ = hosted.accounts.add(kind: .claude, label: "Team", credential: .apiKey("key"))
+        _ = try hosted.accounts.add(kind: .claude, label: "Team", credential: .apiKey("key"))
         try await settle(hosted)
 
         XCTAssertLessThanOrEqual(log.heights.count, 2, "the panel animated open: \(log.heights)")
@@ -253,7 +248,7 @@ final class PanelContentHeightTests: QuietWindowTestCase {
         let hosted = try await hostPopover(accounts: accounts)
         let popover = hosted.popover
         let controller = PanelHeightController(
-            panel: hosted.panel, defaults: hosted.defaults, currentScreen: { popover.screen }, currentTab: { popover.dashboardTab }
+            panel: hosted.panel, defaults: hosted.defaults, currentPage: { PanelPage(popover.screen, tab: popover.dashboardTab) }
         )
         controller.installBridge()
         addTeardownBlock { withExtendedLifetime(controller) {} }
@@ -262,7 +257,7 @@ final class PanelContentHeightTests: QuietWindowTestCase {
         // The closed popover draws first, as it does from launch, so the view sees the panel open.
         hosted.host.layoutSubtreeIfNeeded()
         if let screen { popover.screen = screen }
-        controller.prepareForOpening(below: button, tab: .priority)
+        controller.prepareForOpening(below: button, page: PanelPage(popover.screen, tab: .priority))
         log?.watch(hosted.panel)
         hosted.open()
         XCTAssertEqual(hosted.panel.frame.maxY, (button.minY - PanelGeometry.topGap).rounded(.down))

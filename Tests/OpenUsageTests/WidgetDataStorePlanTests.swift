@@ -4,9 +4,6 @@ import XCTest
 @MainActor
 final class WidgetDataStorePlanTests: XCTestCase {
     func testAGrokTeamAccountShowsItsPlanAndTheNoticeWithNoRows() async throws {
-        let account = Account(kind: .grok, label: "Team")
-        let vault = InMemoryCredentialVault()
-        try vault.save(.oauth(OAuthTokens(accessToken: "token")), for: account.id)
         let settings = Data(#"{"subscription_tier_display":"SuperGrok Business"}"#.utf8)
         let noPersonalTeam = Data(#"{"error":"principal has no personal team"}"#.utf8)
         let billingStatus = TestSwitch(412)
@@ -15,7 +12,7 @@ final class WidgetDataStorePlanTests: XCTestCase {
                 ? HTTPResponse(statusCode: 200, headers: [:], body: settings)
                 : HTTPResponse(statusCode: billingStatus.value, headers: [:], body: noPersonalTeam)
         }
-        let runtime = AccountProviderRuntime(account: account, vault: vault, http: http)
+        let runtime = try AccountProviderRuntime.forTesting(.grok, label: "Team", credential: .oauth(OAuthTokens(accessToken: "token")), http: http)
         let store = WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults())
         let id = runtime.provider.id
 

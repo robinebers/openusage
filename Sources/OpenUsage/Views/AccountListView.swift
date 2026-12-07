@@ -4,11 +4,8 @@ struct AccountListView: View {
     @Environment(AppContainer.self) private var container
     @Environment(LayoutStore.self) private var layout
     @Environment(PopoverState.self) private var popover
-    let reorderSpaceName: String
     @Binding var reorderLift: ReorderLift?
     let frameStore: ReorderFrameStore
-
-    @State private var activeProviderID: String?
 
     var body: some View {
         let providers = directProviders
@@ -48,25 +45,16 @@ struct AccountListView: View {
             grip: { ReorderGrip().highPriorityGesture(accountDragGesture(for: provider)) },
             onOpen: { popover.customizeProviderID = provider.id }
         )
-        .opacity(activeProviderID == provider.id ? 0 : 1)
-        .reorderFrame(id: provider.id, in: .named(reorderSpaceName))
+        .opacity(reorderLift?.id == provider.id ? 0 : 1)
+        .reorderFrame(id: provider.id)
     }
 
     private func accountDragGesture(for provider: Provider) -> some Gesture {
         reorderDragGesture(
             id: provider.id,
-            coordinateSpaceName: reorderSpaceName,
             frameStore: frameStore,
-            active: $activeProviderID,
             lift: $reorderLift,
-            makeLift: { value in
-                ReorderLift.make(
-                    id: provider.id,
-                    preview: AnyView(AccountListRow(provider: provider, grip: { ReorderGrip() }).liftedRowSurface()),
-                    value: value,
-                    frames: frameStore.frames
-                )
-            },
+            preview: { AccountListRow(provider: provider, grip: { ReorderGrip() }).liftedRowSurface() },
             orderedIDs: { directProviders.map(\.id) },
             reorder: { layout.reorderProvider(dragged: provider.id, target: $0) }
         )

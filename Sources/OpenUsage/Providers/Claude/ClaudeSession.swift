@@ -37,7 +37,7 @@ final class ClaudeSession {
             sessions.setWindow(ClaudeRateLimitWindow(until: now.addingTimeInterval(wait), strikes: strikes), for: key)
             throw ProviderError.rateLimited(retryAfter: wait)
         }
-        if (200..<300).contains(response.statusCode), sessions.windows[key] == window { sessions.setWindow(nil, for: key) }
+        if response.isSuccess, sessions.windows[key] == window { sessions.setWindow(nil, for: key) }
         return response
     }
 

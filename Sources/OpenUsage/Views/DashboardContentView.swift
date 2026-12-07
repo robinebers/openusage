@@ -3,8 +3,6 @@ import SwiftUI
 struct DashboardContentView: View {
     @Environment(LayoutStore.self) private var layout
     @Environment(PopoverState.self) private var popover
-    let reorderSpaceName: String
-
     @Binding var reorderLift: ReorderLift?
     @Binding var scrollPosition: ScrollPosition
 
@@ -49,11 +47,7 @@ struct DashboardContentView: View {
             case .priority:
                 PriorityDashboardView()
             case .allUsage:
-                WidgetGroupedListView(
-                    reorderSpaceName: reorderSpaceName,
-                    reorderLift: $reorderLift,
-                    editingMenuBar: popover.isCustomizingMenuBar
-                )
+                WidgetGroupedListView(reorderLift: $reorderLift, editingMenuBar: popover.isCustomizingMenuBar)
             }
         }
     }

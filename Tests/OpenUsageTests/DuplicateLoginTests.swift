@@ -5,8 +5,8 @@ import XCTest
 @MainActor
 final class DuplicateLoginTests: XCTestCase {
     func testSigningInToAnAddedClaudeAccountAgainNamesTheExistingOne() async throws {
-        let store = makeStore()
-        store.add(kind: .claude, label: "Work", credential: Self.claude(identity: "acct/org"))
+        let store = makeAccountStore()
+        try store.add(kind: .claude, label: "Work", credential: Self.claude(identity: "acct/org"))
 
         let flow = flow(store) { Self.claude(identity: "acct/org") }
         flow.choose(.claude)
@@ -18,8 +18,8 @@ final class DuplicateLoginTests: XCTestCase {
     }
 
     func testAnotherAccountOrOrganizationOfTheSameProviderIsAdded() async throws {
-        let store = makeStore()
-        store.add(kind: .claude, label: "Work", credential: Self.claude(identity: "acct/org"))
+        let store = makeAccountStore()
+        try store.add(kind: .claude, label: "Work", credential: Self.claude(identity: "acct/org"))
 
         let flow = flow(store) { Self.claude(identity: "acct/other-org") }
         flow.choose(.claude)
@@ -28,10 +28,10 @@ final class DuplicateLoginTests: XCTestCase {
     }
 
     func testAnUnreadableStoredSignInDoesNotAllowADuplicateAccount() async throws {
-        let vault = FailingVault()
-        vault.loadError.value = CocoaError(.fileReadNoPermission)
-        let store = AccountStore(defaults: isolatedDefaults(), vault: vault)
-        store.add(kind: .claude, label: "Work", credential: Self.claude(identity: "acct/org"))
+        let vault = HookedVault()
+        vault.onLoad.value = { _ in throw CocoaError(.fileReadNoPermission) }
+        let store = makeAccountStore(vault: vault)
+        try store.add(kind: .claude, label: "Work", credential: Self.claude(identity: "acct/org"))
 
         let flow = flow(store) { Self.claude(identity: "acct/org") }
         flow.choose(.claude)
@@ -42,8 +42,8 @@ final class DuplicateLoginTests: XCTestCase {
     }
 
     func testTheSameOrganizationIsNotAddedTwice() async throws {
-        let store = makeStore()
-        store.add(kind: .copilot, label: "acme", organization: "acme", credential: .apiKey("first"))
+        let store = makeAccountStore()
+        try store.add(kind: .copilot, label: "acme", organization: "acme", credential: .apiKey("first"))
 
         let flow = flow(store) { .apiKey("second") }
         flow.choose(.copilot)
@@ -58,11 +58,11 @@ final class DuplicateLoginTests: XCTestCase {
     }
 
     func testSigningInToAnAddedCursorAccountAgainNamesTheExistingOne() async throws {
-        let token = "eyJhbGciOiJub25lIn0." + Data(#"{"sub":"auth0|user_abc"}"#.utf8).base64EncodedString().replacingOccurrences(of: "=", with: "") + ".sig"
+        let token = unsignedJWT(#"{"sub":"auth0|user_abc"}"#)
         let http = RoutingHTTPClient { _ in
-            HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"accessToken":"\#(token)","refreshToken":"r","authId":"auth0|user_abc"}"#.utf8))
+            .json(#"{"accessToken":"\#(token)","refreshToken":"r","authId":"auth0|user_abc"}"#)
         }
-        let store = makeStore()
+        let store = makeAccountStore()
         let first = AddAccountFlow(store: store, openURL: { _ in }) { _, _, _, _ in CursorLogin(http: http) }
         first.choose(.cursor)
         try await waitUntil { first.isFinished }
@@ -77,7 +77,7 @@ final class DuplicateLoginTests: XCTestCase {
     }
 
     func testSigningInToAnAddedDevinAccountAgainNamesTheExistingOne() async throws {
-        let store = makeStore()
+        let store = makeAccountStore()
         let first = try await signInToDevin(store, team: "devin-team$account-1")
         XCTAssertTrue(first.isFinished)
 
@@ -88,7 +88,7 @@ final class DuplicateLoginTests: XCTestCase {
     }
 
     func testTheSameDevinEmailInAnotherOrganizationIsAdded() async throws {
-        let store = makeStore()
+        let store = makeAccountStore()
         _ = try await signInToDevin(store, team: "devin-team$account-1")
 
         let other = try await signInToDevin(store, team: "devin-team$account-2")
@@ -98,10 +98,10 @@ final class DuplicateLoginTests: XCTestCase {
     }
 
     func testTheSameAPIKeyIsNotAddedTwice() async throws {
-        let store = makeStore()
-        store.add(kind: .openrouter, label: "Personal", credential: .apiKey("sk-or-1"))
+        let store = makeAccountStore()
+        try store.add(kind: .openrouter, label: "Personal", credential: .apiKey("sk-or-1"))
 
-        let http = RoutingHTTPClient { _ in HTTPResponse(statusCode: 200, headers: [:], body: Data(OpenRouterFixtures.standardKey.utf8)) }
+        let http = RoutingHTTPClient { _ in .json(OpenRouterFixtures.standardKey) }
         let flow = AddAccountFlow(store: store, openURL: { _ in }) { kind, _, _, _ in APIKeyLogin(kind: kind, http: http) }
         flow.choose(.openrouter)
         flow.apiKey = " sk-or-1 "
@@ -112,8 +112,8 @@ final class DuplicateLoginTests: XCTestCase {
     }
 
     func testASignInWithoutAnIdentityIsAlwaysAdded() async throws {
-        let store = makeStore()
-        store.add(kind: .claude, label: "Old", credential: .oauth(OAuthTokens(accessToken: "a")))
+        let store = makeAccountStore()
+        try store.add(kind: .claude, label: "Old", credential: .oauth(OAuthTokens(accessToken: "a")))
 
         let flow = flow(store) { .oauth(OAuthTokens(accessToken: "b")) }
         flow.choose(.claude)
@@ -126,7 +126,7 @@ final class DuplicateLoginTests: XCTestCase {
     }
 
     private func flow(_ store: AccountStore, credential: @escaping @Sendable () -> AccountCredential) -> AddAccountFlow {
-        AddAccountFlow(store: store, openURL: { _ in }) { _, _, _, _ in IdentityLogin(credential: credential) }
+        AddAccountFlow(store: store, openURL: { _ in }) { _, _, _, _ in StubLogin { _ in ("new@example.com", credential()) } }
     }
 
     /// Every sign-in is issued a new API key, so only the account's identity can tell it was added before.
@@ -135,7 +135,7 @@ final class DuplicateLoginTests: XCTestCase {
             let body = request.url.host() == "api.devin.ai"
                 ? #"{"token":"\#(UUID().uuidString)"}"#
                 : #"{"userStatus":{"email":"rob@example.com","teamId":"\#(team)"}}"#
-            return HTTPResponse(statusCode: 200, headers: [:], body: Data(body.utf8))
+            return .json(body)
         }
         let flow = AddAccountFlow(store: store, openURL: { url in Task { _ = await completeLoopbackCallback(url) } }) { _, _, _, _ in
             DevinLogin(http: http)
@@ -143,18 +143,5 @@ final class DuplicateLoginTests: XCTestCase {
         flow.choose(.devin)
         try await waitUntil { flow.isFinished || flow.errorMessage != nil }
         return flow
-    }
-
-    private func makeStore() -> AccountStore {
-        let defaults = isolatedDefaults()
-        return AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
-    }
-}
-
-private struct IdentityLogin: ProviderLogin {
-    let credential: @Sendable () -> AccountCredential
-
-    func login(prompt: @Sendable (LoginPrompt) async -> Void, pastedCode: AsyncStream<String>) async throws -> (label: String, credential: AccountCredential) {
-        ("new@example.com", credential())
     }
 }

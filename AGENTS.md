@@ -1,8 +1,7 @@
 # AGENTS.md
 
 OpenUsage is a SwiftPM-based macOS menu-bar app that shows the usage limits of the AI coding accounts a
-user adds within the app (Claude, Codex, Cursor, Amp, Antigravity, Copilot, Devin, Grok, Muse Code,
-Ollama, OpenCode, OpenRouter, Z.ai).
+user adds within the app. `ProviderKind` (`Sources/OpenUsage/Models/Account.swift`) lists the providers.
 
 This file documents the engineering conventions for the project. Read it before contributing.
 
@@ -12,13 +11,11 @@ AGENTS.md is the source of truth for agent instructions in this repository. CLAU
 point to the nearest AGENTS.md file with `@AGENTS.md`; do not add guidance, duplicate instructions, or
 project rules to CLAUDE.md.
 
-> **Repository note:** This is the native Swift edition of OpenUsage. Active development happens on the
-> `main` branch. (NOT the legacy Tauri version which now sits in the `tauri-legacy` branch)
-
 ## Releases
 
-`main` is the active development line; it ships via `.github/workflows/release.yml` (Sparkle appcast
-on `gh-pages`). Cut releases with the release-swift skill.
+This is the native Swift edition of OpenUsage, developed on `main`. The legacy Tauri edition is frozen
+on the `tauri-legacy` branch. `main` ships via `.github/workflows/release.yml` (Sparkle appcast on
+`gh-pages`). Cut releases with the release-swift skill.
 
 ### Guardrails (do not break)
 - Versions are `0.7.x` and up. Never reuse a `0.6.x` number — those are the original edition's released
@@ -32,8 +29,8 @@ on `gh-pages`). Cut releases with the release-swift skill.
   still update to `v0.6.28`. `release.yml` handles this; verify it with the release-swift skill.
 - Never leave a release in Draft, and never ship blank notes: the release-swift skill generates the
   changelog and verifies the published release after every cut.
-- The appcast URL and the Sparkle public key in `script/release.sh` identify the app to every installed
-  copy. Never change them.
+- The appcast URL in `script/release.sh` and the Sparkle key pair in the `SPARKLE_PUBLIC_KEY` and
+  `SPARKLE_PRIVATE_KEY` secrets identify the app to every installed copy. Never change them.
 
 ## Architecture
 
@@ -66,8 +63,8 @@ account-scoped refresh. Provider API failures should surface as friendly account
 without logging credentials or response bodies. See `docs/adding-a-provider.md`.
 
 **Metric order default:** every metric with data shows. When adding or changing a metric, confirm its
-order (within an account, the `widgetDescriptors` declaration order) with the owner before choosing —
-never pick silently.
+order (within an account, the declaration order of `Provider.widgetDescriptors` in
+`Providers/Provider+Descriptors.swift`) with the owner before choosing — never pick silently.
 
 ## Running / Testing Changes
 
@@ -88,23 +85,27 @@ metric's right-click menu, or they rot unseen.
 Use a separate `NSPasteboard.withUniqueName()` for copy tests. Saving and restoring the system
 clipboard can erase what someone copied during the test.
 
+Code under `Sources/OpenUsage/Development/` or `#if OPENUSAGE_DEVELOPMENT` is left out of a plain build.
+After a change it uses, also run:
+
+```sh
+script/test_quiet.sh -Xswiftc -DOPENUSAGE_DEVELOPMENT --filter 'DevelopmentDemoTests|DevelopmentDataModeTests'
+```
+
 There is no hot reload. The app is a long-lived menu-bar process, so **every code change requires a
 full rebuild and restart of the running app** to take effect. The development bundle identifier is
 `com.robinebers.openusage.dev`; it never touches the installed app's settings or Keychain items.
 
+### Localization
+
+After adding or changing user-facing text, run `script/sync_strings.sh`. Then give each new key its
+Simplified Chinese in `Sources/OpenUsage/Localizable.xcstrings`, or mark it "Don't Translate" (brand
+and model names). CI fails on a key with neither, and on a stale one.
+
 ## Pull Requests
 
-Every PR description must follow this structure so reviewers can skim it quickly:
-
-- **TL;DR** — open with a one- or two-sentence plain-English summary of the change.
-- **What was happening** — plain-English bullet points describing the prior behavior, bug, or gap that
-  motivated the change.
-- **What this changes** — bullet points describing what the PR actually changes.
-- **Heads-up** (optional) — noteworthy things a reviewer or future maintainer should consider (risks,
-  follow-ups, trade-offs).
-- **Tests** (optional) — how the change was verified.
-- **Screenshots** (optional in general, but **required for any PR that makes a visual change**) —
-  images of the affected UI after the change.
+Fill in every section of `.github/PULL_REQUEST_TEMPLATE.md`, in plain English, so reviewers can skim
+it. **Screenshots are required for any PR that makes a visual change.**
 
 ## Documentation
 

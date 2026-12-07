@@ -5,11 +5,12 @@ enum CodexUsageMapper {
     /// OpenAI sells ChatGPT credits at 4¢ each; the usage API reports only the count.
     private static let creditUSDRate = 0.04
 
+    /// `planType` is ChatGPT's own name for the plan, which picks the workspace's credits report.
     static func mapUsageResponse(
         _ response: HTTPResponse,
         resetCredits: HTTPResponse? = nil,
         now: Date = Date()
-    ) throws -> ProviderUsage {
+    ) throws -> (usage: ProviderUsage, planType: String?) {
         let body = try ProviderError.requireSuccessJSON(response, kind: .codex)
 
         var lines: [MetricLine] = []
@@ -27,11 +28,7 @@ enum CodexUsageMapper {
         lines.append(contentsOf: sparkLines(body: body, now: now))
 
         if let resets = readResetCredits(body: body, resetCredits: resetCredits) {
-            lines.append(.values(
-                label: "Rate Limit Resets",
-                values: [MetricValue(number: Double(resets.count), kind: .count, label: "available")],
-                expiriesAt: resets.expiries
-            ))
+            lines.append(.resets(count: resets.count, expiriesAt: resets.expiries))
         }
 
         if let remaining = readCreditsRemaining(response: response, body: body), ProviderParse.int(remaining) != nil {
@@ -42,7 +39,8 @@ enum CodexUsageMapper {
             lines.append(creditLimit)
         }
 
-        return ProviderUsage(plan: formatCodexPlan(body["plan_type"]), lines: lines)
+        let planType = body["plan_type"] as? String
+        return (ProviderUsage(plan: formatCodexPlan(planType), lines: lines), planType)
     }
 
     /// Codex normally returns the five-hour window as `primary_window` and the weekly window as
@@ -182,31 +180,20 @@ enum CodexUsageMapper {
     }
 
     private static func parseExpiry(_ value: Any?) -> Date? {
-        if let string = value as? String, let date = OpenUsageISO8601.date(from: string) {
-            return date
-        }
-        if let seconds = ProviderParse.number(value) {
-            return Date(timeIntervalSince1970: seconds)
-        }
-        return nil
+        ProviderParse.date(value) ?? ProviderParse.number(value).map(Date.init(timeIntervalSince1970:))
     }
 
     /// Collapses a consume response to the popover's outcome. Every protocol code arrives as HTTP 200 with
     /// the outcome in the body's `code`; `already_redeemed` is the idempotency key absorbing a retry of a
     /// claim that already landed, so it counts as success.
     static func resetClaimOutcome(from response: HTTPResponse) -> ResetClaimOutcome {
-        if ProviderError.isAuthFailure(response) { return .failed(.signInExpired) }
-        guard (200..<300).contains(response.statusCode),
-              let body = ProviderParse.jsonObject(response.body),
-              let code = body["code"] as? String
-        else {
-            return .failed(.refused)
-        }
-        switch code {
-        case "reset", "already_redeemed": return .success
-        case "nothing_to_reset": return .nothingToReset
-        case "no_credit": return .noCredit
-        default: return .failed(.refused)
+        .reading(response) { body in
+            switch body["code"] as? String {
+            case "reset", "already_redeemed": .success
+            case "nothing_to_reset": .nothingToReset
+            case "no_credit": .noCredit
+            default: nil
+            }
         }
     }
 
@@ -229,12 +216,8 @@ enum CodexUsageMapper {
         return ProviderParse.number(credits?["balance"]) ?? ProviderParse.number(response.header("x-codex-credits-balance"))
     }
 
-    static func formatCodexPlan(_ value: Any?) -> String? {
-        guard let raw = (value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !raw.isEmpty
-        else {
-            return nil
-        }
+    static func formatCodexPlan(_ planType: String?) -> String? {
+        guard let raw = planType?.trimmed.nilIfEmpty else { return nil }
         switch raw.lowercased() {
         case "prolite":
             return "Pro 100"

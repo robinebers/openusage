@@ -9,7 +9,6 @@ final class AccountStore {
 
     private(set) var accounts: [Account]
     private(set) var hubs: [CLIProxyHub]
-    private(set) var lastError: String?
     @ObservationIgnored var didChange: (() -> Void)?
     @ObservationIgnored private var hiddenEntries: [Any]
     private let defaults: UserDefaults
@@ -33,7 +32,7 @@ final class AccountStore {
         let stored = Self.load(from: defaults)
         accounts = stored.accounts.map { account in
             var named = account
-            if account.kind.formerName == nil || account.label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            if account.kind.formerName == nil || account.label.trimmed.isEmpty {
                 named.label = Self.name(account.label, for: account.kind)
             }
             return named
@@ -57,7 +56,7 @@ final class AccountStore {
     /// The dashboard leaves out a name that only repeats the provider's, so a blank name or the provider's
     /// own becomes the provider's default account name.
     static func name(_ label: String, for kind: ProviderKind) -> String {
-        let name = label.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = label.trimmed
         return name.isEmpty || name.caseInsensitiveCompare(kind.displayName) == .orderedSame ? kind.defaultAccountName : name
     }
 
@@ -95,21 +94,21 @@ final class AccountStore {
     }
 
     @discardableResult
-    func add(kind: ProviderKind, label: String, organization: String? = nil, domain: String? = nil, credential: AccountCredential) -> Account {
+    func add(kind: ProviderKind, label: String, organization: String? = nil, domain: String? = nil, credential: AccountCredential) throws -> Account {
         var account = newAccount(kind: kind, label: label, organization: organization, domain: domain)
-        do {
-            if case .antigravity(let profile) = credential {
-                account.antigravityProfile = profile
-            } else {
+        if case .antigravity(let profile) = credential {
+            account.antigravityProfile = profile
+        } else {
+            do {
                 try credentialVault.save(credential, for: account.id)
+            } catch {
+                AppLog.error(LogTag.auth("accounts"), "could not save account: \(error.logDescription)")
+                throw error
             }
-            accounts.append(account)
-            persist()
-            didChange?()
-        } catch {
-            lastError = error.localizedDescription
-            AppLog.error(LogTag.auth("accounts"), "could not save account: \(error.logDescription)")
         }
+        accounts.append(account)
+        persist()
+        didChange?()
         return account
     }
 
@@ -120,17 +119,17 @@ final class AccountStore {
         didChange?()
     }
 
-    func remove(_ id: UUID) {
+    func remove(_ id: UUID) throws {
         guard let accountIndex = accounts.firstIndex(where: { $0.id == id }) else { return }
         do {
             try removeSignIn(for: accounts[accountIndex])
-            accounts.remove(at: accountIndex)
-            persist()
-            didChange?()
         } catch {
-            lastError = error.localizedDescription
             AppLog.error(LogTag.auth("accounts"), "could not remove account credential: \(error.logDescription)")
+            throw error
         }
+        accounts.remove(at: accountIndex)
+        persist()
+        didChange?()
     }
 
     /// Writes on the main actor, as `add` and `remove` do, so a removal can never fall between the
@@ -167,7 +166,6 @@ final class AccountStore {
                 try removeProfile(profile.id)
             }
         } catch {
-            lastError = error.localizedDescription
             AppLog.error(LogTag.auth("antigravity"), "could not finish sign-in")
         }
     }
@@ -222,7 +220,7 @@ final class AccountStore {
 
     /// Removes a hub together with every account mirrored from it, including those this build cannot
     /// read, and its management key.
-    func removeHub(_ hubID: UUID) {
+    func removeHub(_ hubID: UUID) throws {
         let isOnHub = { (entry: Any) in ((entry as? [String: Any])?["hub"] as? [String: Any])?["hubID"] as? String == hubID.uuidString }
         let hidden = hiddenEntries.filter(isOnHub).compactMap { (($0 as? [String: Any])?["id"] as? String).flatMap(UUID.init) }
         let mirrored = Set(accounts(onHub: hubID).map(\.id) + hidden)
@@ -230,8 +228,8 @@ final class AccountStore {
             for id in mirrored { try credentialVault.delete(id) }
             try hubKeys.delete(hubID)
         } catch {
-            lastError = error.localizedDescription
-            return AppLog.error(LogTag.auth("cliproxy"), "could not remove a hub's credentials: \(error.logDescription)")
+            AppLog.error(LogTag.auth("cliproxy"), "could not remove a hub's credentials: \(error.logDescription)")
+            throw error
         }
         accounts.removeAll { mirrored.contains($0.id) }
         hiddenEntries.removeAll(where: isOnHub)

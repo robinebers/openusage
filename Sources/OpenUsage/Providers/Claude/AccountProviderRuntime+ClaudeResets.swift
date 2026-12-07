@@ -49,7 +49,7 @@ extension AccountProviderRuntime {
         let answered = session.resetGrants.check != nil
         let epoch = session.resetGrants.claimEpoch
         do {
-            let client = ClaudeUsageClient(httpClient: http)
+            let client = ClaudeUsageClient(http: http)
             let response = try await session.send(at: now) { try await client.fetchResetGrants(accessToken: accessToken) }
             let status = try ClaudeUsageMapper.mapResetGrantStatus(response)
             if session.resetGrants.claimEpoch == epoch {
@@ -75,21 +75,14 @@ extension AccountProviderRuntime {
 
     /// Spends a reset from the grant on the row the user chose, as Claude Code does, not Anthropic's
     /// next grant.
-    func claimClaudeResetGrant(_ grantID: String, redeemRequestID: String) async -> ResetClaimOutcome {
+    func claimClaudeResetGrant(_ grantID: String, redeemRequestID: String) async throws -> ResetClaimOutcome {
         let tag = LogTag.plugin("claude")
         let cardID = account.cardID
-        let session: ClaudeSession
-        let tokens: OAuthTokens
-        do {
-            let credential = try await loadCredential()
-            session = claude.session ?? claudeSession(for: credential)
-            tokens = try await freshTokens(credential, grant: ClaudeLogin.refresh)
-            // A reset listed from the saved answer is checked against a fresh one before anything is spent.
-            if session.resetGrants.check == nil { try await readClaudeResetGrants(session, accessToken: tokens.accessToken) }
-        } catch {
-            AppLog.error(tag, "\(cardID) reset claim: couldn't prepare the claim: \(error.logDescription)")
-            return .failed(ResetClaimFailure(error))
-        }
+        let credential = try await loadCredential()
+        let session = claude.session ?? claudeSession(for: credential)
+        let tokens = try await freshTokens(credential, grant: ClaudeLogin.refresh)
+        // A reset listed from the saved answer is checked against a fresh one before anything is spent.
+        if session.resetGrants.check == nil { try await readClaudeResetGrants(session, accessToken: tokens.accessToken) }
         guard let status = session.resetGrants.check?.status, let chosen = status.claimableGrant(grantID) else {
             AppLog.warn(tag, "\(cardID) reset claim: the chosen grant has no reset left in the last reset-grants check")
             return .noCredit
@@ -102,30 +95,22 @@ extension AccountProviderRuntime {
             return .failed(.refused)
         }
 
-        let organizationUUID: String
-        do {
-            if session.organizationUUID == nil { try await readClaudeProfile(session, tokens: tokens) }
-            guard let uuid = session.organizationUUID else { throw ProviderError.invalidResponse }
-            organizationUUID = uuid
-        } catch {
-            AppLog.error(tag, "\(cardID) reset claim: couldn't prepare the claim: \(error.logDescription)")
-            return .failed(ResetClaimFailure(error))
-        }
+        if session.organizationUUID == nil { try await readClaudeProfile(session, tokens: tokens) }
+        guard let organizationUUID = session.organizationUUID else { throw ProviderError.invalidResponse }
 
         let response: HTTPResponse
         do {
             response = try await authorizedRead(.oauth(tokens), grant: ClaudeLogin.refresh) { tokens in
-                try await ClaudeUsageClient(httpClient: http).claimResetGrant(
+                try await ClaudeUsageClient(http: http).claimResetGrant(
                     accessToken: tokens.accessToken, organizationUUID: organizationUUID,
                     grantID: grantID, requestID: requestID
                 )
             }.response
         } catch {
-            AppLog.error(tag, "\(cardID) reset claim: request failed: \(error.logDescription)")
             session.resetGrants.unsettledClaims[grantID] = requestID
-            return .failed(ResetClaimFailure(error))
+            throw error
         }
-        let succeeded = (200..<300).contains(response.statusCode)
+        let succeeded = response.isSuccess
         let body = succeeded ? ProviderParse.jsonObject(response.body) : nil
         if body?["result"] != nil {
             session.resetGrants.unsettledClaims[grantID] = nil
@@ -137,12 +122,7 @@ extension AccountProviderRuntime {
         let outcome: ResetClaimOutcome = response.statusCode == 401 && tokens.refreshToken != nil
             ? .failed(.notPermitted)
             : ClaudeUsageMapper.resetClaimOutcome(from: response, next: next == chosen.kind ? nil : next)
-        if outcome == .success {
-            AppLog.info(tag, "\(cardID) reset claim: claimed (HTTP \(response.statusCode))")
-        } else {
-            AppLog.warn(tag, "\(cardID) reset claim: \(outcome) (HTTP \(response.statusCode))")
-        }
-        switch outcome {
+        switch logged(outcome, answering: response) {
         case .success, .unconfirmed, .noCredit, .notNextReset:
             let resetsLeft = ProviderParse.number(body?["resets_left"]).flatMap { ProviderParse.int($0.rounded(.down)) }
             session.resetGrants.settleClaim(grantID: grantID, outcome: outcome, resetsLeft: resetsLeft, at: now())

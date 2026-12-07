@@ -3,10 +3,10 @@ import XCTest
 
 @MainActor
 final class AccountStoreTests: XCTestCase {
-    func testAnAddedOrRenamedAccountAlwaysHasANameTheDashboardShows() {
-        let store = AccountStore(defaults: isolatedDefaults(), vault: InMemoryCredentialVault())
-        let blank = store.add(kind: .openrouter, label: "  ", credential: .apiKey("first"))
-        let bare = store.add(kind: .zai, label: "z.ai", credential: .apiKey("second"))
+    func testAnAddedOrRenamedAccountAlwaysHasANameTheDashboardShows() throws {
+        let store = makeAccountStore()
+        let blank = try store.add(kind: .openrouter, label: "  ", credential: .apiKey("first"))
+        let bare = try store.add(kind: .zai, label: "z.ai", credential: .apiKey("second"))
 
         XCTAssertEqual(store.accounts.map(\.label), ["OpenRouter Account", "Z.ai Account"])
 
@@ -24,7 +24,7 @@ final class AccountStoreTests: XCTestCase {
     func testTheDefaultNameIsStoredInEnglishAndTranslatedOnlyWhenShown() throws {
         let defaults = isolatedDefaults()
         let store = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
-        let account = store.add(kind: .claude, label: "", credential: .apiKey("key"))
+        let account = try store.add(kind: .claude, label: "", credential: .apiKey("key"))
         let renaming = AccountRenameStore(accounts: store)
         renaming.begin(account.cardID)
         XCTAssertEqual(renaming.draft, "Claude Account")
@@ -32,7 +32,7 @@ final class AccountStoreTests: XCTestCase {
 
         let saved = try JSONDecoder().decode([Account].self, from: XCTUnwrap(defaults.data(forKey: AccountStore.storageKey)))
         XCTAssertEqual(saved.map(\.label), ["Claude Account"], "the stored name doesn't depend on the app's language")
-        XCTAssertEqual(AccountProviderRuntime.provider(for: account).labelBesideName, "Claude Account")
+        XCTAssertEqual(account.provider.labelBesideName, "Claude Account")
         XCTAssertEqual(ProviderKind.claude.accountName("Work"), "Work", "a name the user chose is never translated")
         // LocalizationCatalogTests reads the same "%@ Account" entry in Simplified Chinese.
     }
@@ -70,7 +70,7 @@ final class AccountStoreTests: XCTestCase {
 
         XCTAssertEqual(store.accounts.map(\.label), ["Cursor Account", "Grok Build", "Cursor", "Claude Account"])
         XCTAssertEqual(defaults.data(forKey: AccountStore.storageKey), saved, "nothing saved is rewritten")
-        XCTAssertEqual(store.accounts.map { AccountProviderRuntime.provider(for: $0).fullName },
+        XCTAssertEqual(store.accounts.map(\.provider.fullName),
                        ["Grok Build · Grok Build Account", "Grok Build", "Grok Build · Cursor", "Claude · Claude Account"])
         let renaming = AccountRenameStore(accounts: store)
         renaming.begin(store.accounts[0].cardID)
@@ -86,14 +86,12 @@ final class AccountStoreTests: XCTestCase {
         let store = AccountStore(
             defaults: isolatedDefaults(), vault: InMemoryCredentialVault(), hubKeys: InMemoryHubKeyVault(), makeID: { ids.removeFirst() }
         )
-        let hub = CLIProxyHub(url: URL(string: "http://mini.local:8317")!)
+        let hub = CLIProxyHub(url: HubFixtures.url)
         try store.addHub(hub, key: "mgmt-key")
 
-        store.add(kind: .claude, label: "Work", credential: .apiKey("work"))
-        store.add(kind: .claude, label: "Home", credential: .apiKey("home"))
-        try store.mirror([
-            HubLogin(id: "a", authIndex: "index-a", provider: "claude", label: "Hub", isOAuth: true, isDisabled: false, chatGPTAccountID: nil)
-        ], from: hub.id)
+        try store.add(kind: .claude, label: "Work", credential: .apiKey("work"))
+        try store.add(kind: .claude, label: "Home", credential: .apiKey("home"))
+        try store.mirror([HubFixtures.login("a", "claude")], from: hub.id)
 
         XCTAssertEqual(
             store.accounts.map(\.cardID), ["claude@1a2b3c4d", "claude@5e6f7a8b", "claude@9c0d1e2f"],
@@ -111,11 +109,11 @@ final class AccountStoreTests: XCTestCase {
         }
 
         XCTAssertEqual(store.accounts, [StoredAccountList.claude])
-        let added = store.add(kind: .codex, label: "Home", credential: .apiKey("key"))
+        let added = try store.add(kind: .codex, label: "Home", credential: .apiKey("key"))
         XCTAssertTrue(try storedList().contains(futureEntry), "kept through an add")
         store.rename(StoredAccountList.claude.id, to: "Renamed")
         XCTAssertTrue(try storedList().contains(futureEntry), "kept through a rename")
-        store.remove(added.id)
+        try store.remove(added.id)
         XCTAssertTrue(try storedList().contains(futureEntry), "kept through a remove")
 
         XCTAssertEqual(try storedList().count, 2, "the renamed account and the kept entry")
@@ -142,7 +140,7 @@ final class AccountStoreTests: XCTestCase {
 
         XCTAssertEqual(store.accounts.map(\.kind), [.claude, .antigravity])
         XCTAssertEqual(store.accounts.last?.id, directID)
-        store.removeHub(hub.id)
+        try store.removeHub(hub.id)
 
         XCTAssertEqual(store.accounts.map(\.kind), [.claude, .antigravity])
         XCTAssertNil(try vault.load(onHubID))

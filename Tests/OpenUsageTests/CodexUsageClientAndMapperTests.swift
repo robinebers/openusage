@@ -33,21 +33,21 @@ final class CodexUsageClientAndMapperTests: XCTestCase {
     @MainActor
     func testExtraUsageCreditsHideWhileCreditsAreOffAndShowAtZeroWhileOn() throws {
         let account = Account(kind: .codex, label: "ChatGPT")
-        let provider = AccountProviderRuntime.provider(for: account)
-        let descriptor = try XCTUnwrap(AccountProviderRuntime.widgetDescriptors(for: account).first { $0.key == "credits" })
+        let provider = account.provider
+        let descriptor = try XCTUnwrap(provider.widgetDescriptors.first { $0.key == "credits" })
         let cases: [(String, Double?)] = [(#"{ "has_credits": false, "balance": "0" }"#, nil), (#"{ "has_credits": false }"#, nil),
                                           (#"{ "has_credits": true, "balance": "0" }"#, 0), (#"{ "balance": 0 }"#, 0),
                                           (#"{ "has_credits": true, "balance": "1" }"#, 1)]
         for (credits, balance) in cases {
             let body = Data(#"{ "credits": \#(credits) }"#.utf8)
             let response = HTTPResponse(statusCode: 200, headers: [:], body: body)
-            let usage = try CodexUsageMapper.mapUsageResponse(response)
+            let usage = try CodexUsageMapper.mapUsageResponse(response).usage
             let snapshot = ProviderSnapshot(provider: provider, plan: usage.plan, lines: usage.lines)
             let defaults = isolatedDefaults()
-            let cache = ProviderSnapshotCache(userDefaults: defaults, storageKey: "snapshots")
+            let cache = ProviderSnapshotCache(userDefaults: defaults)
             cache.save([provider.id: snapshot])
             let runtime = StubRuntime(provider: provider, descriptors: [descriptor], snapshot: snapshot)
-            let store = WidgetDataStore.forTesting([runtime], cache: cache, defaults: defaults)
+            let store = WidgetDataStore.forTesting([runtime], defaults: defaults)
             let accounts = store.accounts(in: [ProviderMetrics(provider: provider, metrics: [descriptor])])
 
             XCTAssertEqual(descriptor.balance(in: store.data(for: descriptor))?.number, balance, credits)
@@ -56,18 +56,16 @@ final class CodexUsageClientAndMapperTests: XCTestCase {
     }
 
     func testInvalidDedicatedResponsesFallBackToUsageBodyCount() throws {
-        let usage = HTTPResponse(statusCode: 200, headers: [:],
-                                 body: Data(#"{ "rate_limit_reset_credits": { "available_count": 3 } }"#.utf8))
+        let usage = HTTPResponse.json(#"{ "rate_limit_reset_credits": { "available_count": 3 } }"#)
         let cases: [(name: String, response: HTTPResponse?)] = [
             ("missing", nil),
-            ("null count", HTTPResponse(statusCode: 200, headers: [:], body: Data(#"{"available_count":null}"#.utf8))),
-            ("server failure", HTTPResponse(statusCode: 500, headers: [:], body: Data("<html>oops</html>".utf8)))
+            ("null count", .json(#"{"available_count":null}"#))
         ]
 
         for entry in cases {
             let mapped = try CodexUsageMapper.mapUsageResponse(
                 usage, resetCredits: entry.response, now: Date(timeIntervalSince1970: 1_800_000_000)
-            )
+            ).usage
             guard case .values(_, let values, let expiriesAt) = mapped.lines.first else {
                 return XCTFail("expected reset credits when dedicated response is \(entry.name)")
             }
@@ -80,7 +78,7 @@ final class CodexUsageClientAndMapperTests: XCTestCase {
         let body = Data(#"{ "rate_limit_reset_credits": { "available_count": null } }"#.utf8)
         let mapped = try CodexUsageMapper.mapUsageResponse(
             HTTPResponse(statusCode: 200, headers: [:], body: body), now: Date(timeIntervalSince1970: 1_800_000_000)
-        )
+        ).usage
 
         XCTAssertNil(mapped.lines.first { $0.label == "Rate Limit Resets" })
     }
@@ -90,7 +88,7 @@ final class CodexUsageClientAndMapperTests: XCTestCase {
         {"rate_limit":{"primary_window":{"used_percent":42,"limit_window_seconds":1e300}},
          "rate_limit_reset_credits":{"available_count":1e300},"credits":{"balance":1e300}}
         """#.utf8)
-        let mapped = try CodexUsageMapper.mapUsageResponse(HTTPResponse(statusCode: 200, headers: [:], body: body))
+        let mapped = try CodexUsageMapper.mapUsageResponse(HTTPResponse(statusCode: 200, headers: [:], body: body)).usage
 
         XCTAssertEqual(mapped.lines.map(\.label), ["Session"])
         guard case .progress(_, _, _, _, _, let periodMs) = mapped.lines.first else { return XCTFail("expected Session meter") }

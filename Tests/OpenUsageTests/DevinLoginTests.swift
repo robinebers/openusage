@@ -11,10 +11,6 @@ private let tokenURL = "https://api.devin.ai/auth/cli/token"
 private let defaultStatusURL = "https://server.codeium.com/exa.seat_management_pb.SeatManagementService/GetUserStatus"
 private let selfServeStatusURL = "https://server.self-serve.windsurf.com/exa.seat_management_pb.SeatManagementService/GetUserStatus"
 
-private func jsonBody(_ request: HTTPRequest?) -> [String: Any]? {
-    request?.body.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
-}
-
 final class DevinLoginTests: XCTestCase {
     /// #1684: the sign-in page OpenUsage opened never handed anything back. Devin's CLI signs in with PKCE on
     /// app.devin.ai and a 127.0.0.1 callback, then trades the code for a session token at api.devin.ai.
@@ -49,13 +45,13 @@ final class DevinLoginTests: XCTestCase {
         XCTAssertEqual(callback.value, 200)
 
         XCTAssertEqual(http.requests.map(\.url.absoluteString), [tokenURL, defaultStatusURL])
-        let exchange = try XCTUnwrap(jsonBody(http.requests.first) as? [String: String])
+        let exchange = try XCTUnwrap(http.requests.first?.jsonBody as? [String: String])
         XCTAssertEqual(exchange["code"], "fake-authorization-code")
         let verifier = try XCTUnwrap(exchange["code_verifier"])
         let challenge = Data(SHA256.hash(data: Data(verifier.utf8))).base64EncodedString()
             .replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
         XCTAssertEqual(query["code_challenge"], challenge)
-        XCTAssertEqual((jsonBody(http.requests.last)?["metadata"] as? [String: Any])?["apiKey"] as? String, "devin-session-token$eyJ.session.jwt")
+        XCTAssertEqual((http.requests.last?.jsonBody?["metadata"] as? [String: Any])?["apiKey"] as? String, "devin-session-token$eyJ.session.jwt")
 
         XCTAssertEqual(result.label, "rob@example.com")
         XCTAssertEqual(result.credential, .oauth(OAuthTokens(
@@ -80,15 +76,13 @@ final class DevinLoginTests: XCTestCase {
 
     @MainActor
     func testARefreshReadsUsageFromTheAccountsOwnServer() async throws {
-        let account = Account(kind: .devin, label: "rob@example.com")
-        let vault = InMemoryCredentialVault()
-        try vault.save(.oauth(OAuthTokens(
-            accessToken: "devin-session-token$abc",
-            extras: [DevinUsageClient.apiServerURLKey: "https://server.self-serve.windsurf.com"]
-        )), for: account.id)
         let http = RoutingHTTPClient { _ in .json(userStatus) }
 
-        let snapshot = try await AccountProviderRuntime(account: account, vault: vault, http: http).refresh().get()
+        let snapshot = try await AccountProviderRuntime.forTesting(
+            .devin, label: "rob@example.com",
+            credential: .oauth(OAuthTokens(accessToken: "devin-session-token$abc", extras: [DevinUsageClient.apiServerURLKey: "https://server.self-serve.windsurf.com"])),
+            http: http
+        ).refresh().get()
 
         XCTAssertEqual(snapshot.plan, "Max")
         XCTAssertEqual(snapshot.lines, [

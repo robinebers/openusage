@@ -11,15 +11,15 @@ on the dashboard.
    for a domain: leave it blank for github.com, or enter your company's GHE.com address.
 3. Finish the sign-in:
 
-| Sign-in | Providers | What to do |
-|---|---|---|
-| Browser | Claude, ChatGPT, Grok Build, Devin | Sign in in the browser that opens. If it shows a code, paste it and click **Continue**. |
-| Antigravity CLI | [Antigravity](providers.md#antigravity) | Install `agy` 1.5.22 or later, sign in with Google, and paste the code into OpenUsage. |
-| Device code | Amp, Copilot, Grok, Muse Code, OpenCode | Copy the code, click **Open Browser**, and enter it if the page doesn't fill it in. |
-| API key | Ollama, OpenRouter, Z.ai | Create a key on the linked page, paste it, and click **Add Account**. |
-| Organization billing | Copilot | Enter the organization and a token from an owner or billing manager, and click **Add Account**. |
+| Sign-in | What to do |
+|---|---|
+| Browser | Sign in in the browser that opens. If it shows a code, paste it and click **Continue**. |
+| [Antigravity](providers.md#antigravity) CLI | Install `agy` 1.5.22 or later, sign in with Google, and paste the code into OpenUsage. |
+| Device code | Copy the code, click **Open Browser**, and enter it if the page doesn't fill it in. |
+| API key | Create a key on the linked page, paste it, and click **Add Account**. |
+| Organization billing | Enter the organization and a token from an owner or billing manager, and click **Add Account**. |
 
-If a sign-in fails, click **Try Again**.
+[Providers](providers.md) lists each provider's sign-in. If a sign-in fails, click **Try Again**.
 
 To add the logins of a CLIProxyAPI server, click **CLIProxyAPI** at the bottom of the list. See
 [CLIProxyAPI hubs](cliproxyapi.md).
@@ -68,5 +68,5 @@ If you added Antigravity directly in an older version, use **Sign In Again…** 
 its old Keychain item. To use an Antigravity login from a hub, add it directly in Accounts.
 
 When a sign-in expires, click **Sign In Again…** on the account's page. The account keeps its
-name, place, and settings. A Copilot account on GHE.com signs in again at its own domain. In Priority, **Fix** on an account under **Needs Attention** opens
-that page.
+name, place, and settings. A Copilot account on GHE.com signs in again at its own domain. In
+Priority, **Fix** on an account under **Needs Attention** opens that page.

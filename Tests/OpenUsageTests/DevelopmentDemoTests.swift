@@ -68,7 +68,7 @@ final class DevelopmentDemoTests: XCTestCase {
                           "seed \(seed) resets outside the next hour to the next week")
 
             let board = container.dataStore.priorityBoard(in: container.layout.displayGroups, now: now)
-            let reasons = (board.attention + board.usedUp + board.useItOrLoseIt).map(\.reason)
+            let reasons = (board.attention + board.usedUp + board.useItOrLoseIt).compactMap(\.reason)
             let shows = { (match: (PriorityItem.Reason) -> Bool) in reasons.contains(where: match) }
             XCTAssertTrue(shows { if case .low(.warning, _, _) = $0 { true } else { false } }, "seed \(seed) has no warning")
             XCTAssertTrue(shows { if case .low(.critical, _, _) = $0 { true } else { false } }, "seed \(seed) has no critical")
@@ -132,14 +132,14 @@ final class DevelopmentDemoTests: XCTestCase {
         XCTAssertEqual(container.layout.provider(id: saved.cardID)?.accountName, "Sample Rename")
         XCTAssertEqual(shown(in: container).first { $0.name == "Sample Rename" }?.rows, before.rows)
 
-        container.accounts.remove(saved.id)
+        try container.accounts.remove(saved.id)
         XCTAssertNil(container.layout.provider(id: saved.cardID))
         XCTAssertNil(store.snapshots[saved.cardID])
     }
 
     func testAnAccountAddedInTheDemoGetsASampleReading() async throws {
         let container = await makeContainer(seed: 13)
-        let added = container.accounts.add(kind: .openrouter, label: "Added Later", credential: .apiKey("sample"))
+        let added = try container.accounts.add(kind: .openrouter, label: "Added Later", credential: .apiKey("sample"))
 
         let outcome = await container.dataStore.refresh(providerID: added.cardID, force: true)
 

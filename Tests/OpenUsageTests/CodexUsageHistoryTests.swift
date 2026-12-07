@@ -75,10 +75,6 @@ final class CodexUsageHistoryTests: XCTestCase {
         reports: TestSwitch<Int?> = TestSwitch(nil), creditStatus: TestSwitch<Int?> = TestSwitch(nil),
         reportsToday: TestSwitch<Bool> = TestSwitch(true), clock: TestClock? = nil, defaults: UserDefaults? = nil
     ) throws -> (WidgetDataStore, AccountProviderRuntime, RoutingHTTPClient, TestClock) {
-        let account = Account(kind: .codex, label: "ChatGPT")
-        let vault = InMemoryCredentialVault()
-        try vault.save(.oauth(OAuthTokens(accessToken: "access", refreshToken: "refresh", extras: ["chatgpt_account_id": "acct-fake"])),
-                       for: account.id)
         let clock = clock ?? TestClock(now)
         let usage = CodexUsageFixtures.usage(planType: planType, individualLimit: individualLimit)
         let http = RoutingHTTPClient { request in
@@ -88,17 +84,21 @@ final class CodexUsageHistoryTests: XCTestCase {
             case "/backend-api/wham/analytics/daily-workspace-usage-counts": body = CodexUsageFixtures.counts(reportsToday: reportsToday.value)
             case "/backend-api/wham/usage/daily-workspace-user-token-usage-breakdown": body = workspaceBreakdown
             case "/backend-api/wham/usage/daily-workspace-user-credit-usage": body = CodexUsageFixtures.enterpriseCredits
-            default: return HTTPResponse(statusCode: 404, headers: [:], body: Data())
+            default: return .status(404)
             }
             if request.url.path.hasPrefix("/backend-api/wham/usage/"), let status = creditStatus.value {
-                return HTTPResponse(statusCode: status, headers: ["retry-after": "3600"], body: Data())
+                return .status(status, headers: ["retry-after": "3600"])
             }
             if request.url.path != CodexUsageClient.usageURL.path, let status = reports.value {
-                return HTTPResponse(statusCode: status, headers: [:], body: Data())
+                return .status(status)
             }
-            return HTTPResponse(statusCode: 200, headers: [:], body: Data(body.utf8))
+            return .json(body)
         }
-        let runtime = AccountProviderRuntime(account: account, vault: vault, http: http, now: { clock.now })
+        let runtime = try AccountProviderRuntime.forTesting(
+            .codex, label: "ChatGPT",
+            credential: .oauth(OAuthTokens(accessToken: "access", refreshToken: "refresh", extras: ["chatgpt_account_id": "acct-fake"])),
+            http: http, now: { clock.now }
+        )
         return (WidgetDataStore.forTesting([runtime], defaults: defaults ?? isolatedDefaults(), now: { clock.now }), runtime, http, clock)
     }
 
@@ -383,5 +383,32 @@ final class CodexUsageReportsTests: XCTestCase {
 
         XCTAssertEqual(report.days["2026-10-30"]?.totals.values, [.credits: 12.5])
         XCTAssertEqual(report.days["2026-10-30"]?.byModel, ["a": UsageTotals(values: [.credits: 2])])
+    }
+
+    func testASecondRecordWithoutAttributionKeepsTheFirstRecordsNamedTurnShare() throws {
+        let named = #"{"date":"2026-10-30","totals":{"turns":3,"text_total_tokens":9},"models":[{"model":"A","turns":3}]}"#
+        let unnamed = #"{"date":"2026-10-30","totals":{"turns":1,"text_total_tokens":1}}"#
+        for records in [[named, unnamed], [unnamed, named]] {
+            let details = try october30("{\"data\":[" + records.joined(separator: ",") + "]}")
+            XCTAssertEqual(details.totals[.turns], 4)
+            XCTAssertEqual(details.totals[.tokens], 10)
+            XCTAssertEqual(details.models(by: .share).map(\.name), ["A"])
+            XCTAssertEqual(details.models(by: .share).first?.share, 0.75)
+        }
+    }
+
+    func testModelThatReportsTokensWithoutTurnsRetainsItsTokenRanking() throws {
+        let details = try october30(
+            #"{"data":[{"date":"2026-10-30","totals":{"turns":2,"text_total_tokens":50},"models":[{"model":"A","credits":0,"text_total_tokens":50}]}]}"#
+        )
+        XCTAssertEqual(details.models(by: .tokens).first?.tokens, 50)
+    }
+
+    /// The Today breakdown of a counts report, read on Oct 30.
+    private func october30(_ source: String) throws -> UsageBreakdown {
+        let report = try XCTUnwrap(CodexUsageReports.counts(Data(source.utf8)))
+        let date = try XCTUnwrap(OpenUsageISO8601.date(from: "2026-10-30T00:00:00Z"))
+        let day = try XCTUnwrap(report.days["2026-10-30"])
+        return try XCTUnwrap(UsageBreakdown(.today, in: UsageHistory(calendar: Calendar.utc, asOf: date, days: [date: day])))
     }
 }

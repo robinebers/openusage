@@ -17,12 +17,8 @@ public enum UsageReader {
             accounts = accounts.filter { $0.cardID == token || $0.kind.rawValue == token }
             guard !accounts.isEmpty else { throw UsageReaderError.unknownProvider(token) }
         }
-        let registry = WidgetRegistry(
-            providers: accounts.map(AccountProviderRuntime.provider(for:)),
-            descriptors: accounts.flatMap(AccountProviderRuntime.widgetDescriptors(for:))
-        )
-        let snapshots = ProviderSnapshotCache(userDefaults: defaults).load(for: registry.providers)
-        let data = LimitsEnvelope.encode(LimitsEnvelope.Input(registry: registry, snapshots: snapshots))
-        return UsageReadResult(data: data, hasSnapshots: accounts.contains { snapshots[$0.cardID] != nil })
+        let providers = accounts.map(\.provider)
+        let snapshots = ProviderSnapshotCache(userDefaults: defaults).load(for: providers)
+        return UsageReadResult(data: LimitsEnvelope(providers: providers, snapshots: snapshots).data, hasSnapshots: !snapshots.isEmpty)
     }
 }

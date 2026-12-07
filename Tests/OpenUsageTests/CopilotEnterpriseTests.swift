@@ -24,8 +24,9 @@ final class CopilotEnterpriseTests: XCTestCase {
 
     func testGitHubComSignInKeepsTodaysHostsAndReadsNoUsage() async throws {
         let http = Self.gitHub(usage: .json("{}", status: 404))
+        let prompt = TestSwitch<LoginPrompt?>(nil)
 
-        let result = try await CopilotLogin(domain: .github, http: http).login(prompt: { _ in }, pastedCode: AsyncStream { $0.finish() })
+        let result = try await CopilotLogin(domain: .github, http: http).login(prompt: { prompt.value = $0 }, pastedCode: AsyncStream { $0.finish() })
 
         XCTAssertEqual(result.label, "robin")
         XCTAssertEqual(result.credential.identity, "github:42")
@@ -34,14 +35,18 @@ final class CopilotEnterpriseTests: XCTestCase {
             "https://github.com/login/oauth/access_token",
             "https://api.github.com/user"
         ])
-        XCTAssertEqual(Self.clientID(http.requests[0]), CopilotLogin.clientID)
+        XCTAssertEqual(http.requests[0].formFields["client_id"], CopilotLogin.clientID)
+        XCTAssertEqual(http.requests[0].formFields["scope"], "read:user")
+        XCTAssertEqual(prompt.value?.deviceCode?.userCode, "ABCD-EFGH")
+        XCTAssertEqual(http.requests[1].formFields["grant_type"], "urn:ietf:params:oauth:grant-type:device_code")
+        XCTAssertEqual(http.requests[1].formFields["device_code"], "device")
     }
 
     func testEnterpriseSignInUsesTheDomainsHostsAndChecksTheSeatOnce() async throws {
         let http = Self.gitHub(usage: .json(Self.usage))
-        let prompt = DeviceCodeCapture()
+        let prompt = TestSwitch<LoginPrompt?>(nil)
 
-        let result = try await CopilotLogin(domain: Self.enterprise, http: http).login(prompt: { prompt.store($0) }, pastedCode: AsyncStream { $0.finish() })
+        let result = try await CopilotLogin(domain: Self.enterprise, http: http).login(prompt: { prompt.value = $0 }, pastedCode: AsyncStream { $0.finish() })
 
         XCTAssertEqual(result.label, "robin")
         XCTAssertEqual(result.credential.identity, "github:octocorp.ghe.com:42")
@@ -51,8 +56,8 @@ final class CopilotEnterpriseTests: XCTestCase {
             "https://api.octocorp.ghe.com/user",
             "https://api.octocorp.ghe.com/copilot_internal/user"
         ])
-        XCTAssertEqual(Self.clientID(http.requests[0]), CopilotLogin.clientID, "the same client id as github.com")
-        XCTAssertEqual(prompt.verificationURL?.host(), "octocorp.ghe.com")
+        XCTAssertEqual(http.requests[0].formFields["client_id"], CopilotLogin.clientID, "the same client id as github.com")
+        XCTAssertEqual(prompt.value?.deviceCode?.verificationURL.host(), "octocorp.ghe.com")
     }
 
     func testRefreshReadsUsageFromTheAccountsDomain() async throws {
@@ -70,7 +75,7 @@ final class CopilotEnterpriseTests: XCTestCase {
     }
 
     func testAnEnterpriseAccountWithoutASeatIsNeverAdded() async throws {
-        let store = AccountStore(defaults: isolatedDefaults(), vault: InMemoryCredentialVault())
+        let store = makeAccountStore()
         let http = Self.gitHub(usage: .json(#"{"message":"Not Found"}"#, status: 404))
         let flow = Self.flow(store) { CopilotLogin(domain: $0, http: http) }
 
@@ -93,7 +98,7 @@ final class CopilotEnterpriseTests: XCTestCase {
     }
 
     func testAnUnreachableDomainSaysSo() async throws {
-        let store = AccountStore(defaults: isolatedDefaults(), vault: InMemoryCredentialVault())
+        let store = makeAccountStore()
         let http = RoutingHTTPClient { _ in throw URLError(.cannotFindHost) }
         let flow = Self.flow(store) { CopilotLogin(domain: $0, http: http) }
 
@@ -109,7 +114,7 @@ final class CopilotEnterpriseTests: XCTestCase {
 
     func testAnInvalidDomainStaysOnTheDomainStep() async throws {
         var logins = 0
-        let flow = Self.flow(AccountStore(defaults: isolatedDefaults(), vault: InMemoryCredentialVault())) { _ in
+        let flow = Self.flow(makeAccountStore()) { _ in
             logins += 1
             return CopilotLogin(http: RoutingHTTPClient { _ in .json("{}", status: 500) })
         }
@@ -130,7 +135,7 @@ final class CopilotEnterpriseTests: XCTestCase {
 
     func testTheDomainIsSavedOnTheAccountAndGitHubComSavesNone() async throws {
         let vault = InMemoryCredentialVault()
-        let store = AccountStore(defaults: isolatedDefaults(), vault: vault)
+        let store = makeAccountStore(vault: vault)
         let http = Self.gitHub(usage: .json(Self.usage))
 
         for typed in ["", "octocorp.ghe.com"] {
@@ -144,16 +149,16 @@ final class CopilotEnterpriseTests: XCTestCase {
         }
 
         XCTAssertEqual(store.accounts.map(\.domain), [nil, "octocorp.ghe.com"], "the same user id on another domain is another account")
-        XCTAssertEqual(store.accounts.map { AccountProviderRuntime.provider(for: $0).domain }, [nil, "octocorp.ghe.com"])
+        XCTAssertEqual(store.accounts.map(\.provider.domain), [nil, "octocorp.ghe.com"])
         let saved = try XCTUnwrap(vault.load(store.accounts[1].id))
         guard case .oauth(let tokens) = saved else { return XCTFail("expected an OAuth sign-in") }
         XCTAssertFalse(tokens.extras.values.contains("octocorp.ghe.com"), "the domain lives on the account, not in the Keychain item")
     }
 
     func testTheSameEnterpriseUserIsNotAddedTwice() async throws {
-        let store = AccountStore(defaults: isolatedDefaults(), vault: InMemoryCredentialVault())
+        let store = makeAccountStore()
         let http = Self.gitHub(usage: .json(Self.usage))
-        store.add(kind: .copilot, label: "robin", domain: "octocorp.ghe.com", credential: .oauth(OAuthTokens(
+        try store.add(kind: .copilot, label: "robin", domain: "octocorp.ghe.com", credential: .oauth(OAuthTokens(
             accessToken: "old", extras: [OAuthTokens.identityKey: "github:octocorp.ghe.com:42"]
         )))
 
@@ -169,8 +174,8 @@ final class CopilotEnterpriseTests: XCTestCase {
     }
 
     func testSigningInAgainReusesTheSavedDomainAndSkipsTheDomainStep() async throws {
-        let store = AccountStore(defaults: isolatedDefaults(), vault: InMemoryCredentialVault())
-        let account = store.add(kind: .copilot, label: "robin", domain: "octocorp.ghe.com", credential: .oauth(OAuthTokens(accessToken: "old")))
+        let store = makeAccountStore()
+        let account = try store.add(kind: .copilot, label: "robin", domain: "octocorp.ghe.com", credential: .oauth(OAuthTokens(accessToken: "old")))
         var domains: [GitHubDomain] = []
         let flow = AddAccountFlow(
             store: store,
@@ -203,7 +208,7 @@ final class CopilotEnterpriseTests: XCTestCase {
         XCTAssertEqual(accounts.map(\.id), [id])
         XCTAssertNil(accounts[0].domain)
         XCTAssertEqual(GitHubDomain(saved: accounts[0].domain), .github)
-        XCTAssertNil(AccountProviderRuntime.provider(for: accounts[0]).domain)
+        XCTAssertNil(accounts[0].provider.domain)
     }
 
     private static func flow(_ store: AccountStore, login: @escaping (GitHubDomain) -> CopilotLogin) -> AddAccountFlow {
@@ -223,22 +228,5 @@ final class CopilotEnterpriseTests: XCTestCase {
             default: .json("{}", status: 404)
             }
         }
-    }
-
-    private static func clientID(_ request: HTTPRequest) -> String? {
-        let body = request.body.flatMap { String(data: $0, encoding: .utf8) } ?? ""
-        return URLComponents(string: "https://example.invalid/?\(body)")?.queryItems?.first { $0.name == "client_id" }?.value
-    }
-}
-
-private final class DeviceCodeCapture: @unchecked Sendable {
-    private let lock = NSLock()
-    private var url: URL?
-
-    var verificationURL: URL? { lock.withLock { url } }
-
-    func store(_ prompt: LoginPrompt) {
-        guard case .deviceCode(_, let verificationURL) = prompt else { return }
-        lock.withLock { url = verificationURL }
     }
 }

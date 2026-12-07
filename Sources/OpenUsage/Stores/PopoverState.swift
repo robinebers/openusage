@@ -91,7 +91,7 @@ final class PopoverState {
     /// user on-screen. Never persisted.
     var popoverShown = false
 
-    let shareNotice = TransientNotice<Bool>(clearedValue: false, timeout: .seconds(2.5))
+    let shareNotice = TransientNotice(timeout: .seconds(2.5))
 
     @discardableResult
     func back() -> Bool {

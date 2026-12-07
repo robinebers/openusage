@@ -160,12 +160,31 @@ extension QuietWindowTestCase {
         return (window, host)
     }
 
+    /// Has SwiftUI build its accessibility tree, which it otherwise does only for an assistive client,
+    /// until the test ends.
+    func useAccessibilityTree() {
+        NSApplication.shared.setValue(true, forKey: "accessibilityEnhancedUserInterface")
+        addTeardownBlock { @MainActor in NSApplication.shared.setValue(false, forKey: "accessibilityEnhancedUserInterface") }
+    }
+
     func pixels(of host: NSView) throws -> Data {
         host.layoutSubtreeIfNeeded()
         let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
         host.cacheDisplay(in: host.bounds, to: rep)
         return try XCTUnwrap(rep.representation(using: .png, properties: [:]))
     }
+}
+
+/// Every accessibility element under `element`, itself first, in the order a reader meets them.
+@MainActor
+func accessibilityNodes(in element: Any) -> [NSObject] {
+    guard let node = element as? NSObject else { return [] }
+    return [node] + (node.value(forKey: "accessibilityChildren") as? [Any] ?? []).flatMap(accessibilityNodes)
+}
+
+/// The frames the dashboard's rows and cards last reported for reordering, by id.
+final class ReorderFrames {
+    var byID: [String: CGRect] = [:]
 }
 
 /// A window that stays where a test puts it and never takes the keyboard: AppKit pulls a titled
