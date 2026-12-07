@@ -15,23 +15,12 @@ enum ShareCardRenderer {
     }
 
     @discardableResult
-    static func share(
-        family: DashboardFamily,
-        plans: [String: String],
-        appearance: ColorScheme,
-        blursAccountNames: Bool
-    ) -> Bool {
-        copy(ShareCardView(family: family, plans: plans, appearance: appearance, blursAccountNames: blursAccountNames), named: family.id)
-    }
-
-    @discardableResult
-    static func copy<Card: View>(_ card: Card, named name: String) -> Bool {
+    static func copy<Card: View>(_ card: Card, named name: String, to pasteboard: NSPasteboard = .general) -> Bool {
         guard let png = png(for: card) else {
             AppLog.error(.lifecycle, "share card: failed to render a PNG for \(name)")
             NSSound.beep()
             return false
         }
-        let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         guard pasteboard.setData(png, forType: .png) else {
             AppLog.error(.lifecycle, "share card: pasteboard rejected the PNG")

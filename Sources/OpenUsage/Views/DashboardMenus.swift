@@ -8,7 +8,7 @@ enum DashboardCommand: Equatable {
     case editAccount(String)
     case shareScreenshot([String])
     /// Each metric in one step, such as every account's copy of a unified limit.
-    case setPinned([String], Bool)
+    case showInMenuBar([String], Bool)
     case hide([String])
     case unifyAccounts(ProviderKind, Bool)
 }
@@ -40,11 +40,9 @@ enum DashboardMenus {
         provider.links.map { DashboardMenuItem(title: $0.label, command: .open($0.url)) }
     }
 
-    static func metric(_ metricIDs: [String], pinned: Bool) -> [DashboardMenuItem] {
+    static func metric(_ metricIDs: [String], inMenuBar: Bool) -> [DashboardMenuItem] {
         [
-            pinned
-                ? DashboardMenuItem(title: String(localized: "Unpin"), command: .setPinned(metricIDs, false), systemImage: "pin.slash")
-                : DashboardMenuItem(title: String(localized: "Pin"), command: .setPinned(metricIDs, true), systemImage: "pin"),
+            DashboardMenuItem(title: String(localized: "Show in Menu Bar"), command: .showInMenuBar(metricIDs, !inMenuBar), isChecked: inMenuBar),
             DashboardMenuItem(title: String(localized: "Hide"), command: .hide(metricIDs), systemImage: "eye.slash"),
         ]
     }

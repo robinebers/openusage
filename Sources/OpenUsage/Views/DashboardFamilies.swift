@@ -50,8 +50,10 @@ struct DashboardLine: Identifiable {
     var copyIDs: [String] = []
     var id: String { descriptor.id }
 
-    /// What Pin and Hide act on: each account's own copy of a unified limit.
+    /// What menu bar selection and Hide act on: each account's own copy of a unified limit.
     var metricIDs: [String] { copyIDs.isEmpty ? [id] : copyIDs }
+
+    func isSelected(in ids: Set<String>) -> Bool { !ids.isDisjoint(with: metricIDs) }
 
     // Spent reset grants remain available to CLI clients.
     var isVisible: Bool {
@@ -63,23 +65,34 @@ struct DashboardLine: Identifiable {
 
 extension DashboardFamily {
     static func make(
-        groups: [ProviderMetrics], isWaiting: (Provider) -> Bool = { _ in false }, line: (WidgetDescriptor) -> DashboardLine
+        groups: [ProviderMetrics], keeping selected: Set<String> = [], isWaiting: (Provider) -> Bool = { _ in false }, line: (WidgetDescriptor) -> DashboardLine
     ) -> [DashboardFamily] {
         var families: [DashboardFamily] = []
-        var unifying: Set<String> = []
+        var unifiedOrders: [String: [String]] = [:]
         for group in groups {
-            let account = isWaiting(group.provider)
+            // In Customize a saved choice remains editable while its first value is pending.
+            let waiting = isWaiting(group.provider) && !group.metrics.contains { selected.contains($0.id) }
+            let account = waiting
                 ? DashboardAccount(provider: group.provider, lines: [], waitingMetricIDs: group.metrics.map(\.id))
-                : DashboardAccount(provider: group.provider, lines: group.metrics.map(line).filter(\.isVisible))
+                : DashboardAccount(provider: group.provider, lines: group.metrics.map(line).compactMap { reading in
+                    if reading.isVisible { return reading }
+                    guard selected.contains(reading.id) else { return nil }
+                    var missing = reading.data
+                    missing.hasData = false
+                    return DashboardLine(descriptor: reading.descriptor, data: missing)
+                })
             let familyID = group.provider.kind.rawValue
-            if group.unifiesAccounts { unifying.insert(familyID) }
+            if group.unifiesAccounts { unifiedOrders[familyID] = group.unifiedOrder }
             if let index = families.firstIndex(where: { $0.id == familyID }) {
                 families[index].accounts.append(account)
             } else {
                 families.append(DashboardFamily(id: familyID, provider: group.provider, accounts: [account]))
             }
         }
-        return families.map { unifying.contains($0.id) ? $0.unifyingAccounts() : $0 }
+        return families.map { family in
+            guard let order = unifiedOrders[family.id] else { return family }
+            return family.unifyingAccounts(order: order)
+        }
     }
 }
 

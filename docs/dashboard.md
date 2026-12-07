@@ -9,27 +9,24 @@ The panel that opens from the menu bar icon. It has two tabs, Priority and All U
 
 ## Priority
 
-Priority shows only what needs you, most urgent first.
+Priority shows what needs your attention, most urgent first. Choosing a reading for the
+[menu bar](menu-bar.md) has no effect on whether it appears here.
 
-- **Pinned** comes first, with every pinned metric that has data. A pinned limit that's running
-  out, burning fast, or about to reset unused stays here, with the color and note it would have in
-  that section, and isn't listed again below. Only a pinned limit that's used up moves, to Used Up,
-  until it resets.
-- **Running Out** lists every unpinned limit at or under its Warning level (30% left by default, set in
+- **Running Out** lists every limit at or under its Warning level (30% left by default, set in
   [Settings → Alerts → Thresholds](settings.md#thresholds)). With **Burning Fast** on, it also lists a
   limit that would run out before it resets at your current pace, however much it has left, with the
   time it would run out, like `Out in 1h 8m`, in place of its reset. It stays listed until its pace eases to
   90% of the limit. What would run out soonest at your current pace comes first, then limits with no
   pace, least left first.
-- **Use It or Lose It** lists, with the setting of that name on, an unpinned limit that resets within 24 hours
+- **Use It or Lose It** lists, with the setting of that name on, a limit that resets within 24 hours
   with over 50% left, the same rule as the alert. Only windows longer than a day count, never the
   5-hour session or a dollar spending cap. Each shows when it resets, like `Resets in 18h`, soonest
-  first. These show in the menu bar only with Always Show In Menu Bar on.
-- **All Clear** shows under Running Out when every account has a current reading and nothing,
-  pinned or not, is running low. It waits for accounts that haven't reported yet.
+  first.
+- **All Clear** shows under Running Out when every account has a current reading and nothing
+  is running low. It waits for accounts that haven't reported yet.
 - **Needs Attention** names an account whose refresh failed or whose provider sent a notice.
   **Fix** opens the account's page with the reason and how to fix it.
-- **Used Up** always comes last. It lists what has run out, soonest reset first. A balance with no
+- **Used Up** lists what has run out, soonest reset first. A balance with no
   limit, such as Grok Build credits, shows here only at exactly zero.
 
 With Pace Marks on, each limit's ring carries the same pace mark as its bar in All Usage, clockwise
@@ -41,7 +38,9 @@ to All Usage.
 ## All Usage
 
 One card per provider, with each account's name, plan, and metrics inside. The card holds every
-metric with data that you haven't hidden, in your order.
+metric with data that you haven't hidden, in your order. Click **Customize** beside the gear
+to edit All Usage in place. Check the readings you want in the [menu bar](menu-bar.md). Drag handles
+change the order in both places. Click **Done** to finish editing.
 
 - Time ranges always show, at 0 when the provider reports nothing.
 - Balances show even at `$0 left`.
@@ -90,7 +89,9 @@ turn it off. The same setting has a switch per provider in [Settings → Display
 - Hover over a row, or click it to keep it open, to list each account with its own bar, amount and
   reset. On Limit Resets, each account's resets are listed under its name, and **Use** spends that
   account's reset.
-- Pin and Hide on a unified row act on every account's copy of the limit.
+- In **Customize**, a unified checkbox selects or clears the reading for every account where it’s
+  enabled. **Hide** on a unified row hides it for all accounts.
+- Reordering a unified card preserves each account’s individual order when you separate them again.
 
 On Priority and in the menu bar a unified limit counts once. It's listed under Used Up only when every
 account is used up, and under Running Out when the unified amount is low. Burning Fast and Use It or
@@ -105,16 +106,12 @@ Needs Attention when it needs you. Notifications stay per account.
 
 Hover over the warning or the clock, or right-click the account, to see why.
 
-## Hiding, pinning, and ordering metrics
+## Hiding metrics
 
-An account's page in **Accounts** lists all of its metrics.
-
-- Turn a metric's switch off, or right-click it on the dashboard and choose **Hide**, to hide it
-  everywhere: All Usage, Priority, the menu bar, and notifications. Hiding a pinned metric unpins it.
-- Click the pin, or right-click the metric on the dashboard and choose **Pin**, to list it under
-  Pinned on Priority. A hidden metric can't be pinned.
-- Drag a metric by its handle to move it within the account.
-- A new account shows every metric, in the provider's order.
+A new account shows every metric with data. Turn off a metric on its account page, or right-click
+it on the dashboard and choose **Hide**, to remove it from All Usage, Priority, the menu bar, and
+notifications. Turning it back on restores its previous menu bar selection. To remove it
+from just the menu bar, click **Customize** and uncheck it.
 
 ## Right-click menus
 
@@ -122,7 +119,7 @@ An account's page in **Accounts** lists all of its metrics.
   two or more accounts), **Share Screenshot**, and links such as **Status Page** and **Usage Dashboard**.
 - An account: **Refresh**, **Rename**, **Edit Account…**, and **Share Screenshot**. A Copilot
   organization account also has **Organization Billing**.
-- A metric: **Pin** or **Unpin**, and **Hide**. On All Usage, its account's menu follows.
+- Both tabs offer **Hide** on a reading. All Usage also offers **Show in Menu Bar** and the account’s menu.
 
 ## Reordering
 
@@ -162,14 +159,15 @@ cards. **Install Update** opens the update window, and ✕ hides the card until 
   down to the next refresh. Click it or press **⌘R** to refresh now. A dev build shows its commit,
   like `dev (abc1234)`.
 - On Priority, a button copies the tab as a PNG, leaving emails out the same way.
-- The **⋯** menu has **Accounts**, **Settings**, **Check for Updates…**, **Report an Issue…**,
+- **Customize** appears only on All Usage. Use it to choose and reorder [menu bar readings](menu-bar.md).
+- The gear menu has **Accounts**, **Settings**, **Check for Updates…**, **Report an Issue…**,
   **About OpenUsage**, and **Quit OpenUsage**.
 
 ## Keyboard
 
 | Key | Action |
 |---|---|
-| Return | From the dashboard, open Accounts; from an account's page, return to the list; from the list or Settings, return to the dashboard |
+| Return | Finish customizing, or open Accounts from the dashboard. In Accounts or Settings, go back one level. |
 | Esc | Same as Return one level up; from the dashboard, close the panel |
 | Space | Open the details for a focused usage-history figure or Limit Resets count |
 | ⌘Z | Undo the last layout change |

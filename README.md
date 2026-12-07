@@ -2,13 +2,16 @@
 
 Track your AI coding subscriptions from the macOS menu bar.
 
-OpenUsage shows how much of each AI plan you've used: session and weekly limits, credits, and
-balances, all in one panel. The limits closest to running out sit right in the menu bar.
+See what needs attention on **Priority**. Open **All Usage** for every account, limit, and balance.
+Click **Customize** to choose [menu bar](docs/menu-bar.md) readings by account and drag them
+into order. Hidden readings keep their settings, even when you [unify accounts](docs/dashboard.md#unify-multiple-accounts).
 
-| | Light | Dark |
-| --- | --- | --- |
-| **Priority** | <img src="assets/priority-light.jpg" alt="OpenUsage Priority tab in light mode, with pinned limits, limits running out, and a used-up limit" width="400"> | <img src="assets/priority-dark.jpg" alt="OpenUsage Priority tab in dark mode, with pinned limits, limits running out, and a used-up limit" width="400"> |
-| **All Usage** | <img src="assets/all-usage-light.jpg" alt="OpenUsage All Usage tab in light mode, with Claude, ChatGPT, and Cursor usage" width="400"> | <img src="assets/all-usage-dark.jpg" alt="OpenUsage All Usage tab in dark mode, with Claude, ChatGPT, and Cursor usage" width="400"> |
+Upgrading from 0.8.1? [Priority pins for your current accounts carry over](docs/menu-bar.md#upgrading-from-081).
+The beta keeps a separate layout so you can go back.
+
+| All Usage | Customize |
+| --- | --- |
+| <img src="assets/menu-bar-all.png" alt="Claude, ChatGPT and Grok Build readings in All Usage" width="340"> | <img src="assets/menu-bar-customize.png" alt="Claude Session, Claude Weekly and Grok Build Credits checked for the menu bar" width="340"> |
 
 ## Installation
 
@@ -49,12 +52,14 @@ files, or logs. See [Accounts](docs/accounts.md). Coming from 0.7.x? See
 
 ## Features
 
-- **Menu bar.** The limits closest to running out, at a glance.
+- **Menu bar.** Show up to three accounts by default. The [starting readings](docs/menu-bar.md#what-appears)
+  follow your plan. For example, a Claude account with only Weekly shows Weekly on its own.
+  Change **Max Accounts Shown** or **Show Priority Only** in [Settings → Display](docs/settings.md#menu-bar).
+  Uncheck every reading in **Customize** for just the app icon.
 - **Priority.** What's running low, what's used up, and which accounts need you.
 - **All Usage.** Every account and limit in one place, with resets, your pace, and an optional mark
   where an even pace would be.
-- **Your layout.** Pin the metrics you care about, hide the rest with a right-click, and drag
-  everything into your order.
+- **Your layout.** Drag providers, accounts, and readings into order. Hide anything you don’t track.
 - **Unify multiple accounts.** Show your Claude or ChatGPT accounts as one card, with one bar per limit.
 - **Rate-limit resets.** See and spend Claude and ChatGPT resets.
 - **Share.** Copy a picture of your usage to the clipboard.
@@ -94,7 +99,7 @@ How everything works, in [docs/](docs/README.md):
 
 ```sh
 swift build                 # debug build
-script/test_quiet.sh        # run the tests without them taking the keyboard or the screen
+script/test_quiet.sh        # run tests without taking over the keyboard, screen, or clipboard
 ./script/build_and_run.sh   # build and launch the dev app from dist/
 ```
 

@@ -96,13 +96,13 @@ final class LayoutMigrationTests: XCTestCase {
         let defaults = try zeroSevenDefaults()
         let app = MigrationApp(defaults: defaults)
         let claude = app.add(.claude)
-        let saved = defaults.data(forKey: "openusage.layout.v2")
+        let saved = try XCTUnwrap(defaults.data(forKey: LayoutPersistence.key))
 
         app.layout.apply(registry: app.layout.registry)
         app.relaunch()
         XCTAssertEqual(app.hidden(claude), ["extra", "sonnet"])
         XCTAssertEqual(app.order(claude).prefix(3), ["session", "weekly", "sonnet"])
-        XCTAssertEqual(defaults.data(forKey: "openusage.layout.v2"), saved, "a second run writes nothing")
+        XCTAssertEqual(defaults.data(forKey: LayoutPersistence.key), saved, "a second run writes nothing")
 
         XCTAssertTrue(app.layout.reorderMetric(dragged: "\(claude.cardID).sonnet", target: "\(claude.cardID).session", in: claude.cardID))
         XCTAssertTrue(app.layout.setMetric("\(claude.cardID).sonnet", shown: true))

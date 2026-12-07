@@ -21,10 +21,10 @@ final class DisplaySettingsTests: QuietWindowTestCase {
         ])
     }
 
-    func testDisplayHoldsMenuBarIconsThenUsageThenUnifyAccounts() async throws {
+    func testDisplayStartsWithUsageAndResetSettings() async throws {
         try await assertHeadingsAndPickers(.display, [
-            "Menu Bar Icons", MenuBarLimit.upToThree.label, "Usage", WidgetDisplayMode.remaining.label, ResetDisplayMode.relative.label,
-            "Unify Accounts",
+            "Usage", WidgetDisplayMode.remaining.label, ResetDisplayMode.relative.label,
+            "Menu Bar", "3", "Unify Accounts",
         ])
     }
 
@@ -34,7 +34,7 @@ final class DisplaySettingsTests: QuietWindowTestCase {
 
     func testEachDisplayRowExplainsItselfInAnInfoTooltipInsteadOfASecondLine() async throws {
         try await assertExplainedByInfoIcons(.display, [
-            "Show icons in the menu bar even if not requiring your attention yet", "Where usage would be at an even pace",
+            "Where usage would be at an even pace",
             "Show usage limits as if all accounts were one",
         ])
     }
@@ -51,6 +51,26 @@ final class DisplaySettingsTests: QuietWindowTestCase {
             "Hide usage and account names from screen recordings", "Share additional anonymous usage stats that tell the team where to improve.",
             "Adds a global openusage command that prints the usage the app last fetched.", "How much detail OpenUsage writes to the macOS log. Choose Debug while you reproduce a problem.",
         ])
+    }
+
+    func testDisplayShowsTheSavedAccountLimitAndPrioritySwitch() async throws {
+        let defaults = isolatedDefaults()
+        defaults.set("upToTwo", forKey: "menuBarLimit")
+        let (container, window, host) = showSettings(.display, defaults: defaults)
+        defer { window.close() }
+        func prioritySwitch() -> NSObject? {
+            let all = nodes(in: host)
+            guard let heading = all.firstIndex(where: { $0.value(forKey: "accessibilityLabel") as? String == "Menu Bar" }) else { return nil }
+            return all.dropFirst(heading + 1).first { $0.value(forKey: "accessibilityRole") as? String == NSAccessibility.Role.checkBox.rawValue }
+        }
+        try await waitUntil { prioritySwitch() != nil }
+        XCTAssertTrue(texts(in: host).contains("Max Accounts Shown"))
+        XCTAssertTrue(headingsAndPickers(in: host).contains("2"))
+        XCTAssertTrue(texts(in: host).contains("Show Priority Only"))
+        XCTAssertFalse(container.layout.menuBarPriorityOnly)
+        try XCTUnwrap(prioritySwitch()).perform(NSSelectorFromString("accessibilityPerformPress"))
+        try await waitUntil { container.layout.menuBarPriorityOnly }
+        XCTAssertTrue(LayoutStore(registry: container.layout.registry, defaults: defaults).menuBarPriorityOnly)
     }
 
     func testUnifyAccountsHasASwitchForClaudeAndChatGPTThatTheProviderMenuSharesAndThatIsSaved() async throws {
@@ -128,7 +148,7 @@ final class DisplaySettingsTests: QuietWindowTestCase {
 
     private func nodes(in element: Any) -> [NSObject] {
         guard let node = element as? NSObject else { return [] }
-        return [node] + (node.value(forKey: "accessibilityChildren") as? [Any] ?? []).flatMap(nodes)
+        return [node] + children(of: node).flatMap(nodes)
     }
 
     private func assertHeadingsAndPickers(_ tab: SettingsTab, _ expected: [String], line: UInt = #line) async throws {
@@ -136,7 +156,6 @@ final class DisplaySettingsTests: QuietWindowTestCase {
         defer { window.close() }
         try await waitUntil { self.headingsAndPickers(in: host).count >= expected.count }
         XCTAssertEqual(headingsAndPickers(in: host), expected, "\(tab)'s headings and pickers, in order", line: line)
-        XCTAssertFalse(texts(in: host).contains { $0.hasPrefix("OpenUsage intelligently displays") }, "no note under Menu Bar Icons", line: line)
     }
 
     private func assertExplainedByInfoIcons(_ tab: SettingsTab, _ explainers: [String], line: UInt = #line) async throws {

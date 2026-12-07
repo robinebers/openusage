@@ -20,7 +20,7 @@ final class MetricPinMenuTests: QuietWindowTestCase {
     }
 
     /// One Claude account with Session at 10% and Weekly used up.
-    private func hostDashboard(tab: DashboardTab, pinning pinned: (Hosted) -> String? = { _ in nil }) throws -> Hosted {
+    private func hostDashboard(tab: DashboardTab) throws -> Hosted {
         let defaults = isolatedDefaults()
         let store = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
         let account = store.add(kind: .claude, label: "Personal", credential: .apiKey("key")).cardID
@@ -52,7 +52,6 @@ final class MetricPinMenuTests: QuietWindowTestCase {
             session: try XCTUnwrap(metrics.first { $0.title == "Session" }).id,
             weekly: try XCTUnwrap(metrics.first { $0.title == "Weekly" }).id
         )
-        if let id = pinned(hosted) { XCTAssertTrue(container.layout.setMetric(id, pinned: true)) }
         return hosted
     }
 
@@ -100,42 +99,31 @@ final class MetricPinMenuTests: QuietWindowTestCase {
 
     private let accountMenu = ["Refresh", "Rename", "Edit Account…", "", "Share Screenshot"]
 
-    func testRightClickingAMetricOnACardPinsOrUnpinsItAndTheAccountNameHasNoPin() async throws {
+    func testTheAllUsageShortcutTogglesMenuBarMembershipAndSupportsUndo() async throws {
         try QuietTestProcess.requireFocus()
         let hosted = try hostDashboard(tab: .allUsage)
         try await waitUntil { [hosted.account, hosted.session, hosted.weekly].allSatisfy { hosted.frames.byID[$0] != nil } }
         let session = try XCTUnwrap(hosted.frames.byID[hosted.session])
         let row = CGPoint(x: session.midX, y: session.midY)
 
-        XCTAssertEqual(contextMenu(at: row, in: hosted, choosing: "Pin"), ["Pin", "Hide", ""] + accountMenu)
-        XCTAssertTrue(hosted.layout.isMetricPinned(hosted.session))
-        XCTAssertFalse(hosted.layout.isMetricPinned(hosted.weekly))
-
-        XCTAssertEqual(contextMenu(at: row, in: hosted, choosing: "Unpin"), ["Unpin", "Hide", ""] + accountMenu)
-        XCTAssertFalse(hosted.layout.isMetricPinned(hosted.session))
-        XCTAssertTrue(hosted.layout.undo(), "⌘Z puts the pin back")
-        XCTAssertTrue(hosted.layout.isMetricPinned(hosted.session))
+        let titles = ["Show in Menu Bar", "Hide", ""] + accountMenu
+        XCTAssertEqual(contextMenu(at: row, in: hosted, choosing: "Show in Menu Bar"), titles)
+        XCTAssertEqual(hosted.layout.state.menuBarSelections[hosted.account], [hosted.weekly])
+        XCTAssertEqual(contextMenu(at: row, in: hosted, choosing: "Show in Menu Bar"), titles)
+        XCTAssertEqual(hosted.layout.state.menuBarSelections[hosted.account], [hosted.session, hosted.weekly])
+        XCTAssertTrue(hosted.layout.undo())
+        XCTAssertEqual(hosted.layout.state.menuBarSelections[hosted.account], [hosted.weekly])
 
         let account = try XCTUnwrap(hosted.frames.byID[hosted.account])
         let name = CGPoint(x: account.midX, y: (account.minY + session.minY) / 2)
-        XCTAssertEqual(contextMenu(at: name, in: hosted), accountMenu, "the account's name has no metric to pin")
+        XCTAssertEqual(contextMenu(at: name, in: hosted), accountMenu, "the account's name has no metric to show")
     }
 
-    func testRightClickingAPinnedRowOnPriorityUnpinsItAndAnyOtherRowPinsIt() async throws {
+    func testPriorityOffersNoPinOrMenuBarConfiguration() async throws {
         try QuietTestProcess.requireFocus()
-        let hosted = try hostDashboard(tab: .priority) { $0.session }
+        let hosted = try hostDashboard(tab: .priority)
         try await Task.sleep(for: .milliseconds(300))
-
-        let rows = priorityMenus(in: hosted)
-        XCTAssertEqual(rows.map(\.titles), [["Unpin", "Hide"], ["Pin", "Hide"]], "Pinned's Session, then Used Up's Weekly")
-        guard rows.count == 2 else { return }
-
-        XCTAssertEqual(contextMenu(at: CGPoint(x: hosted.host.bounds.midX, y: rows[1].y), in: hosted, choosing: "Pin"), ["Pin", "Hide"])
-        XCTAssertTrue(hosted.layout.isMetricPinned(hosted.weekly))
-        XCTAssertEqual(contextMenu(at: CGPoint(x: hosted.host.bounds.midX, y: rows[0].y), in: hosted, choosing: "Unpin"), ["Unpin", "Hide"])
-        XCTAssertFalse(hosted.layout.isMetricPinned(hosted.session))
-        XCTAssertTrue(hosted.layout.undo(), "⌘Z puts the pin back")
-        XCTAssertTrue(hosted.layout.isMetricPinned(hosted.session))
+        XCTAssertEqual(priorityMenus(in: hosted).map(\.titles), [["Hide"]])
     }
 
     func testHideInAMetricsMenuOnACardTurnsItOffAndItsRowLeaves() async throws {
@@ -145,24 +133,20 @@ final class MetricPinMenuTests: QuietWindowTestCase {
         let session = try XCTUnwrap(hosted.frames.byID[hosted.session])
 
         XCTAssertEqual(contextMenu(at: CGPoint(x: session.midX, y: session.midY), in: hosted, choosing: "Hide"),
-                       ["Pin", "Hide", ""] + accountMenu)
+                       ["Show in Menu Bar", "Hide", ""] + accountMenu)
         XCTAssertFalse(hosted.layout.isMetricShown(hosted.session), "its switch on the account page reads off")
         try await waitUntil { hosted.frames.byID[hosted.session] == nil }
         XCTAssertNotNil(hosted.frames.byID[hosted.weekly])
     }
 
-    func testHideOnAPinnedPriorityRowTurnsItOffAndItsRowLeaves() async throws {
+    func testHideOnPriorityRemovesTheUsedUpRow() async throws {
         try QuietTestProcess.requireFocus()
-        let hosted = try hostDashboard(tab: .priority) { $0.session }
+        let hosted = try hostDashboard(tab: .priority)
         try await Task.sleep(for: .milliseconds(300))
-        let rows = priorityMenus(in: hosted)
-        XCTAssertEqual(rows.map(\.titles), [["Unpin", "Hide"], ["Pin", "Hide"]], "Pinned's Session, then Used Up's Weekly")
-        guard rows.count == 2 else { return }
-
-        XCTAssertEqual(contextMenu(at: CGPoint(x: hosted.host.bounds.midX, y: rows[0].y), in: hosted, choosing: "Hide"), ["Unpin", "Hide"])
-        XCTAssertFalse(hosted.layout.isMetricShown(hosted.session))
-        XCTAssertFalse(hosted.layout.isMetricPinned(hosted.session))
+        let row = try XCTUnwrap(priorityMenus(in: hosted).first)
+        XCTAssertEqual(contextMenu(at: CGPoint(x: hosted.host.bounds.midX, y: row.y), in: hosted, choosing: "Hide"), ["Hide"])
+        XCTAssertFalse(hosted.layout.isMetricShown(hosted.weekly))
         try await Task.sleep(for: .milliseconds(300))
-        XCTAssertEqual(priorityMenus(in: hosted).map(\.titles), [["Pin", "Hide"]], "only Used Up's Weekly is left")
+        XCTAssertTrue(priorityMenus(in: hosted).isEmpty)
     }
 }

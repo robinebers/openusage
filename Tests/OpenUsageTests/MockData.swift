@@ -20,7 +20,8 @@ enum MockData {
         amount(key: "today", provider: codex, title: "Today", used: 569.09),
 
         percent(key: "usage", provider: cursor, title: "Usage", used: 98),
-        amount(key: "credits", provider: cursor, title: "Credits", used: 12.48),
+        amount(key: "credits", provider: cursor, title: "Credits", used: 12.48)
+            .exportingLimit("credits", kind: .balance, unit: "usd", source: .value(kind: .dollars)),
         countBounded(key: "requests", provider: cursor, title: "Requests", used: 412, limit: 500),
         amount(key: "today", provider: cursor, title: "Today", used: 12.48)
     ]

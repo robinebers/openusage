@@ -12,15 +12,15 @@ final class MenuBarStripGateTests: XCTestCase {
         XCTAssertEqual(shown, [makeContent(value: "42%"), makeContent(value: "43%")])
     }
 
-    func testAChangedOverflowIsShown() {
+    func testChangesToAvailableWidthRefreshTheStrip() {
         var shown: [MenuBarContent] = []
         var gate = StatusItemController.StripGate()
-        var more = makeContent(value: "42%")
-        more.overflow = 2
+        var narrow = makeContent(value: "42%")
+        narrow.availableWidth = 40
         gate.show(makeContent(value: "42%"), using: { shown.append($0) })
-        gate.show(more, using: { shown.append($0) })
-        gate.show(more, using: { shown.append($0) })
-        XCTAssertEqual(shown, [makeContent(value: "42%"), more])
+        gate.show(narrow, using: { shown.append($0) })
+        gate.show(narrow, using: { shown.append($0) })
+        XCTAssertEqual(shown, [makeContent(value: "42%"), narrow])
     }
 
     private func makeContent(value: String) -> MenuBarContent {
@@ -28,7 +28,6 @@ final class MenuBarStripGateTests: XCTestCase {
             id: "claude.session",
             provider: Provider(id: "claude", kind: .claude),
             label: "Session",
-            shortLabel: "Session",
             value: value
         )])
     }

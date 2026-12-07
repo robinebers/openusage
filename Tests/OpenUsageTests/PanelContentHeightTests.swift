@@ -34,6 +34,38 @@ final class PanelContentHeightTests: QuietWindowTestCase {
         XCTAssertEqual(hosted.panel.frame.maxY, top)
     }
 
+    func testCustomizeKeepsTheDashboardAndItsFooterInPlace() async throws {
+        let hosted = try await openWithController(accounts: ["Personal", "Work"])
+        try await waitUntil(timeout: .seconds(10)) { hosted.dataStore.refreshingProviderIDs.isEmpty && self.fitsContent(hosted) }
+        let dashboard = try XCTUnwrap(scrollViews(in: hosted.host).first)
+        let frame = hosted.panel.frame
+        let log = HeightLog(hosted.panel)
+        let slideID = hosted.popover.screenSlideID
+        for editing in [true, false] {
+            hosted.popover.isCustomizingMenuBar = editing
+            try await settle(hosted)
+            XCTAssertEqual(hosted.popover.screenSlideID, slideID)
+            XCTAssertTrue(scrollViews(in: hosted.host).first === dashboard)
+            XCTAssertGreaterThan(dashboard.contentInsets.bottom, 0)
+            XCTAssertEqual(hosted.panel.frame, frame)
+            XCTAssertTrue(log.heights.isEmpty, "The footer moved through \(log.heights)")
+        }
+    }
+
+    func testSwitchingToPriorityEndsCustomizationAndRestoresTheNormalTabHeight() async throws {
+        let hosted = try await openWithController(accounts: ["Personal", "Work"])
+        try await waitUntil(timeout: .seconds(10)) { hosted.dataStore.refreshingProviderIDs.isEmpty && self.fitsContent(hosted) }
+        let allUsage = hosted.panel.frame
+        hosted.popover.isCustomizingMenuBar = true
+        try await settle(hosted)
+        hosted.popover.dashboardTab = .priority
+        try await waitUntil { hosted.panel.frame != allUsage && self.fitsContent(hosted) }
+        XCTAssertFalse(hosted.popover.isCustomizingMenuBar)
+        hosted.popover.dashboardTab = .allUsage
+        try await waitUntil { hosted.panel.frame == allUsage && self.fitsContent(hosted) }
+        XCTAssertFalse(hosted.popover.isCustomizingMenuBar)
+    }
+
     func testAnOverTallDashboardRestsAtTheCap() async throws {
         let visible = try XCTUnwrap(NSScreen.main).visibleFrame
         let hosted = try await openWithController(accounts: (0...Int(visible.height / 80)).map { "Account \($0)" })
@@ -221,7 +253,7 @@ final class PanelContentHeightTests: QuietWindowTestCase {
         let hosted = try await hostPopover(accounts: accounts)
         let popover = hosted.popover
         let controller = PanelHeightController(
-            panel: hosted.panel, defaults: hosted.defaults, currentScreen: { popover.screen }, currentTab: { .priority }
+            panel: hosted.panel, defaults: hosted.defaults, currentScreen: { popover.screen }, currentTab: { popover.dashboardTab }
         )
         controller.installBridge()
         addTeardownBlock { withExtendedLifetime(controller) {} }

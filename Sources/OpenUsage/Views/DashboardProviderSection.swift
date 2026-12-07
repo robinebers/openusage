@@ -37,6 +37,7 @@ extension DashboardProviderSection where Header == DashboardProviderHeader {
 struct DashboardProviderHeader: View {
     let family: DashboardFamily
     var isRevealed = false
+    var showsGrip = false
     var onCopyScreenshot: (() -> Bool)?
 
     @State private var copied = false
@@ -60,6 +61,9 @@ struct DashboardProviderHeader: View {
             }
             ProviderIcon(id: provider.icon, side: DashboardGrid.iconSize, inset: 0.04)
                 .accessibilityHidden(true)
+            if showsGrip {
+                ReorderGrip().padding(.leading, DashboardGrid.columnGap).accessibilityHidden(true)
+            }
         }
         .padding(.horizontal, DashboardGrid.cardPadding)
         .frame(height: DashboardGrid.headerHeight)
@@ -73,6 +77,7 @@ struct DashboardAccountCaption: View {
     var plan: String?
     var status = AccountStatus()
     var hasSiblingAccounts = false
+    var editingMenuBar = false
 
     @Environment(AccountRenameStore.self) private var renaming: AccountRenameStore?
 
@@ -105,6 +110,9 @@ struct DashboardAccountCaption: View {
             Spacer(minLength: DashboardGrid.columnGap)
             if let plan {
                 PlanBadge(plan: plan)
+            }
+            if editingMenuBar, hasSiblingAccounts {
+                ReorderGrip().accessibilityHidden(true)
             }
         }
         .frame(height: DashboardGrid.captionHeight)
@@ -205,12 +213,19 @@ struct DashboardAccountRows: View {
     let account: DashboardAccount
     var plan: String?
     var hasSiblingAccounts = false
+    var menuBarIDs: Set<String>?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            DashboardAccountCaption(account: account, plan: plan, hasSiblingAccounts: hasSiblingAccounts)
+            DashboardAccountCaption(account: account, plan: plan, hasSiblingAccounts: hasSiblingAccounts, editingMenuBar: menuBarIDs != nil)
             DashboardLineStack(account: account) { line in
-                DashboardMetricRow(model: line.data.dashboardRow())
+                if let menuBarIDs {
+                    MenuBarReadingRow(line: line, selected: .constant(line.isSelected(in: menuBarIDs))) {
+                        if account.lines.count > 1 { ReorderGrip() }
+                    }
+                } else {
+                    DashboardMetricRow(model: line.data.dashboardRow())
+                }
             }
         }
     }

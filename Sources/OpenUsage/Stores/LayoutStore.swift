@@ -27,7 +27,7 @@ final class LayoutStore {
     }
 
     private func loadLayout() {
-        var saved = persistence.load() ?? LayoutState()
+        var saved = persistence.load(for: registry)
         let unseeded = registry.providers.filter { !saved.seededProviderIDs.contains($0.id) }
         for provider in unseeded { seed(provider, into: &saved) }
         if !unseeded.isEmpty {
@@ -35,14 +35,16 @@ final class LayoutStore {
             persistence.save(saved)
         }
 
-        state = LayoutState(
-            hiddenMetricIDs: saved.hiddenMetricIDs.filter { registry.descriptor(id: $0) != nil },
-            priorityPinIDs: saved.priorityPinIDs.filter { registry.descriptor(id: $0) != nil },
-            providerOrder: saved.providerOrder,
-            metricOrderByProvider: saved.metricOrderByProvider.filter { registry.provider(id: $0.key) != nil },
-            seededProviderIDs: saved.seededProviderIDs.filter { registry.provider(id: $0) != nil },
-            unifiedProviderKinds: saved.unifiedProviderKinds.filter(ProviderKind.unifiable.contains)
-        )
+        let unifiedIDs = Set(registry.providers.map { DashboardAccount.unifiedID(for: $0.kind) })
+        saved.hiddenMetricIDs = saved.hiddenMetricIDs.filter { registry.descriptor(id: $0) != nil }
+        saved.menuBarSelections = saved.menuBarSelections.filter { registry.provider(id: $0.key) != nil }.mapValues { ids in
+            ids.filter { registry.descriptor(id: $0) != nil }
+        }
+        saved.menuBarAllLimitsByDefault = saved.menuBarAllLimitsByDefault.filter { registry.provider(id: $0) != nil }
+        saved.metricOrderByProvider = saved.metricOrderByProvider.filter { registry.provider(id: $0.key) != nil || unifiedIDs.contains($0.key) }
+        saved.seededProviderIDs = saved.seededProviderIDs.filter { registry.provider(id: $0) != nil }
+        saved.unifiedProviderKinds = saved.unifiedProviderKinds.filter(ProviderKind.unifiable.contains)
+        state = saved
     }
 
     /// The only account of its provider takes that provider's 0.7.x hidden metrics and order.
@@ -80,28 +82,7 @@ final class LayoutStore {
         recordingUndoStep {
             descriptorIDs.filter { registry.descriptor(id: $0) != nil }.reduce(false) { changed, id in
                 if shown { return state.hiddenMetricIDs.remove(id) != nil || changed }
-                state.priorityPinIDs.remove(id)
                 return state.hiddenMetricIDs.insert(id).inserted || changed
-            }
-        }
-    }
-
-    func isMetricPinned(_ descriptorID: String) -> Bool {
-        state.priorityPinIDs.contains(descriptorID)
-    }
-
-    /// Only a shown metric can be pinned.
-    @discardableResult
-    func setMetric(_ descriptorID: String, pinned: Bool) -> Bool {
-        setMetrics([descriptorID], pinned: pinned)
-    }
-
-    @discardableResult
-    func setMetrics(_ descriptorIDs: [String], pinned: Bool) -> Bool {
-        recordingUndoStep {
-            descriptorIDs.filter { registry.descriptor(id: $0) != nil }.reduce(false) { changed, id in
-                if !pinned { return state.priorityPinIDs.remove(id) != nil || changed }
-                return (isMetricShown(id) && state.priorityPinIDs.insert(id).inserted) || changed
             }
         }
     }
