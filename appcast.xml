@@ -3,6 +3,38 @@
     <channel>
         <title>OpenUsage</title>
         <item>
+            <title>0.8.2-beta.3</title>
+            <pubDate>Mon, 07 Dec 2026 10:02:24 +0000</pubDate>
+            <sparkle:channel>beta</sparkle:channel>
+            <sparkle:version>920</sparkle:version>
+            <sparkle:shortVersionString>0.8.2-beta.3</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[## v0.8.2-beta.3
+
+### New Features
+- Call Antigravity's Claude/GPT limits Other 5h and Other Weekly ([#1778](https://github.com/robinebers/openusage/pull/1778)) by @robinebers
+- Customize readings in All Usage ([#1775](https://github.com/robinebers/openusage/pull/1775)) by @robinebers
+
+### Bug Fixes
+- Refine Simplified Chinese wording for usage, alerts, and accounts ([#1769](https://github.com/robinebers/openusage/pull/1769)) by @robinebers
+
+### Refactor
+- Remove duplicate provider, store, view and test code ([#1776](https://github.com/robinebers/openusage/pull/1776)) by @robinebers
+
+---
+
+### Changelog
+**Full Changelog**: [v0.8.2-beta.2...v0.8.2-beta.3](https://github.com/robinebers/openusage/compare/v0.8.2-beta.2...v0.8.2-beta.3)
+
+- [396b0a0](https://github.com/robinebers/openusage/commit/396b0a055c29118807b7b7407d5f9059e440b094) feat(antigravity): call the Claude/GPT limits Other 5h and Other Weekly (#1778) by @robinebers
+- [cdcf7d4](https://github.com/robinebers/openusage/commit/cdcf7d44fb4089cb6f7c24fecb328f2e542cd0b9) refactor(app): remove duplicate provider, store, view and test code (#1776) by @robinebers
+- [664e1a4](https://github.com/robinebers/openusage/commit/664e1a4aa60bf8364ade5c56bde6e686ff7da9b4) feat(menu-bar): customize readings in All Usage (#1775) by @robinebers
+- [f57379f](https://github.com/robinebers/openusage/commit/f57379f2536f94471d3e4da8c460e0157f446ba3) Refine Simplified Chinese wording for usage, alerts, and accounts (#1769) by @robinebers
+
+]]></description>
+            <enclosure url="https://github.com/robinebers/openusage/releases/download/v0.8.2-beta.3/OpenUsage-0.8.2-beta.3.dmg" length="20784037" type="application/octet-stream" sparkle:edSignature="bddieOqQ6UxC1xGvKeuXr72xzxupIU9NiXW+MUtbyTkopLsP+CPz6twHt0M3xm0tr6HSW8lCpfKcdLVh/KCXAw=="/>
+        </item>
+        <item>
             <title>0.8.2-beta.2</title>
             <pubDate>Sun, 06 Dec 2026 10:14:50 +0000</pubDate>
             <sparkle:channel>beta</sparkle:channel>
