@@ -120,11 +120,11 @@ final class MenuBarContentTests: XCTestCase {
         let accounts = [
             DashboardAccount(providers[0], remaining("Gemini Weekly", used: 0)),
             DashboardAccount(providers[1], remaining("Gemini 5h", used: 11), remaining("Gemini Weekly", used: 3),
-                    remaining("Claude/GPT 5h", used: 0), remaining("Claude/GPT Weekly", used: 0)),
+                    remaining("Other 5h", used: 0), remaining("Other Weekly", used: 0)),
         ]
         let selected = Set(accounts.flatMap(\.lines).map(\.id))
         let full = strip(accounts, selected: selected, width: 164)
-        XCTAssertTrue(full.accessibilityText.contains("Claude/GPT Weekly 100%"))
+        XCTAssertTrue(full.accessibilityText.contains("Other Weekly 100%"))
         let columns = MenuBarStripLayout.columns(for: full)
         XCTAssertEqual(columns.map { $0.items.map(\.value) }, [["100%"], ["89%", "97%"], ["100%", "100%"]])
         XCTAssertEqual(columns.compactMap(\.mark?.badge), ["RA", "RB"])
@@ -143,7 +143,7 @@ final class MenuBarContentTests: XCTestCase {
 
     func testChangingTitlesOnlyChangesTheAccessibleDescription() throws {
         let short = DashboardAccount(personal, limit("A", used: 10), limit("B", used: 20), limit("C", used: 30))
-        let long = DashboardAccount(personal, limit("Gemini Weekly", used: 10), limit("Claude/GPT 5h", used: 20),
+        let long = DashboardAccount(personal, limit("Gemini Weekly", used: 10), limit("Other 5h", used: 20),
                            limit("Gemini 5h", used: 30))
         let images = try [short, long].map { account in
             let content = strip([account], selected: Set(account.lines.map(\.id)))
