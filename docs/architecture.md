@@ -89,7 +89,8 @@ JSON from each account's metric declarations. The command never refreshes and ne
 ## Views
 
 - `StatusItemController` (`App/StatusItemController.swift`) owns the `NSStatusItem` and the
-  `MenuBarPanel` that hosts `DashboardView`.
+  `MenuBarPanel` that hosts `DashboardView`. The panel restores its window level after
+  AppKit’s `makeKeyAndOrderFront` call.
 - `PriorityBoard` ranks readings for the Priority tab. `MenuBarContentBuilder` takes selected
   readings in All Usage order, optionally filters them by the same `PriorityItem.Reason` rules,
   then applies the account limit. `MenuBarStripLayout` pairs readings within each account and fits them

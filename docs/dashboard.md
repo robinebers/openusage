@@ -1,6 +1,6 @@
 # Dashboard
 
-The panel that opens from the menu bar icon. It has two tabs, Priority and All Usage.
+The dashboard opens above the current app’s windows. It has two tabs, Priority and All Usage.
 
 - The menu bar icon and the global shortcut open the Default Tab from Settings (Priority by
   default). A usage notification opens All Usage.
