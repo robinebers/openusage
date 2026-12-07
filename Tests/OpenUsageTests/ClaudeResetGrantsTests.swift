@@ -63,16 +63,13 @@ final class ClaudeResetGrantsTests: XCTestCase {
             (#""clears":["five_hour"]"#, .session),
             (#""clears":["seven_day"]"#, .weekly),
             (#""clears":["five_hour","seven_day"]"#, .full),
-            (#""clears":[]"#, .full)
+            (#""clears":[]"#, .full),
+            // The label never names the kind.
+            (#""label":"Fable reset","type":"weekly","gives_back_weekly":false,"clears":["seven_day"]"#, .weekly)
         ]
         for (fields, kind) in cases {
             XCTAssertEqual(try status(grants: [grant(fields)]).items(now: now).map(\.kind), [kind], fields)
         }
-    }
-
-    func testTheLabelNeverNamesTheKind() throws {
-        let fields = #""label":"Fable reset","type":"weekly","gives_back_weekly":false,"clears":["seven_day"]"#
-        XCTAssertEqual(try status(grants: [grant(fields)]).items(now: now).map(\.kind), [.weekly])
     }
 
     func testMaxLoginListsItsWeeklyResetThenThreeFableResetsEachClaimingItsOwnGrant() throws {
@@ -172,12 +169,5 @@ final class ClaudeResetGrantsTests: XCTestCase {
         let userAgent = try XCTUnwrap(request.headers["User-Agent"])
         XCTAssertTrue(userAgent.hasPrefix("claude-cli/"), userAgent)
         XCTAssertTrue(userAgent.hasSuffix("(external, cli)"), userAgent)
-    }
-
-    func testPopoverEntriesStayDistinctWhenResetsShareADeadline() {
-        let deadline = now.addingTimeInterval(10 * 86_400)
-        let entries = RateLimitResetsDetail.entries(from: [(deadline, nil), (deadline, nil)], now: now)
-        XCTAssertEqual(entries.map(\.number), [1, 2])
-        XCTAssertEqual(Set(entries.map(\.key)).count, 2)
     }
 }

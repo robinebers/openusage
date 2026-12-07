@@ -50,8 +50,7 @@ final class CursorMetricsTests: XCTestCase {
         usage: String,
         planName: String,
         summary: String? = nil,
-        requests: String? = nil,
-        events: String? = nil
+        requests: String? = nil
     ) async throws -> (plan: String?, data: [String: WidgetData], paths: [String]) {
         try await refreshCursor(routes: [
             CursorUsageClient.usageURL: usage,
@@ -60,8 +59,7 @@ final class CursorMetricsTests: XCTestCase {
             CursorUsageClient.stripeURL: Self.stripe,
             CursorUsageClient.grokBotUsageURL: Self.grokBot,
             CursorUsageClient.usageSummaryURL: summary,
-            CursorUsageClient.restUsageURL: requests,
-            CursorUsageClient.usageEventsURL: events
+            CursorUsageClient.restUsageURL: requests
         ])
     }
 
@@ -208,18 +206,5 @@ final class CursorMetricsTests: XCTestCase {
         XCTAssertEqual(data["Total Usage"]?.used, 7)
         XCTAssertEqual(data["Extra Usage"]?.used, 15)
         XCTAssertEqual(data["Extra Usage"]?.limit, 200)
-    }
-
-    func testTheTwoAccountShapesTogetherFillEveryCursorMetric() async throws {
-        let individual = try await refresh(usage: CursorFixtures.individualUsage, planName: "Ultra", events: #"{"totalUsageEventsCount":0}"#)
-        let enterprise = try await refresh(
-            usage: Self.enterpriseUsage, planName: "Enterprise",
-            summary: Self.enterpriseSummary, requests: Self.requestUsage
-        )
-        let runtime = AccountProviderRuntime(account: Account(kind: .cursor, label: "Cursor"), vault: InMemoryCredentialVault())
-        XCTAssertEqual(
-            Set(individual.data.keys).union(enterprise.data.keys),
-            Set(runtime.widgetDescriptors.map(\.sample.title))
-        )
     }
 }

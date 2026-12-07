@@ -95,16 +95,4 @@ final class AmpProviderTests: XCTestCase {
         XCTAssertEqual(stored.refreshToken, "refresh-2", "WorkOS rotates the refresh token on every renewal")
         XCTAssertEqual(stored.expiresAt, Self.now.addingTimeInterval(300))
     }
-
-    func testARefusedRenewalAsksToSignInAgain() async throws {
-        let expiring = OAuthTokens(accessToken: "amp-old", refreshToken: "refresh-1", expiresAt: Self.now.addingTimeInterval(-1))
-        let (runtime, _) = try runtime(expiring) { _ in
-            .json(#"{"error":"invalid_grant","error_description":"Invalid refresh token."}"#, status: 400)
-        }
-
-        let failure = await runtime.refresh()
-
-        XCTAssertEqual(failure.failure?.message, ProviderError.signInExpired(.amp).localizedDescription)
-        XCTAssertEqual(failure.failure?.kind, .refused)
-    }
 }

@@ -154,6 +154,16 @@ final class CursorUsageHistoryTests: XCTestCase {
 
         XCTAssertNil(store.errorMessage(for: runtime.provider.id))
         XCTAssertEqual(spend(store, runtime), ["Today": 1.25, "Yesterday": 1.25, "Last 30 Days": 37.5])
+        var rows: [String: String] = [:]
+        for descriptor in runtime.widgetDescriptors where descriptor.historyRow != nil {
+            let data = store.data(for: descriptor)
+            if data.hasData { rows[descriptor.key] = data.unboundedDetail }
+        }
+        XCTAssertEqual(rows, [
+            "today": "$1.25 · 3.3K tokens",
+            "yesterday": "$1.25 · 3.3K tokens",
+            "last30": "$37.50 · 99.1K tokens"
+        ], "each row adds the tokens Cursor reported")
         let requests = eventRequests(http)
         XCTAssertEqual(requests.count, 30, "one page for each of the 30 days")
         let request = try XCTUnwrap(requests.first)
@@ -216,23 +226,6 @@ final class CursorUsageHistoryTests: XCTestCase {
             XCTAssertEqual(eventRequests(http).count - firstSweep, 30, "every unread day is still due")
             XCTAssertEqual(spend(store, runtime), ["Today": 1.25, "Yesterday": 1.25, "Last 30 Days": 37.5])
         }
-    }
-
-    func testTheRowsAddTheTokensCursorReported() async throws {
-        let (store, runtime, _) = try makeAccount(events: TestSwitch(nil))
-
-        _ = await store.refresh(providerID: runtime.provider.id, force: true)
-
-        var rows: [String: String] = [:]
-        for descriptor in runtime.widgetDescriptors where descriptor.historyRow != nil {
-            let data = store.data(for: descriptor)
-            if data.hasData { rows[descriptor.key] = data.unboundedDetail }
-        }
-        XCTAssertEqual(rows, [
-            "today": "$1.25 · 3.3K tokens",
-            "yesterday": "$1.25 · 3.3K tokens",
-            "last30": "$37.50 · 99.1K tokens"
-        ])
     }
 
     func testEachWindowRowHasABreakdownOfWhatCursorReported() async throws {

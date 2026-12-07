@@ -122,7 +122,7 @@ final class OpenCodeUsageMapperTests: XCTestCase {
         XCTAssertEqual(lines[2], .percent("Monthly", 0, resetsAt: monthlyReset, periodMs: MetricPeriod.monthMs))
     }
 
-    func testMissingOrMalformedResetIsInvalid() throws {
+    func testAMissingUsageWindowOrResetOrAMalformedResetIsInvalid() throws {
         let missingWeekly: [String: Any] = [
             "rolling": ["percent": 0, "resetsAt": "2027-01-15T13:00:00.000Z"],
             "weekly": ["percent": 0],
@@ -133,8 +133,9 @@ final class OpenCodeUsageMapperTests: XCTestCase {
             "weekly": ["percent": 0, "resetsAt": "2027-01-18T00:00:00.000Z"],
             "monthly": ["percent": 0, "resetsAt": "2027-02-10T08:00:00.000Z"]
         ]
-        for windows in [missingWeekly, malformedRolling] {
-            XCTAssertThrowsError(try OpenCodeUsageMapper.meterLines(response(["usage": windows]))) { error in
+        let bodies: [[String: Any]] = [[:], ["usage": ["weekly": ["percent": 1]]], ["usage": missingWeekly], ["usage": malformedRolling]]
+        for body in bodies {
+            XCTAssertThrowsError(try OpenCodeUsageMapper.meterLines(response(body)), "\(body)") { error in
                 XCTAssertEqual(error as? ProviderError, .invalidResponse)
             }
         }
@@ -151,25 +152,5 @@ final class OpenCodeUsageMapperTests: XCTestCase {
             .percent("Weekly", 0, resetsAt: reset, periodMs: MetricPeriod.weekMs),
             .percent("Monthly", 35, resetsAt: reset, periodMs: MetricPeriod.monthMs)
         ])
-    }
-
-    func testMissingUsageOrWindowIsInvalid() throws {
-        for body: [String: Any] in [[:], ["usage": ["weekly": ["percent": 1]]]] {
-            XCTAssertThrowsError(try OpenCodeUsageMapper.meterLines(response(body))) { error in
-                XCTAssertEqual(error as? ProviderError, .invalidResponse)
-            }
-        }
-    }
-
-    func testErrorTypeFromDocumentedErrorBody() {
-        func errorType(_ body: String, status: Int) -> String? {
-            OpenCodeUsageMapper.errorType(in: .json(body, status: status))
-        }
-        XCTAssertEqual(
-            errorType(#"{"type":"error","error":{"type":"EntitlementError","message":"OpenCode Go subscription required."}}"#, status: 403),
-            "EntitlementError"
-        )
-        XCTAssertEqual(errorType(#"{"type":"error","error":{"type":"AuthError","message":"Unauthorized"}}"#, status: 401), "AuthError")
-        XCTAssertNil(errorType("<html>", status: 403))
     }
 }

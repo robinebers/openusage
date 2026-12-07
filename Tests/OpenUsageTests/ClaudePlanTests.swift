@@ -10,21 +10,22 @@ final class ClaudePlanTests: XCTestCase {
         return ClaudeUsageMapper.formatLivePlan(profile: profile)
     }
 
-    func testMaxTiersReadUnderAnthropicsNewPlanNames() throws {
-        XCTAssertEqual(try plan("claude_max", "default_claude_max_5x"), "Max")
-        XCTAssertEqual(try plan("claude_max", "default_claude_max_20x"), "Ultra")
-        XCTAssertEqual(try plan("claude_max", nil), "Max")
-    }
-
-    func testAnUltraTierOrOrganizationReadsUltra() throws {
-        XCTAssertEqual(try plan("claude_max", "default_claude_ultra"), "Ultra")
-        XCTAssertEqual(try plan("claude_ultra", "default_claude_ultra"), "Ultra")
-        XCTAssertEqual(try plan("claude_ultra", "default_claude_max_20x"), "Ultra")
-    }
-
-    func testOtherPlansKeepTheirNames() throws {
-        XCTAssertEqual(try plan("claude_pro", "default_claude_ai"), "Pro")
-        XCTAssertEqual(try plan("claude_team", "default_claude_max_5x"), "Team 5x")
-        XCTAssertEqual(try plan("claude_enterprise", nil), "Enterprise")
+    func testMaxTiersReadUnderAnthropicsNewPlanNamesAndOtherPlansKeepTheirs() throws {
+        let cases: [(type: String, tier: String?, plan: String)] = [
+            ("claude_max", "default_claude_max_5x", "Max"),
+            ("claude_max", "default_claude_max_20x", "Ultra"),
+            ("claude_max", nil, "Max"),
+            // An Ultra tier or organization reads Ultra.
+            ("claude_max", "default_claude_ultra", "Ultra"),
+            ("claude_ultra", "default_claude_ultra", "Ultra"),
+            ("claude_ultra", "default_claude_max_20x", "Ultra"),
+            // Other plans keep their names.
+            ("claude_pro", "default_claude_ai", "Pro"),
+            ("claude_team", "default_claude_max_5x", "Team 5x"),
+            ("claude_enterprise", nil, "Enterprise")
+        ]
+        for entry in cases {
+            XCTAssertEqual(try plan(entry.type, entry.tier), entry.plan, "\(entry.type) \(entry.tier ?? "no tier")")
+        }
     }
 }

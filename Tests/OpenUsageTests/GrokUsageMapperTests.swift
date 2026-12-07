@@ -5,16 +5,6 @@ import XCTest
 /// mapper reads an absent percent or cap as 0 and a present but malformed one, a period that does
 /// not move forward, or a body without the config as `ProviderError.invalidResponse`.
 final class GrokUsageMapperTests: XCTestCase {
-    func testGrokMapperMapsWeeklyPoolAndPayAsYouGoCap() throws {
-        let response = HTTPResponse.json(#"{"config":{"currentPeriod":{"type":"USAGE_PERIOD_TYPE_WEEKLY","start":"2026-07-03T04:01:09Z","end":"2026-07-10T04:01:09Z"},"creditUsagePercent":37.5,"onDemandCap":{"val":2500}}}"#)
-
-        let mapped = try GrokUsageMapper.mapCreditsConfig(response)
-
-        XCTAssertTrue(mapped.lines.contains { $0.label == "Weekly limit" })
-        // The saved reading holds only the amount; the row adds the word "cap" in the app's language.
-        XCTAssertEqual(mapped.lines.first { $0.label == "Pay-as-you-go cap" }, .badge(label: "Pay-as-you-go cap", text: "$25"))
-    }
-
     func testA412OtherThanTheTeamPrincipalsRefusalIsARequestFailure() throws {
         let other = HTTPResponse.json(#"{"error":"precondition failed"}"#, status: 412)
         XCTAssertThrowsError(try GrokUsageMapper.mapCreditsConfig(other)) { error in

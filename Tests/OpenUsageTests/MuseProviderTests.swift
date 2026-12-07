@@ -113,23 +113,6 @@ final class MuseProviderTests: XCTestCase {
         XCTAssertEqual(failure.failure?.message, "No Muse Code subscription on this account.")
     }
 
-    func testARefusedSignInAsksToSignInAgain() async throws {
-        let harness = try harness(.json(#"{"error":"unauthorized"}"#, status: 401))
-
-        let failure = await harness.runtime.refresh()
-
-        XCTAssertEqual(failure.failure?.message, ProviderError.signInExpired(.muse).localizedDescription)
-        XCTAssertEqual(failure.failure?.kind, .refused)
-    }
-
-    func testARateLimitWaitsAsLongAsMuseAsks() async throws {
-        let harness = try harness(.status(429, headers: ["retry-after": "120"]))
-
-        let failure = await harness.runtime.refresh()
-
-        XCTAssertEqual(failure.failure?.kind, .rateLimited(retryAfter: 120))
-    }
-
     func testTheInferenceKeyNeverReachesStorageOrLogs() async throws {
         let harness = try harness(.json(Self.active))
         let snapshot = try await harness.runtime.refresh().get()

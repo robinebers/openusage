@@ -131,6 +131,15 @@ final class CursorTeamPoolTests: XCTestCase {
         XCTAssertEqual(ownTotal.used, 12, "a personal cap with no team pool still takes totalSpend when individualUsed reads 0")
     }
 
+    func testAUsageSummaryWithoutUsableMetricsIsRejected() {
+        XCTAssertThrowsError(try CursorUsageSummaryMapper.map(
+            summary: ["individualUsage": ["plan": ["limit": 0]]],
+            requestUsage: nil,
+            planName: nil,
+            unavailableMessage: "unavailable"
+        ))
+    }
+
     private func map(_ plan: [String: Any]) throws -> ProviderUsage {
         try CursorUsageMapper.mapUsage(
             CursorPlanUsageFacts(usage: [

@@ -74,9 +74,9 @@ final class OAuthRefreshPersistenceTests: XCTestCase {
 
     func testAFailedRenewalKeepsTheStoredSignInAndReadsAsItsCause() async throws {
         let cases: [(answer: @Sendable () throws -> HTTPResponse, message: (ProviderKind) -> String?, kind: RefreshFailure.Kind?)] = [
-            ({ .json(#"{"error":"invalid_grant"}"#, status: 400) }, { ProviderError.signInExpired($0).localizedDescription }, nil),
-            ({ .json(#"{"error":"invalid_grant"}"#, status: 401) }, { ProviderError.signInExpired($0).localizedDescription }, nil),
-            ({ .json(#"{"error":"invalid_grant"}"#, status: 403) }, { ProviderError.signInExpired($0).localizedDescription }, nil),
+            ({ .json(#"{"error":"invalid_grant"}"#, status: 400) }, { ProviderError.signInExpired($0).localizedDescription }, .refused),
+            ({ .json(#"{"error":"invalid_grant"}"#, status: 401) }, { ProviderError.signInExpired($0).localizedDescription }, .refused),
+            ({ .json(#"{"error":"invalid_grant"}"#, status: 403) }, { ProviderError.signInExpired($0).localizedDescription }, .refused),
             ({ .json(#"{"error":"invalid_request"}"#, status: 400) }, { _ in ProviderError.requestFailed(400).localizedDescription }, .refused),
             ({ .json("<html>Service Unavailable</html>", status: 503) }, { _ in ProviderError.requestFailed(503).localizedDescription }, .refused),
             (
@@ -87,6 +87,7 @@ final class OAuthRefreshPersistenceTests: XCTestCase {
             ({ .json(#"{"token_type":"Bearer"}"#) }, { _ in ProviderError.invalidResponse.localizedDescription }, nil)
         ]
         let renewals: [(kind: ProviderKind, tokenURL: URL)] = [
+            (.amp, AmpLogin.authenticateURL),
             (.claude, ClaudeLogin.tokenURL),
             (.codex, CodexLogin.tokenURL),
             (.cursor, CursorUsageClient.refreshURL),
