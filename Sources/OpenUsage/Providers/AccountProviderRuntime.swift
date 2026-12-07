@@ -196,9 +196,7 @@ final class AccountProviderRuntime: ProviderRuntime {
             return try await renewedTokens(tokens, grant: grant)
         } catch let error where expiresAt > now() {
             holdEarlyRenewal(after: error)
-            // Cursor's line keeps the tag and wording it had while Cursor renewed on a path of its own.
-            let (tag, renewal) = account.kind == .cursor ? (LogTag.plugin("cursor"), "refresh") : (LogTag.auth.rawValue, "renewal")
-            AppLog.warn(tag, "\(account.cardID) early token \(renewal) failed; keeping the current token: \(error.logDescription)")
+            AppLog.warn(.auth, "\(account.cardID) early token renewal failed; keeping the current token: \(error.logDescription)")
             return tokens
         }
     }
@@ -217,8 +215,7 @@ final class AccountProviderRuntime: ProviderRuntime {
         var tokens = try await freshTokens(credential, grant: grant, renewWithin: renewWithin)
         var response = try await read(tokens)
         guard renewsOn(response), tokens.refreshToken != nil else { return (tokens, response) }
-        // Cursor's own path never logged this line.
-        if account.kind != .cursor { AppLog.debug(.auth, "\(account.cardID) usage read unauthorized; renewing the sign-in once") }
+        AppLog.debug(.auth, "\(account.cardID) usage read unauthorized; renewing the sign-in once")
         tokens = try await renewedTokens(tokens, grant: grant)
         response = try await read(tokens)
         return (tokens, response)
