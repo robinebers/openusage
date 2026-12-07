@@ -3,8 +3,8 @@
 Track your AI coding subscriptions from the macOS menu bar.
 
 See what needs attention on **Priority**. Open **All Usage** for every account, limit, and balance.
-Click **Customize** to choose which readings appear in the [menu bar](docs/menu-bar.md) and drag
-them into order.
+Click **Customize** to choose [menu bar](docs/menu-bar.md) readings by account and drag them
+into order.
 
 Upgrading from 0.8.1? [Priority pins for your current accounts carry over](docs/menu-bar.md#upgrading-from-081).
 The beta keeps a separate layout so you can go back.

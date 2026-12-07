@@ -79,13 +79,11 @@ struct DashboardAccountCaption: View {
     var hasSiblingAccounts = false
     var editingMenuBar = false
 
-    @Environment(\.concealsAccountNames) private var concealsAccountNames
     @Environment(AccountRenameStore.self) private var renaming: AccountRenameStore?
 
     /// A sole default-named account sits under its provider's name. Siblings need separate drag handles.
     private var showsName: Bool {
-        hasSiblingAccounts || (editingMenuBar && account.provider.badge != nil)
-            || account.provider.labelBesideName != nil || renaming?.edit?.providerID == account.id
+        hasSiblingAccounts || account.provider.labelBesideName != nil || renaming?.edit?.providerID == account.id
     }
 
     @ViewBuilder
@@ -97,14 +95,6 @@ struct DashboardAccountCaption: View {
 
     private var caption: some View {
         HStack(spacing: Theme.Spacing.s) {
-            if editingMenuBar, let badge = account.provider.badge, !concealsAccountNames {
-                Text(verbatim: badge)
-                    .font(.system(size: 9, weight: .bold))
-                    .padding(.horizontal, 3)
-                    .frame(minWidth: 15, minHeight: 14)
-                    .background(.quaternary, in: Capsule())
-                    .fixedSize()
-            }
             if showsName {
                 AccountNameLabel(account: account, font: DashboardGrid.captionFont)
                     .foregroundStyle(.secondary)

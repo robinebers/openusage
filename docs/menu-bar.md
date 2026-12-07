@@ -44,7 +44,7 @@ Readings from one account share a provider icon. Read each pair from top to bott
 move right. A value without a partner appears larger. Full names are available in All Usage
 and through VoiceOver.
 
-For multiple accounts, match the initials on the icon to the account in **Customize**.
+If you have several accounts with one provider, the menu bar icons show account initials.
 If initials repeat, OpenUsage uses a second letter or a number.
 
 [Privacy Mode](privacy.md#privacy-mode) shows just the app icon while sharing or recording.
