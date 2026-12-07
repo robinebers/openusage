@@ -54,7 +54,7 @@ final class SettingsUnmountTests: QuietWindowTestCase {
     }
 
     private func switches(in view: NSView) -> Set<ObjectIdentifier> {
-        let own: Set = String(describing: type(of: view)) == "PlatformSwitch" ? [ObjectIdentifier(view)] : []
+        let own: Set = view is NSSwitch ? [ObjectIdentifier(view)] : []
         return view.subviews.map(switches).reduce(own) { $0.union($1) }
     }
 }

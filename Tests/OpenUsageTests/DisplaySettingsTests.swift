@@ -5,42 +5,36 @@ import XCTest
 
 @MainActor
 final class DisplaySettingsTests: QuietWindowTestCase {
-    func testGeneralEndsWithAppearanceThenUpdates() async throws {
-        try await assertHeadingsAndPickers(.general, [
-            DashboardTab.priority.label, "Appearance", AppearanceSetting.system.label, TimeFormatSetting.auto.label, "Updates",
-        ])
+    /// General ends with Appearance then Updates, Display holds Menu Bar Icons then Usage then Unify Accounts,
+    /// and Alerts opens with Thresholds above Alerts.
+    func testEachTabListsItsHeadingsAndPickersInOrder() async throws {
+        let tabs: [(SettingsTab, [String])] = [
+            (.general, [DashboardTab.priority.label, "Appearance", AppearanceSetting.system.label, TimeFormatSetting.auto.label, "Updates"]),
+            (.display, [
+                "Menu Bar Icons", MenuBarLimit.upToThree.label, "Usage", WidgetDisplayMode.remaining.label, ResetDisplayMode.relative.label,
+                "Unify Accounts",
+            ]),
+            (.alerts, ["Thresholds", "30% left", "10% left", "Alerts"]),
+        ]
+        for (tab, expected) in tabs { try await assertHeadingsAndPickers(tab, expected) }
     }
 
-    func testDisplayHoldsMenuBarIconsThenUsageThenUnifyAccounts() async throws {
-        try await assertHeadingsAndPickers(.display, [
-            "Menu Bar Icons", MenuBarLimit.upToThree.label, "Usage", WidgetDisplayMode.remaining.label, ResetDisplayMode.relative.label,
-            "Unify Accounts",
-        ])
-    }
-
-    func testAlertsOpensWithThresholdsAboveAlerts() async throws {
-        try await assertHeadingsAndPickers(.alerts, ["Thresholds", "30% left", "10% left", "Alerts"])
-    }
-
-    func testEachDisplayRowExplainsItselfInAnInfoTooltipInsteadOfASecondLine() async throws {
-        try await assertExplainedByInfoIcons(.display, [
-            "Show icons in the menu bar even if not requiring your attention yet", "Where usage would be at an even pace",
-            "Show usage limits as if all accounts were one",
-        ])
-    }
-
-    func testEachAlertExplainsItselfInAnInfoTooltipInsteadOfASecondLine() async throws {
-        try await assertExplainedByInfoIcons(.alerts, [
-            "When a limit turns into a priority", "When a limit turns critically low", "Will run out before it resets",
-            "Over 50% left a day before its reset",
-        ])
-    }
-
-    func testEachAdvancedRowExplainsItselfInAnInfoTooltipInsteadOfAFooterNote() async throws {
-        try await assertExplainedByInfoIcons(.advanced, [
-            "Hide usage and account names from screen recordings", "Share additional anonymous usage stats that tell the team where to improve.",
-            "Adds a global openusage command that prints the usage the app last fetched.", "How much detail OpenUsage writes to the macOS log. Choose Debug while you reproduce a problem.",
-        ])
+    func testEachDisplayAlertsAndAdvancedRowExplainsItselfInAnInfoTooltipInsteadOfASecondLineOrAFooterNote() async throws {
+        let tabs: [(SettingsTab, [String])] = [
+            (.display, [
+                "Show icons in the menu bar even if not requiring your attention yet", "Where usage would be at an even pace",
+                "Show usage limits as if all accounts were one",
+            ]),
+            (.alerts, [
+                "When a limit turns into a priority", "When a limit turns critically low", "Will run out before it resets",
+                "Over 50% left a day before its reset",
+            ]),
+            (.advanced, [
+                "Hide usage and account names from screen recordings", "Share additional anonymous usage stats that tell the team where to improve.",
+                "Adds a global openusage command that prints the usage the app last fetched.", "How much detail OpenUsage writes to the macOS log. Choose Debug while you reproduce a problem.",
+            ]),
+        ]
+        for (tab, explainers) in tabs { try await assertExplainedByInfoIcons(tab, explainers) }
     }
 
     func testUnifyAccountsHasASwitchForClaudeAndChatGPTThatTheProviderMenuSharesAndThatIsSaved() async throws {
@@ -130,8 +124,8 @@ final class DisplaySettingsTests: QuietWindowTestCase {
             accessibilityNodes(in: view).compactMap { $0.value(forKey: "accessibilityHelp") as? String }.filter { !$0.isEmpty }
         }
         try await waitUntil { Set(explainers).isSubset(of: tips(in: host)) }
-        XCTAssertEqual(tips(in: host).filter(explainers.contains), explainers, "each row's info icon carries what it does, in order", line: line)
-        XCTAssertTrue(Set(texts(in: host)).isDisjoint(with: explainers), "no explainer shows as a second line", line: line)
+        XCTAssertEqual(tips(in: host).filter(explainers.contains), explainers, "\(tab): each row's info icon carries what it does, in order", line: line)
+        XCTAssertTrue(Set(texts(in: host)).isDisjoint(with: explainers), "\(tab): no explainer shows as a second line", line: line)
     }
 
     private func showSettings(
