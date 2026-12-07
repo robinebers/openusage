@@ -47,8 +47,8 @@ hub is gone right away.
 - A login added on the hub appears at the bottom of its provider's accounts.
 - A login removed on the hub disappears at the next read.
 - A login disabled on the hub disappears. Enabled again, it comes back as a new account.
-- A renamed login, or a ChatGPT login on another workspace, keeps its account, name, and Priority
-  pins.
+- A renamed login, or a ChatGPT login on another workspace, keeps its account, name, and menu bar
+  selections.
 
 Hub logins for Grok Build and Antigravity stay hidden. Add them directly in Accounts. Grok Build needs
 OpenUsage's own sign-in, and [Antigravity](providers.md#antigravity) uses Google's CLI.

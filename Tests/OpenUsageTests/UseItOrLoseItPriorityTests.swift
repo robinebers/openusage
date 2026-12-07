@@ -51,7 +51,6 @@ final class UseItOrLoseItPriorityTests: XCTestCase {
         XCTAssertTrue(board.attention.isEmpty, "nothing here is running out")
         XCTAssertTrue(board.showsClearRow, "Running Out still says All Clear")
         XCTAssertEqual(board.summary, .listed)
-        XCTAssertTrue(MenuBarContentBuilder.build(board: board, limit: .upToFive).isEmpty, "the menu bar is for running out")
 
         let off = PriorityBoard.make(accounts: accounts, burningFast: BurningFast(), useItOrLoseIt: false, now: now)
         XCTAssertTrue(off.useItOrLoseIt.isEmpty)
@@ -73,12 +72,11 @@ final class UseItOrLoseItPriorityTests: XCTestCase {
         }
     }
 
-    func testAPinnedLimitAboutToResetUnusedStaysPinned() {
+    func testTheResetTimeAppearsWithAnUnusedLimit() {
         let accounts = [account(personal, limit("Weekly", used: 30, resetsIn: 18 * hour))]
-        let board = PriorityBoard.make(accounts: accounts, pinned: ["claude@1.Weekly"], useItOrLoseIt: true, now: now)
-        XCTAssertEqual(board.pinned.map(\.id), ["claude@1.Weekly"])
-        XCTAssertEqual(board.pinned.first?.item?.resetsInText(now: now), "Resets in 18h")
-        XCTAssertTrue(board.useItOrLoseIt.isEmpty)
+        let board = PriorityBoard.make(accounts: accounts, useItOrLoseIt: true, now: now)
+        XCTAssertEqual(board.useItOrLoseIt.map(\.id), ["claude@1.Weekly"])
+        XCTAssertEqual(board.useItOrLoseIt.first?.resetsInText(now: now), "Resets in 18h")
         XCTAssertTrue(board.showsClearRow)
     }
 

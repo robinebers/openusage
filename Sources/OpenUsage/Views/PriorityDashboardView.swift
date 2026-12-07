@@ -8,19 +8,13 @@ struct PriorityDashboardView: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
             PriorityBoardList(
-                board: dataStore.priorityBoard(in: layout.displayGroups, pinned: layout.state.priorityPinIDs, now: context.date),
+                board: dataStore.priorityBoard(in: layout.displayGroups, now: context.date),
                 now: context.date,
                 onToggleMeterStyle: { dataStore.meterStyle.toggle() },
                 onToggleResetDisplay: { dataStore.resetDisplayMode.toggle() },
                 onShowAllUsage: { popover.dashboardTab = .allUsage },
                 onFixAccount: { popover.openAccounts($0) },
-                onMetricCommand: { command in
-                    switch command {
-                    case .setPinned(let metricIDs, let pinned): layout.setMetrics(metricIDs, pinned: pinned)
-                    case .hide(let metricIDs): layout.setMetrics(metricIDs, shown: false)
-                    default: break
-                    }
-                }
+                onHide: { layout.setMetrics($0, shown: false) }
             )
         }
     }
@@ -34,14 +28,13 @@ struct PriorityBoardList: View {
     var onToggleResetDisplay: (() -> Void)?
     var onShowAllUsage: (() -> Void)?
     var onFixAccount: ((String) -> Void)?
-    var onMetricCommand: ((DashboardCommand) -> Void)?
+    var onHide: (([String]) -> Void)?
 
     private static let green = Color(nsColor: .systemGreen)
     private static let gaugeSide: CGFloat = 32
 
     var body: some View {
         VStack(alignment: .leading, spacing: PanelMetrics.margin) {
-            if !board.pinned.isEmpty { pinnedSection }
             summary
             if !board.waiting.isEmpty { waitingSection }
             if !board.usedUp.isEmpty { usedUpSection }
@@ -125,18 +118,6 @@ struct PriorityBoardList: View {
         .accessibilityValue(notice.message)
     }
 
-    private var pinnedSection: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            sectionLabel("Pinned")
-            ForEach(board.pinned) { pin in
-                limitRow(pin.provider, pin.data, severity: pin.item?.reason.severity ?? .normal, callout: pin.item.flatMap(callout))
-                    .padding(.horizontal, 4)
-                    .contentShape(Rectangle())
-                    .contextMenu { metricMenu(pin.line.metricIDs, pinned: true) }
-            }
-        }
-    }
-
     private var attentionSection: some View {
         VStack(alignment: .leading, spacing: 0) {
             sectionLabel("Running Out")
@@ -145,7 +126,7 @@ struct PriorityBoardList: View {
                 limitRow(item.provider, item.data, severity: item.reason.severity, callout: callout(item))
                     .padding(.horizontal, 4)
                     .contentShape(Rectangle())
-                    .contextMenu { metricMenu(item.line.metricIDs, pinned: item.isPinned) }
+                    .contextMenu { metricMenu(item.line.metricIDs) }
             }
         }
     }
@@ -157,7 +138,7 @@ struct PriorityBoardList: View {
                 usedUpRow(item)
                     .padding(.horizontal, 4)
                     .contentShape(Rectangle())
-                    .contextMenu { metricMenu(item.line.metricIDs, pinned: item.isPinned) }
+                    .contextMenu { metricMenu(item.line.metricIDs) }
             }
         }
         .opacity(0.5)
@@ -170,15 +151,17 @@ struct PriorityBoardList: View {
                 limitRow(item.provider, item.data, severity: item.reason.severity, callout: callout(item))
                     .padding(.horizontal, 4)
                     .contentShape(Rectangle())
-                    .contextMenu { metricMenu(item.line.metricIDs, pinned: item.isPinned) }
+                    .contextMenu { metricMenu(item.line.metricIDs) }
             }
         }
     }
 
     @ViewBuilder
-    private func metricMenu(_ metricIDs: [String], pinned: Bool) -> some View {
-        if let onMetricCommand {
-            DashboardMenu(sections: [DashboardMenus.metric(metricIDs, pinned: pinned)], perform: onMetricCommand)
+    private func metricMenu(_ metricIDs: [String]) -> some View {
+        if let onHide {
+            Button { onHide(metricIDs) } label: {
+                Label("Hide", systemImage: "eye.slash")
+            }
         }
     }
 

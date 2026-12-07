@@ -21,10 +21,10 @@ final class DisplaySettingsTests: QuietWindowTestCase {
         ])
     }
 
-    func testDisplayHoldsMenuBarIconsThenUsageThenUnifyAccounts() async throws {
+    func testDisplayStartsWithUsageAndResetSettings() async throws {
         try await assertHeadingsAndPickers(.display, [
-            "Menu Bar Icons", MenuBarLimit.upToThree.label, "Usage", WidgetDisplayMode.remaining.label, ResetDisplayMode.relative.label,
-            "Unify Accounts",
+            "Usage", WidgetDisplayMode.remaining.label, ResetDisplayMode.relative.label,
+            "Menu Bar", "3", "Unify Accounts",
         ])
     }
 
@@ -34,7 +34,7 @@ final class DisplaySettingsTests: QuietWindowTestCase {
 
     func testEachDisplayRowExplainsItselfInAnInfoTooltipInsteadOfASecondLine() async throws {
         try await assertExplainedByInfoIcons(.display, [
-            "Show icons in the menu bar even if not requiring your attention yet", "Where usage would be at an even pace",
+            "Where usage would be at an even pace",
             "Show usage limits as if all accounts were one",
         ])
     }
@@ -51,6 +51,26 @@ final class DisplaySettingsTests: QuietWindowTestCase {
             "Hide usage and account names from screen recordings", "Share additional anonymous usage stats that tell the team where to improve.",
             "Adds a global openusage command that prints the usage the app last fetched.", "How much detail OpenUsage writes to the macOS log. Choose Debug while you reproduce a problem.",
         ])
+    }
+
+    func testDisplayShowsTheSavedAccountLimitAndPrioritySwitch() async throws {
+        let defaults = isolatedDefaults()
+        defaults.set("upToTwo", forKey: "menuBarLimit")
+        let (container, window, host) = showSettings(.display, defaults: defaults)
+        defer { window.close() }
+        func prioritySwitch() -> NSObject? {
+            let all = nodes(in: host)
+            guard let heading = all.firstIndex(where: { $0.value(forKey: "accessibilityLabel") as? String == "Menu Bar" }) else { return nil }
+            return all.dropFirst(heading + 1).first { $0.value(forKey: "accessibilityRole") as? String == NSAccessibility.Role.checkBox.rawValue }
+        }
+        try await waitUntil { prioritySwitch() != nil }
+        XCTAssertTrue(texts(in: host).contains("Max Accounts Shown"))
+        XCTAssertTrue(headingsAndPickers(in: host).contains("2"))
+        XCTAssertTrue(texts(in: host).contains("Show Priority Only"))
+        XCTAssertFalse(container.layout.menuBarPriorityOnly)
+        try XCTUnwrap(prioritySwitch()).perform(NSSelectorFromString("accessibilityPerformPress"))
+        try await waitUntil { container.layout.menuBarPriorityOnly }
+        XCTAssertTrue(LayoutStore(registry: container.layout.registry, defaults: defaults).menuBarPriorityOnly)
     }
 
     func testUnifyAccountsHasASwitchForClaudeAndChatGPTThatTheProviderMenuSharesAndThatIsSaved() async throws {
@@ -126,6 +146,118 @@ final class DisplaySettingsTests: QuietWindowTestCase {
         }
     }
 
+    func testMenuBarEditsApplyImmediatelyAndCustomizeOnlyAppearsOnAllUsage() async throws {
+        let defaults = isolatedDefaults()
+        let container = AppContainer.forTesting(accounts: AccountStore(defaults: defaults, vault: InMemoryCredentialVault()), defaults: defaults)
+        let layout = LayoutStore(registry: .mock, defaults: defaults)
+        let data = WidgetDataStore.forTesting([], registry: .mock, defaults: defaults)
+        for (id, used) in [("claude", 28.0), ("codex", 91.0)] {
+            data.snapshots[id] = ProviderSnapshot(providerID: id, displayName: id, lines: [
+                .progress(label: "Session", used: used, limit: 100, format: .percent, resetsAt: Date().addingTimeInterval(5400)),
+                .progress(label: "Weekly", used: 59, limit: 100, format: .percent, resetsAt: Date().addingTimeInterval(280800))
+            ])
+        }
+        data.snapshots["cursor"] = ProviderSnapshot(providerID: "cursor", displayName: "Cursor", lines: [
+            .values(label: "Credits", values: [MetricValue(number: 18.40, kind: .dollars)])
+        ])
+        let popover = container.popover
+        popover.dashboardTab = .allUsage
+        let view = DashboardView()
+            .environment(\.reduceAnimations, true)
+            .defaultAppStorage(defaults)
+            .environment(container).environment(layout).environment(data)
+            .environment(container.renaming).environment(popover).environment(UpdaterController())
+        let (window, host) = show(view, size: CGSize(width: PanelMetrics.width, height: 390))
+        defer { window.close() }
+        func control(_ name: String, role: NSAccessibility.Role? = nil) -> NSObject? {
+            nodes(in: host).first { node in
+                if let role, node.value(forKey: "accessibilityRole") as? String != role.rawValue { return false }
+                // AppKit exposes menu buttons through their attributed title.
+                let title = node.value(forKey: "accessibilityTitle")
+                let label = node.value(forKey: "accessibilityLabel") as? String
+                    ?? (title as? NSAttributedString)?.string ?? title as? String
+                return label?.hasPrefix(name) == true
+            }
+        }
+        func press(_ name: String, role: NSAccessibility.Role = .checkBox) async throws {
+            // During the switch the dashboard can still expose static text with the same label.
+            try await waitUntil { control(name, role: role) != nil }
+            try XCTUnwrap(control(name, role: role), name).perform(NSSelectorFromString("accessibilityPerformPress"))
+        }
+        func frame(_ name: String) throws -> NSRect {
+            try XCTUnwrap(control(name)?.value(forKey: "accessibilityFrame") as? NSRect, name)
+        }
+        try await waitUntil { control("Customize Menu Bar", role: .button) != nil }
+        XCTAssertNil(control("Pin Weekly"))
+        XCTAssertNil(control("Show Priority Only"))
+        let customize = try frame("Customize Menu Bar")
+        let gear = try frame("Options")
+        XCTAssertLessThan(customize.maxX, gear.minX)
+        XCTAssertEqual(customize.midY, gear.midY, accuracy: 1)
+        try await press("Customize Menu Bar", role: .button)
+        try await waitUntil { control("Weekly", role: .checkBox) != nil && control("Done") != nil }
+        XCTAssertTrue(popover.isCustomizingMenuBar)
+        XCTAssertNil(control("Show Priority Only"))
+        XCTAssertEqual(popover.screen, .dashboard)
+        XCTAssertEqual(try frame("Done"), customize)
+        XCTAssertEqual(try frame("Options"), gear)
+        XCTAssertFalse(texts(in: host).contains { $0.contains("%") || $0.contains("18.40") })
+        XCTAssertFalse(nodes(in: host).contains {
+            $0.value(forKey: "accessibilityRole") as? String == NSAccessibility.Role.popUpButton.rawValue
+        }, "The editor only selects and orders readings.")
+        if #available(macOS 26, *) {
+            let row = try XCTUnwrap(control("Weekly", role: .checkBox))
+            let frame = try XCTUnwrap(row.value(forKey: "accessibilityFrame") as? NSRect)
+            let point = window.convertPoint(fromScreen: NSPoint(x: frame.midX, y: frame.midY))
+            click(host.convert(point, from: nil), window, host)
+        } else {
+            try await press("Weekly")
+        }
+        try await waitUntil { data.menuBarItems(using: layout).contains { $0.id == "claude.weekly" } }
+        layout.menuBarLimit = .upToOne
+        XCTAssertEqual(data.menuBarItems(using: layout).map(\.id), ["claude.session", "claude.weekly"])
+        let credits = try XCTUnwrap(control("Credits", role: .checkBox))
+        XCTAssertEqual(credits.value(forKey: "accessibilityLabel") as? String, "Credits")
+        XCTAssertEqual(credits.value(forKey: "accessibilityValue") as? Bool, true)
+        layout.menuBarLimit = .upToThree
+        try await press("Credits")
+        try await waitUntil { !data.menuBarItems(using: layout).contains { $0.id == "cursor.credits" } }
+        try await press("Done", role: .button)
+        try await waitUntil { !popover.isCustomizingMenuBar && control("Weekly", role: .checkBox) == nil }
+        XCTAssertEqual(try frame("Customize Menu Bar"), customize)
+        XCTAssertEqual(popover.dashboardTab, .allUsage)
+        popover.dashboardTab = .priority
+        try await waitUntil { control("Copy Priority Screenshot") != nil }
+        XCTAssertNil(control("Customize Menu Bar"))
+        XCTAssertNil(control("Done"))
+        XCTAssertLessThan(try frame("Copy Priority Screenshot").maxX, gear.minX)
+        popover.dashboardTab = .allUsage
+        try await press("Customize Menu Bar", role: .button)
+        try await waitUntil { control("Credits", role: .checkBox) != nil }
+        XCTAssertEqual(popover.dashboardTab, .allUsage)
+        try await press("Credits")
+        try await waitUntil { data.menuBarItems(using: layout).contains { $0.id == "cursor.credits" } }
+        XCTAssertTrue(popover.back())
+        XCTAssertEqual(popover.dashboardTab, .allUsage)
+        XCTAssertFalse(popover.isCustomizingMenuBar)
+        try await waitUntil { control("Credits", role: .checkBox) == nil }
+
+        // Even before an account's first reading, a saved dash can be unchecked.
+        data.snapshots["cursor"] = nil
+        XCTAssertEqual(data.menuBarItems(using: layout).last?.value, "—")
+        try await press("Customize Menu Bar", role: .button)
+        try await press("Credits")
+        try await waitUntil { !data.menuBarItems(using: layout).contains { $0.id == "cursor.credits" } }
+        XCTAssertTrue(layout.undo())
+        XCTAssertEqual(data.menuBarItems(using: layout).last?.id, "cursor.credits")
+        popover.reset()
+        XCTAssertFalse(popover.isCustomizingMenuBar)
+        XCTAssertEqual(popover.screen, .dashboard)
+        popover.dashboardTab = .allUsage
+        layout.setMetrics(layout.visibleDescriptors.map(\.id), shown: false)
+        try await waitUntil { control("Customize Menu Bar", role: .button) == nil }
+    }
+
     private func nodes(in element: Any) -> [NSObject] {
         guard let node = element as? NSObject else { return [] }
         return [node] + (node.value(forKey: "accessibilityChildren") as? [Any] ?? []).flatMap(nodes)
@@ -136,7 +268,6 @@ final class DisplaySettingsTests: QuietWindowTestCase {
         defer { window.close() }
         try await waitUntil { self.headingsAndPickers(in: host).count >= expected.count }
         XCTAssertEqual(headingsAndPickers(in: host), expected, "\(tab)'s headings and pickers, in order", line: line)
-        XCTAssertFalse(texts(in: host).contains { $0.hasPrefix("OpenUsage intelligently displays") }, "no note under Menu Bar Icons", line: line)
     }
 
     private func assertExplainedByInfoIcons(_ tab: SettingsTab, _ explainers: [String], line: UInt = #line) async throws {

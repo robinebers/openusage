@@ -51,7 +51,8 @@ struct DashboardContentView: View {
             case .allUsage:
                 WidgetGroupedListView(
                     reorderSpaceName: reorderSpaceName,
-                    reorderLift: $reorderLift
+                    reorderLift: $reorderLift,
+                    editingMenuBar: popover.isCustomizingMenuBar
                 )
             }
         }

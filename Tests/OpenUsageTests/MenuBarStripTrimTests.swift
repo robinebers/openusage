@@ -39,12 +39,12 @@ final class MenuBarStripTrimTests: XCTestCase {
         XCTAssertEqual(image.accessibilityDescription, content.accessibilityText)
     }
 
-    func testTheStripFitsTheMenuBarWithABadgeADescenderAndTheOverflow() throws {
+    func testTheStripFitsTheMenuBarWithAccountBadges() throws {
         let plain = MenuBarContent(items: [item("claude.weekly", "Weekly", "99%")])
         let badged = MenuBarContent(items: [
             item("claude@1.weekly", "Weekly", "99%", badge: "A1"),
             item("claude@2.spring", "Spring", "$12K", badge: "P"),
-        ], overflow: 12)
+        ])
 
         for content in [plain, badged] {
             let image = try XCTUnwrap(MenuBarStripRenderer.image(for: content))
@@ -52,15 +52,28 @@ final class MenuBarStripTrimTests: XCTestCase {
         }
     }
 
-    func testTheItemsAndTheOverflowEachWidenTheStrip() throws {
-        let one = MenuBarContent(items: [item("claude.session", "Session", "99%")])
-        let two = MenuBarContent(items: [item("claude.session", "Session", "99%"), item("claude.weekly", "Weekly", "87%")])
-        var more = two
-        more.overflow = 7
+    func testBadgesKeepTheSameGapBeforeTheValueAsPlainIcons() throws {
+        func width(badge: String?) throws -> CGFloat {
+            let content = MenuBarContent(items: [item("claude.weekly", "Weekly", "99%", badge: badge)])
+            return try XCTUnwrap(MenuBarStripRenderer.image(for: content)).size.width
+        }
 
-        let widths = try [one, two, more].map { try XCTUnwrap(MenuBarStripRenderer.image(for: $0)).size.width }
-        XCTAssertGreaterThan(widths[1], widths[0] * 1.5, "two limits of one account drew one item")
-        XCTAssertGreaterThan(widths[2], widths[1] + 11, "the overflow drew nothing")
+        let plain = try width(badge: nil)
+        for badge in ["P", "A1"] {
+            XCTAssertEqual(try width(badge: badge), plain + AccountBadge.overhang(for: badge).width)
+        }
+    }
+
+    func testHiddenReadingsAddNoCounterOrExtraWidth() throws {
+        let one = MenuBarContent(items: [item("claude.session", "Session", "99%")])
+        let two = MenuBarContent(items: [item("claude.session", "Session", "99%"), item("claude@2.weekly", "Weekly", "87%")])
+        var narrow = two
+        narrow.availableWidth = try XCTUnwrap(MenuBarStripLayout.columns(for: one).first?.totalWidth)
+
+        let widths = try [one, two, narrow].map { try XCTUnwrap(MenuBarStripRenderer.image(for: $0)).size.width }
+        XCTAssertGreaterThan(widths[1], widths[0] * 1.5, "two accounts should have separate marks")
+        XCTAssertEqual(widths[2], widths[0])
+        XCTAssertEqual(MenuBarStripRenderer.image(for: narrow)?.accessibilityDescription, two.accessibilityText)
     }
 
     /// The system menu bar, with the room it leaves on a Mac without a notch.
@@ -71,7 +84,6 @@ final class MenuBarStripTrimTests: XCTestCase {
             id: id,
             provider: Provider(id: String(id.prefix { $0 != "." }), kind: .claude, badge: badge),
             label: label,
-            shortLabel: label,
             value: value
         )
     }

@@ -12,7 +12,7 @@ final class LayoutPersistenceTests: XCTestCase {
             "metricOrderByProvider": ["claude": ["claude.today", "claude.session"]],
             "seededProviderIDs": ["claude", "codex", "cursor"],
         ]
-        defaults.set(try JSONSerialization.data(withJSONObject: saved), forKey: LayoutPersistence.key)
+        defaults.set(try JSONSerialization.data(withJSONObject: saved), forKey: LayoutPersistence.previousKey)
 
         let store = LayoutStore(registry: .mock, defaults: defaults)
 
@@ -20,6 +20,9 @@ final class LayoutPersistenceTests: XCTestCase {
         XCTAssertEqual(store.orderedSupportedMetrics(for: "claude").prefix(2).map(\.id), ["claude.today", "claude.session"], "the metric order survives")
         XCTAssertEqual(Set(MockData.descriptors.map(\.id)).subtracting(store.visibleDescriptors.map(\.id)), ["claude.weekly", "claude.extra"],
                        "a metric saved as hidden stays hidden")
+        XCTAssertTrue(store.menuBarPriorityOnly, "a layout that predates Priority pins has no pins")
+        XCTAssertTrue(store.state.menuBarSelections.isEmpty, "old menu bar stars are not Priority pins")
+        XCTAssertEqual(store.state.menuBarAllLimitsByDefault, ["claude", "codex", "cursor"])
     }
 
     func testALayoutSavedWithoutHiddenMetricsStillLoads() throws {
@@ -29,7 +32,7 @@ final class LayoutPersistenceTests: XCTestCase {
             "metricOrderByProvider": ["claude": ["claude.today", "claude.session"]],
             "seededProviderIDs": ["claude", "codex", "cursor"],
         ]
-        defaults.set(try JSONSerialization.data(withJSONObject: saved), forKey: LayoutPersistence.key)
+        defaults.set(try JSONSerialization.data(withJSONObject: saved), forKey: LayoutPersistence.previousKey)
 
         let store = LayoutStore(registry: .mock, defaults: defaults)
 
@@ -53,7 +56,7 @@ final class LayoutPersistenceTests: XCTestCase {
          "seededProviderIDs":["claude@7b4d2e6a","cursor@3f2a9c1e"],"unifiedProviderKinds":["claude"]}
         """#.utf8)
         defaults.set(accounts, forKey: AccountStore.storageKey)
-        defaults.set(layout, forKey: LayoutPersistence.key)
+        defaults.set(layout, forKey: LayoutPersistence.previousKey)
 
         let store = AccountStore(defaults: defaults, vault: InMemoryCredentialVault(), hubKeys: InMemoryHubKeyVault())
         let registry = WidgetRegistry.from(ProviderCatalog.make(accounts: store.accounts, vault: store.credentialVault, hubKeys: store.hubKeys))
@@ -66,14 +69,12 @@ final class LayoutPersistenceTests: XCTestCase {
         XCTAssertEqual(layoutStore.orderedProviders().map(\.id), ["claude@7b4d2e6a", "cursor@3f2a9c1e"])
         XCTAssertEqual(layoutStore.orderedSupportedMetrics(for: "cursor@3f2a9c1e").prefix(3).map(\.key), ["credits", "auto", "usage"])
         XCTAssertFalse(layoutStore.isMetricShown("cursor@3f2a9c1e.api"))
-        XCTAssertTrue(layoutStore.isMetricPinned("cursor@3f2a9c1e.auto"))
+        XCTAssertEqual(layoutStore.state.menuBarSelections[cursor.cardID], ["cursor@3f2a9c1e.auto"])
         XCTAssertTrue(layoutStore.unifiesAccounts(of: .claude))
         XCTAssertEqual(defaults.data(forKey: AccountStore.storageKey), accounts, "the saved accounts are not rewritten")
-        XCTAssertEqual(
-            try JSONDecoder().decode(LayoutState.self, from: XCTUnwrap(defaults.data(forKey: LayoutPersistence.key))),
-            try JSONDecoder().decode(LayoutState.self, from: layout),
-            "the saved layout is not rewritten"
-        )
+        XCTAssertEqual(defaults.data(forKey: LayoutPersistence.previousKey), layout)
+        let migrated = try XCTUnwrap(defaults.data(forKey: LayoutPersistence.key))
+        XCTAssertEqual(try JSONDecoder().decode(LayoutState.self, from: migrated), layoutStore.state)
 
         let provider = try XCTUnwrap(layoutStore.provider(id: "cursor@3f2a9c1e"))
         XCTAssertEqual(provider.displayName, "Grok Build")

@@ -2,7 +2,7 @@ import AppKit
 import XCTest
 @testable import OpenUsage
 
-/// An available update forces the app icon, with a dot at its top-right, onto the far right of the status
+/// An available update forces the app icon, with a dot at its top-right, onto the far left of the status
 /// item, whatever the strip shows. Without one, the strip is what it was.
 @MainActor
 final class MenuBarUpdateIconTests: XCTestCase {
@@ -24,8 +24,8 @@ final class MenuBarUpdateIconTests: XCTestCase {
         }
     }
 
-    func testAnUpdateAddsTheDottedAppIconAfterTheOverflow() throws {
-        let strip = MenuBarContent(items: [item("claude.session", "Session", "99%"), item("claude.weekly", "Weekly", "87%")], overflow: 7)
+    func testAnUpdateAddsTheDottedAppIconWithoutMovingTheRightEdge() throws {
+        let strip = MenuBarContent(items: [item("claude.session", "Session", "99%"), item("claude.weekly", "Weekly", "87%")])
         var updated = strip
         updated.updateAvailable = true
 
@@ -35,9 +35,7 @@ final class MenuBarUpdateIconTests: XCTestCase {
         XCTAssertGreaterThan(with.size.width, without.size.width + 20, "the app icon drew nothing")
         XCTAssertTrue(with.isTemplate)
         XCTAssertEqual(with.accessibilityDescription, strip.accessibilityText + "; Update available")
-        XCTAssertTrue(try lastColumnInk(of: without).contains(try raster(without).height / 2), "the overflow is no longer last")
-        let last = try XCTUnwrap(lastColumnInk(of: with).max())
-        XCTAssertLessThan(last, try raster(with).height / 2, "the far right is not the icon's top-right dot")
+        XCTAssertEqual(try lastColumnInk(of: without), try lastColumnInk(of: with))
     }
 
     private func item(_ id: String, _ label: String, _ value: String) -> MenuBarContent.Item {
@@ -45,7 +43,6 @@ final class MenuBarUpdateIconTests: XCTestCase {
             id: id,
             provider: Provider(id: String(id.prefix { $0 != "." }), kind: .claude),
             label: label,
-            shortLabel: label,
             value: value
         )
     }

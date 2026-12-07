@@ -61,6 +61,23 @@ final class PriorityDashboardTests: QuietWindowTestCase {
         try await waitUntil { hosted.defaults.string(forKey: "meterStyle") == WidgetDisplayMode.used.rawValue }
     }
 
+    func testCustomizingKeepsTheSameReadingInView() async throws {
+        let hosted = hostDashboard(tab: .allUsage)
+        let reading = hosted.accounts[3] + ".weekly"
+        try await waitUntil { hosted.frames.byID[reading] != nil }
+        let top = try XCTUnwrap(hosted.frames.byID[reading]).minY
+        let scroller = try XCTUnwrap(scrollViews(in: hosted.host).first)
+        scroller.contentView.scroll(to: NSPoint(x: 0, y: 120))
+        scroller.reflectScrolledClipView(scroller.contentView)
+        try await waitUntil { hosted.frames.byID[reading].map { $0.minY < top - 50 } == true }
+        let position = try XCTUnwrap(hosted.frames.byID[reading])
+        for editing in [true, false] {
+            hosted.popover.isCustomizingMenuBar = editing
+            try await Task.sleep(for: .milliseconds(250))
+            XCTAssertEqual(hosted.frames.byID[reading], position)
+        }
+    }
+
     func testPickingATabGoesBackToTheTop() async throws {
         let hosted = hostDashboard(tab: .allUsage)
         let first = try XCTUnwrap(hosted.accounts.first)
@@ -102,7 +119,7 @@ final class PriorityDashboardTests: QuietWindowTestCase {
         }
     }
 
-    /// All Clear is always the small row under the Running Out header, with or without Pinned and Used Up around it.
+    /// All Clear is always the small row under the Running Out header, with or without Used Up below it.
     func testRunningOutHasItsHeaderAboveAllClear() throws {
         let provider = Provider(id: "claude@1", kind: .claude, accountLabel: "Personal")
         func line(_ title: String, used: Double) -> DashboardLine {
@@ -146,22 +163,15 @@ final class PriorityDashboardTests: QuietWindowTestCase {
         let aloneShot = try render(alone)
         XCTAssertTrue(inked(aloneShot, from: 0, to: 14), "no header above the lone All Clear")
 
-        let pinnedOnly = PriorityBoard.make(accounts: [DashboardAccount(provider: provider, lines: [session])],
-                                            pinned: [session.id], now: Date())
-        XCTAssertEqual(pinnedOnly.summary, .allClear)
-        for shot in [aloneShot, try render(pinnedOnly)] {
-            XCTAssertLessThan(CGFloat(shot.rep.pixelsHigh) / shot.scale - (try checkTop(shot)), 46, "the list ends with the 46 pt All Clear row, not the big All Clear")
-        }
+        XCTAssertLessThan(CGFloat(aloneShot.rep.pixelsHigh) / aloneShot.scale - (try checkTop(aloneShot)), 46)
 
         let used = line("Weekly", used: 100)
-        let between = PriorityBoard.make(accounts: [DashboardAccount(provider: provider, lines: [session, used])],
-                                         pinned: [session.id], now: Date())
+        let between = PriorityBoard.make(accounts: [DashboardAccount(provider: provider, lines: [session, used])], now: Date())
         XCTAssertTrue(between.showsClearRow)
-        XCTAssertEqual(between.pinned.map(\.id), [session.id])
         XCTAssertEqual(between.usedUp.map(\.id), [used.id])
         let shot = try render(between)
         let check = try checkTop(shot)
-        XCTAssertTrue(inked(shot, from: check - 32, to: check - 20), "no header between Pinned and All Clear")
+        XCTAssertTrue(inked(shot, from: check - 32, to: check - 20), "no Running Out header above All Clear")
     }
 
     /// Used Up is the least important section, so it comes last, after Running Out, Use It or Lose It, and Needs Attention.

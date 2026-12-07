@@ -65,4 +65,5 @@ script/test_quiet.sh -Xswiftc -DOPENUSAGE_DEVELOPMENT --filter 'DevelopmentDemoT
 ```
 
 The script runs the suite niced, keeps it from taking the keyboard or the screen, and fails the run if
-a test process came to the front.
+a test process came to the front. The dashboard copy test uses its own pasteboard so you can
+keep copying and pasting while it runs.

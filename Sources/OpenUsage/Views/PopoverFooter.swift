@@ -16,11 +16,12 @@ struct PopoverFooter: View {
             if screen == .dashboard {
                 HStack(alignment: .center, spacing: 8) {
                     footerIdentity
-                    #if OPENUSAGE_DEVELOPMENT
-                    DemoDataLabel()
-                    #endif
-                    Spacer(minLength: 8)
-                    if popover.dashboardTab == .priority, liveBoard.hasRows { copyPriorityButton }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if popover.dashboardTab == .allUsage {
+                        if !layout.displayGroups.isEmpty { customizeButton }
+                    } else if liveBoard.hasRows {
+                        copyPriorityButton
+                    }
                     optionsMenu
                 }
                 .padding(.horizontal, 4)
@@ -56,7 +57,7 @@ struct PopoverFooter: View {
     }
 
     private var liveBoard: PriorityBoard {
-        dataStore.priorityBoard(in: layout.displayGroups, pinned: layout.state.priorityPinIDs, now: Date(), hidingEmails: !container.hideFromScreenShare.isEnabled)
+        dataStore.priorityBoard(in: layout.displayGroups, now: Date(), hidingEmails: !container.hideFromScreenShare.isEnabled)
     }
 
     /// Copies the Priority tab as a picture. It reads the live board when clicked.
@@ -75,6 +76,30 @@ struct PopoverFooter: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Copy Priority Screenshot")
+    }
+
+    private var customizeButton: some View {
+        let editing = popover.isCustomizingMenuBar
+        return Button { popover.isCustomizingMenuBar.toggle() } label: {
+            // Both titles size the capsule so Done stays under the pointer in every language.
+            ZStack {
+                Label("Customize", systemImage: "menubar.rectangle")
+                    .labelStyle(.titleAndIcon)
+                    .opacity(editing ? 0 : 1)
+                Text("Done")
+                    .foregroundStyle(.white)
+                    .opacity(editing ? 1 : 0)
+            }
+            .font(.system(size: 12, weight: .medium))
+            .padding(.horizontal, 10)
+            .frame(height: 26)
+            .background(editing ? Color.accentColor : Theme.controlFill, in: Capsule())
+            .contentShape(Capsule())
+            .animation(Motion.modeSwitch, value: editing)
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .accessibilityLabel(editing ? Text("Done") : Text("Customize Menu Bar"))
     }
 
     /// The Options pull-down behind a round button. Check for Updates… stays listed on every build and
@@ -115,7 +140,7 @@ struct PopoverFooter: View {
             }
             .keyboardShortcut("q")
         } label: {
-            Image(systemName: "ellipsis")
+            Image(systemName: "gearshape")
                 .font(.system(size: 13, weight: .semibold))
                 .frame(width: 26, height: 26)
                 .background(Theme.controlFill, in: Circle())
@@ -142,7 +167,11 @@ struct PopoverFooter: View {
         VStack(alignment: .leading, spacing: 0) {
             Text("OpenUsage \(AppInfo.version)")
             if !layout.displayGroups.isEmpty { nextUpdateButton }
+            #if OPENUSAGE_DEVELOPMENT
+            DemoDataLabel()
+            #endif
         }
+        .lineLimit(1)
         .font(.caption2)
         .foregroundStyle(.secondary)
     }

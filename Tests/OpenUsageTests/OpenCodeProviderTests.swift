@@ -92,7 +92,8 @@ final class OpenCodeProviderTests: XCTestCase {
         }
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, http: http)
         let session = "\(account.cardID).session"
-        XCTAssertTrue(container.layout.setMetric(session, pinned: true))
+        let cards = container.dataStore.accounts(in: container.layout.displayGroups)
+        XCTAssertTrue(container.layout.setMenuBar([session], shown: true, in: cards))
         let order = accounts.accounts.map(\.id)
         let signedInWithKey = await container.signsInWithKey(account.cardID)
         XCTAssertTrue(signedInWithKey)
@@ -103,7 +104,7 @@ final class OpenCodeProviderTests: XCTestCase {
         XCTAssertEqual(try vault.load(account.id), signIn)
         XCTAssertEqual(accounts.accounts.map(\.id), order)
         XCTAssertEqual(accounts.account(cardID: account.cardID)?.label, "Work")
-        XCTAssertTrue(container.layout.isMetricPinned(session))
+        XCTAssertEqual(container.layout.state.menuBarSelections[account.cardID], [session])
         let stillOnKey = await container.signsInWithKey(account.cardID)
         XCTAssertFalse(stillOnKey)
     }

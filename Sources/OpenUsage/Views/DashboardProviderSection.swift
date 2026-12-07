@@ -37,6 +37,7 @@ extension DashboardProviderSection where Header == DashboardProviderHeader {
 struct DashboardProviderHeader: View {
     let family: DashboardFamily
     var isRevealed = false
+    var showsGrip = false
     var onCopyScreenshot: (() -> Bool)?
 
     @State private var copied = false
@@ -60,6 +61,9 @@ struct DashboardProviderHeader: View {
             }
             ProviderIcon(id: provider.icon, side: DashboardGrid.iconSize, inset: 0.04)
                 .accessibilityHidden(true)
+            if showsGrip {
+                ReorderGrip().padding(.leading, DashboardGrid.columnGap).accessibilityHidden(true)
+            }
         }
         .padding(.horizontal, DashboardGrid.cardPadding)
         .frame(height: DashboardGrid.headerHeight)
@@ -73,12 +77,15 @@ struct DashboardAccountCaption: View {
     var plan: String?
     var status = AccountStatus()
     var hasSiblingAccounts = false
+    var editingMenuBar = false
 
+    @Environment(\.concealsAccountNames) private var concealsAccountNames
     @Environment(AccountRenameStore.self) private var renaming: AccountRenameStore?
 
     /// A sole default-named account sits under its provider's name. Siblings need separate drag handles.
     private var showsName: Bool {
-        hasSiblingAccounts || account.provider.labelBesideName != nil || renaming?.edit?.providerID == account.id
+        hasSiblingAccounts || (editingMenuBar && account.provider.badge != nil)
+            || account.provider.labelBesideName != nil || renaming?.edit?.providerID == account.id
     }
 
     @ViewBuilder
@@ -90,6 +97,14 @@ struct DashboardAccountCaption: View {
 
     private var caption: some View {
         HStack(spacing: Theme.Spacing.s) {
+            if editingMenuBar, let badge = account.provider.badge, !concealsAccountNames {
+                Text(verbatim: badge)
+                    .font(.system(size: 9, weight: .bold))
+                    .padding(.horizontal, 3)
+                    .frame(minWidth: 15, minHeight: 14)
+                    .background(.quaternary, in: Capsule())
+                    .fixedSize()
+            }
             if showsName {
                 AccountNameLabel(account: account, font: DashboardGrid.captionFont)
                     .foregroundStyle(.secondary)
@@ -105,6 +120,9 @@ struct DashboardAccountCaption: View {
             Spacer(minLength: DashboardGrid.columnGap)
             if let plan {
                 PlanBadge(plan: plan)
+            }
+            if editingMenuBar, hasSiblingAccounts {
+                ReorderGrip().accessibilityHidden(true)
             }
         }
         .frame(height: DashboardGrid.captionHeight)
@@ -205,12 +223,19 @@ struct DashboardAccountRows: View {
     let account: DashboardAccount
     var plan: String?
     var hasSiblingAccounts = false
+    var menuBarIDs: Set<String>?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            DashboardAccountCaption(account: account, plan: plan, hasSiblingAccounts: hasSiblingAccounts)
+            DashboardAccountCaption(account: account, plan: plan, hasSiblingAccounts: hasSiblingAccounts, editingMenuBar: menuBarIDs != nil)
             DashboardLineStack(account: account) { line in
-                DashboardMetricRow(model: line.data.dashboardRow())
+                if let menuBarIDs {
+                    MenuBarReadingRow(line: line, selected: .constant(line.isSelected(in: menuBarIDs))) {
+                        if account.lines.count > 1 { ReorderGrip() }
+                    }
+                } else {
+                    DashboardMetricRow(model: line.data.dashboardRow())
+                }
             }
         }
     }

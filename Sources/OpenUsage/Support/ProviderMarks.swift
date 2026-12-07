@@ -13,12 +13,14 @@ struct ProviderIcon: View {
     }
 }
 
-/// An account's initials, punched out of its menu bar mark, the one place the mark stands without the
-/// account's name beside it. The view holding both needs a `compositingGroup` for the cut-out to work.
+/// The account badge cuts through the provider mark. Composite the two together.
 struct AccountBadge: View {
     let text: String
 
-    static let overhang = CGSize(width: 5, height: 2.5)
+    static func overhang(for text: String?) -> CGSize {
+        guard let text else { return .zero }
+        return CGSize(width: text.count > 1 ? 9 : 5, height: 2.5)
+    }
 
     var body: some View {
         ZStack {

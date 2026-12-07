@@ -9,9 +9,13 @@ final class DashboardLiveLayoutTests: QuietWindowTestCase {
         var byID: [String: CGRect] = [:]
     }
 
-    private func hostList(_ container: AppContainer) -> (window: NSWindow, host: NSView, frames: Frames) {
+    private func hostList(
+        _ container: AppContainer, editingMenuBar: Bool = false, pasteboard: NSPasteboard = .withUniqueName()
+    ) -> (window: NSWindow, host: NSView, frames: Frames) {
+        addTeardownBlock { pasteboard.releaseGlobally() }
         let frames = Frames()
-        let view = WidgetGroupedListView(reorderSpaceName: "test", reorderLift: .constant(nil))
+        let view = WidgetGroupedListView(reorderSpaceName: "test", reorderLift: .constant(nil),
+                                         editingMenuBar: editingMenuBar, sharePasteboard: pasteboard)
             .coordinateSpace(name: "test")
             .onPreferenceChange(ReorderFramePreferenceKey.self) { frames.byID = $0 }
             .frame(width: PanelMetrics.width - 2 * PanelMetrics.margin)
@@ -94,6 +98,51 @@ final class DashboardLiveLayoutTests: QuietWindowTestCase {
         XCTAssertNil(container.renaming.edit)
     }
 
+    func testMenuBarHandlesMoveReadingsAccountsAndProvidersWithoutTogglingAnything() async throws {
+        let defaults = isolatedDefaults()
+        let accounts = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
+        let personal = accounts.add(kind: .claude, label: "Personal", credential: .apiKey("first"))
+        let work = accounts.add(kind: .claude, label: "Work", credential: .apiKey("second"))
+        let other = accounts.add(kind: .codex, label: "Other", credential: .apiKey("third"))
+        let container = AppContainer.forTesting(accounts: accounts, defaults: defaults)
+        let layout = container.layout
+        let data = container.dataStore
+        for account in [personal, work, other] {
+            data.snapshots[account.cardID] = ProviderSnapshot(
+                providerID: account.cardID, displayName: account.label,
+                lines: [.percent("Session", 40), .percent("Weekly", 30)]
+            )
+        }
+        let session = personal.cardID + ".session"
+        let weekly = personal.cardID + ".weekly"
+        layout.setMenuBar([weekly], shown: true, in: data.accounts(in: layout.displayGroups))
+        let choices = layout.state.menuBarSelections
+        let (window, host, frames) = hostList(container, editingMenuBar: true)
+        defer { window.close() }
+        try await waitUntil { frames.byID[weekly] != nil && frames.byID["family:codex"] != nil }
+
+        func drag(from: String, to: String, header: Bool = false) throws {
+            let source = try XCTUnwrap(frames.byID[from])
+            let target = try XCTUnwrap(frames.byID[to])
+            let x = host.bounds.maxX - DashboardGrid.cardPadding - 8
+            let start = CGPoint(x: x, y: header ? source.minY + 10 : source.midY)
+            let end = CGPoint(x: x, y: target.midY)
+            send(.leftMouseDown, at: start, window, host)
+            send(.leftMouseDragged, at: CGPoint(x: x, y: start.y + 6), window, host)
+            send(.leftMouseDragged, at: end, window, host)
+            send(.leftMouseUp, at: end, window, host)
+        }
+        try drag(from: weekly, to: session)
+        try await waitUntil { layout.metricOrder(for: personal.cardID).first == weekly }
+        try drag(from: personal.cardID, to: work.cardID, header: true)
+        try await waitUntil { layout.orderedProviderIDs().first == work.cardID }
+        try drag(from: "family:claude", to: "family:codex", header: true)
+        try await waitUntil { layout.orderedProviderIDs().first == other.cardID }
+        XCTAssertEqual(layout.state.menuBarSelections, choices)
+        XCTAssertEqual(data.menuBarItems(using: layout).map(\.id), [other.cardID + ".session", work.cardID + ".session", weekly, session])
+        XCTAssertEqual(data.accounts(in: layout.displayGroups).last?.lines.map(\.id), [weekly, session])
+    }
+
     func testTheProviderHeaderCopiesTheDashboardCardAsPNG() async throws {
         let defaults = isolatedDefaults()
         let accounts = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
@@ -102,7 +151,9 @@ final class DashboardLiveLayoutTests: QuietWindowTestCase {
         container.dataStore.snapshots[account.cardID] = ProviderSnapshot(
             providerID: account.cardID, displayName: "Claude", lines: [.percent("Weekly", 30)]
         )
-        let (window, host, frames) = hostList(container)
+        // Saving and restoring the system clipboard would overwrite anything copied during the test.
+        let pasteboard = NSPasteboard.withUniqueName()
+        let (window, host, frames) = hostList(container, pasteboard: pasteboard)
         let rowID = "\(account.cardID).weekly"
         try await waitUntil { frames.byID[rowID] != nil }
         let row = try XCTUnwrap(frames.byID[rowID])
@@ -116,36 +167,14 @@ final class DashboardLiveLayoutTests: QuietWindowTestCase {
             return image != original
         }
 
-        let clipboard = Clipboard.save()
-        defer { clipboard.restore() }
         click(button, window, host)
         try await waitUntil { container.popover.shareNotice.value }
-        let data = try XCTUnwrap(NSPasteboard.general.data(forType: .png))
+        let data = try XCTUnwrap(pasteboard.data(forType: .png))
         let image = try XCTUnwrap(NSBitmapImageRep(data: data))
         XCTAssertGreaterThan(image.pixelsWide, 0)
         XCTAssertEqual(image.pixelsWide % Int(ShareCardView.width), 0)
 
         container.popover.popoverShown = false
         try await waitUntil(timeout: .seconds(4)) { (try? self.pixels(of: host)) == original }
-    }
-}
-
-private struct Clipboard {
-    let items: [[(NSPasteboard.PasteboardType, Data)]]
-
-    static func save() -> Clipboard {
-        Clipboard(items: (NSPasteboard.general.pasteboardItems ?? []).map { item in
-            item.types.compactMap { type in item.data(forType: type).map { (type, $0) } }
-        })
-    }
-
-    func restore() {
-        let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-        pasteboard.writeObjects(items.map { data in
-            let item = NSPasteboardItem()
-            for (type, bytes) in data { item.setData(bytes, forType: type) }
-            return item
-        })
     }
 }

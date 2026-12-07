@@ -5,52 +5,60 @@ struct MenuBarContent: Equatable {
         let id: String
         let provider: Provider
         let label: String
-        let shortLabel: String
         let value: String
+
+        var description: String { "\(provider.fullName) \(label) \(value)" }
     }
 
-    let items: [Item]
-    var overflow = 0
+    var items: [Item] = []
     var updateAvailable = false
+    var availableWidth: CGFloat = .infinity
 
     var isEmpty: Bool { items.isEmpty }
 
     var accessibilityText: String {
-        let shown = items.map { "\($0.provider.fullName) \($0.label) \($0.value)" }
-        let more = overflow > 0 ? [String(localized: "\(overflow) more")] : []
         let update = updateAvailable ? [String(localized: "Update available")] : []
-        return (shown + more + update).joined(separator: "; ")
+        return (items.map(\.description) + update).joined(separator: "; ")
     }
 }
 
-@MainActor
-enum MenuBarContentBuilder {
-    private static let genericWords: Set<String> = ["models", "bot", "usage"]
-
-    /// Only what's running out, or with `alwaysShows` every section of the Priority tab in its order, top to bottom.
-    static func build(board: PriorityBoard, limit: MenuBarLimit, alwaysShows: Bool = false) -> MenuBarContent {
-        guard limit != .iconOnly else { return MenuBarContent(items: []) }
-        let counted = alwaysShows
-            ? board.pinned.map { ($0.provider, $0.line) } + (board.attention + board.useItOrLoseIt).map { ($0.provider, $0.line) }
-            : board.runningOut.map { ($0.provider, $0.line) }
-        let usedUp = alwaysShows ? board.usedUp.map { ($0.provider, $0.line) } : []
-        let shown = (counted + usedUp).prefix(limit.count).map { provider, line in
-            let label = line.data.title
-            return MenuBarContent.Item(
-                id: line.id,
-                provider: provider,
-                label: label,
-                shortLabel: shortLabel(label),
-                value: line.data.menuBarValue
-            )
-        }
-        return MenuBarContent(items: shown, overflow: max(0, counted.count - shown.count))
+extension WidgetDataStore {
+    /// The editor and status item use the same All Usage cards. Keep an explicitly chosen
+    /// reading available to deselect even while the account has no value for it.
+    func menuBarFamilies(using layout: LayoutStore) -> [DashboardFamily] {
+        let selected = Set(layout.state.menuBarSelections.values.joined())
+        return families(in: layout.displayGroups, keeping: selected)
     }
 
-    static func shortLabel(_ label: String) -> String {
-        var words = label.split(separator: " ")
-        guard words.count > 1, let last = words.last, genericWords.contains(last.lowercased()) else { return label }
-        words.removeLast()
-        return words.joined(separator: " ")
+    func menuBarItems(using layout: LayoutStore, now: Date = Date()) -> [MenuBarContent.Item] {
+        let accounts = menuBarFamilies(using: layout).flatMap(\.accounts)
+        let selected = Set(accounts.flatMap { layout.menuBarIDs(for: $0) })
+        return MenuBarContentBuilder.items(accounts: accounts, selected: selected, limit: layout.menuBarLimit) { line in
+            !layout.menuBarPriorityOnly ||
+                PriorityItem.Reason(line, now: now, burningFast: burningFast, useItOrLoseIt: showsUseItOrLoseIt) != nil
+        }
+    }
+}
+
+enum MenuBarContentBuilder {
+    /// Only accounts with a matching reading count. A unified card is already one account.
+    static func items(
+        accounts: [DashboardAccount], selected: Set<String>, limit: MenuBarLimit = .all,
+        include: (DashboardLine) -> Bool = { _ in true }
+    ) -> [MenuBarContent.Item] {
+        var items: [MenuBarContent.Item] = []
+        var shown = 0
+        for account in accounts {
+            let readings = account.lines.compactMap { line -> MenuBarContent.Item? in
+                guard line.isSelected(in: selected), include(line) else { return nil }
+                let data = line.data
+                return .init(id: line.id, provider: account.provider, label: data.title, value: data.menuBarValue)
+            }
+            guard !readings.isEmpty else { continue }
+            items.append(contentsOf: readings)
+            shown += 1
+            if shown == limit.count { break }
+        }
+        return items
     }
 }
