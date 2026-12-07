@@ -6,7 +6,7 @@ See what needs attention on **Priority**. Open **All Usage** for every account, 
 Click **Customize** to choose which readings appear in the [menu bar](docs/menu-bar.md) and drag
 them into order.
 
-Upgrading from 0.8.1? [Your Priority pins carry over](docs/menu-bar.md#upgrading-from-081).
+Upgrading from 0.8.1? [Priority pins for your current accounts carry over](docs/menu-bar.md#upgrading-from-081).
 The beta keeps a separate layout so you can go back.
 
 | All Usage | Customize |

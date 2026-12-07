@@ -33,6 +33,12 @@ final class AccountInitialsTests: XCTestCase {
         XCTAssertEqual(registry.providers.map(\.badge), ["PE", "2", "PR", "1", nil])
     }
 
+    func testAWhitespaceCharacterCannotDistinguishTwoBadges() {
+        let accounts = ["Pro Max", "PM", "P M"].map { Provider(id: $0, kind: .claude, accountLabel: $0) }
+        let badges = AccountInitials.badges(for: accounts)
+        XCTAssertEqual(accounts.map { badges[$0.id] }, ["PR", "P", "PM"])
+    }
+
     func testIndistinguishableAccountsGetDistinctNumbersInCreationOrder() {
         let accounts = ["b", "a"].map { Provider(id: $0, kind: .claude, accountLabel: "Work") }
         XCTAssertEqual(AccountInitials.badges(for: accounts), ["b": "1", "a": "2"])

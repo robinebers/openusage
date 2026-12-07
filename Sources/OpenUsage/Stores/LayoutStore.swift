@@ -27,7 +27,7 @@ final class LayoutStore {
     }
 
     private func loadLayout() {
-        var saved = persistence.load(for: registry.providers)
+        var saved = persistence.load(for: registry)
         let unseeded = registry.providers.filter { !saved.seededProviderIDs.contains($0.id) }
         for provider in unseeded { seed(provider, into: &saved) }
         if !unseeded.isEmpty {

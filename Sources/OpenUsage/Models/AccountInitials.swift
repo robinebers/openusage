@@ -17,9 +17,10 @@ enum AccountInitials {
             }
             assignUnique(tag(for:))
             assignUnique { name in
-                let parts = name.split(separator: "@")
+                let compact = name.filter { !$0.isWhitespace }
+                let parts = compact.split(separator: "@")
                 if parts.count == 2 { return (parts[0].prefix(1) + parts[1].prefix(1)).uppercased() }
-                return name.prefix(2).uppercased()
+                return compact.prefix(2).uppercased()
             }
             var number = 0
             for account in siblings where badges[account.id] == nil {

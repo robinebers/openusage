@@ -108,6 +108,22 @@ final class MenuBarMigrationTests: XCTestCase {
         XCTAssertEqual(defaults.data(forKey: "openusage.layout.v2"), previous)
     }
 
+    func testAPinLeftByARemovedAccountDoesNotSuppressPriorityOnUpgrade() {
+        let defaults = isolatedDefaults()
+        let saved = Data(#"""
+        {"priorityPinIDs":["claude@dead0000.session"],"providerOrder":["claude","codex"],
+         "metricOrderByProvider":{},"seededProviderIDs":["claude","codex","claude@dead0000"]}
+        """#.utf8)
+        defaults.set(saved, forKey: LayoutPersistence.previousKey)
+        let layout = LayoutStore(registry: .mock, defaults: defaults)
+        let data = WidgetDataStore.forTesting([], registry: .mock, defaults: defaults)
+        data.snapshots["claude"] = ProviderSnapshot(provider: MockData.claude, plan: nil, lines: [.percent("Session", 97)])
+        data.snapshots["codex"] = ProviderSnapshot(provider: MockData.codex, plan: nil, lines: [.percent("Weekly", 95)])
+        XCTAssertTrue(layout.menuBarPriorityOnly)
+        XCTAssertEqual(data.menuBarItems(using: layout).map(\.id), ["claude.session", "codex.weekly"])
+        XCTAssertEqual(defaults.data(forKey: LayoutPersistence.previousKey), saved)
+    }
+
     func testWithoutPinsEveryReportedLimitCanQualifyUntilTheAccountIsCustomized() throws {
         let defaults = isolatedDefaults()
         let saved = Data(#"""

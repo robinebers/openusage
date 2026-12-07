@@ -12,7 +12,7 @@ final class LayoutPersistence {
         self.defaults = defaults
     }
 
-    func load(for providers: [Provider]) -> LayoutState {
+    func load(for registry: WidgetRegistry) -> LayoutState {
         do {
             let decoder = JSONDecoder()
             if let data = defaults.data(forKey: Self.key) {
@@ -23,7 +23,7 @@ final class LayoutPersistence {
             let limit = defaults.string(forKey: "menuBarLimit")
             guard data != nil || limit != nil else { return LayoutState() }
             let previous = try data.map { try decoder.decode(LayoutV2.self, from: $0) } ?? LayoutV2()
-            let migrated = previous.migrated(limit: limit, providers: providers)
+            let migrated = previous.migrated(limit: limit, registry: registry)
             // Complete the import even if the user makes no edits before going back to 0.8.1.
             save(migrated)
             return migrated
@@ -51,7 +51,7 @@ private struct LayoutV2: Decodable {
     var seededProviderIDs: Set<String> = []
     var unifiedProviderKinds: Set<ProviderKind>?
 
-    func migrated(limit: String?, providers: [Provider]) -> LayoutState {
+    func migrated(limit: String?, registry: WidgetRegistry) -> LayoutState {
         var state = LayoutState(
             hiddenMetricIDs: hiddenMetricIDs ?? [],
             menuBarLimit: limit.flatMap(MenuBarLimit.init(rawValue:)) ?? .upToThree,
@@ -61,8 +61,9 @@ private struct LayoutV2: Decodable {
             unifiedProviderKinds: unifiedProviderKinds ?? []
         )
         let savedIDs = seededProviderIDs.union(providerOrder)
-        let accounts = savedIDs.isEmpty ? Set(providers.map(\.id)) : savedIDs
-        let pins = priorityPinIDs ?? []
+        let accounts = Set(registry.providers.map(\.id).filter { savedIDs.isEmpty || savedIDs.contains($0) })
+        // 0.8.1 could leave pins for removed accounts on disk until the next layout edit.
+        let pins = (priorityPinIDs ?? []).subtracting(state.hiddenMetricIDs).compactMap(registry.descriptor(id:))
         if limit != "iconOnly" && pins.isEmpty {
             // 0.8.1 also accepted layouts that predate the pins field. A saved limit alone
             // leaves the new account defaults in effect.
@@ -76,10 +77,7 @@ private struct LayoutV2: Decodable {
         // Leave accounts without picks empty so the new account default cannot add extra readings.
         for id in accounts { state.menuBarSelections[id] = [] }
         if limit != "iconOnly" {
-            for pin in pins.subtracting(state.hiddenMetricIDs) {
-                let accountID = String(pin.prefix { $0 != "." })
-                state.menuBarSelections[accountID, default: []].insert(pin)
-            }
+            for pin in pins { state.menuBarSelections[pin.providerID, default: []].insert(pin.id) }
         }
         return state
     }

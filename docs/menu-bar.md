@@ -53,8 +53,8 @@ Right-click or Control-click the menu bar item for **Settings** and **Quit OpenU
 
 ## Upgrading from 0.8.1
 
-The first time you open the beta, it copies your layout. You can change the selections
-in **All Usage → Customize**.
+The first time you open the beta, it copies your layout and ignores pins for removed
+accounts or readings. You can change the selections in **All Usage → Customize**.
 
 - **App Icon Only** leaves all readings unchecked, even if you had pins.
 - **With pins**, just those readings start checked. They can appear even when usage is healthy.
