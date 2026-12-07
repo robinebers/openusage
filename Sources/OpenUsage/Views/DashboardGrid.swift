@@ -13,19 +13,6 @@ enum DashboardGrid {
     static let rowHeight: CGFloat = 22
     static let levelHeight: CGFloat = 9
     static let labelWidth: CGFloat = 90
-    static let valueWidth: CGFloat = 52
-    /// Fits the widest countdown in the app's language: 56pt in English, wider for longer translations.
-    static let resetWidth: CGFloat = {
-        let font = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular)
-        let countdowns: [String] = [
-            String(localized: "\(11)mo") + " " + String(localized: "\(29)d"),
-            String(localized: "\(29)d") + " " + String(localized: "\(23)h"),
-            String(localized: "\(23)h") + " " + String(localized: "\(59)m")
-        ]
-        let widths: [CGFloat] = countdowns.map { ($0 as NSString).size(withAttributes: [.font: font]).width }
-        return max(56, (widths.max() ?? 0).rounded(.up))
-    }()
-    static let clockResetWidth: CGFloat = 80
 
     static let headerFont: Font = .system(size: 15, weight: .semibold)
     static let planFont: Font = .system(size: 10, weight: .medium)
@@ -36,6 +23,43 @@ enum DashboardGrid {
     static let headerHeight: CGFloat = 24
     static let captionHeight = NSLayoutManager().defaultLineHeight(for: planNSFont).rounded(.up)
     static let iconSize: CGFloat = 16
+}
+
+/// Keep bars aligned across providers. The minimum widths fit 100% and 23h 59m.
+/// A wider amount or reset expands only its own column, for as long as it is on the dashboard.
+struct DashboardColumns: Equatable, PreferenceKey {
+    var value: CGFloat = 36
+    var reset: CGFloat = 48
+
+    static let defaultValue = DashboardColumns()
+
+    static func measuring(_ width: CGFloat, for column: WritableKeyPath<Self, CGFloat>) -> Self {
+        var result = Self()
+        result[keyPath: column] = max(result[keyPath: column], width.rounded(.up))
+        return result
+    }
+
+    static func reduce(value: inout Self, nextValue: () -> Self) {
+        let next = nextValue()
+        value.value = max(value.value, next.value)
+        value.reset = max(value.reset, next.reset)
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var dashboardColumns = DashboardColumns()
+}
+
+extension View {
+    /// Measure the fixed-size text inside the column so a previously wide column can shrink again.
+    func dashboardColumn(_ column: WritableKeyPath<DashboardColumns, CGFloat>, in columns: DashboardColumns) -> some View {
+        background {
+            GeometryReader { proxy in
+                Color.clear.preference(key: DashboardColumns.self, value: .measuring(proxy.size.width, for: column))
+            }
+        }
+        .frame(minWidth: columns[keyPath: column], alignment: .trailing)
+    }
 }
 
 /// An account's rows, one under the next, or a skeleton row per metric until its first reading.
@@ -59,15 +83,17 @@ struct DashboardLineStack<Row: View>: View {
 
 /// A metric row's bar, figure, and reset as grey bars in their own columns.
 private struct SkeletonMetricRow: View {
+    @Environment(\.dashboardColumns) private var columns
+
     var body: some View {
         HStack(spacing: DashboardGrid.columnGap) {
             Capsule().frame(width: 54, height: 8)
                 .frame(width: DashboardGrid.labelWidth, alignment: .leading)
             Capsule().frame(height: DashboardGrid.levelHeight)
             Capsule().frame(width: 30, height: 8)
-                .frame(width: DashboardGrid.valueWidth, alignment: .trailing)
+                .frame(width: columns.value, alignment: .trailing)
             Capsule().frame(width: 30, height: 7)
-                .frame(width: DashboardGrid.resetWidth, alignment: .trailing)
+                .frame(width: columns.reset, alignment: .trailing)
         }
         .skeleton()
         .frame(height: DashboardGrid.rowHeight)

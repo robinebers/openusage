@@ -13,6 +13,7 @@ struct WidgetGroupedListView: View {
     /// Where Share Screenshot puts the card.
     var sharePasteboard: NSPasteboard = .general
 
+    @State private var columns = DashboardColumns()
     @State private var frameStore = ReorderFrameStore()
 
     var body: some View {
@@ -28,6 +29,8 @@ struct WidgetGroupedListView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .environment(\.dashboardColumns, columns)
+        .onPreferenceChange(DashboardColumns.self) { columns = $0 }
         .onPreferenceChange(ReorderFramePreferenceKey.self) { frameStore.frames = $0 }
         .animation(Motion.spring, value: families.map(\.id))
     }
@@ -196,6 +199,7 @@ struct WidgetGroupedListView: View {
         let card = ShareCardView(
             family: family, plans: plans(for: family), appearance: colorScheme, blursAccountNames: container.hideFromScreenShare.isEnabled
         )
+        .environment(\.dashboardColumns, columns)
         guard ShareCardRenderer.copy(card, named: family.id, to: sharePasteboard) else { return false }
         popover.shareNotice.present()
         return true
@@ -218,6 +222,7 @@ struct WidgetGroupedListView: View {
                         }
                     } else {
                         DashboardMetricRow(model: line.data.dashboardRow())
+                            .environment(\.dashboardColumns, columns)
                     }
                 }
                 .padding(.horizontal, DashboardGrid.cardPadding)
@@ -250,6 +255,7 @@ struct WidgetGroupedListView: View {
             account: account, plan: plan, hasSiblingAccounts: family.accounts.count > 1,
             menuBarIDs: editingMenuBar ? layout.menuBarIDs(for: account) : nil
         )
+        .environment(\.dashboardColumns, columns)
     }
 
     private func familyDragGesture(for family: DashboardFamily) -> some Gesture {

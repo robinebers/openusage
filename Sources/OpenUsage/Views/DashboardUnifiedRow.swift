@@ -39,6 +39,7 @@ struct DashboardUnifiedRow: View {
 /// Every account with the limit, each with its own bar, amount and reset. A used-up account stays red.
 struct UnifiedLimitDetail: View {
     let line: DashboardLine
+    @State private var columns = DashboardColumns()
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
@@ -56,6 +57,8 @@ struct UnifiedLimitDetail: View {
                     DashboardMetricRow(model: row(of: member, now: context.date), account: member.provider)
                 }
             }
+            .environment(\.dashboardColumns, columns)
+            .onPreferenceChange(DashboardColumns.self) { columns = $0 }
             .padding(14)
             .frame(width: 310)
         }

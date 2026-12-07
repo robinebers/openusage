@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct DashboardMetricRow: View {
+    @Environment(\.dashboardColumns) private var columns
     let model: DashboardRowModel
     var onToggleMeterStyle: (() -> Void)?
     var onToggleResetDisplay: (() -> Void)?
@@ -25,9 +26,9 @@ struct DashboardMetricRow: View {
                         .frame(height: DashboardGrid.levelHeight)
                         .hoverTooltip(paceTooltip)
                     valueText(value, severity: severity)
-                        .frame(width: DashboardGrid.valueWidth, alignment: .trailing)
+                        .dashboardColumn(\.value, in: columns)
                     resetText(reset, isUsedUp: isUsedUp)
-                        .frame(width: model.showsClockTimes ? DashboardGrid.clockResetWidth : DashboardGrid.resetWidth, alignment: .trailing)
+                        .dashboardColumn(\.reset, in: columns)
                 }
                 .opacity(model.isFaded ? 0.5 : 1)
             case .value(let text, let detail, let severity):
