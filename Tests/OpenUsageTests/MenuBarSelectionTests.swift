@@ -3,6 +3,52 @@ import XCTest
 
 @MainActor
 final class MenuBarSelectionTests: QuietWindowTestCase {
+    func testDefaultReadingsUseOnlyThePreferredLimitsAndBalancesTheAccountReports() {
+        func readings(_ kind: ProviderKind, _ lines: [MetricLine]) -> [String] {
+            let account = Account(kind: kind, label: kind.displayName)
+            let provider = AccountProviderRuntime.provider(for: account)
+            let registry = WidgetRegistry(providers: [provider], descriptors: AccountProviderRuntime.widgetDescriptors(for: account))
+            let defaults = isolatedDefaults()
+            let layout = LayoutStore(registry: registry, defaults: defaults)
+            let data = WidgetDataStore.forTesting([], registry: registry, defaults: defaults)
+            data.snapshots[provider.id] = ProviderSnapshot(provider: provider, plan: nil, lines: lines)
+            return data.menuBarItems(using: layout).map(\.label)
+        }
+
+        let session = MetricLine.percent("Session", 100)
+        let weekly = MetricLine.percent("Weekly", 0)
+        let monthly = MetricLine.percent("Monthly", 50)
+        for kind in [ProviderKind.claude, .codex, .muse, .zai] {
+            XCTAssertEqual(readings(kind, [session, weekly]), ["Session", "Weekly"], kind.displayName)
+        }
+        let sonnet = MetricLine.percent("Sonnet", 10)
+        XCTAssertEqual(readings(.claude, [session, sonnet]), ["Session"])
+        XCTAssertEqual(readings(.claude, [sonnet, .percent("Fable", 80)]), ["Sonnet"])
+        XCTAssertEqual(readings(.antigravity, [session, weekly, .percent("Claude", 50)]), ["Gemini 5h", "Gemini Weekly"])
+        XCTAssertEqual(readings(.antigravity, [weekly, .percent("Claude", 50)]), ["Gemini Weekly"])
+        XCTAssertEqual(readings(.opencodeGo, [session, weekly, monthly]), ["Session", "Weekly", "Monthly"])
+        XCTAssertEqual(readings(.opencodeGo, [session, monthly]), ["Session", "Monthly"])
+
+        let agent = MetricLine.progress(label: "Agent Usage", used: 2, limit: 20, format: .dollars)
+        let orb = MetricLine.progress(label: "Orb Hours", used: 10, limit: 750, format: .count(suffix: "hours"))
+        let free = MetricLine.percent("Amp Free", 60)
+        XCTAssertEqual(readings(.amp, [agent, orb, free]), ["Agent Usage", "Orb Hours"])
+        XCTAssertEqual(readings(.amp, [agent, free]), ["Agent Usage"])
+        XCTAssertEqual(readings(.amp, [free]), ["Amp Free"])
+
+        let daily = MetricLine.percent("Daily quota", 10)
+        let devinWeekly = MetricLine.percent("Weekly quota", 20)
+        let zero = [MetricValue(number: 0, kind: .dollars)]
+        let extra = MetricLine.values(label: "Extra usage balance", values: zero)
+        XCTAssertEqual(readings(.devin, [daily, devinWeekly, extra]), ["Weekly", "Extra Usage"])
+        XCTAssertEqual(readings(.devin, [daily, devinWeekly]), ["Weekly"])
+        XCTAssertEqual(readings(.devin, [daily, extra]), ["Extra Usage"])
+        XCTAssertEqual(readings(.devin, [daily]), ["Daily"])
+        let keyLimit = MetricLine.progress(label: "Key Limit", used: 5, limit: 10, format: .dollars)
+        XCTAssertEqual(readings(.openrouter, [.values(label: "Balance", values: zero), keyLimit]), ["Balance"])
+        XCTAssertEqual(readings(.openrouter, [keyLimit]), ["Key Limit"])
+    }
+
     func testDefaultsFollowThePlanAndManualChoicesSurviveRelaunchAndRefresh() {
         let defaults = isolatedDefaults()
         let layout = LayoutStore(registry: .mock, defaults: defaults)
@@ -14,9 +60,13 @@ final class MenuBarSelectionTests: QuietWindowTestCase {
         data.snapshots["cursor"] = ProviderSnapshot(provider: MockData.cursor, plan: nil, lines: [
             .values(label: "Credits", values: [MetricValue(number: 18, kind: .dollars)])
         ])
-        XCTAssertEqual(ids(layout), ["claude.weekly", "codex.session", "cursor.credits"])
+        XCTAssertEqual(ids(layout), ["claude.weekly", "codex.session", "codex.weekly", "cursor.credits"])
+        data.snapshots["claude"]?.lines = [.percent("Session", 100), .percent("Weekly", 20)]
+        XCTAssertEqual(ids(layout).prefix(2), ["claude.session", "claude.weekly"])
+        data.snapshots["claude"]?.lines = [.percent("Weekly", 20)]
+        XCTAssertEqual(ids(layout), ["claude.weekly", "codex.session", "codex.weekly", "cursor.credits"])
+        XCTAssertTrue(layout.state.menuBarSelections.isEmpty)
         let cards = data.accounts(in: layout.displayGroups)
-        XCTAssertTrue(layout.setMenuBar(["codex.weekly"], shown: true, in: cards))
         XCTAssertTrue(layout.setMenuBar(["codex.session", "claude.weekly", "cursor.credits"], shown: false, in: cards))
         XCTAssertEqual(ids(layout), ["codex.weekly"])
         XCTAssertEqual(data.priorityBoard(in: layout.displayGroups, now: Date()).attention.map(\.id), ["codex.session"])
@@ -34,10 +84,8 @@ final class MenuBarSelectionTests: QuietWindowTestCase {
         let data = WidgetDataStore.forTesting([], registry: .mock, defaults: defaults)
         data.snapshots["claude"] = ProviderSnapshot(provider: MockData.claude, plan: nil, lines: [.percent("Session", 91), .percent("Weekly", 95)])
         data.snapshots["codex"] = ProviderSnapshot(provider: MockData.codex, plan: nil, lines: [.percent("Weekly", 5)])
-        let cards = data.accounts(in: layout.displayGroups)
         XCTAssertTrue(layout.reorderMetric(dragged: "claude.weekly", target: "claude.session", in: "claude"))
-        XCTAssertEqual(data.menuBarItems(using: layout).map(\.id), ["claude.session", "codex.weekly"])
-        XCTAssertTrue(layout.setMenuBar(["claude.weekly"], shown: true, in: cards))
+        XCTAssertEqual(data.menuBarItems(using: layout).map(\.id), ["claude.weekly", "claude.session", "codex.weekly"])
         XCTAssertTrue(layout.reorderFamily(dragged: "codex", target: "claude"))
         let restored = LayoutStore(registry: .mock, defaults: defaults)
         XCTAssertEqual(data.menuBarItems(using: restored).map(\.id), ["codex.weekly", "claude.weekly", "claude.session"])

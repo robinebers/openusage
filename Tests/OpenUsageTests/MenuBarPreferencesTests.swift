@@ -44,10 +44,12 @@ final class MenuBarPreferencesTests: XCTestCase {
 
     func testPriorityOnlyUsesTheSameWarningThresholdWithoutAddingUncheckedReadings() {
         let defaults = isolatedDefaults()
-        let layout = LayoutStore(registry: .mock, defaults: defaults)
+        let initial = LayoutStore(registry: .mock, defaults: defaults)
         let data = WidgetDataStore.forTesting([], registry: .mock, defaults: defaults)
         data.snapshots["claude"] = ProviderSnapshot(provider: MockData.claude, plan: nil, lines: [.percent("Session", 70), .percent("Weekly", 96)])
         data.snapshots["codex"] = ProviderSnapshot(provider: MockData.codex, plan: nil, lines: [.percent("Session", 10)])
+        XCTAssertTrue(initial.setMenuBar(["claude.weekly"], shown: false, in: data.accounts(in: initial.displayGroups)))
+        let layout = LayoutStore(registry: .mock, defaults: defaults)
         XCTAssertEqual(data.menuBarItems(using: layout).map(\.id), ["claude.session", "codex.session"])
         layout.menuBarPriorityOnly = true
         let restored = LayoutStore(registry: .mock, defaults: defaults)

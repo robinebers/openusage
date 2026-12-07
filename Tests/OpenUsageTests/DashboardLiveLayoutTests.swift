@@ -231,7 +231,7 @@ extension DashboardLiveLayoutTests {
         func checked(_ name: String) -> Bool? {
             control(name, in: host, role: .checkBox)?.value(forKey: "accessibilityValue") as? Bool
         }
-        try await waitUntil { checked("Weekly") == false }
+        try await waitUntil { checked("Weekly") == true && ids().contains(personal + ".weekly") }
         XCTAssertNil(control("Show Priority Only", in: host))
         XCTAssertNil(control("Pin Weekly", in: host))
         XCTAssertFalse(nodes(in: host).contains {
@@ -239,6 +239,8 @@ extension DashboardLiveLayoutTests {
             return value.contains("%") || value.contains("18.40")
                 || $0.value(forKey: "accessibilityRole") as? String == NSAccessibility.Role.popUpButton.rawValue
         }, "Customize only selects and orders readings.")
+        try press("Weekly", in: host)
+        try await waitUntil { checked("Weekly") == false && !ids().contains(personal + ".weekly") }
         try press("Weekly", in: host)
         try await waitUntil { checked("Weekly") == true && ids().contains(personal + ".weekly") }
         layout.menuBarLimit = .upToOne
@@ -277,7 +279,7 @@ extension DashboardLiveLayoutTests {
         let data = app.dataStore
         let session = personal + ".session"
         let weekly = personal + ".weekly"
-        layout.setMenuBar([weekly], shown: true, in: data.accounts(in: layout.displayGroups))
+        layout.setMenuBar([work + ".weekly"], shown: false, in: data.accounts(in: layout.displayGroups))
         let choices = layout.state.menuBarSelections
         let (_, host, _) = hostList(app, editingMenuBar: true)
         try await waitUntil { self.control("Weekly", in: host, role: .checkBox) != nil }

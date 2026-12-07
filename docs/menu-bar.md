@@ -33,9 +33,24 @@ checked reading qualifies, the menu bar shows just the app icon.
 
 ## What appears
 
-OpenUsage starts with one available limit or balance per account, following the provider’s
-usual order. A plan without Session can show Weekly. Copilot organization accounts start
-with Org Credits. You can also select history and reset counts.
+For a new account, OpenUsage shows whichever of these readings your plan reports.
+If Claude reports only Weekly, it appears on its own. If Session becomes available, both appear.
+
+| Provider | Starting readings |
+| --- | --- |
+| Claude, ChatGPT, Muse Code, Z.ai | Session and Weekly |
+| Antigravity | Gemini 5h and Gemini Weekly |
+| Amp | Agent Usage and Orb Hours |
+| Copilot | Credits for individuals, Org Credits for organizations |
+| Devin | Weekly and Extra Usage |
+| Grok | Weekly |
+| Grok Build | Total Usage |
+| Ollama | First available of Session, Weekly, Monthly, or Extra Usage |
+| OpenCode | Session, Weekly, and Monthly |
+| OpenRouter | Balance |
+
+If none of these readings are available, OpenUsage shows the first available limit or
+balance in the provider’s usual order. You can also select history and reset counts.
 
 Once you edit an account’s checkboxes, OpenUsage remembers exactly those choices. Unchecking
 everything leaves just the app icon. A selected reading that’s temporarily unavailable shows
