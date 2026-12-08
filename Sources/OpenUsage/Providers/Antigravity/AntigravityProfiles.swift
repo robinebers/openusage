@@ -29,17 +29,28 @@ extension AntigravityCLI {
               attributes[.ownerAccountID] as? UInt32 == getuid() else {
             throw ProviderError.signInExpired(.antigravity)
         }
-        var directories = [directory]
-        while let parent = directories.popLast() {
+        var pendingLog: String?
+        var directories = [(directory, "")]
+        while let (parent, prefix) = directories.popLast() {
             for entry in try fm.contentsOfDirectory(at: parent, includingPropertiesForKeys: nil) {
+                let path = prefix + entry.lastPathComponent
                 let info = try fm.attributesOfItem(atPath: entry.path)
                 switch info[.type] as? FileAttributeType {
-                case .typeDirectory: directories.append(entry)
-                case .typeRegular where info[.referenceCount] as? Int == 1: break
+                case .typeDirectory: directories.append((entry, path + "/"))
+                case .typeRegular where info[.referenceCount] as? Int == 1:
+                    if path == pendingLog { pendingLog = nil }
+                case .typeSymbolicLink where path == ".gemini/antigravity-cli/cli.log":
+                    // agy links cli.log to its current log. Verify the file on descent without following the link.
+                    let target = try fm.destinationOfSymbolicLink(atPath: entry.path)
+                    guard target.wholeMatch(of: #/log/cli-[0-9]{8}_[0-9]{6}\.log/#) != nil else {
+                        throw ProviderError.signInExpired(.antigravity)
+                    }
+                    pendingLog = prefix + target
                 default: throw ProviderError.signInExpired(.antigravity)
                 }
             }
         }
+        guard pendingLog == nil else { throw ProviderError.signInExpired(.antigravity) }
     }
 
     private func pending(_ id: UUID) -> URL {
