@@ -3,6 +3,34 @@
     <channel>
         <title>OpenUsage</title>
         <item>
+            <title>0.8.2-beta.4</title>
+            <pubDate>Tue, 08 Dec 2026 08:38:51 +0000</pubDate>
+            <sparkle:channel>beta</sparkle:channel>
+            <sparkle:version>923</sparkle:version>
+            <sparkle:shortVersionString>0.8.2-beta.4</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[## v0.8.2-beta.4
+
+### New Features
+- Add and replace OpenCode Go API keys alongside Console sign-in ([#1780](https://github.com/robinebers/openusage/pull/1780)) by @robinebers
+
+### Bug Fixes
+- Fix Antigravity incorrectly reporting expired sign-ins after refreshing usage ([#1787](https://github.com/robinebers/openusage/pull/1787)) by @robinebers
+- Keep the menu bar dashboard above other apps ([#1782](https://github.com/robinebers/openusage/pull/1782)) by @robinebers
+
+---
+
+### Changelog
+**Full Changelog**: [v0.8.2-beta.3...v0.8.2-beta.4](https://github.com/robinebers/openusage/compare/v0.8.2-beta.3...v0.8.2-beta.4)
+
+- [487ab2d](https://github.com/robinebers/openusage/commit/487ab2dfb51a6928af4877dd1b9d4bf9871ef3d8) fix(antigravity): keep sign-ins working after agy creates its log link (#1787) by @robinebers
+- [2dfa5a9](https://github.com/robinebers/openusage/commit/2dfa5a9fac8b28c4c9236bac21bed81bbd19c82b) fix(menu-bar): keep the dashboard above other apps (#1782) by @robinebers
+- [25d50e4](https://github.com/robinebers/openusage/commit/25d50e41549cefd00750fcbb6f1f1522653972d4) feat(opencode): add and replace Go API keys alongside Console sign-in (#1780) by @robinebers
+
+]]></description>
+            <enclosure url="https://github.com/robinebers/openusage/releases/download/v0.8.2-beta.4/OpenUsage-0.8.2-beta.4.dmg" length="20793772" type="application/octet-stream" sparkle:edSignature="HI5B9IpNXIRospzI3FdkMDBBq/zWjDcL/R4CnrdwGtkZrcCmxzwYD8ZhpdV0Mgi86rMZxaiRiJ1pOuhq9WsgAA=="/>
+        </item>
+        <item>
             <title>0.8.2-beta.3</title>
             <pubDate>Mon, 07 Dec 2026 10:02:24 +0000</pubDate>
             <sparkle:channel>beta</sparkle:channel>
