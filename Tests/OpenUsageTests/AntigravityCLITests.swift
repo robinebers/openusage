@@ -162,6 +162,73 @@ final class AntigravityCLITests: XCTestCase {
         XCTAssertTrue(fm.fileExists(atPath: foreign.path))
     }
 
+    func testCLILogLinkSurvivesSignInAndRepeatedUsage() async throws {
+        let cli = try fixture("""
+        if [ ! -d .gemini ]; then
+          mkdir -p .gemini/antigravity-cli/log
+          cd .gemini/antigravity-cli
+          touch log/cli-20261208_115600.log
+          ln -s log/cli-20261208_115600.log cli.log
+        fi
+        echo '{}'
+        """)
+        let id = UUID()
+        try cli.create(profile: id)
+        try cli.markPending(id)
+        _ = try await cli.usage(profile: id)
+        XCTAssertNoThrow(try cli.accept(id))
+        _ = try await cli.usage(profile: id)
+        let link = cli.home(id).appending(path: ".gemini/antigravity-cli/cli.log")
+        XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: link.path), "log/cli-20261208_115600.log")
+    }
+
+    func testRejectsUnsafeCLILogLinks() throws {
+        let cli = try fixture("exit 1")
+        let id = UUID()
+        try cli.create(profile: id)
+        let home = cli.home(id)
+        let directory = home.appending(path: ".gemini/antigravity-cli")
+        let log = directory.appending(path: "log")
+        let target = "log/cli-20261208_115600.log"
+        let file = directory.appending(path: target)
+        let link = directory.appending(path: "cli.log")
+        let fm = FileManager.default
+        try fm.createDirectory(at: log, withIntermediateDirectories: true)
+        try Data().write(to: file)
+        try Data().write(to: log.appending(path: "cli-other.log"))
+        for destination in [
+            file.path, "./" + target, "log/../" + target, "log/cli-other.log", "log/cli-20261208_115601.log"
+        ] {
+            try fm.createSymbolicLink(atPath: link.path, withDestinationPath: destination)
+            XCTAssertThrowsError(try cli.checkHome(home), destination)
+            try fm.removeItem(at: link)
+        }
+        let other = directory.appending(path: "other.log")
+        try fm.createSymbolicLink(atPath: other.path, withDestinationPath: target)
+        XCTAssertThrowsError(try cli.checkHome(home))
+        try fm.removeItem(at: other)
+
+        try fm.createSymbolicLink(atPath: link.path, withDestinationPath: target)
+        let misplaced = home.appending(path: "antigravity-cli")
+        try fm.moveItem(at: directory, to: misplaced)
+        XCTAssertThrowsError(try cli.checkHome(home))
+        try fm.moveItem(at: misplaced, to: directory)
+        try fm.linkItem(at: file, to: other)
+        XCTAssertThrowsError(try cli.checkHome(home))
+        try fm.removeItem(at: file)
+        try fm.createSymbolicLink(at: file, withDestinationURL: other)
+        XCTAssertThrowsError(try cli.checkHome(home))
+        try fm.removeItem(at: file)
+        try fm.createDirectory(at: file, withIntermediateDirectories: false)
+        XCTAssertThrowsError(try cli.checkHome(home))
+        try fm.removeItem(at: file)
+        try fm.moveItem(at: other, to: file)
+        let outside = cli.root.appending(path: "outside")
+        try fm.moveItem(at: log, to: outside)
+        try fm.createSymbolicLink(at: log, withDestinationURL: outside)
+        XCTAssertThrowsError(try cli.checkHome(home))
+    }
+
     func testCLIRefusesLinksInsideThePrivateHome() async throws {
         let cli = try fixture("echo outside")
         let id = UUID()
