@@ -680,6 +680,16 @@
         }
       }
     },
+    "Change how usage appears in the menu bar." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更改用量在菜单栏中的显示方式。"
+          }
+        }
+      }
+    },
     "Chat" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1836,6 +1846,16 @@
         }
       }
     },
+    "More Display Options" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更多显示选项"
+          }
+        }
+      }
+    },
     "Move Down" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2102,6 +2122,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开浏览器"
+          }
+        }
+      }
+    },
+    "Open Settings" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开设置"
           }
         }
       }

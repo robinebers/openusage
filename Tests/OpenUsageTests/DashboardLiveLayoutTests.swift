@@ -263,6 +263,40 @@ extension DashboardLiveLayoutTests {
         try await waitUntil { self.control("Customize Menu Bar", in: host) == nil && self.control("Done", in: host) == nil }
     }
 
+    func testCustomizeOpensDisplayAlongsideAnUpdateAndKeepsMenuBarChoices() async throws {
+        let (app, _, _, _) = try menuBarFixture()
+        let popover = app.popover
+        popover.settingsTab = .alerts
+        let updater = UpdaterController()
+        let dashboard = DashboardView()
+            .defaultAppStorage(isolatedDefaults())
+            .openUsageEnvironment(app, updater: updater)
+            .animationReduction(true)
+        let (_, host) = show(dashboard, in: .titled, size: CGSize(width: PanelMetrics.width, height: 600))
+        try await waitUntil { self.control("Customize Menu Bar", in: host, role: .button) != nil }
+        XCTAssertNil(control("Open Settings", in: host))
+        try press("Customize Menu Bar", in: host, role: .button)
+        try await waitUntil { self.control("Weekly", in: host, role: .checkBox) != nil }
+        XCTAssertNotNil(control("Open Settings", in: host, role: .button))
+        try press("Weekly", in: host)
+        app.layout.menuBarPriorityOnly = true
+        let choices = app.layout.state
+        updater.availableUpdateVersion = "0.8.1"
+        try await waitUntil { self.control("Install Update", in: host, role: .button) != nil }
+        try press("Open Settings", in: host, role: .button)
+        try await waitUntil { self.control("Show Priority Only", in: host) != nil }
+        XCTAssertEqual(popover.screen, .settings)
+        XCTAssertEqual(popover.settingsTab, .display)
+        XCTAssertFalse(popover.isCustomizingMenuBar)
+        XCTAssertEqual(app.layout.state, choices)
+        XCTAssertTrue(popover.back())
+        try await waitUntil { self.control("Customize Menu Bar", in: host, role: .button) != nil }
+        XCTAssertEqual(popover.dashboardTab, .allUsage)
+        XCTAssertNil(control("Open Settings", in: host))
+        XCTAssertNotNil(control("Install Update", in: host, role: .button))
+        XCTAssertEqual(app.layout.state, choices)
+    }
+
     func testMenuBarEditsApplyImmediatelyAndCountAccountsInsteadOfReadings() async throws {
         let (app, personal, _, other) = try menuBarFixture()
         let layout = app.layout
