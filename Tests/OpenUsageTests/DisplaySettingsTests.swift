@@ -24,6 +24,7 @@ final class DisplaySettingsTests: QuietWindowTestCase {
     func testEachDisplayRowExplainsItselfInAnInfoTooltipInsteadOfASecondLine() async throws {
         try await assertExplainedByInfoIcons(.display, [
             "Where usage would be at an even pace",
+            "Show only limits that need attention\nbased on your thresholds.",
             "Show usage limits as if all accounts were one",
         ])
     }

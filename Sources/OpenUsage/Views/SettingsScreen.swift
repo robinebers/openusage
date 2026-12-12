@@ -110,7 +110,9 @@ struct SettingsScreen: View {
         }
         Section("Menu Bar") {
             picker("Max Accounts Shown", selection: $layout.menuBarLimit, options: MenuBarLimit.allCases.map { ($0, $0.label) })
-            Toggle("Show Priority Only", isOn: $layout.menuBarPriorityOnly)
+            Toggle(isOn: $layout.menuBarPriorityOnly) {
+                titled("Show Priority Only", info: "Show only limits that need attention\nbased on your thresholds.")
+            }
         }
         Section {
             ForEach(ProviderKind.unifiable, id: \.self) { kind in

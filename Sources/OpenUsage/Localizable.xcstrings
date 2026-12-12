@@ -3036,6 +3036,16 @@
         }
       }
     },
+    "Show only limits that need attention\nbased on your thresholds." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "根据你设置的阈值，\n仅显示需要关注的用量限额。"
+          }
+        }
+      }
+    },
     "Show usage limits as if all accounts were one" : {
       "localizations" : {
         "zh-Hans" : {
