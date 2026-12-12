@@ -3,6 +3,64 @@
     <channel>
         <title>OpenUsage</title>
         <item>
+            <title>0.8.2</title>
+            <pubDate>Sat, 12 Dec 2026 08:45:03 +0000</pubDate>
+            <sparkle:version>924.1</sparkle:version>
+            <sparkle:shortVersionString>0.8.2</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[## v0.8.2
+
+### New Features
+- Choose and reorder menu bar readings in All Usage → Customize. Readings from the same account stack in pairs. ([#1775](https://github.com/robinebers/openusage/pull/1775)) by @robinebers
+- Open Display settings directly from Customize. The update notice stays out of the way until you’re done. ([#1790](https://github.com/robinebers/openusage/pull/1790)) by @robinebers
+- Track Antigravity limits again through Google’s official CLI. Press ⌘R to refresh. ([#1767](https://github.com/robinebers/openusage/pull/1767)) by @robinebers
+- Find Antigravity’s Claude and GPT limits under Other 5h and Other Weekly. ([#1778](https://github.com/robinebers/openusage/pull/1778)) by @robinebers
+- Add or replace an OpenCode Go API key, or sign in through Console as before. ([#1780](https://github.com/robinebers/openusage/pull/1780)) by @robinebers
+- Cursor is now Grok Build. Existing accounts, pins and layouts carry over. ([#1763](https://github.com/robinebers/openusage/pull/1763)) by @robinebers
+- OpenUsage follows your macOS language, with Simplified Chinese for Settings and dashboards. ([#1754](https://github.com/robinebers/openusage/pull/1754)) by @robinebers
+- Simplified Chinese is also available for accounts, sign-in, menus, notifications and errors. ([#1755](https://github.com/robinebers/openusage/pull/1755)) by @robinebers
+
+### Bug Fixes
+- Keep the menu bar dashboard above other apps. ([#1782](https://github.com/robinebers/openusage/pull/1782)) by @robinebers
+- Stop reporting that Antigravity sign-ins expired after a usage refresh. ([#1787](https://github.com/robinebers/openusage/pull/1787)) by @robinebers
+- Improve Simplified Chinese wording for usage, alerts and accounts. ([#1769](https://github.com/robinebers/openusage/pull/1769)) by @robinebers
+- Unload Settings when the panel closes. ([#1762](https://github.com/robinebers/openusage/pull/1762)) by @robinebers
+
+### Refactor
+- Remove duplicate code in providers, stores, views and tests. ([#1776](https://github.com/robinebers/openusage/pull/1776)) by @robinebers
+
+### Chores
+- Run the three CI checks in parallel and cache downloaded packages. ([#1753](https://github.com/robinebers/openusage/pull/1753)) by @robinebers
+- Update PostHog to 4.2.4. ([#1766](https://github.com/robinebers/openusage/pull/1766)) by @dependabot[bot]
+
+---
+
+### Changelog
+**Full Changelog**: [v0.8.1...v0.8.2](https://github.com/robinebers/openusage/compare/v0.8.1...v0.8.2)
+
+- [5f383d4](https://github.com/robinebers/openusage/commit/5f383d43916f2191e24688a4613b50fdff465d6b) ci: run the three checks as parallel jobs with cached builds by @robinebers
+- [42d0e06](https://github.com/robinebers/openusage/commit/42d0e06996695a50d939d068fae09282ac3a7efe) ci: cache only fetched packages and drop extra SwiftPM startups by @robinebers
+- [eadffa3](https://github.com/robinebers/openusage/commit/eadffa3bcd2f15d058809fadacccc9231ea3341a) ci: also cache compiled package manifests by @robinebers
+- [2bc6628](https://github.com/robinebers/openusage/commit/2bc6628298d83f49c3db90448c21eb12594b8c6f) Revert "ci: also cache compiled package manifests" by @robinebers
+- [a4f046a](https://github.com/robinebers/openusage/commit/a4f046adbf8fd75a4af4810047e279b058ffd638) fix(dashboard): unmount Settings when the panel closes (#1762) by @robinebers
+- [4141e91](https://github.com/robinebers/openusage/commit/4141e91d1ac9f98145d9f7d9fe198f0c9f775e2c) feat(l10n): follow the macOS language and translate Settings and dashboards into Simplified Chinese (#1754) by @robinebers
+- [baa0ba6](https://github.com/robinebers/openusage/commit/baa0ba6009477956f4ebe54b0daf019e3aba8095) feat(l10n): translate accounts, sign-in, menus, notifications and errors into Simplified Chinese (#1755) by @robinebers
+- [d92b2b6](https://github.com/robinebers/openusage/commit/d92b2b662a199572c655c96596a9bb360320cadb) chore(deps): bump github.com/posthog/posthog-ios from 4.0.9 to 4.2.4 by @dependabot[bot]
+- [98d8243](https://github.com/robinebers/openusage/commit/98d82435cfdd937386f1c5b8732a8dbd020fc73f) feat(cursor): show the Cursor provider as Grok Build (#1763) by @robinebers
+- [a22a1cf](https://github.com/robinebers/openusage/commit/a22a1cf6c15a50f2af8ebfa66c847ded49aa5073) feat(antigravity): restore quota tracking through the official CLI (#1767) by @robinebers
+- [f57379f](https://github.com/robinebers/openusage/commit/f57379f2536f94471d3e4da8c460e0157f446ba3) Refine Simplified Chinese wording for usage, alerts, and accounts (#1769) by @robinebers
+- [664e1a4](https://github.com/robinebers/openusage/commit/664e1a4aa60bf8364ade5c56bde6e686ff7da9b4) feat(menu-bar): customize readings in All Usage (#1775) by @robinebers
+- [cdcf7d4](https://github.com/robinebers/openusage/commit/cdcf7d44fb4089cb6f7c24fecb328f2e542cd0b9) refactor(app): remove duplicate provider, store, view and test code (#1776) by @robinebers
+- [396b0a0](https://github.com/robinebers/openusage/commit/396b0a055c29118807b7b7407d5f9059e440b094) feat(antigravity): call the Claude/GPT limits Other 5h and Other Weekly (#1778) by @robinebers
+- [25d50e4](https://github.com/robinebers/openusage/commit/25d50e41549cefd00750fcbb6f1f1522653972d4) feat(opencode): add and replace Go API keys alongside Console sign-in (#1780) by @robinebers
+- [2dfa5a9](https://github.com/robinebers/openusage/commit/2dfa5a9fac8b28c4c9236bac21bed81bbd19c82b) fix(menu-bar): keep the dashboard above other apps (#1782) by @robinebers
+- [487ab2d](https://github.com/robinebers/openusage/commit/487ab2dfb51a6928af4877dd1b9d4bf9871ef3d8) fix(antigravity): keep sign-ins working after agy creates its log link (#1787) by @robinebers
+- [cfe5f94](https://github.com/robinebers/openusage/commit/cfe5f9439bffc8ebfc9b0bbac7e840c7c1b39438) feat(dashboard): link Customize to Display settings (#1790) by @robinebers
+
+]]></description>
+            <enclosure url="https://github.com/robinebers/openusage/releases/download/v0.8.2/OpenUsage-0.8.2.dmg" length="20848173" type="application/octet-stream" sparkle:edSignature="9ACyhHNdHD7wyjR63dcB8BVTm+ckvLya4LyZNiqE/PhnBFWikNo0mgqr2Ju8YWk9eGDzM2gUOTu4p3AjP9zQAA=="/>
+        </item>
+        <item>
             <title>0.8.2-beta.5</title>
             <pubDate>Sat, 12 Dec 2026 07:30:09 +0000</pubDate>
             <sparkle:channel>beta</sparkle:channel>
