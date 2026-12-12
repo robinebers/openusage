@@ -4,6 +4,8 @@ In **All Usage**, click **Customize** beside the gear to edit the list in place.
 
 - Check the readings you want to see. OpenUsage saves changes immediately.
 - Drag providers, accounts, or readings to change their order in All Usage and the menu bar.
+- Click **Open Settings** to go to [Settings → Display](settings.md#menu-bar). Going back returns
+  you to All Usage with your choices saved.
 - Click **Done** in the same spot to finish editing. **⌘Z** undoes the last change.
 
 You can also right-click a reading in All Usage and toggle **Show in Menu Bar**.

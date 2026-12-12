@@ -32,6 +32,7 @@ Click a limit's amount or reset on the dashboard to flip either one.
 ## Menu Bar
 
 Open [Settings → Display](../assets/menu-bar-display.png) to change these options.
+From **All Usage → Customize**, click **Open Settings** to go there directly.
 
 - **Max Accounts Shown.** Choose 1 through 5 or All. The default is 3. Each account with
   [readings to show](menu-bar.md#max-accounts-shown) counts once, in All Usage order.

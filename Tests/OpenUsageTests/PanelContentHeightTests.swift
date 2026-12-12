@@ -41,15 +41,22 @@ final class PanelContentHeightTests: QuietWindowTestCase {
         let frame = hosted.panel.frame
         let log = HeightLog(hosted.panel)
         let slideID = hosted.popover.screenSlideID
+        let banner = NSHostingView(rootView: DisplaySettingsBannerCard()
+            .environment(hosted.popover)
+            .frame(width: PanelMetrics.width - 2 * PanelMetrics.margin))
+        let extraHeight = banner.fittingSize.height + PanelMetrics.sectionSpacing
+        XCTAssertGreaterThan(extraHeight, 60)
         for editing in [true, false] {
             hosted.popover.isCustomizingMenuBar = editing
             try await settle(hosted)
             XCTAssertEqual(hosted.popover.screenSlideID, slideID)
             XCTAssertTrue(scrollViews(in: hosted.host).first === dashboard)
             XCTAssertGreaterThan(dashboard.contentInsets.bottom, 0)
-            XCTAssertEqual(hosted.panel.frame, frame)
-            XCTAssertTrue(log.heights.isEmpty, "The footer moved through \(log.heights)")
+            XCTAssertEqual(hosted.panel.frame.maxY, frame.maxY)
+            XCTAssertEqual(hosted.panel.frame.height, frame.height + (editing ? extraHeight : 0), accuracy: 1)
+            XCTAssertEqual(log.heights.count, editing ? 1 : 2, "The footer moved through \(log.heights)")
         }
+        XCTAssertEqual(hosted.panel.frame, frame)
     }
 
     func testSwitchingToPriorityEndsCustomizationAndRestoresTheNormalTabHeight() async throws {

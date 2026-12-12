@@ -38,7 +38,8 @@ to All Usage.
 One card per provider, with each account's name, plan, and metrics inside. The card holds every
 metric with data that you haven't hidden, in your order. Click **Customize** beside the gear
 to edit All Usage in place. Check the readings you want in the [menu bar](menu-bar.md). Drag handles
-change the order in both places. Click **Done** to finish editing.
+change the order in both places. Click **Done** to finish editing or **Open Settings** to go
+straight to [Display](settings.md#menu-bar). Going back keeps your place in All Usage.
 
 - Time ranges (Today, Yesterday, This Week, and the like) always show, at 0 when the provider reports
   nothing.
@@ -149,7 +150,8 @@ account. Emails are left out, or every account name is blurred with
 ## Update banner
 
 When a scheduled check finds a new version, an **Update Available** card shows above the provider
-cards. **Install Update** opens the update window, and ✕ hides the card until the next check. See
+cards. **Customize** temporarily replaces it with **More Display Options**. **Install Update**
+opens the update window, and ✕ hides the card until the next check. See
 [Updates](updates.md).
 
 ## Footer

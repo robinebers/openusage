@@ -680,6 +680,16 @@
         }
       }
     },
+    "Change how usage appears in the menu bar." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更改用量在菜单栏中的显示方式。"
+          }
+        }
+      }
+    },
     "Chat" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1836,6 +1846,16 @@
         }
       }
     },
+    "More Display Options" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更多显示选项"
+          }
+        }
+      }
+    },
     "Move Down" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2102,6 +2122,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开浏览器"
+          }
+        }
+      }
+    },
+    "Open Settings" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开设置"
           }
         }
       }
@@ -3002,6 +3032,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在菜单栏中显示"
+          }
+        }
+      }
+    },
+    "Show only limits that need attention\nbased on your set thresholds." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "根据你设置的阈值，\n仅显示需要关注的用量限额。"
           }
         }
       }
