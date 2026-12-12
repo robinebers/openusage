@@ -3036,7 +3036,7 @@
         }
       }
     },
-    "Show only limits that need attention\nbased on your thresholds." : {
+    "Show only limits that need attention\nbased on your set thresholds." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
