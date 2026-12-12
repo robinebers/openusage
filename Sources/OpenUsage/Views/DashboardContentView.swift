@@ -34,8 +34,7 @@ struct DashboardContentView: View {
                 .onGeometryChange(for: BannerLayout.self) {
                     BannerLayout(height: $0.size.height, customizing: customizing)
                 } action: { old, new in
-                    guard old.customizing != new.customizing, old.height != new.height,
-                          popover.dashboardTab == .allUsage, scrollOffset > 0 else { return }
+                    guard old.customizing != new.customizing, popover.dashboardTab == .allUsage, scrollOffset > 0 else { return }
                     scrollPosition.scrollTo(y: max(0, scrollOffset + new.height - old.height))
                 }
                 widgetContent

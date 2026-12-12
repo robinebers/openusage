@@ -39,7 +39,7 @@ One card per provider, with each account's name, plan, and metrics inside. The c
 metric with data that you haven't hidden, in your order. Click **Customize** beside the gear
 to edit All Usage in place. Check the readings you want in the [menu bar](menu-bar.md). Drag handles
 change the order in both places. Click **Done** to finish editing or **Open Settings** to go
-straight to [Display](settings.md#menu-bar).
+straight to [Display](settings.md#menu-bar). Going back keeps your place in All Usage.
 
 - Time ranges (Today, Yesterday, This Week, and the like) always show, at 0 when the provider reports
   nothing.
