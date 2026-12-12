@@ -4,7 +4,8 @@ OpenUsage updates itself with [Sparkle](https://sparkle-project.org). It verifie
 installing it.
 
 - **Automatic checks.** About once an hour. A found update shows an **Update Available** banner at the
-  top of the panel. Click **Install Update** to open the update window, which lists what's new in that
+  top of the panel. **Customize** hides the banner until you finish editing without dismissing the
+  update. Click **Install Update** to open the update window, which lists what's new in that
   version. Closing the banner hides it and the menu bar's update dot. Until OpenUsage restarts, or you
   answer the update in the window **Check for Updates…** opens, no automatic check runs. After a
   restart, the next check that finds the update shows the banner again.

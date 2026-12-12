@@ -150,7 +150,8 @@ account. Emails are left out, or every account name is blurred with
 ## Update banner
 
 When a scheduled check finds a new version, an **Update Available** card shows above the provider
-cards. **Install Update** opens the update window, and ✕ hides the card until the next check. See
+cards. **Customize** temporarily replaces it with **More Display Options**. **Install Update**
+opens the update window, and ✕ hides the card until the next check. See
 [Updates](updates.md).
 
 ## Footer

@@ -282,7 +282,12 @@ extension DashboardLiveLayoutTests {
         app.layout.menuBarPriorityOnly = true
         let choices = app.layout.state
         updater.availableUpdateVersion = "0.8.1"
+        try press("Done", in: host, role: .button)
         try await waitUntil { self.control("Install Update", in: host, role: .button) != nil }
+        try press("Customize Menu Bar", in: host, role: .button)
+        try await waitUntil { self.control("Open Settings", in: host, role: .button) != nil }
+        XCTAssertNil(control("Install Update", in: host))
+        XCTAssertEqual(updater.availableUpdateVersion, "0.8.1")
         try press("Open Settings", in: host, role: .button)
         try await waitUntil { self.control("Show Priority Only", in: host) != nil }
         XCTAssertEqual(popover.screen, .settings)
