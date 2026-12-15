@@ -670,32 +670,12 @@
         }
       }
     },
-    "Capy didn’t allow this account to see the organization’s billing." : {
+    "Capy didn’t allow this key to read the organization’s usage. Use a key with access to the whole organization." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capy 不允许此账户查看该组织的账单。"
-          }
-        }
-      }
-    },
-    "Capy didn’t finish signing you in. Click Try Again to sign in again." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Capy 未完成登录。请点按“重试”再次登录。"
-          }
-        }
-      }
-    },
-    "Capy signed you in, but your account isn’t in an organization." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已登录 Capy，但你的账户不属于任何组织。"
+            "value" : "Capy 不允许此密钥读取组织的用量。请使用可访问整个组织的密钥。"
           }
         }
       }
@@ -3056,16 +3036,6 @@
         }
       }
     },
-    "Show Window" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "显示窗口"
-          }
-        }
-      }
-    },
     "Show details" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3156,16 +3126,6 @@
         }
       }
     },
-    "Sign In with Capy" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用 Capy 登录"
-          }
-        }
-      }
-    },
     "Sign In with GitHub" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3182,16 +3142,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请通过 Antigravity CLI 重新登录以读取用量。"
-          }
-        }
-      }
-    },
-    "Sign in to Capy in the window that opened to see usage and balances for your whole organization." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请在打开的窗口中登录 Capy，以查看整个组织的用量和余额。"
           }
         }
       }
@@ -4028,16 +3978,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在等待用量"
-          }
-        }
-      }
-    },
-    "Waiting for you to sign in…" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在等待你登录…"
           }
         }
       }

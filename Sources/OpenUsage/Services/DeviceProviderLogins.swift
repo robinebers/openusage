@@ -234,8 +234,15 @@ struct APIKeyLogin: ProviderLogin {
         } catch ProviderError.keyRejected(let message) {
             throw ProviderError.unavailable(message)
         }
-        guard kind == .ollama else { return (organization ?? kind.displayName, .apiKey(key)) }
         let accountBody = await MainActor.run { runtime.planBodyRead.value }
+        if kind == .capy {
+            guard let name = accountBody.flatMap(CapyUsageMapper.organizationName(fromBalance:)) else {
+                AppLog.warn(LogTag.auth("capy"), "balance read named no organization, naming the account Capy")
+                return (kind.displayName, .apiKey(key))
+            }
+            return (name, .apiKey(key))
+        }
+        guard kind == .ollama else { return (organization ?? kind.displayName, .apiKey(key)) }
         guard let email = accountBody.flatMap(OllamaUsageMapper.email(from:)) else {
             AppLog.warn(LogTag.auth("ollama"), "account read reported no email, naming the account Ollama")
             return (kind.displayName, .apiKey(key))
@@ -253,13 +260,12 @@ enum ProviderLoginCatalog {
         case .cursor: CursorLogin()
         case .amp: AmpLogin()
         case .antigravity: AntigravityLogin()
-        case .capy: CapyLogin()
         case .copilot: CopilotLogin(domain: domain)
         case .devin: DevinLogin()
         case .grok: GrokLogin()
         case .muse: MuseLogin()
         case .opencodeGo where method == .oauth: OpenCodeLogin()
-        case .ollama, .opencodeGo, .openrouter, .zai: APIKeyLogin(kind: kind)
+        case .capy, .ollama, .opencodeGo, .openrouter, .zai: APIKeyLogin(kind: kind)
         }
     }
 }

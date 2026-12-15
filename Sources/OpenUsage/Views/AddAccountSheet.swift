@@ -155,9 +155,7 @@ private struct BrowserSignInStep: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SheetHeader(provider: provider, title: provider == .capy
-                ? String(localized: "Sign In with \(provider.displayName)")
-                : String(localized: "Sign In to \(provider.displayName)"), message: message)
+            SheetHeader(provider: provider, title: String(localized: "Sign In to \(provider.displayName)"), message: message)
             if case .deviceCode(let userCode, _) = flow.prompt {
                 DeviceCodeBox(code: userCode)
                     .padding(.horizontal, 20)
@@ -176,9 +174,6 @@ private struct BrowserSignInStep: View {
     }
 
     private var message: String {
-        if provider == .capy {
-            return String(localized: "Sign in to Capy in the window that opened to see usage and balances for your whole organization.")
-        }
         if provider == .antigravity {
             return String(localized: "Sign in with Google in your browser, then paste the code or redirect URL here.")
         }
@@ -187,7 +182,7 @@ private struct BrowserSignInStep: View {
         case .deviceCode:
             enterpriseDomain.map { String(localized: "Open \($0)/login/device in your browser and enter this code.") }
                 ?? String(localized: "Open the verification page in your browser and enter this code.")
-        case .browser, .window: String(localized: "Continue in your browser. This sheet closes when you’re signed in.")
+        case .browser: String(localized: "Continue in your browser. This sheet closes when you’re signed in.")
         case nil: enterpriseDomain.map { String(localized: "Signing in at \($0).") } ?? String(localized: "Continue in your browser. This sheet closes when you’re signed in.")
         }
     }
@@ -211,7 +206,6 @@ private struct BrowserSignInStep: View {
 
     private var statusText: String {
         if flow.prompt == nil { return String(localized: "Preparing sign-in…") }
-        if case .window = flow.prompt { return String(localized: "Waiting for you to sign in…") }
         return flow.isCodeSubmitted ? String(localized: "Signing in…") : String(localized: "Waiting for your browser…")
     }
 
@@ -239,7 +233,6 @@ private struct BrowserSignInStep: View {
         return switch flow.prompt {
         case .browser(let url, _): SheetAction(title: String(localized: "Copy Link")) { copy(url.absoluteString) }
         case .deviceCode(let userCode, _): SheetAction(title: String(localized: "Copy Code")) { copy(userCode) }
-        case .window: SheetAction(title: String(localized: "Cancel"), shortcut: .cancelAction, action: cancel)
         case nil: SheetAction(title: String(localized: "Copy Link"), isDisabled: true) {}
         }
     }
@@ -250,9 +243,6 @@ private struct BrowserSignInStep: View {
         }
         if flow.hasPastedCode {
             return SheetAction(title: String(localized: "Continue"), isDisabled: !flow.canSubmitCode) { flow.submitCode() }
-        }
-        if case .window = flow.prompt {
-            return SheetAction(title: String(localized: "Show Window")) { flow.openBrowser() }
         }
         return SheetAction(title: String(localized: "Open Browser"), isDisabled: flow.prompt == nil) { flow.openBrowser() }
     }

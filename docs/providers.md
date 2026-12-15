@@ -13,7 +13,7 @@ How each provider signs in and what its card shows.
 | Grok Build | Browser (cursor.com) | Total Usage, Build Models, Other Models, Extra Usage, Grok Bot, Requests, Credits, Today, Yesterday, Last 30 Days |
 | Amp | Device code (Amp) | Agent Usage, Orb Hours, Amp Free, Credits |
 | Antigravity | Google through the Antigravity CLI | Gemini 5h, Gemini Weekly, Argon Weekly, Other 5h, Other Weekly |
-| Capy | Browser (capy.ai) | Credits, Reviews, Minutes, Today, Yesterday, Last 30 Days |
+| Capy | Read-only API key | Credits, Reviews, Minutes, Today, Yesterday, Last 30 Days |
 | Copilot | Device code (GitHub or GHE.com) | Credits, Extra Usage, Chat, Completions |
 | Copilot organization | Organization and token | Org Credits, Org Spend |
 | Devin | Browser (devin.ai) | Daily, Weekly, Extra Usage |
@@ -36,7 +36,6 @@ except for Claude, which asks for today's scopes and falls back to the old ones 
 | Grok Build | none | Grok Build's sign-in returns a dashboard session with no scopes. |
 | Amp | none | The same device sign-in the Amp CLI uses. The token lasts five minutes, so OpenUsage renews it before each read. |
 | Antigravity | Managed by `agy` | The official CLI signs in with Google and manages the token. |
-| Capy | none | Capy's own sign-in page, in a window of OpenUsage's. OpenUsage keeps the Clerk session it returns and renews its short-lived token the way capy.ai does. |
 | Copilot | `read:user` (ignored by GitHub) | GitHub ignores the scopes a GitHub App asks for, so OpenUsage cannot narrow the token. It reads only your login and your quota with it. |
 | Copilot organization | none; you create the token | A fine-grained personal access token with Organization permissions, Administration, Read-only, from an organization owner or billing manager. |
 | Devin | none | The same sign-in the Devin CLI uses, so the session token it returns can do what the CLI can. OpenUsage only reads your quota with it. |
@@ -143,8 +142,9 @@ How the history is read:
 
 ## Capy
 
-- Choose **Capy** in Accounts and sign in on capy.ai's own page, in the window that opens. The account reads
-  the first organization you belong to and is named after it.
+- Create a `read_only` service user and its key in Capy's **Settings → API**, give it access to the whole
+  organization, and paste the key when you add Capy in Accounts. The account is named after the key's
+  organization.
 - **Credits**, **Reviews** (review credits), and **Minutes** (machine minutes) show what's left of each grant
   and when it resets. Each allowance has its own reset. A balance with no grant shows its amount, and an
   unlimited one shows Unlimited. **Credits** shows the dollars left in the menu bar.

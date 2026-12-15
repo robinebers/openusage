@@ -155,7 +155,6 @@ final class AddAccountFlow {
         switch prompt {
         case .browser(let url, _): openURL(url)
         case .deviceCode(_, let url): openURL(url)
-        case .window(let show): Task { await show() }
         case nil: break
         }
     }
