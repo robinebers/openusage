@@ -22,7 +22,6 @@ struct CapyBillingState: Decodable, Sendable {
 
     struct Allowance: Decodable, Sendable {
         var feature: String
-        var units: String?
         var granted: Double?
         var used: Double?
         var remaining: Double?
@@ -58,12 +57,12 @@ struct CapyBillingState: Decodable, Sendable {
 
 extension CapyUsage {
     /// Takes the balances and billing period the billing state reports, each with its own reset. A field the state
-    /// leaves out stays unreported. Machine time is in minutes; one reported in another unit is left out, never converted.
+    /// leaves out stays unreported. Credits read as dollars, and machine hours as the minutes Capy shows.
     mutating func apply(_ billing: CapyBillingState) {
         if let balance = billing.balance {
             credits = Balance(
-                remaining: balance.remainingCredits ?? credits?.remaining,
-                granted: balance.grantedCredits,
+                remaining: balance.remainingCredits.map { $0 / CapyUsage.creditsPerDollar } ?? credits?.remaining,
+                granted: balance.grantedCredits.map { $0 / CapyUsage.creditsPerDollar },
                 resetsAt: balance.sources?.compactMap(\.resetsAt).min(),
                 unlimited: balance.unlimited ?? credits?.unlimited ?? false
             )
@@ -72,13 +71,14 @@ extension CapyUsage {
             period = Period(start: state.start, end: state.end, totals: nil)
         }
         for allowance in billing.included ?? [] {
+            let scale = allowance.feature == "machine_hours" ? 60.0 : 1
             let balance = Balance(
-                remaining: allowance.remaining, granted: allowance.granted, resetsAt: allowance.resetsAt,
-                unlimited: allowance.unlimited ?? false
+                remaining: allowance.remaining.map { $0 * scale }, granted: allowance.granted.map { $0 * scale },
+                resetsAt: allowance.resetsAt, unlimited: allowance.unlimited ?? false
             )
             switch allowance.feature {
             case "review_credits": reviewCredits = balance
-            case "machine_hours" where allowance.units == nil || allowance.units?.uppercased() == "MINUTES": machineMinutes = balance
+            case "machine_hours": machineMinutes = balance
             default: continue
             }
         }

@@ -39,7 +39,9 @@ enum CapyUsageMapper {
 }
 
 private extension CapyUsage.Totals {
+    /// The API value of all usage, like other providers' daily rows: what Capy billed plus the estimated value of
+    /// usage through connected subscriptions and the organization's own keys.
     var historyTotals: UsageTotals {
-        UsageTotals(values: [.spend: billedDollars, .tokens: Double(tokens)])
+        UsageTotals(values: [.spend: billedDollars + (connectedSubscription ?? 0) + (byok ?? 0), .tokens: Double(tokens)])
     }
 }

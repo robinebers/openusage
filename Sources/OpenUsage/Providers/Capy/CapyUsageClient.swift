@@ -33,6 +33,9 @@ struct CapyUsage: Codable, Hashable, Sendable {
         var totals: Totals?
     }
 
+    /// Capy counts usage in credits; 1,000 credits are one dollar.
+    static let creditsPerDollar = 1_000.0
+
     var credits: Balance?
     var reviewCredits: Balance?
     var machineMinutes: Balance?
@@ -73,44 +76,29 @@ struct CapyUsageClient: Sendable {
         let today = Calendar.utc.startOfDay(for: now)
         let yesterday = today.addingTimeInterval(-86_400)
         let last30 = today.addingTimeInterval(-29 * 86_400)
-        let start = usage.period.map { min($0.start, now) }
-        let from = min(last30, start ?? last30)
-        var windows = [from..<now]
-        if let start, start > from, start != Calendar.utc.startOfDay(for: start) {
-            windows = [from..<start, start..<now]
+        for (start, totals) in try await series(last30..<now, path: org + "/usage/series", token: token) {
+            if start >= today { try usage.today.add(totals) }
+            if start >= yesterday && start < today { try usage.yesterday.add(totals) }
+            try usage.last30Days.add(totals)
         }
-        for window in windows {
-            let buckets = try await series(window, path: org + "/usage/series", token: token)
-            for (bucket, totals) in buckets {
-                if bucket >= today { try usage.today.add(totals) }
-                if bucket >= yesterday && bucket < today { try usage.yesterday.add(totals) }
-                if bucket >= last30 { try usage.last30Days.add(totals) }
-                if let period = usage.period, bucket >= period.start, bucket < period.end { try usage.period?.totals?.add(totals) }
+        if let period = usage.period, period.start < now {
+            for (_, totals) in try await series(period.start..<min(period.end, now), path: org + "/usage/series", token: token) {
+                try usage.period?.totals?.add(totals)
             }
         }
         return usage
     }
 
-    private func series(_ window: Range<Date>, path: String, token: String) async throws -> [Date: CapyUsage.Totals] {
-        let query = "from=\(OpenUsageISO8601.string(from: window.lowerBound).urlFormEncoded)"
-            + "&to=\(OpenUsageISO8601.string(from: window.upperBound).urlFormEncoded)&granularity=day&limit=1000"
-        var cursors: Set<String> = []
-        var buckets: [Date: CapyUsage.Totals] = [:]
-        var next = "\(path)?\(query)"
-        while true {
-            guard let page = try await get(next, token: token) as? [String: Any],
-                  let items = page["items"] as? [[String: Any]] else { throw ProviderError.invalidResponse }
-            for item in items {
-                guard let start = ProviderParse.date(item["start"]), window.lowerBound <= start, start < window.upperBound else {
-                    throw ProviderError.invalidResponse
-                }
-                var totals = buckets[start] ?? .init()
-                try totals.add(Self.totals(item))
-                buckets[start] = totals
-            }
-            guard let cursor = ProviderParse.text(page["cursor"]) else { return buckets }
-            guard cursors.insert(cursor).inserted else { throw ProviderError.invalidResponse }
-            next = "\(path)?\(query)&cursor=\(cursor.urlFormEncoded)"
+    /// Reads the usage series by charge route in UTC days, the way Capy's Usage page does.
+    private func series(_ window: Range<Date>, path: String, token: String) async throws -> [(Date, CapyUsage.Totals)] {
+        let query = "timeZone=UTC&dimension=route"
+            + "&from=\(OpenUsageISO8601.string(from: window.lowerBound).urlFormEncoded)"
+            + "&to=\(OpenUsageISO8601.string(from: window.upperBound).urlFormEncoded)"
+        guard let body = try await get("\(path)?\(query)", token: token) as? [String: Any],
+              let buckets = body["buckets"] as? [[String: Any]] else { throw ProviderError.invalidResponse }
+        return try buckets.map { bucket in
+            guard let start = ProviderParse.date(bucket["start"]) else { throw ProviderError.invalidResponse }
+            return (start, try Self.totals(bucket))
         }
     }
 
@@ -128,18 +116,39 @@ struct CapyUsageClient: Sendable {
         return response.body
     }
 
-    private static func totals(_ item: [String: Any]) throws -> CapyUsage.Totals {
-        let tokens = try fields(item["tokens"])
-        let reference = try fields(item["referenceDollars"])
-        guard let input = Int(exactly: try number(tokens["inputTokens"]) ?? 0),
-              let output = Int(exactly: try number(tokens["outputTokens"]) ?? 0),
-              input >= 0, output >= 0, input <= Int.max - output else { throw ProviderError.invalidResponse }
-        return try .init(
-            billedDollars: number(item["billedDollars"]) ?? 0,
-            tokens: input + output,
-            connectedSubscription: number(reference["connectedSubscription"]),
-            byok: number(reference["byok"])
-        )
+    /// Capy bills the paid route and its token fee; usage through connected subscriptions and the organization's own
+    /// keys carries only an estimated API value. Tokens count once per route, cache reads and writes included.
+    private static func totals(_ bucket: [String: Any]) throws -> CapyUsage.Totals {
+        guard let slices = bucket["slices"] as? [[String: Any]] else { throw ProviderError.invalidResponse }
+        var totals = CapyUsage.Totals()
+        for slice in slices {
+            guard let key = ProviderParse.text(slice["key"]), let credits = try number(slice["credits"]) else {
+                throw ProviderError.invalidResponse
+            }
+            let dollars = credits / CapyUsage.creditsPerDollar
+            var part = CapyUsage.Totals()
+            switch key {
+            case "paid", "token_fee": part.billedDollars = dollars
+            case "subscription": part.connectedSubscription = dollars
+            case "byok": part.byok = dollars
+            default: break
+            }
+            if key != "token_fee" { part.tokens = try tokenCount(slice["tokens"]) }
+            try totals.add(part)
+        }
+        return totals
+    }
+
+    private static func tokenCount(_ raw: Any?) throws -> Int {
+        let tokens = try fields(raw)
+        let counts = try ["inputTokens", "outputTokens", "cacheReadTokens", "cacheWriteTokens"].map { key -> Int in
+            guard let count = Int(exactly: try number(tokens[key]) ?? 0), count >= 0 else { throw ProviderError.invalidResponse }
+            return count
+        }
+        let (cached, overflow) = counts[2].addingReportingOverflow(counts[3])
+        let (total, overflow2) = max(counts[0], cached).addingReportingOverflow(counts[1])
+        guard !overflow, !overflow2 else { throw ProviderError.invalidResponse }
+        return total
     }
 
     private static func fields(_ raw: Any?) throws -> [String: Any] {

@@ -61,7 +61,10 @@ final class CapyProviderTests: XCTestCase {
             switch request.url.path() {
             case "/app/orgs/org_1/billing": return .json(CapyUsageClientTests.billing)
             case "/app/orgs/org_1/billing/usage/series":
-                return CapyUsageClientTests.page(#"{"start":"2026-12-14T00:00:00Z","billedDollars":21.17,"tokens":{"inputTokens":9000000,"outputTokens":500000}}"#)
+                return CapyUsageClientTests.series(CapyUsageClientTests.bucket("2026-12-14", #"""
+                {"key":"paid","credits":21170,"tokens":{"inputTokens":9000000,"outputTokens":500000,"cacheReadTokens":0,"cacheWriteTokens":0}},
+                {"key":"byok","credits":4000}
+                """#))
             default: return .status(404)
             }
         }
@@ -78,23 +81,24 @@ final class CapyProviderTests: XCTestCase {
 
         XCTAssertEqual(lines.prefix(3).map(\.data.amountText), ["35% left", "72% left", "48% left"])
         XCTAssertEqual(lines.prefix(3).map { $0.data.compactResetText(now: now) }, ["19d 14h", "6d 14h", "19d 14h"])
-        XCTAssertEqual(lines.suffix(3).map(\.data.unboundedDetail), ["$0 · 0 tokens", "$21.17 · 9.5M tokens", "$21.17 · 9.5M tokens"])
+        XCTAssertEqual(lines.suffix(3).map(\.data.unboundedDetail), ["$0 · 0 tokens", "$25.17 · 9.5M tokens", "$25.17 · 9.5M tokens"])
         XCTAssertEqual(store.snapshots[runtime.provider.id]?.capyUsage?.period?.totals?.billedDollars, 21.17)
         store.meterStyle = .used
         XCTAssertEqual(store.menuBarItems(using: layout).map(\.value), ["$111.55"])
     }
 
-    func testMissingFieldsStayUnreportedAndOtherUnitsAreNeverConverted() throws {
+    func testMissingFieldsStayUnreportedAndMachineHoursReadAsMinutes() throws {
         let json = #"""
         {"balance":{"unlimited":true},
          "included":[{"feature":"review_credits","remaining":0},
-                     {"feature":"machine_hours","units":"HOURS","granted":500,"remaining":200}]}
+                     {"feature":"machine_hours","remaining":2.5}]}
         """#
         var usage = CapyUsage()
         usage.apply(try CapyBillingState.decode(Data(json.utf8)))
         XCTAssertEqual(CapyUsageMapper.map(usage, now: Date()).lines, [
             .badge(label: "Credits", text: "Unlimited"),
-            .values(label: "Review Credits", values: [.init(number: 0, kind: .count, label: "left")])
+            .values(label: "Review Credits", values: [.init(number: 0, kind: .count, label: "left")]),
+            .values(label: "Machine Minutes", values: [.init(number: 150, kind: .count, label: "left")])
         ])
         XCTAssertNil(usage.period)
         for broken in [#"{"included":[{"feature":"review_credits"},{"feature":"review_credits"}]}"#,

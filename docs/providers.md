@@ -150,8 +150,10 @@ How the history is read:
   Unlimited. **Credits** shows the dollars left in the menu bar.
 - **Organization** opens the current billing period: what's left of each balance, Billed by Capy, tokens,
   and Est. API Value for connected subscriptions and your own API keys. Estimates never count as charges.
-- Days start at 00:00 UTC. Last 30 Days includes today. Recent totals can change as usage settles. Tokens
-  count input and output once, including cached input.
+- **Today**, **Yesterday**, and **Last 30 Days** show the API value of all usage and its tokens: what Capy
+  billed plus the estimated value of usage through connected subscriptions and your own API keys. Days start at
+  00:00 UTC. Last 30 Days includes today. Recent totals can change as usage settles. Tokens count input and
+  output once, including cached input.
 - The right-click menu adds a **Usage Dashboard** link.
 
 ## Copilot

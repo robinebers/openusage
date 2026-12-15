@@ -162,7 +162,7 @@ struct CapyOrganizationDetail: View {
                 let digits = amount == amount.rounded() ? 0 : 2
                 return amount.formatted(.currency(code: "USD").precision(.fractionLength(digits)).locale(Locale(identifier: "en_US")))
             }
-            return amount.formatted(.number.precision(.fractionLength(0...2)))
+            return amount.rounded(.down).formatted(.number.precision(.fractionLength(0)))
         }
     }
 }

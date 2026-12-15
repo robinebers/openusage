@@ -606,16 +606,6 @@
         }
       }
     },
-    "Billed by Capy · Days start at 00:00 UTC" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Capy 计费金额 · 每天从 UTC 00:00 开始"
-          }
-        }
-      }
-    },
     "Breakdown Unavailable" : {
       "localizations" : {
         "zh-Hans" : {
