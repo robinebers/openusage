@@ -74,7 +74,8 @@ enum ProviderKind: String, Codable, CaseIterable, Sendable {
         case .cursor: [.init(label: "Status Page", url: URL(string: "https://status.cursor.com/")!),
                        .init(label: "Usage Dashboard", url: URL(string: "https://www.cursor.com/dashboard")!)]
         case .amp: [.init(label: "Usage Dashboard", url: URL(string: "https://ampcode.com/settings")!)]
-        case .antigravity, .capy: []
+        case .antigravity: []
+        case .capy: [.init(label: "Usage Dashboard", url: URL(string: "https://capy.ai/settings/org/usage")!)]
         case .copilot: [.init(label: "Status Page", url: URL(string: "https://www.githubstatus.com/")!),
                         .init(label: "Usage Dashboard", url: URL(string: "https://github.com/settings/billing")!)]
         case .devin: [.init(label: "Usage Dashboard", url: URL(string: "https://app.devin.ai/settings/plans")!)]
@@ -94,8 +95,7 @@ enum ProviderKind: String, Codable, CaseIterable, Sendable {
 
     var authMethods: [ProviderAuthMethod] {
         switch self {
-        case .claude, .codex, .cursor, .amp, .antigravity, .devin, .grok, .muse: [.oauth]
-        case .capy: []
+        case .claude, .codex, .cursor, .amp, .antigravity, .capy, .devin, .grok, .muse: [.oauth]
         case .copilot: [.oauth, .organizationToken]
         case .ollama: [.apiKey(keyPage: URL(string: "https://ollama.com/settings/keys")!)]
         case .opencodeGo: [.oauth, .apiKey(keyPage: URL(string: "https://opencode.ai/console")!)]
@@ -122,8 +122,8 @@ struct Account: Codable, Identifiable, Hashable, Sendable {
     let addedAt: Date
 
     /// Sign In Again always uses the Console for OpenCode, even when the saved credential is a Go key.
-    var authMethod: ProviderAuthMethod? {
-        organization != nil ? .organizationToken : kind.authMethods.first
+    var authMethod: ProviderAuthMethod {
+        organization != nil ? .organizationToken : kind.authMethods[0]
     }
 
     var cardID: String {

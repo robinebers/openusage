@@ -13,7 +13,7 @@ How each provider signs in and what its card shows.
 | Grok Build | Browser (cursor.com) | Total Usage, Build Models, Other Models, Extra Usage, Grok Bot, Requests, Credits, Today, Yesterday, Last 30 Days |
 | Amp | Device code (Amp) | Agent Usage, Orb Hours, Amp Free, Credits |
 | Antigravity | Google through the Antigravity CLI | Gemini 5h, Gemini Weekly, Argon Weekly, Other 5h, Other Weekly |
-| Capy | Sample Data only | Credits, Review Credits, Machine Minutes, Today, Yesterday, Last 30 Days |
+| Capy | Browser (capy.ai) | Credits, Review Credits, Machine Minutes, Today, Yesterday, Last 30 Days |
 | Copilot | Device code (GitHub or GHE.com) | Credits, Extra Usage, Chat, Completions |
 | Copilot organization | Organization and token | Org Credits, Org Spend |
 | Devin | Browser (devin.ai) | Daily, Weekly, Extra Usage |
@@ -36,6 +36,7 @@ except for Claude, which asks for today's scopes and falls back to the old ones 
 | Grok Build | none | Grok Build's sign-in returns a dashboard session with no scopes. |
 | Amp | none | The same device sign-in the Amp CLI uses. The token lasts five minutes, so OpenUsage renews it before each read. |
 | Antigravity | Managed by `agy` | The official CLI signs in with Google and manages the token. |
+| Capy | none | Capy's own sign-in page, in a window of OpenUsage's. OpenUsage keeps the Clerk session it returns and renews its short-lived token the way capy.ai does. |
 | Copilot | `read:user` (ignored by GitHub) | GitHub ignores the scopes a GitHub App asks for, so OpenUsage cannot narrow the token. It reads only your login and your quota with it. |
 | Copilot organization | none; you create the token | A fine-grained personal access token with Organization permissions, Administration, Read-only, from an organization owner or billing manager. |
 | Devin | none | The same sign-in the Devin CLI uses, so the session token it returns can do what the CLI can. OpenUsage only reads your quota with it. |
@@ -142,22 +143,16 @@ How the history is read:
 
 ## Capy
 
-In a development build, turn on **Sample Data** and open **All Usage**. Choose **Organization**
-to see the current billing period, balances and grants, resets, charges, and tokens.
-
-- **Credits** shows the dollars left in the menu bar. A balance without a grant shows its
-  amount instead of a percentage. Unlimited balances have no meter.
-- Days start at 00:00 UTC. Last 30 Days includes today. Recent totals can change as usage settles.
-  Tokens count input and output once, including cached input.
-- **Billed by Capy** counts only charges Capy reports. **Est. API Value** shows Capy's separate
-  estimates for connected subscriptions and your own API keys, not what those providers charged.
-
-Live sign-in isn't available. [Capy's public API](https://docs.capy.ai/api-reference/authentication)
-documents API keys only. Its [balance response](https://docs.capy.ai/api-reference/usage/get-usage-balance)
-omits grants, reset dates, review credits, and machine minutes. OpenUsage maps them from Capy's billing state:
-the credit balance resets at its earliest source reset, each included allowance keeps its own reset, and machine
-time counts only when reported in minutes. No public endpoint serves that state yet, so the sample decodes a
-fictional one.
+- Choose **Capy** in Accounts and sign in on capy.ai's own page, in the window that opens. The account reads
+  the first organization you belong to and is named after it.
+- **Credits**, **Review Credits**, and **Machine Minutes** show what's left of each grant and when it resets.
+  Each allowance has its own reset. A balance with no grant shows its amount, and an unlimited one shows
+  Unlimited. **Credits** shows the dollars left in the menu bar.
+- **Organization** opens the current billing period: what's left of each balance, Billed by Capy, tokens,
+  and Est. API Value for connected subscriptions and your own API keys. Estimates never count as charges.
+- Days start at 00:00 UTC. Last 30 Days includes today. Recent totals can change as usage settles. Tokens
+  count input and output once, including cached input.
+- The right-click menu adds a **Usage Dashboard** link.
 
 ## Copilot
 

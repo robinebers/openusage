@@ -38,6 +38,7 @@ The app updates itself with signed, notarized [Sparkle](docs/updates.md) updates
 - **[Amp](docs/providers.md#amp)**: agent usage, orb hours, Amp Free, credits
 - **[Antigravity](docs/providers.md#antigravity)**: Gemini, Argon, and Claude/GPT limits via `agy` 1.5.22 or later.
   Manual refreshes reuse each account's private CLI profile.
+- **[Capy](docs/providers.md#capy)**: organization credits, review credits, machine minutes, daily spend and tokens
 - **[Copilot](docs/providers.md#copilot)**: credits, extra usage, chat, completions, organization billing, GitHub Enterprise on GHE.com
 - **[Devin](docs/providers.md#devin)**: daily and weekly quota, extra usage
 - **[Grok](docs/providers.md#grok)**: weekly limit, extra usage
@@ -52,9 +53,6 @@ The app updates itself with signed, notarized [Sparkle](docs/updates.md) updates
 Add your accounts from the app's Accounts screen. OpenUsage never reads other tools' credentials,
 files, or logs. See [Accounts](docs/accounts.md). Coming from 0.7.x? See
 [Upgrading from 0.7.x](docs/settings.md#upgrading-from-07x).
-
-Development builds also preview **[Capy](docs/providers.md#capy)** organization balances and usage
-with Sample Data. Live sign-in isn't available.
 
 ## Features
 

@@ -1,7 +1,7 @@
 import Foundation
 
 /// Capy's billing state: the organization's credit balance, its billing period, and the allowances included
-/// with its plan. No public endpoint serves it yet, so only Sample Data and tests read it.
+/// with its plan.
 struct CapyBillingState: Decodable, Sendable {
     struct Balance: Decodable, Sendable {
         var grantedCredits: Double?
@@ -58,7 +58,7 @@ struct CapyBillingState: Decodable, Sendable {
 
 extension CapyUsage {
     /// Takes the balances and billing period the billing state reports, each with its own reset. A field the state
-    /// leaves out stays unreported, and machine time counts only when it is reported in minutes.
+    /// leaves out stays unreported. Machine time is in minutes; one reported in another unit is left out, never converted.
     mutating func apply(_ billing: CapyBillingState) {
         if let balance = billing.balance {
             credits = Balance(
@@ -78,7 +78,7 @@ extension CapyUsage {
             )
             switch allowance.feature {
             case "review_credits": reviewCredits = balance
-            case "machine_hours" where allowance.units?.uppercased() == "MINUTES": machineMinutes = balance
+            case "machine_hours" where allowance.units == nil || allowance.units?.uppercased() == "MINUTES": machineMinutes = balance
             default: continue
             }
         }

@@ -245,7 +245,7 @@ struct APIKeyLogin: ProviderLogin {
 }
 
 enum ProviderLoginCatalog {
-    static func login(for kind: ProviderKind, method: ProviderAuthMethod, organization: String, domain: GitHubDomain) -> (any ProviderLogin)? {
+    static func login(for kind: ProviderKind, method: ProviderAuthMethod, organization: String, domain: GitHubDomain) -> any ProviderLogin {
         if method == .organizationToken { return APIKeyLogin(kind: .copilot, organization: organization) }
         return switch kind {
         case .claude: ClaudeLogin()
@@ -253,7 +253,7 @@ enum ProviderLoginCatalog {
         case .cursor: CursorLogin()
         case .amp: AmpLogin()
         case .antigravity: AntigravityLogin()
-        case .capy: nil
+        case .capy: CapyLogin()
         case .copilot: CopilotLogin(domain: domain)
         case .devin: DevinLogin()
         case .grok: GrokLogin()

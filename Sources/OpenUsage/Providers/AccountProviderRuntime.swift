@@ -157,7 +157,6 @@ final class AccountProviderRuntime: ProviderRuntime {
         case .oauth: return .signInExpired(account.kind)
         case .apiKey: return rejectedAPIKey
         case .organizationToken: return .keyRejected("GitHub rejected the token.")
-        case nil: return .unavailable("Sign-in is unavailable for \(account.kind.displayName).")
         }
     }
 

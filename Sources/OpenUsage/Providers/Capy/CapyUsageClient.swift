@@ -29,7 +29,7 @@ struct CapyUsage: Codable, Hashable, Sendable {
     struct Period: Codable, Hashable, Sendable {
         var start: Date
         var end: Date
-        /// Nil when the period came from somewhere the usage series was not read for.
+        /// Nil when the period's usage was not read.
         var totals: Totals?
     }
 
@@ -42,77 +42,90 @@ struct CapyUsage: Codable, Hashable, Sendable {
     var period: Period?
 }
 
+/// Reads an organization's billing state and daily usage the way Capy's Usage page does.
 struct CapyUsageClient: Sendable {
+    static let apiBase = URL(string: "https://api.capy.ai/app/")!
     var http: any HTTPClient
 
-    func fetch(token: String, now: Date) async throws -> CapyUsage {
-        let balance = try await get("balance", token: token)
-        guard let unlimited = balance["unlimited"] as? Bool else { throw ProviderError.invalidResponse }
+    struct Organization: Equatable, Sendable {
+        let id: String
+        let name: String?
+    }
+
+    func organizations(token: String) async throws -> [Organization] {
+        let body = try await get("organizations", token: token)
+        let list = (body as? [[String: Any]])
+            ?? ["items", "organizations", "data"].lazy.compactMap { (body as? [String: Any])?[$0] as? [[String: Any]] }.first
+        guard let list else { throw ProviderError.invalidResponse }
+        return list.compactMap { entry in
+            guard let id = ProviderParse.text(entry["id"]) else { return nil }
+            return Organization(id: id, name: ProviderParse.text(entry["name"]))
+        }
+    }
+
+    func fetch(token: String, organization: String, now: Date) async throws -> CapyUsage {
+        let org = "orgs/\(organization.urlFormEncoded)/billing"
+        let billing = try await getData(org, token: token)
         var usage = CapyUsage()
-        let remaining = try Self.number(balance["remainingDollars"])
-        if unlimited || remaining != nil {
-            usage.credits = .init(remaining: remaining, unlimited: unlimited)
-        }
-        if !(balance["periodStart"] is NSNull && balance["periodEnd"] is NSNull) {
-            guard let start = ProviderParse.date(balance["periodStart"]), let end = ProviderParse.date(balance["periodEnd"]),
-                  start <= now, now < end else { throw ProviderError.invalidResponse }
-            usage.period = .init(start: start, end: end, totals: .init())
-        }
+        usage.apply(try CapyBillingState.decode(billing))
+        usage.period?.totals = .init()
 
         let today = Calendar.utc.startOfDay(for: now)
         let yesterday = today.addingTimeInterval(-86_400)
         let last30 = today.addingTimeInterval(-29 * 86_400)
-        let from = min(last30, usage.period?.start ?? last30)
+        let start = usage.period.map { min($0.start, now) }
+        let from = min(last30, start ?? last30)
         var windows = [from..<now]
-        if let start = usage.period?.start, start > from, start < now, start != Calendar.utc.startOfDay(for: start) {
+        if let start, start > from, start != Calendar.utc.startOfDay(for: start) {
             windows = [from..<start, start..<now]
         }
         for window in windows {
-            let buckets = try await series(window, token: token)
-            for (start, totals) in buckets.sorted(by: { $0.key < $1.key }) {
-                if start >= today { try usage.today.add(totals) }
-                if start >= yesterday && start < today { try usage.yesterday.add(totals) }
-                if start >= last30 { try usage.last30Days.add(totals) }
-                if let period = usage.period, start >= period.start { try usage.period?.totals?.add(totals) }
+            let buckets = try await series(window, path: org + "/usage/series", token: token)
+            for (bucket, totals) in buckets {
+                if bucket >= today { try usage.today.add(totals) }
+                if bucket >= yesterday && bucket < today { try usage.yesterday.add(totals) }
+                if bucket >= last30 { try usage.last30Days.add(totals) }
+                if let period = usage.period, bucket >= period.start, bucket < period.end { try usage.period?.totals?.add(totals) }
             }
         }
         return usage
     }
 
-    private func series(_ window: Range<Date>, token: String) async throws -> [Date: CapyUsage.Totals] {
-        let from = OpenUsageISO8601.string(from: window.lowerBound)
-        let to = OpenUsageISO8601.string(from: window.upperBound)
-        let path = "series?from=\(from)&to=\(to)&granularity=day&limit=1000"
-        var next = path
+    private func series(_ window: Range<Date>, path: String, token: String) async throws -> [Date: CapyUsage.Totals] {
+        let query = "from=\(OpenUsageISO8601.string(from: window.lowerBound).urlFormEncoded)"
+            + "&to=\(OpenUsageISO8601.string(from: window.upperBound).urlFormEncoded)&granularity=day&limit=1000"
         var cursors: Set<String> = []
         var buckets: [Date: CapyUsage.Totals] = [:]
+        var next = "\(path)?\(query)"
         while true {
-            let page = try await get(next, token: token)
-            guard page["granularity"] as? String == "day", (page["groupBy"] as? [String])?.isEmpty == true,
-                  ProviderParse.date(page["from"]) == OpenUsageISO8601.date(from: from),
-                  ProviderParse.date(page["to"]) == OpenUsageISO8601.date(from: to),
+            guard let page = try await get(next, token: token) as? [String: Any],
                   let items = page["items"] as? [[String: Any]] else { throw ProviderError.invalidResponse }
             for item in items {
-                guard let start = ProviderParse.date(item["start"]), window.contains(start) else {
+                guard let start = ProviderParse.date(item["start"]), window.lowerBound <= start, start < window.upperBound else {
                     throw ProviderError.invalidResponse
                 }
-                buckets[start] = try Self.totals(item)
+                var totals = buckets[start] ?? .init()
+                try totals.add(Self.totals(item))
+                buckets[start] = totals
             }
-            if page["cursor"] is NSNull { return buckets }
-            guard let cursor = page["cursor"] as? String, !cursor.isEmpty, cursors.insert(cursor).inserted else {
-                throw ProviderError.invalidResponse
-            }
-            next = "\(path)&cursor=\(cursor.urlFormEncoded)"
+            guard let cursor = ProviderParse.text(page["cursor"]) else { return buckets }
+            guard cursors.insert(cursor).inserted else { throw ProviderError.invalidResponse }
+            next = "\(path)?\(query)&cursor=\(cursor.urlFormEncoded)"
         }
     }
 
-    private func get(_ path: String, token: String) async throws -> [String: Any] {
-        let url = URL(string: "https://api.capy.ai/api/v1/usage/\(path)")!
+    private func get(_ path: String, token: String) async throws -> Any {
+        let data = try await getData(path, token: token)
+        guard let body = try? JSONSerialization.jsonObject(with: data) else { throw ProviderError.invalidResponse }
+        return body
+    }
+
+    private func getData(_ path: String, token: String) async throws -> Data {
+        let url = URL(string: path, relativeTo: Self.apiBase)!.absoluteURL
         let response = try await http.get(url, bearer: token, headers: ["Accept": "application/json"])
-        if response.statusCode == 403 { throw ProviderError.requestFailed(403) }
-        let object = try ProviderError.requireSuccessJSON(response, kind: .capy)
-        guard object["currency"] as? String == "USD" else { throw ProviderError.invalidResponse }
-        return object
+        if response.statusCode == 403 { throw ProviderError.unavailable("Capy didn’t allow this account to see the organization’s billing.") }
+        try ProviderError.requireSuccess(response, kind: .capy)
+        return response.body
     }
 
     private static func totals(_ item: [String: Any]) throws -> CapyUsage.Totals {

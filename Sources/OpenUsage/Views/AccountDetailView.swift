@@ -111,7 +111,7 @@ struct AccountDetailView: View {
         case .apiKey: String(localized: "API Key")
         case .organizationToken: String(localized: "Token")
         case .oauth where keyAccountID == account.cardID: String(localized: "API Key")
-        case .oauth, nil: nil
+        case .oauth: nil
         }
     }
 

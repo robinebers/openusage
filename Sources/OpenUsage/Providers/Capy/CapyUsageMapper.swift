@@ -2,14 +2,12 @@ import Foundation
 
 extension AccountProviderRuntime {
     func refreshCapy(_ credential: AccountCredential) async throws -> ProviderUsage {
-        guard case .oauth(let tokens) = credential else { throw ProviderError.invalidResponse }
+        guard case .oauth(let saved) = credential, let session = saved.extras[CapyLogin.sessionKey],
+              let organization = saved.extras[CapyLogin.organizationKey] else { throw ProviderError.signInExpired(.capy) }
+        let tokens = try await freshTokens(credential, grant: CapyLogin.refresh(session: session))
         let date = now()
-        do {
-            let usage = try await CapyUsageClient(http: http).fetch(token: tokens.accessToken, now: date)
-            return CapyUsageMapper.map(usage, now: date)
-        } catch ProviderError.requestFailed(403) {
-            throw ProviderError.unavailable("Capy requires access to usage for the whole organization.")
-        }
+        let usage = try await CapyUsageClient(http: http).fetch(token: tokens.accessToken, organization: organization, now: date)
+        return CapyUsageMapper.map(usage, now: date)
     }
 }
 

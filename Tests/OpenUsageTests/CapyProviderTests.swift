@@ -3,90 +3,99 @@ import XCTest
 
 @MainActor
 final class CapyProviderTests: XCTestCase {
-    func testCapyReadingsAreRegisteredWithoutOfferingUnavailableSignIn() throws {
+    func testCapySignsInFromAccountsWithTheApprovedMetricOrder() throws {
         let kind = try XCTUnwrap(ProviderKind(rawValue: "capy"))
-        XCTAssertFalse(AddAccountChoice.all.contains(.provider(kind)))
-        let provider = Account(kind: kind, label: "Studio").provider
-        XCTAssertEqual(provider.widgetDescriptors.map(\.title), [
+        XCTAssertTrue(AddAccountChoice.all.contains(.provider(kind)))
+        XCTAssertTrue(ProviderLoginCatalog.login(for: kind, method: .oauth, organization: "", domain: .github) is CapyLogin)
+        XCTAssertEqual(Account(kind: kind, label: "Studio").provider.widgetDescriptors.map(\.title), [
             "Credits", "Review Credits", "Machine Minutes", "Today", "Yesterday", "Last 30 Days"
         ])
     }
 
-    func testTheRuntimeShowsOnlyTheReportedBalanceAndKeepsZeroDays() async throws {
-        let now = OpenUsageISO8601.date(from: "2026-12-15T12:00:00Z")!
+    func testSignInKeepsTheClerkSessionAndNamesTheAccountAfterItsOrganization() async throws {
         let http = RoutingHTTPClient { request in
-            if request.url.lastPathComponent == "balance" {
-                return .json(#"{"currency":"USD","remainingDollars":111.55,"unlimited":false,"periodStart":null,"periodEnd":null}"#)
+            switch (request.url.host(), request.url.path()) {
+            case ("clerk.capy.ai", "/v1/client"):
+                XCTAssertEqual(request.headers["Cookie"], "__client=client-token")
+                return .json(#"{"response":{"last_active_session_id":"sess_2","sessions":[{"id":"sess_1","status":"ended"},{"id":"sess_2","status":"active"}]}}"#)
+            case ("clerk.capy.ai", "/v1/client/sessions/sess_2/tokens"):
+                return .json(#"{"object":"token","jwt":"\#(unsignedJWT(#"{"exp":1800000000}"#))"}"#)
+            case ("api.capy.ai", "/app/organizations"):
+                return .json(#"[{"id":"org_1","name":"Studio"},{"id":"org_2","name":"Other"}]"#)
+            default:
+                return .status(404)
             }
-            return .json(#"""
-            {"currency":"USD","from":"2026-11-16T00:00:00Z","to":"2026-12-15T12:00:00Z",
-             "granularity":"day","groupBy":[],"cursor":null,"items":[]}
-            """#)
         }
-        let runtime = try AccountProviderRuntime.forTesting(
-            .capy, credential: .oauth(.init(accessToken: "synthetic")), http: http, now: { now }
-        )
+        let login = CapyLogin(http: http, signIn: { _ in "client-token" })
+        let (label, credential) = try await login.login(prompt: { _ in }, pastedCode: AsyncStream { $0.finish() })
+
+        XCTAssertEqual(label, "Studio")
+        guard case .oauth(let tokens) = credential else { return XCTFail("not a sign-in") }
+        XCTAssertEqual(tokens.refreshToken, "client-token")
+        XCTAssertEqual(tokens.expiresAt, Date(timeIntervalSince1970: 1_800_000_000))
+        XCTAssertEqual(tokens.extras[CapyLogin.sessionKey], "sess_2")
+        XCTAssertEqual(tokens.extras[CapyLogin.organizationKey], "org_1")
+        XCTAssertEqual(credential.signInIdentity, "capy:org_1")
+    }
+
+    func testRenewalKeepsARotatedClientAndAnEndedSessionAsksToSignInAgain() async throws {
+        let rotated = RoutingHTTPClient { _ in
+            .json(#"{"jwt":"next"}"#, headers: ["set-cookie": "__client=rotated; Path=/; HttpOnly; Secure"])
+        }
+        let grant = try await CapyLogin.refresh(session: "sess_2")("client-token", rotated, Date())
+        XCTAssertEqual(grant.accessToken, "next")
+        XCTAssertEqual(grant.refreshToken, "rotated")
+
+        do {
+            _ = try await CapyLogin.refresh(session: "sess_2")("client-token", RoutingHTTPClient { _ in .status(401) }, Date())
+            XCTFail("an ended session must ask to sign in again")
+        } catch {
+            XCTAssertEqual(error as? ProviderError, .signInExpired(.capy))
+        }
+    }
+
+    func testTheAccountShowsEveryMetricWithItsOwnResetAndCreditsDollarsInTheMenuBar() async throws {
+        let now = CapyUsageClientTests.now
+        let jwt = unsignedJWT(#"{"exp":1800000000}"#)
+        let http = RoutingHTTPClient { request in
+            switch request.url.path() {
+            case "/app/orgs/org_1/billing": return .json(CapyUsageClientTests.billing)
+            case "/app/orgs/org_1/billing/usage/series":
+                return CapyUsageClientTests.page(#"{"start":"2026-12-14T00:00:00Z","billedDollars":21.17,"tokens":{"inputTokens":9000000,"outputTokens":500000}}"#)
+            default: return .status(404)
+            }
+        }
+        let credential = AccountCredential.oauth(OAuthTokens(
+            accessToken: jwt, refreshToken: "client-token", expiresAt: Date(timeIntervalSince1970: 1_800_000_000),
+            extras: [CapyLogin.sessionKey: "sess_1", CapyLogin.organizationKey: "org_1"]
+        ))
+        let runtime = try AccountProviderRuntime.forTesting(.capy, credential: credential, http: http, now: { now })
         let defaults = isolatedDefaults()
         let layout = LayoutStore(registry: .from([runtime]), defaults: defaults)
-        let store = WidgetDataStore.forTesting([runtime], defaults: defaults)
+        let store = WidgetDataStore.forTesting([runtime], defaults: defaults, now: { now })
         await store.refreshAll()
-        let account = try XCTUnwrap(store.accounts(in: layout.displayGroups).first)
-        XCTAssertEqual(account.lines.map(\.data.unboundedDetail), ["$111.55 left", "$0 · 0 tokens", "$0 · 0 tokens", "$0 · 0 tokens"])
+        let lines = try XCTUnwrap(store.accounts(in: layout.displayGroups).first).lines
+
+        XCTAssertEqual(lines.prefix(3).map(\.data.amountText), ["35% left", "72% left", "48% left"])
+        XCTAssertEqual(lines.prefix(3).map { $0.data.compactResetText(now: now) }, ["19d 14h", "6d 14h", "19d 14h"])
+        XCTAssertEqual(lines.suffix(3).map(\.data.unboundedDetail), ["$0 · 0 tokens", "$21.17 · 9.5M tokens", "$21.17 · 9.5M tokens"])
+        XCTAssertEqual(store.snapshots[runtime.provider.id]?.capyUsage?.period?.totals?.billedDollars, 21.17)
+        store.meterStyle = .used
         XCTAssertEqual(store.menuBarItems(using: layout).map(\.value), ["$111.55"])
-        let today = try XCTUnwrap(account.lines.first { $0.descriptor.key == "today" })
-        XCTAssertTrue(layout.setMenuBar(today.metricIDs, shown: true, in: [account]))
-        XCTAssertEqual(store.menuBarItems(using: layout).map(\.value), ["$111.55", "$0"])
     }
 
-    func testUnlimitedAndZeroAreNotMissingOrMeasuredAgainstZero() {
-        let usage = CapyUsage(credits: .init(unlimited: true), reviewCredits: .init(remaining: 0, granted: 0))
-        XCTAssertEqual(CapyUsageMapper.map(usage, now: Date()).lines, [
-            .badge(label: "Credits", text: "Unlimited"),
-            .values(label: "Review Credits", values: [.init(number: 0, kind: .count, label: "left")])
-        ])
-    }
-
-    func testBillingStateDrivesAllThreeAllowancesWithTheirOwnResetsAndUnits() throws {
-        let now = OpenUsageISO8601.date(from: "2026-12-15T09:41:00Z")!
-        let json = #"""
-        {"balance":{"grantedCredits":320,"usedCredits":208.45,"remainingCredits":111.55,"unlimited":false,
-                    "sources":[{"resetsAt":"2027-01-04T00:00:00Z"},{"resetsAt":"2026-12-20T00:00:00Z"},{"resetsAt":null}]},
-         "period":{"start":"2026-12-04T00:00:00Z","end":"2027-01-04T00:00:00Z"},
-         "included":[
-           {"feature":"review_credits","units":"CREDITS","granted":100,"used":28,"remaining":72,"resetsAt":"2026-12-22T00:00:00Z"},
-           {"feature":"machine_hours","units":"MINUTES","granted":30000,"used":15634,"remaining":14366,"resetsAt":"2027-01-01T00:00:00Z"},
-           {"feature":"future_feature","granted":5,"remaining":5}]}
-        """#
-        var usage = CapyUsage(credits: .init(remaining: 111.55), today: .init(billedDollars: 8.62, tokens: 3_700_000))
-        usage.apply(try CapyBillingState.decode(Data(json.utf8)))
-        let date = { OpenUsageISO8601.date(from: $0)! }
-
-        XCTAssertEqual(usage.credits, .init(remaining: 111.55, granted: 320, resetsAt: date("2026-12-20T00:00:00Z")))
-        XCTAssertEqual(usage.reviewCredits, .init(remaining: 72, granted: 100, resetsAt: date("2026-12-22T00:00:00Z")))
-        XCTAssertEqual(usage.machineMinutes, .init(remaining: 14_366, granted: 30_000, resetsAt: date("2027-01-01T00:00:00Z")))
-        XCTAssertEqual(usage.period?.start, date("2026-12-04T00:00:00Z"))
-        XCTAssertNil(usage.period?.totals, "the period's charges come only from the usage series")
-        XCTAssertEqual(CapyUsageMapper.map(usage, now: now).lines, [
-            .progress(label: "Credits", used: 320 - 111.55, limit: 320, format: .dollars, resetsAt: date("2026-12-20T00:00:00Z")),
-            .progress(label: "Review Credits", used: 28, limit: 100, format: .count(suffix: ""), resetsAt: date("2026-12-22T00:00:00Z")),
-            .progress(label: "Machine Minutes", used: 15_634, limit: 30_000, format: .count(suffix: ""), resetsAt: date("2027-01-01T00:00:00Z"))
-        ])
-        XCTAssertEqual(CapyUsageMapper.map(usage, now: now).history?.reported[.today], UsageTotals(values: [.spend: 8.62, .tokens: 3_700_000]))
-    }
-
-    func testBillingStateLeavesOutWhatItDoesNotReport() throws {
+    func testMissingFieldsStayUnreportedAndOtherUnitsAreNeverConverted() throws {
         let json = #"""
         {"balance":{"unlimited":true},
-         "included":[{"feature":"review_credits","remaining":4},
+         "included":[{"feature":"review_credits","remaining":0},
                      {"feature":"machine_hours","units":"HOURS","granted":500,"remaining":200}]}
         """#
         var usage = CapyUsage()
         usage.apply(try CapyBillingState.decode(Data(json.utf8)))
         XCTAssertEqual(CapyUsageMapper.map(usage, now: Date()).lines, [
             .badge(label: "Credits", text: "Unlimited"),
-            .values(label: "Review Credits", values: [.init(number: 4, kind: .count, label: "left")])
+            .values(label: "Review Credits", values: [.init(number: 0, kind: .count, label: "left")])
         ])
-        XCTAssertNil(usage.machineMinutes, "machine time in another unit is never converted")
         XCTAssertNil(usage.period)
         for broken in [#"{"included":[{"feature":"review_credits"},{"feature":"review_credits"}]}"#,
                        #"{"period":{"start":"2027-01-04T00:00:00Z","end":"2026-12-04T00:00:00Z"}}"#,
@@ -94,27 +103,4 @@ final class CapyProviderTests: XCTestCase {
             XCTAssertThrowsError(try CapyBillingState.decode(Data(broken.utf8))) { XCTAssertEqual($0 as? ProviderError, .invalidResponse) }
         }
     }
-
-    #if OPENUSAGE_DEVELOPMENT
-    func testSampleBalancesUsePercentagesAndMenuCreditsStayInDollars() throws {
-        let provider = Account(kind: .capy, label: "Studio")
-        var random = DemoRandom(seed: 42)
-        let now = Date()
-        let snapshot = try XCTUnwrap(DemoFactory.snapshots(for: [provider], now: now, using: &random)[provider.id])
-        let runtime = StubRuntime(provider: provider.provider, descriptors: provider.provider.widgetDescriptors, snapshot: snapshot)
-        let defaults = isolatedDefaults()
-        let store = WidgetDataStore.forTesting([runtime], defaults: defaults)
-        store.snapshots[provider.cardID] = snapshot
-        let layout = LayoutStore(registry: .from([runtime]), defaults: defaults)
-        let card = try XCTUnwrap(store.accounts(in: layout.displayGroups).first)
-        XCTAssertEqual(card.lines.prefix(3).map(\.data.amountText), ["35% left", "72% left", "48% left"])
-        XCTAssertTrue(card.lines.prefix(3).allSatisfy { $0.data.resetsAt != nil && $0.data.paceTooltip(now: now) == nil })
-        XCTAssertEqual(card.lines.suffix(3).map(\.data.unboundedDetail), [
-            "$8.62 · 3.7M tokens", "$21.17 · 9.5M tokens", "$492.18 · 218.4M tokens"
-        ])
-        XCTAssertEqual(snapshot.capyUsage?.period?.totals?.billedDollars, 208.45)
-        store.meterStyle = .used
-        XCTAssertEqual(store.menuBarItems(using: layout).map(\.value), ["$111.55"])
-    }
-    #endif
 }
