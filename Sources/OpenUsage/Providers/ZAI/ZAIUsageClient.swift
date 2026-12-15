@@ -3,6 +3,7 @@ import Foundation
 struct ZAIUsageClient: Sendable {
     static let subscriptionURL = URL(string: "https://api.z.ai/api/biz/subscription/list")!
     static let quotaURL = URL(string: "https://api.z.ai/api/monitor/usage/quota/limit")!
+    static let teamQuotaURL = URL(string: "https://api.z.ai/api/monitor/usage/quota/limit?type=2")!
     static let resetListURL = URL(string: "https://api.z.ai/api/biz/customer-package-reset/list?targetType=PERSONAL")!
     static let useResetURL = URL(string: "https://api.z.ai/api/biz/customer-package-reset/use")!
 
@@ -14,6 +15,14 @@ struct ZAIUsageClient: Sendable {
 
     func fetchQuota(apiKey: String) async throws -> HTTPResponse {
         try await get(Self.quotaURL, apiKey: apiKey)
+    }
+
+    func fetchTeamQuota(apiKey: String, organizationID: String, projectID: String) async throws -> HTTPResponse {
+        try await http.get(Self.teamQuotaURL, bearer: apiKey, headers: [
+            "Accept": "application/json",
+            "Bigmodel-Organization": organizationID,
+            "Bigmodel-Project": projectID
+        ], allowsRedirects: false)
     }
 
     func fetchResets(apiKey: String) async throws -> HTTPResponse {

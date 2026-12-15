@@ -62,6 +62,9 @@ Provider sign-in and usage code lives under `Sources/OpenUsage/Providers/<Name>/
 account-scoped refresh. Provider API failures should surface as friendly account-specific errors
 without logging credentials or response bodies. See `docs/adding-a-provider.md`.
 
+Z.ai Team accounts read only team-scoped quota without following redirects. Never send their
+credentials to personal subscription or reset endpoints, and do not infer missing quota or reset times.
+
 **Metric order default:** every metric with data shows. When adding or changing a metric, confirm its
 order (within an account, the declaration order of `Provider.widgetDescriptors` in
 `Providers/Provider+Descriptors.swift`) with the owner before choosing — never pick silently.

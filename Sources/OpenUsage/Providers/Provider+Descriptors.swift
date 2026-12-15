@@ -123,14 +123,19 @@ extension Provider {
                 metric("budget", "Budget", limit: 100),
                 metric("freeRequests", "Free Requests", kind: .count, limit: 50)
             ]
-        case .zai:
-            [
-                percent("session", "Session"),
-                percent("weekly", "Weekly"),
-                metric("webSearches", "Web Searches", kind: .count, limit: 0, export: .init("webSearches", unit: "searches")),
-                rateLimitResets
-            ]
+        case .zai: zaiDescriptors
         }
+    }
+
+    private var zaiDescriptors: [WidgetDescriptor] {
+        let quotas = [
+            percent("session", "Session"),
+            percent("weekly", "Weekly")
+        ]
+        return zaiTeam != nil ? quotas : quotas + [
+            metric("webSearches", "Web Searches", kind: .count, limit: 0, export: .init("webSearches", unit: "searches")),
+            rateLimitResets
+        ]
     }
 
     private var rateLimitResets: WidgetDescriptor {

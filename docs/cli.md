@@ -111,5 +111,6 @@ account's right-click menu.
 | Z.ai | `zai` | `session`, `weekly`, `webSearches`, `rateLimitResets` |
 
 - ChatGPT `credits` is `0` when the balance is empty, and absent when ChatGPT reports no balance.
+- Z.ai Team accounts export only `session` and `weekly`.
 - Charts, subtitles, badges, layout, and spend periods (such as OpenRouter's today, week, and month)
   aren't in the output.

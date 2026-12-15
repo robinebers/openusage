@@ -97,7 +97,9 @@ final class AppContainer {
     /// Saves a pasted key only once the account's usage read accepts it and the account is still added,
     /// so a refused key never replaces one that works and a removed account's key never comes back.
     func replaceKey(_ key: String, for providerID: String) async throws {
-        try await replaceCredential(.apiKey(key.trimmed), for: providerID)
+        guard let account = accounts.account(cardID: providerID) else { return }
+        let credential: AccountCredential = account.zaiTeam == nil ? .apiKey(key.trimmed) : try ZAITeamScope.credential(forKey: key)
+        try await replaceCredential(credential, for: providerID)
     }
 
     /// Keeps the account, its name and its place: only the sign-in changes, once its usage read works.
@@ -108,7 +110,9 @@ final class AppContainer {
            let savedIdentity = try? accounts.credential(for: account.id)?.signInIdentity, savedIdentity != signedIn {
             throw ProviderError.unavailable("That's a different account. Sign in to this one, or use Add New Account.")
         }
-        try accounts.checkForDuplicate(credential, kind: account.kind, organization: account.organization, excluding: account.id)
+        try accounts.checkForDuplicate(
+            credential, kind: account.kind, organization: account.organization, zaiTeam: account.zaiTeam, excluding: account.id
+        )
         // The new sign-in reads into its own runtime and vault: the previous sign-in's history and plan
         // can't be reused, and a refused token can't fall back on the stored one.
         let provisional = InMemoryCredentialVault()

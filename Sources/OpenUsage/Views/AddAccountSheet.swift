@@ -18,7 +18,8 @@ struct AddAccountSheet: View {
                 case nil: MethodChoiceStep(flow: flow, provider: provider, cancel: { flow.back() })
                 case .oauth where flow.isEnteringDomain: GitHubDomainStep(flow: flow, provider: provider, cancel: { flow.back() })
                 case .oauth: BrowserSignInStep(flow: flow, provider: provider, cancel: { flow.isSigningInAgain ? dismiss() : flow.back() })
-                case .apiKey(let keyPage): APIKeyStep(flow: flow, provider: provider, keyPage: keyPage, cancel: { flow.back() })
+                case .apiKey(let keyPage):
+                    APIKeyStep(flow: flow, provider: provider, keyPage: keyPage, cancel: { flow.isSigningInAgain ? dismiss() : flow.back() })
                 case .organizationToken: OrganizationTokenStep(flow: flow, provider: provider, cancel: { flow.back() })
                 }
             } else {
@@ -259,14 +260,30 @@ private struct APIKeyStep: View {
             provider: provider,
             title: String(localized: "Add \(provider.displayName)"),
             message: String(localized: "Enter an API key from your \(provider.displayName) account. It’s stored in your Keychain."),
-            link: Link("Get Your API Key", destination: keyPage)
+            link: Link("Get Your API Key", destination: flow.isUsingZAITeam ? ZAITeamScope.planPage : keyPage)
         )
         Form {
             Section {
+                if provider == .zai, !flow.isSigningInAgain {
+                    Toggle("Team Plan", isOn: $flow.usesZAITeam)
+                        .disabled(flow.isWorking)
+                }
+
+                if flow.isUsingZAITeam, !flow.isSigningInAgain {
+                    Group {
+                        TextField("Organization ID", text: $flow.zaiOrganizationID, prompt: Text("Required"))
+                        TextField("Project ID", text: $flow.zaiProjectID, prompt: Text("Required"))
+                    }
+                    .onSubmit { flow.addKey() }
+                    .disabled(flow.isWorking)
+                }
+
                 SecureField("API Key", text: $flow.apiKey, prompt: Text("Required"))
                     .onSubmit { flow.addKey() }
+                    .disabled(flow.isUsingZAITeam && flow.isWorking)
                 TextField("Name", text: $flow.accountName, prompt: Text(provider.displayName))
                     .onSubmit { flow.addKey() }
+                    .disabled(flow.isUsingZAITeam && flow.isWorking)
             } footer: {
                 if let errorMessage = flow.errorMessage {
                     ErrorText(errorMessage)

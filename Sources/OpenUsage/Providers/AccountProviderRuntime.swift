@@ -78,6 +78,7 @@ final class AccountProviderRuntime: ProviderRuntime {
         case .codex:
             items = expiries.map { ResetItem(kind: .full, expiresAt: $0, claim: .codexCredit($0)) }
         case .zai:
+            guard account.zaiTeam == nil else { return nil }
             items = ZAIResetsMapper.items(unexpiredZAIResets ?? [])
         default:
             return nil
@@ -383,8 +384,19 @@ final class AccountProviderRuntime: ProviderRuntime {
     }
 
     private func refreshZAI(_ credential: AccountCredential) async throws -> ProviderUsage {
-        guard case .apiKey(let key) = credential else { throw ProviderError.invalidResponse }
+        try credential.validateZAIScope(for: account.kind, scope: account.zaiTeam)
         let client = ZAIUsageClient(http: http)
+        if let scope = account.zaiTeam {
+            guard account.hub == nil, case .zaiTeamKey(let key) = credential else { throw refusedCredential }
+            let quota = try await client.fetchTeamQuota(
+                apiKey: key, organizationID: scope.organizationID, projectID: scope.projectID
+            )
+            if quota.statusCode == 403, ProviderError.isAuthFailure(quota) { throw ZAIUsageMapper.missingTeamQuota }
+            try ProviderError.requireSuccess(quota, kind: .zai)
+            return try ZAIUsageMapper.mapTeam(quotaBody: quota.body)
+        }
+
+        guard case .apiKey(let key) = credential else { throw refusedCredential }
         let quota = try await client.fetchQuota(apiKey: key)
         try ProviderError.requireSuccess(quota, kind: .zai)
         if planBodyRead.isDue(at: now()) {

@@ -6,6 +6,7 @@ struct HTTPRequest: Sendable {
     var headers: [String: String] = [:]
     var body: Data?
     var timeout: TimeInterval = 15
+    var allowsRedirects = true
 }
 
 struct HTTPResponse: Sendable {
@@ -45,8 +46,14 @@ protocol HTTPClient: Sendable {
 
 /// The requests every provider and sign-in sends. `bearer` adds `Authorization: Bearer …`.
 extension HTTPClient {
-    func get(_ url: URL, bearer: String? = nil, headers: [String: String] = [:], timeout: TimeInterval = 15) async throws -> HTTPResponse {
-        try await send(HTTPRequest(method: "GET", url: url, headers: Self.headers(headers, bearer: bearer), timeout: timeout))
+    func get(
+        _ url: URL, bearer: String? = nil, headers: [String: String] = [:],
+        timeout: TimeInterval = 15, allowsRedirects: Bool = true
+    ) async throws -> HTTPResponse {
+        try await send(HTTPRequest(
+            method: "GET", url: url, headers: Self.headers(headers, bearer: bearer),
+            timeout: timeout, allowsRedirects: allowsRedirects
+        ))
     }
 
     /// A POST of `json`: a JSON object, written with sorted keys, or JSON already encoded as `Data`. No body
@@ -95,7 +102,8 @@ struct URLSessionHTTPClient: HTTPClient {
         urlRequest.allHTTPHeaderFields = request.headers
 
         let start = ContinuousClock.now
-        let (data, response) = try await Self.session.data(for: urlRequest)
+        let delegate = request.allowsRedirects ? nil : NoRedirects.shared
+        let (data, response) = try await Self.session.data(for: urlRequest, delegate: delegate)
         guard let http = response as? HTTPURLResponse else { throw ProviderError.invalidResponse }
 
         var headers: [String: String] = [:]
@@ -111,5 +119,16 @@ struct URLSessionHTTPClient: HTTPClient {
         let milliseconds = Int((duration / .milliseconds(1)).rounded())
         let endpoint = (request.url.host() ?? "") + request.url.path()
         return "\(request.method) \(endpoint) -> \(response.statusCode) (\(milliseconds) ms)"
+    }
+}
+
+private final class NoRedirects: NSObject, URLSessionTaskDelegate {
+    static let shared = NoRedirects()
+
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
+    ) {
+        completionHandler(nil)
     }
 }

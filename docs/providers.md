@@ -21,7 +21,7 @@ How each provider signs in and what its card shows.
 | Ollama | API key | Session, Weekly, Monthly, Extra Usage, Today, Yesterday, Last 30 Days, Requests |
 | OpenCode | Device code (OpenCode Console) or Go API key | Session, Weekly, Monthly |
 | OpenRouter | Management API key, or a standard API key | Balance, Today, Yesterday, This Week, This Month, Prior 30 Days, Key Limit, Budget, Free Requests |
-| Z.ai | API key | Session, Weekly, Web Searches, Limit Resets |
+| Z.ai | Personal or Team API key | Session, Weekly; Web Searches and Limit Resets for Personal |
 
 ## What you grant
 
@@ -232,12 +232,16 @@ The right-click menu adds a **Credits** link.
 
 ## Z.ai
 
-- Paste an API key from the [Z.ai key list](https://z.ai/manage-apikey/apikey-list).
-- The card shows the GLM Coding Plan session and weekly windows and the web-search quota.
-- A key without a GLM Coding Plan has no quota, and the card says so.
-- **Limit Resets** counts the banked Session and Weekly resets. Click the count to see them in one
-  list, each titled Session Reset or Weekly Reset. **Use** spends the earliest of each kind.
-- The right-click menu adds an **API Keys** link.
+- **Personal:** use a key from [API Keys → Personal Coding Plan](https://z.ai/manage-apikey/apikey-list).
+  The card shows Session, Weekly, and Web Searches. **Limit Resets** lists the banked Session and
+  Weekly resets; **Use** spends the earliest of each kind. A Standard API key does not read these quotas.
+- **Team:** turn on **Team Plan** when adding a Z.ai account. Use your seat's key from
+  [Team Coding Plan → My Plan](https://z.ai/manage-apikey/coding-plan/team/my-plan) and enter the
+  Organization ID and Project ID for that team. The card reads the 5-hour Session and
+  Weekly credit quotas from `api.z.ai`; it does not read or spend personal resets.
+  If you don't know the IDs, ask your team admin or look for `Bigmodel-Organization` and
+  `Bigmodel-Project` on the quota request in the browser's Network tab while viewing
+  [Team Usage Statistics](https://z.ai/manage-apikey/coding-plan/team/usage-stats).
 
 ## Errors
 

@@ -34,6 +34,10 @@ struct AccountDetailView: View {
                     if let domain = provider.domain {
                         infoRow(icon: provider.icon, String(localized: "Signed in at \(domain)"))
                     }
+                    if let scope = account?.zaiTeam {
+                        infoRow(icon: provider.icon, String(localized: "Team Scope: \(scope.organizationID) / \(scope.projectID)"))
+                    }
+
                     VStack(spacing: 0) {
                         if let account, let field = replacedField(account) {
                             ReplaceKeyRow(field: field) { try await container.replaceKey($0, for: providerID) }

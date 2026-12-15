@@ -32,12 +32,19 @@ enum DashboardMenus {
             [DashboardMenuItem(title: String(localized: "Refresh"), command: .refresh(family.accountIDs))],
             [DashboardMenuItem(title: String(localized: "Manage Accounts…"), command: .manageAccounts)] + unify,
             [DashboardMenuItem(title: String(localized: "Share Screenshot"), command: .shareScreenshot(family.accounts.map(\.id)))],
-            links(family.provider),
+            links(family),
         ].filter { !$0.isEmpty }
     }
 
-    private static func links(_ provider: Provider) -> [DashboardMenuItem] {
-        provider.links.map { DashboardMenuItem(title: $0.label, command: .open($0.url)) }
+    private static func links(_ family: DashboardFamily) -> [DashboardMenuItem] {
+        guard family.provider.kind == .zai else { return family.provider.links.map(linkItem) }
+        var seen = Set<ProviderLink>()
+        let links = family.provider.links + family.accounts.flatMap { $0.provider.links }
+        return links.filter { seen.insert($0).inserted }.map(linkItem)
+    }
+
+    private static func linkItem(_ link: ProviderLink) -> DashboardMenuItem {
+        DashboardMenuItem(title: link.label, command: .open(link.url))
     }
 
     static func metric(_ metricIDs: [String], inMenuBar: Bool) -> [DashboardMenuItem] {
@@ -56,6 +63,7 @@ enum DashboardMenus {
                 DashboardMenuItem(title: String(localized: "Edit Account…"), command: .editAccount(account.id)),
             ],
             [DashboardMenuItem(title: String(localized: "Share Screenshot"), command: .shareScreenshot([account.id]))],
+            account.provider.zaiTeam != nil ? account.provider.links.map(linkItem) : [],
             account.provider.organizationBillingPage.map { [DashboardMenuItem(title: String(localized: "Organization Billing"), command: .open($0))] } ?? [],
         ].filter { !$0.isEmpty }
     }

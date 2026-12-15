@@ -45,7 +45,7 @@ The app updates itself with signed, notarized [Sparkle](docs/updates.md) updates
 - **[Ollama](docs/providers.md#ollama)**: session, weekly, monthly, extra usage, daily usage and tokens
 - **[OpenCode](docs/providers.md#opencode)**: session, weekly, monthly via Console sign-in or a Go API key
 - **[OpenRouter](docs/providers.md#openrouter)**: balance, spend, key limit, budget
-- **[Z.ai](docs/providers.md#zai)**: session, weekly, web searches, rate-limit resets
+- **[Z.ai](docs/providers.md#zai)**: personal and Team session and weekly quotas; personal web searches and rate-limit resets
 - **[CLIProxyAPI hubs](docs/cliproxyapi.md)**: every Claude, ChatGPT, Devin, and Grok login on
   a [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI) server
 
@@ -64,7 +64,7 @@ files, or logs. See [Accounts](docs/accounts.md). Coming from 0.7.x? See
   where an even pace would be.
 - **Your layout.** Drag providers, accounts, and readings into order. Hide anything you don’t track.
 - **Unify multiple accounts.** Show your Claude or ChatGPT accounts as one card, with one bar per limit.
-- **Rate-limit resets.** See and spend Claude, ChatGPT, and Z.ai resets.
+- **Rate-limit resets.** See and spend Claude, ChatGPT, and personal Z.ai resets.
 - **Share.** Copy a picture of your usage to the clipboard.
 - **Notifications.** A heads-up before a limit runs out, or before a weekly limit resets with most of
   it unused.

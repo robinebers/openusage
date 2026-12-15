@@ -33,7 +33,7 @@ final class AccountStore {
         accounts = stored.accounts.map { account in
             var named = account
             if account.kind.formerName == nil || account.label.trimmed.isEmpty {
-                named.label = Self.name(account.label, for: account.kind)
+                named.label = Self.name(account.label, for: account.kind, zaiTeam: account.zaiTeam)
             }
             return named
         }
@@ -55,9 +55,10 @@ final class AccountStore {
 
     /// The dashboard leaves out a name that only repeats the provider's, so a blank name or the provider's
     /// own becomes the provider's default account name.
-    static func name(_ label: String, for kind: ProviderKind) -> String {
+    static func name(_ label: String, for kind: ProviderKind, zaiTeam: ZAITeamScope? = nil) -> String {
         let name = label.trimmed
-        return name.isEmpty || name.caseInsensitiveCompare(kind.displayName) == .orderedSame ? kind.defaultAccountName : name
+        let defaultName = zaiTeam == nil ? kind.defaultAccountName : ZAITeamScope.defaultAccountName
+        return name.isEmpty || name.caseInsensitiveCompare(kind.displayName) == .orderedSame ? defaultName : name
     }
 
     static func load(from defaults: UserDefaults) -> (accounts: [Account], hiddenEntries: [Any]) {
@@ -72,6 +73,13 @@ final class AccountStore {
             do {
                 let entryData = try JSONSerialization.data(withJSONObject: entry, options: .fragmentsAllowed)
                 var account = try JSONDecoder().decode(Account.self, from: entryData)
+                if account.zaiTeam != nil,
+                   account.kind != .zai || account.hub != nil || account.organization != nil || account.domain != nil {
+                    AppLog.error(LogTag.auth("accounts"), "invalid Z.ai Team account entry \(index), keeping it unchanged")
+                    hiddenEntries.append(entry)
+                    continue
+                }
+
                 if account.kind != .antigravity { account.antigravityProfile = nil }
                 if account.kind == .antigravity, account.hub != nil {
                     hiddenEntries.append(entry)
@@ -94,8 +102,18 @@ final class AccountStore {
     }
 
     @discardableResult
-    func add(kind: ProviderKind, label: String, organization: String? = nil, domain: String? = nil, credential: AccountCredential) throws -> Account {
-        var account = newAccount(kind: kind, label: label, organization: organization, domain: domain)
+    func add(
+        kind: ProviderKind, label: String, organization: String? = nil, domain: String? = nil,
+        zaiTeam: ZAITeamScope? = nil, credential: AccountCredential
+    ) throws -> Account {
+        if let zaiTeam {
+            guard organization == nil, domain == nil else { throw ProviderError.invalidResponse }
+            try checkForDuplicate(credential, kind: kind, organization: nil, zaiTeam: zaiTeam)
+        } else {
+            try credential.validateZAIScope(for: kind, scope: nil)
+        }
+
+        var account = newAccount(kind: kind, label: label, organization: organization, domain: domain, zaiTeam: zaiTeam)
         if case .antigravity(let profile) = credential {
             account.antigravityProfile = profile
         } else {
@@ -114,7 +132,8 @@ final class AccountStore {
 
     func rename(_ id: UUID, to label: String) {
         guard let index = accounts.firstIndex(where: { $0.id == id }) else { return }
-        accounts[index].label = Self.name(label, for: accounts[index].kind)
+        let account = accounts[index]
+        accounts[index].label = Self.name(label, for: account.kind, zaiTeam: account.zaiTeam)
         persist()
         didChange?()
     }
@@ -138,7 +157,7 @@ final class AccountStore {
     func replaceCredential(_ credential: AccountCredential, for id: UUID) throws {
         guard let index = accounts.firstIndex(where: { $0.id == id }) else { return }
         let account = accounts[index]
-        try checkForDuplicate(credential, kind: account.kind, organization: account.organization, excluding: id)
+        try checkForDuplicate(credential, kind: account.kind, organization: account.organization, zaiTeam: account.zaiTeam, excluding: id)
         if case .antigravity(let profile) = credential {
             if account.antigravityProfile?.id != profile.id { try removeSignIn(for: account) }
             accounts[index].antigravityProfile = profile
@@ -171,17 +190,25 @@ final class AccountStore {
     }
 
     func credential(for id: UUID) throws -> AccountCredential? {
-        if let account = accounts.first(where: { $0.id == id }), account.kind == .antigravity {
+        let account = accounts.first(where: { $0.id == id })
+        if let account, account.kind == .antigravity {
             return account.antigravityProfile.map(AccountCredential.antigravity)
         }
-        return try credentialVault.load(id)
+
+        let credential = try credentialVault.load(id)
+        try credential?.validateZAIScope(for: account?.kind, scope: account?.zaiTeam)
+        return credential
     }
 
     /// Matches a direct sign-in by organization or credential identity. A missing Keychain item
     /// cannot match, but an unreadable one cannot establish that the sign-in is distinct.
-    func checkForDuplicate(_ credential: AccountCredential, kind: ProviderKind, organization: String?, excluding id: UUID? = nil) throws {
+    func checkForDuplicate(
+        _ credential: AccountCredential, kind: ProviderKind, organization: String?,
+        zaiTeam: ZAITeamScope? = nil, excluding id: UUID? = nil
+    ) throws {
+        try credential.validateZAIScope(for: kind, scope: zaiTeam)
         let identity = credential.identity
-        for account in accounts where account.kind == kind && account.hub == nil && account.id != id {
+        for account in accounts where account.kind == kind && account.hub == nil && account.id != id && account.zaiTeam == zaiTeam {
             if let organization {
                 guard account.organization?.caseInsensitiveCompare(organization) == .orderedSame else { continue }
             } else {
@@ -288,11 +315,12 @@ final class AccountStore {
     /// A card id keeps only the first 8 hex digits of the account's id, and two cards with one id crash
     /// the dashboard, so an id whose card id is taken is drawn again.
     private func newAccount(
-        kind: ProviderKind, label: String, organization: String? = nil, domain: String? = nil, hub: HubLink? = nil
+        kind: ProviderKind, label: String, organization: String? = nil, domain: String? = nil, hub: HubLink? = nil, zaiTeam: ZAITeamScope? = nil
     ) -> Account {
         while true {
             let account = Account(
-                id: makeID(), kind: kind, label: Self.name(label, for: kind), organization: organization, domain: domain, hub: hub
+                id: makeID(), kind: kind, label: Self.name(label, for: kind, zaiTeam: zaiTeam),
+                organization: organization, domain: domain, hub: hub, zaiTeam: zaiTeam
             )
             if self.account(cardID: account.cardID) == nil { return account }
         }

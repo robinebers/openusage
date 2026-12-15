@@ -4,7 +4,7 @@ extension Account {
     var provider: Provider {
         Provider(
             id: cardID, kind: kind, accountLabel: label, organization: organization, domain: domain,
-            hubHost: hub?.host, antigravityProfileID: antigravityProfile?.id
+            hubHost: hub?.host, antigravityProfileID: antigravityProfile?.id, zaiTeam: zaiTeam
         )
     }
 }
@@ -19,13 +19,20 @@ struct Provider: Identifiable, Hashable {
     /// The host of the CLIProxyAPI hub an account is mirrored from.
     var hubHost: String? = nil
     var antigravityProfileID: UUID?
+    var zaiTeam: ZAITeamScope? = nil
     var needsAntigravitySignIn: Bool { kind == .antigravity && antigravityProfileID == nil }
     /// A short, distinct mark for each account when the provider has more than one.
     var badge: String? = nil
 
     var displayName: String { kind.displayName }
     var icon: String { kind.rawValue }
-    var links: [ProviderLink] { kind.links }
+    var links: [ProviderLink] {
+        if kind == .zai, zaiTeam != nil {
+            return [.init(label: "Team Usage and API Keys", url: ZAITeamScope.planPage)]
+        }
+
+        return kind.links
+    }
 
     var organizationBillingPage: URL? {
         organization.map { URL(string: "https://github.com/organizations")!.appending(components: $0, "settings", "billing") }

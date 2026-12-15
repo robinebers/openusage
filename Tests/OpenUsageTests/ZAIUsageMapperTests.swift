@@ -56,6 +56,59 @@ final class ZAIUsageMapperTests: XCTestCase {
         XCTAssertEqual(weekly.periodDurationMs, 7 * 24 * 60 * 60 * 1000)
     }
 
+    func testTeamUsesCreditBalancesEvenWithoutAPercentageOrResetTime() throws {
+        let body = Data(#"""
+        {"success":true,"data":{"limits":[
+          {"type":"CREDIT_LIMIT","unit":6,"number":1,"usage":66000,"remaining":52800,"nextResetTime":1794100000000},
+          {"type":"CREDIT_LIMIT","unit":3,"number":5,"usage":15000,"remaining":11250,"percentage":99},
+          {"type":"TIME_LIMIT","unit":5,"number":1}
+        ]}}
+        """#.utf8)
+
+        let lines = try ZAIUsageMapper.mapTeam(quotaBody: body).lines
+
+        XCTAssertEqual(lines.map(\.label), ["Session", "Weekly"])
+        XCTAssertEqual(try XCTUnwrap(progress(lines, "Session")).used, 25, accuracy: 0.001)
+        XCTAssertEqual(try XCTUnwrap(progress(lines, "Weekly")).used, 20, accuracy: 0.001)
+        guard case .progress(_, _, _, _, let sessionReset, _) = lines.first,
+              case .progress(_, _, _, _, let weeklyReset, _) = lines.last else {
+            return XCTFail("Expected progress meters")
+        }
+
+        XCTAssertNil(sessionReset)
+        XCTAssertEqual(weeklyReset, Date(timeIntervalSince1970: 1794100000))
+    }
+
+    func testTeamKeepsAValidWindowButDoesNotGuessAnInvalidBalance() throws {
+        let body = Data(#"""
+        {"success":true,"data":{"limits":[
+          {"type":"CREDIT_LIMIT","unit":3,"number":5,"usage":15000,"remaining":15001,"percentage":0},
+          {"type":"CREDIT_LIMIT","unit":6,"number":1,"usage":66000,"remaining":0}
+        ]}}
+        """#.utf8)
+
+        let lines = try ZAIUsageMapper.mapTeam(quotaBody: body).lines
+
+        XCTAssertEqual(lines.map(\.label), ["Weekly"])
+        XCTAssertEqual(try XCTUnwrap(progress(lines, "Weekly")).used, 100, accuracy: 0.001)
+    }
+
+    func testTeamWithoutAccessibleQuotaDoesNotAskForAPersonalSubscription() {
+        for body in [
+            #"{"data":{"limits":[]}}"#,
+            #"{"success":true,"data":{}}"#,
+            #"{"success":false,"code":500,"msg":"current user has no coding plan"}"#,
+            #"{"success":false,"code":403,"msg":"forbidden"}"#
+        ] {
+            XCTAssertThrowsError(try ZAIUsageMapper.mapTeam(quotaBody: Data(body.utf8)), body) { error in
+                XCTAssertEqual(
+                    error as? ProviderError,
+                    .unavailable("No Z.ai Team quota is available. Check the Team Plan key, Organization ID, and Project ID.")
+                )
+            }
+        }
+    }
+
     func testMissingRequiredValuesNeverBecomeZeroUsage() {
         let malformedLimits = [
             #"{"data":{"limits":[{"type":"TOKENS_LIMIT","unit":3,"number":5}]}}"#,

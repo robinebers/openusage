@@ -223,24 +223,37 @@ struct CursorLogin: ProviderLogin {
 struct APIKeyLogin: ProviderLogin {
     let kind: ProviderKind
     var organization: String? = nil
+    var zaiTeam: ZAITeamScope? = nil
     var http: any HTTPClient = URLSessionHTTPClient()
 
     func login(prompt: @Sendable (LoginPrompt) async -> Void, pastedCode: AsyncStream<String>) async throws -> (label: String, credential: AccountCredential) {
-        let key = try await pastedCode.firstPasted()
-        let account = Account(kind: kind, label: kind.displayName, organization: organization)
-        let runtime = await AccountProviderRuntime(account: account, vault: KeychainCredentialVault(), http: http)
+        let credential: AccountCredential
+        if zaiTeam != nil {
+            guard organization == nil else { throw ProviderError.invalidResponse }
+            var input = pastedCode.makeAsyncIterator()
+            guard let value = await input.next() else { throw LoginError.cancelled }
+            credential = try ZAITeamScope.credential(forKey: value)
+        } else {
+            credential = .apiKey(try await pastedCode.firstPasted())
+        }
+
+        try credential.validateZAIScope(for: kind, scope: zaiTeam)
+        let account = Account(kind: kind, label: kind.displayName, organization: organization, zaiTeam: zaiTeam)
+        let runtime = await AccountProviderRuntime(account: account, vault: InMemoryCredentialVault(), http: http)
         do {
-            try await runtime.readSnapshot(using: .apiKey(key))
+            try await runtime.readSnapshot(using: credential)
         } catch ProviderError.keyRejected(let message) {
             throw ProviderError.unavailable(message)
         }
-        guard kind == .ollama else { return (organization ?? kind.displayName, .apiKey(key)) }
+
+        guard kind == .ollama else { return (organization ?? kind.displayName, credential) }
         let accountBody = await MainActor.run { runtime.planBodyRead.value }
         guard let email = accountBody.flatMap(OllamaUsageMapper.email(from:)) else {
             AppLog.warn(LogTag.auth("ollama"), "account read reported no email, naming the account Ollama")
-            return (kind.displayName, .apiKey(key))
+            return (kind.displayName, credential)
         }
-        return (email, .apiKey(key))
+
+        return (email, credential)
     }
 }
 

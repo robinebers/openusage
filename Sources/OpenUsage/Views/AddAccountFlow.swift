@@ -18,7 +18,21 @@ enum AddAccountChoice: Hashable {
 final class AddAccountFlow {
     var selection: AddAccountChoice?
     var apiKey = "" {
-        didSet { if isConnectingHub, apiKey != oldValue { errorMessage = nil } }
+        didSet { if isConnectingHub || usesZAITeam, apiKey != oldValue { errorMessage = nil } }
+    }
+    var usesZAITeam = false {
+        didSet {
+            if usesZAITeam != oldValue {
+                apiKey = ""
+                errorMessage = nil
+            }
+        }
+    }
+    var zaiOrganizationID = "" {
+        didSet { if zaiOrganizationID != oldValue { errorMessage = nil } }
+    }
+    var zaiProjectID = "" {
+        didSet { if zaiProjectID != oldValue { errorMessage = nil } }
     }
     var accountName = ""
     var pastedCode = ""
@@ -43,6 +57,7 @@ final class AddAccountFlow {
     private let store: AccountStore
     private let openURL: (URL) -> Void
     private let login: (ProviderKind, ProviderAuthMethod, String, GitHubDomain) -> any ProviderLogin
+    private let zaiTeamLogin: (ZAITeamScope) -> any ProviderLogin
     private let connectHub: @MainActor (String, String) async throws -> Void
     private let replaceCredential: @MainActor (AccountCredential, String) async throws -> Void
     private let accountSignedInAgain: Account?
@@ -50,11 +65,15 @@ final class AddAccountFlow {
     private var codeInput: AsyncStream<String>.Continuation?
 
     var isSigningInAgain: Bool { accountSignedInAgain != nil }
+    var isUsingZAITeam: Bool {
+        provider == .zai && (accountSignedInAgain.map { $0.zaiTeam != nil } ?? usesZAITeam)
+    }
 
     init(
         store: AccountStore,
         openURL: @escaping (URL) -> Void = { _ = NSWorkspace.shared.open($0) },
         login: @escaping (ProviderKind, ProviderAuthMethod, String, GitHubDomain) -> any ProviderLogin = ProviderLoginCatalog.login(for:method:organization:domain:),
+        zaiTeamLogin: @escaping (ZAITeamScope) -> any ProviderLogin = { APIKeyLogin(kind: .zai, zaiTeam: $0) },
         connectHub: @escaping @MainActor (String, String) async throws -> Void = { _, _ in },
         replaceCredential: @escaping @MainActor (AccountCredential, String) async throws -> Void = { _, _ in },
         signingInAgainTo account: Account? = nil
@@ -62,6 +81,7 @@ final class AddAccountFlow {
         self.store = store
         self.openURL = openURL
         self.login = login
+        self.zaiTeamLogin = zaiTeamLogin
         self.connectHub = connectHub
         self.replaceCredential = replaceCredential
         accountSignedInAgain = account
@@ -75,6 +95,7 @@ final class AddAccountFlow {
 
     var canAddKey: Bool {
         !apiKey.trimmed.isEmpty && !isWorking && (method != .organizationToken || !organization.trimmed.isEmpty)
+            && (!isUsingZAITeam || isSigningInAgain || (!zaiOrganizationID.trimmed.isEmpty && !zaiProjectID.trimmed.isEmpty))
     }
     var canConnectHub: Bool { !hubURL.trimmed.isEmpty && !apiKey.trimmed.isEmpty && !isWorking }
     var hasPastedCode: Bool { !pastedCode.trimmed.isEmpty }
@@ -144,7 +165,7 @@ final class AddAccountFlow {
     }
 
     func signIn() {
-        guard let provider, let method else { return }
+        guard let provider, let method, method == .oauth else { return }
         let (input, continuation) = AsyncStream.makeStream(of: String.self)
         codeInput = continuation
         pastedCode = ""
@@ -168,10 +189,20 @@ final class AddAccountFlow {
 
     func addKey() {
         guard let provider, let method, canAddKey else { return }
+        var zaiTeam = accountSignedInAgain?.zaiTeam
+        if isUsingZAITeam, !isSigningInAgain {
+            guard let scope = ZAITeamScope(organizationID: zaiOrganizationID, projectID: zaiProjectID) else {
+                fail(String(localized: "Enter single-line Z.ai Organization and Project IDs."))
+                return
+            }
+
+            zaiTeam = scope
+        }
+
         let (input, continuation) = AsyncStream.makeStream(of: String.self)
         continuation.yield(apiKey)
         continuation.finish()
-        run(provider, method, input: input)
+        run(provider, method, input: input, zaiTeam: zaiTeam)
     }
 
     func back() {
@@ -185,6 +216,9 @@ final class AddAccountFlow {
         errorMessage = nil
         isWorking = false
         apiKey = ""
+        usesZAITeam = false
+        zaiOrganizationID = ""
+        zaiProjectID = ""
         accountName = ""
         organization = ""
         domain = ""
@@ -198,14 +232,14 @@ final class AddAccountFlow {
         codeInput = nil
     }
 
-    private func run(_ kind: ProviderKind, _ method: ProviderAuthMethod, input: AsyncStream<String>) {
+    private func run(_ kind: ProviderKind, _ method: ProviderAuthMethod, input: AsyncStream<String>, zaiTeam: ZAITeamScope? = nil) {
         task?.cancel()
         prompt = nil
         errorMessage = nil
         isWorking = true
         let organization = method == .organizationToken ? self.organization.trimmed : nil
         let gitHubDomain = gitHubDomain
-        let login = login(kind, method, organization ?? "", gitHubDomain ?? .github)
+        let login = zaiTeam.map(zaiTeamLogin) ?? login(kind, method, organization ?? "", gitHubDomain ?? .github)
         task = Task {
             do {
                 let result = try await login.login(
@@ -219,7 +253,7 @@ final class AddAccountFlow {
                     guard !Task.isCancelled else { return }
                     finish()
                 } else {
-                    try save(result, for: kind, organization: organization, domain: gitHubDomain?.saved)
+                    try save(result, for: kind, organization: organization, domain: gitHubDomain?.saved, zaiTeam: zaiTeam)
                 }
             } catch {
                 guard !Task.isCancelled else { return }
@@ -235,13 +269,17 @@ final class AddAccountFlow {
     }
 
     private func save(
-        _ result: (label: String, credential: AccountCredential), for kind: ProviderKind, organization: String?, domain: String?
+        _ result: (label: String, credential: AccountCredential), for kind: ProviderKind,
+        organization: String?, domain: String?, zaiTeam: ZAITeamScope?
     ) throws {
-        try store.checkForDuplicate(result.credential, kind: kind, organization: organization)
+        if zaiTeam == nil {
+            try store.checkForDuplicate(result.credential, kind: kind, organization: organization)
+        }
+
         let name = accountName.trimmed
         try store.add(
             kind: kind, label: name.isEmpty ? result.label : name, organization: organization, domain: domain,
-            credential: result.credential
+            zaiTeam: zaiTeam, credential: result.credential
         )
         finish()
     }

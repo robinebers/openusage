@@ -60,7 +60,9 @@ enum ProviderKind: String, Codable, CaseIterable, Sendable {
     /// For a message that also goes to the log, which then names the account in English. A default name saved
     /// under the provider's former name reads as the current one.
     func accountNameResource(_ label: String) -> LocalizedStringResource {
-        label == defaultAccountName || label == formerName.map { "\($0) Account" } ? "\(displayName) Account" : "\(label)"
+        if self == .zai, label == ZAITeamScope.defaultAccountName { return "Z.ai Team Account" }
+
+        return label == defaultAccountName || label == formerName.map { "\($0) Account" } ? "\(displayName) Account" : "\(label)"
     }
 
     var links: [ProviderLink] {
@@ -112,6 +114,7 @@ struct Account: Codable, Identifiable, Hashable, Sendable {
     /// A Copilot account signed in on GitHub Enterprise Cloud carries its GHE.com domain; a github.com
     /// account, like every other account, has none.
     let domain: String?
+    let zaiTeam: ZAITeamScope?
     /// An account mirrored from a CLIProxyAPI hub carries where its login lives there; every other
     /// account has none.
     var hub: HubLink?
@@ -129,7 +132,7 @@ struct Account: Codable, Identifiable, Hashable, Sendable {
 
     init(
         id: UUID = UUID(), kind: ProviderKind, label: String, organization: String? = nil, domain: String? = nil,
-        hub: HubLink? = nil, addedAt: Date = Date()
+        hub: HubLink? = nil, zaiTeam: ZAITeamScope? = nil, addedAt: Date = Date()
     ) {
         self.id = id
         self.kind = kind
@@ -137,7 +140,57 @@ struct Account: Codable, Identifiable, Hashable, Sendable {
         self.organization = organization
         self.domain = domain
         self.hub = hub
+        self.zaiTeam = zaiTeam
         self.addedAt = addedAt
+    }
+}
+
+struct ZAITeamScope: Codable, Hashable, Sendable {
+    static let defaultAccountName = "Z.ai Team Account"
+    static let planPage = URL(string: "https://z.ai/manage-apikey/coding-plan/team/my-plan")!
+
+    let organizationID: String
+    let projectID: String
+
+    init?(organizationID: String, projectID: String) {
+        guard let organizationID = Self.normalizedToken(organizationID, maxLength: 256),
+              let projectID = Self.normalizedToken(projectID, maxLength: 256),
+              !organizationID.contains(","), !projectID.contains(",") else { return nil }
+        self.organizationID = organizationID
+        self.projectID = projectID
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case organizationID, projectID
+    }
+
+    init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        let organizationID = try values.decode(String.self, forKey: .organizationID)
+        let projectID = try values.decode(String.self, forKey: .projectID)
+        guard let scope = Self(organizationID: organizationID, projectID: projectID) else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Invalid Z.ai Team scope"))
+        }
+
+        self = scope
+    }
+
+    static func credential(forKey input: String) throws -> AccountCredential {
+        guard let key = normalizedKey(input) else {
+            throw ProviderError.unavailable("Enter a single-line Z.ai Team API key.")
+        }
+
+        return .zaiTeamKey(key)
+    }
+
+    private static func normalizedToken(_ input: String, maxLength: Int) -> String? {
+        let token = input.trimmingCharacters(in: CharacterSet(charactersIn: " \t"))
+        guard !token.isEmpty, token.utf8.count <= maxLength, token.utf8.allSatisfy({ (0x21...0x7e).contains($0) }) else { return nil }
+        return token
+    }
+
+    static func normalizedKey(_ input: String) -> String? {
+        normalizedToken(input, maxLength: 4096)
     }
 }
 
@@ -165,20 +218,37 @@ struct AntigravityProfile: Codable, Hashable, Sendable {
 enum AccountCredential: Codable, Sendable, Equatable {
     case oauth(OAuthTokens)
     case apiKey(String)
+    // Отдельный тип не даёт старой версии прочитать ключ команды как персональный.
+    case zaiTeamKey(String)
     case antigravity(AntigravityProfile)
 
     var signInIdentity: String? {
         switch self {
         case .oauth(let tokens): tokens.extras[OAuthTokens.identityKey]
         case .antigravity(let profile): profile.email?.lowercased()
-        case .apiKey: nil
+        case .apiKey, .zaiTeamKey: nil
         }
     }
 
     var identity: String? {
-        if case .apiKey(let key) = self {
-            return "key:" + SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
+        let key: String
+        let prefix: String
+        switch self {
+        case .apiKey(let value): (key, prefix) = (value, "key:")
+        case .zaiTeamKey(let value): (key, prefix) = (value, "zai-team-key:")
+        default: return signInIdentity
         }
-        return signInIdentity
+
+        return prefix + SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    func validateZAIScope(for kind: ProviderKind?, scope: ZAITeamScope?) throws {
+        if case .zaiTeamKey(let key) = self {
+            if kind == .zai, scope != nil, ZAITeamScope.normalizedKey(key) == key { return }
+        } else if scope == nil {
+            return
+        }
+
+        throw ProviderError.unavailable("The Z.ai API key does not match this account’s plan.")
     }
 }

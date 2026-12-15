@@ -1230,12 +1230,32 @@
         }
       }
     },
+    "Enter a single-line Z.ai Team API key." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请输入单行 Z.ai 团队 API 密钥。"
+          }
+        }
+      }
+    },
     "Enter an API key from your %@ account. It’s stored in your Keychain." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "输入 %@ 账户的 API 密钥。密钥会保存在钥匙串中。"
+          }
+        }
+      }
+    },
+    "Enter single-line Z.ai Organization and Project IDs." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请输入单行 Z.ai 组织 ID 和项目 ID。"
           }
         }
       }
@@ -1976,6 +1996,16 @@
         }
       }
     },
+    "No Z.ai Team quota is available. Check the Team Plan key, Organization ID, and Project ID." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法获取 Z.ai 团队配额。请检查团队套餐密钥、组织 ID 和项目 ID。"
+          }
+        }
+      }
+    },
     "No active GLM Coding Plan. Subscribe at z.ai/subscribe to see usage." : {
       "localizations" : {
         "zh-Hans" : {
@@ -2346,6 +2376,16 @@
         }
       }
     },
+    "Organization ID" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "组织 ID"
+          }
+        }
+      }
+    },
     "Other" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2502,6 +2542,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "隐私模式"
+          }
+        }
+      }
+    },
+    "Project ID" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "项目 ID"
           }
         }
       }
@@ -3292,12 +3342,42 @@
         }
       }
     },
+    "Team Plan" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "团队套餐"
+          }
+        }
+      }
+    },
+    "Team Scope: %@ / %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "团队范围：%@ / %@"
+          }
+        }
+      }
+    },
     "Team Spend" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "团队支出"
+          }
+        }
+      }
+    },
+    "Team Usage and API Keys" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "团队用量与 API 密钥"
           }
         }
       }
@@ -3438,6 +3518,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenUsage 无法解析 CLIProxyAPI Hub（%@）返回的登录列表。"
+          }
+        }
+      }
+    },
+    "The Z.ai API key does not match this account’s plan." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "该 Z.ai API 密钥与此账户的套餐不匹配。"
           }
         }
       }
@@ -4118,6 +4208,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "当前用量还无需重置"
+          }
+        }
+      }
+    },
+    "Z.ai Team Account" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Z.ai 团队账户"
           }
         }
       }

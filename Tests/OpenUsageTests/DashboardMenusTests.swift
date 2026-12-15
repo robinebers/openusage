@@ -80,6 +80,22 @@ final class DashboardMenusTests: XCTestCase {
         ])
     }
 
+    func testZaiMenusLinkToTheAccountScopeAndKeepBothScopesOnAMixedCard() throws {
+        let scope = try XCTUnwrap(ZAITeamScope(organizationID: "org", projectID: "project"))
+        let personal = DashboardAccount(provider: Account(kind: .zai, label: "Personal").provider, lines: [])
+        let team = DashboardAccount(provider: Account(kind: .zai, label: "Team", zaiTeam: scope).provider, lines: [])
+        let personalLinks: [DashboardCommand?] = ProviderKind.zai.links.map { .open($0.url) }
+        let teamLink: DashboardCommand = .open(try XCTUnwrap(URL(string: "https://z.ai/manage-apikey/coding-plan/team/my-plan")))
+        let teamOnly = DashboardFamily(id: "zai", provider: team.provider, accounts: [team])
+        let mixed = DashboardFamily(id: "zai", provider: personal.provider, accounts: [personal, team])
+        XCTAssertEqual(commands(DashboardMenus.provider(teamOnly)).last, [teamLink])
+        XCTAssertEqual(commands(DashboardMenus.provider(mixed)).last, personalLinks + [teamLink])
+        XCTAssertEqual(commands(DashboardMenus.account(team, status: nil)).last, [teamLink])
+        XCTAssertEqual(commands(DashboardMenus.account(personal, status: nil)).last, [.shareScreenshot([personal.id])])
+        XCTAssertEqual(team.provider.widgetDescriptors.map(\.key), ["session", "weekly"])
+        XCTAssertEqual(personal.provider.widgetDescriptors.map(\.key), ["session", "weekly", "webSearches", "rateLimitResets"])
+    }
+
     func testTheMenuBarShortcutReflectsSelectionAndIsSeparateFromHide() {
         let hide = DashboardMenuItem(title: "Hide", command: .hide(["claude@1.weekly"]), systemImage: "eye.slash")
         XCTAssertEqual(DashboardMenus.metric(["claude@1.weekly"], inMenuBar: false), [
