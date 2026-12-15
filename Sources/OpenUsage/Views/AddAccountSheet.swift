@@ -155,7 +155,9 @@ private struct BrowserSignInStep: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SheetHeader(provider: provider, title: String(localized: "Sign In to \(provider.displayName)"), message: message)
+            SheetHeader(provider: provider, title: provider == .capy
+                ? String(localized: "Sign In with \(provider.displayName)")
+                : String(localized: "Sign In to \(provider.displayName)"), message: message)
             if case .deviceCode(let userCode, _) = flow.prompt {
                 DeviceCodeBox(code: userCode)
                     .padding(.horizontal, 20)
@@ -174,6 +176,9 @@ private struct BrowserSignInStep: View {
     }
 
     private var message: String {
+        if provider == .capy {
+            return String(localized: "Continue in your browser to see usage and balances for your whole organization.")
+        }
         if provider == .antigravity {
             return String(localized: "Sign in with Google in your browser, then paste the code or redirect URL here.")
         }

@@ -46,6 +46,13 @@ struct DashboardLineStack<Row: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(account.lines) { row($0) }
+            if account.provider.kind == .capy, account.lines.contains(where: { $0.descriptor.historyRow != nil && $0.isVisible }) {
+                Text("Billed by Capy · Days start at 00:00 UTC")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 6)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             if !account.waitingMetricIDs.isEmpty {
                 VStack(spacing: 0) {
                     ForEach(account.waitingMetricIDs, id: \.self) { _ in SkeletonMetricRow() }

@@ -100,6 +100,7 @@ account's right-click menu.
 | Grok Build | `cursor` | `totalUsage`, `grokBot`, `autoUsage`, `apiUsage`, `onDemand`, `requests`, `credits` |
 | Amp | `amp` | `agentUsage`, `orbHours`, `free`, `credits` |
 | Antigravity | `antigravity` | `geminiSession`, `geminiWeekly`, `argonWeekly`, `nonGeminiSession`, `nonGeminiWeekly` |
+| Capy | `capy` | `credits`, `reviewCredits`, `machineMinutes` (Sample Data only) |
 | Copilot | `copilot` | `premiumCredits`, `extraUsage`, `chat`, `completions` |
 | Copilot organization | `copilot` | `orgCredits`, `orgSpend` |
 | Devin | `devin` | `daily`, `weekly`, `extraUsageBalance` |

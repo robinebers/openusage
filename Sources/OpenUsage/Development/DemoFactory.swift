@@ -40,6 +40,10 @@ enum DemoFactory {
     static func accounts(using random: inout DemoRandom) -> [Entry] {
         var entries: [Entry] = []
         for kind in ProviderKind.allCases.shuffled(using: &random) {
+            if kind == .capy {
+                entries.append(Entry(kind: kind, label: "Studio"))
+                continue
+            }
             for _ in 0..<[1, 1, 1, 2, 2, 3].randomElement(using: &random)! {
                 if kind == .copilot, Int.random(in: 0..<3, using: &random) == 0 {
                     let organization = ["acme-labs", "northwind", "globex-research"].randomElement(using: &random)!
@@ -50,7 +54,7 @@ enum DemoFactory {
                 }
             }
         }
-        let personal = entries.indices.filter { entries[$0].organization == nil }.shuffled(using: &random)
+        let personal = entries.indices.filter { entries[$0].organization == nil && entries[$0].kind != .capy }.shuffled(using: &random)
         entries[personal[0]].label = longNames.randomElement(using: &random)!
         entries[personal[1]].label = email(using: &random)
         return entries
@@ -59,15 +63,19 @@ enum DemoFactory {
     /// One reading per account. Each scenario lands on a random limit that can show it, and one account carries a notice.
     static func snapshots(for accounts: [Account], now: Date, using random: inout DemoRandom) -> [UUID: ProviderSnapshot] {
         let descriptors = accounts.map(\.provider.widgetDescriptors)
-        let limits = descriptors.flatMap { $0.filter { $0.historyRow == nil } }
+        let limits = descriptors.flatMap { $0.filter { $0.historyRow == nil && $0.providerKind != .capy } }
         var scenarios: [String: Scenario] = [:]
         for scenario in Scenario.allCases {
             let open = limits.filter { scenarios[$0.id] == nil && fits(scenario, $0) }
             if let pick = open.randomElement(using: &random) { scenarios[pick.id] = scenario }
         }
-        let noticed = accounts.indices.randomElement(using: &random)
+        let noticed = accounts.indices.filter { accounts[$0].kind != .capy }.randomElement(using: &random)
         var snapshots: [UUID: ProviderSnapshot] = [:]
         for (index, account) in accounts.enumerated() {
+            if account.kind == .capy {
+                snapshots[account.id] = capySnapshot(for: account.provider, now: now)
+                continue
+            }
             var lines: [MetricLine] = []
             for (position, descriptor) in descriptors[index].enumerated() where descriptor.historyRow == nil {
                 let scenario = scenarios[descriptor.id]
@@ -88,6 +96,25 @@ enum DemoFactory {
             snapshots[account.id] = snapshot
         }
         return snapshots
+    }
+
+    private static func capySnapshot(for provider: Provider, now: Date) -> ProviderSnapshot {
+        let reset = now.addingTimeInterval(5 * day + 14 * hour)
+        let usage = CapyUsage(
+            credits: .init(remaining: 111.55, granted: 320, resetsAt: reset),
+            reviewCredits: .init(remaining: 72, granted: 100, resetsAt: reset),
+            machineMinutes: .init(remaining: 14_366, granted: 30_000, resetsAt: reset),
+            today: .init(billedDollars: 8.62, tokens: 3_700_000),
+            yesterday: .init(billedDollars: 21.17, tokens: 9_500_000),
+            last30Days: .init(billedDollars: 492.18, tokens: 218_400_000),
+            period: .init(start: reset.addingTimeInterval(-30 * day), end: reset,
+                          totals: .init(billedDollars: 208.45, tokens: 96_200_000, connectedSubscription: 50.60, byok: 12.80))
+        )
+        let mapped = CapyUsageMapper.map(usage, now: now)
+        var snapshot = ProviderSnapshot(provider: provider, plan: nil, lines: mapped.lines, refreshedAt: now)
+        snapshot.capyUsage = usage
+        HistoryRow.append(to: &snapshot, for: provider.widgetDescriptors, in: mapped.history)
+        return snapshot
     }
 
     private static func fits(_ scenario: Scenario, _ descriptor: WidgetDescriptor) -> Bool {

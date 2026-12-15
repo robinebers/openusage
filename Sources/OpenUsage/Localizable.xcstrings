@@ -124,6 +124,22 @@
         }
       }
     },
+    "%@ of %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ of %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ / %2$@"
+          }
+        }
+      }
+    },
     "%@ points at another copy of OpenUsage. Install points it at this one." : {
       "localizations" : {
         "zh-Hans" : {
@@ -580,6 +596,26 @@
         }
       }
     },
+    "Billed by Capy" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capy 计费金额"
+          }
+        }
+      }
+    },
+    "Billed by Capy · Days start at 00:00 UTC" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capy 计费金额 · 每天从 UTC 00:00 开始"
+          }
+        }
+      }
+    },
     "Breakdown Unavailable" : {
       "localizations" : {
         "zh-Hans" : {
@@ -666,6 +702,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法连接 CLIProxyAPI Hub（%@）。"
+          }
+        }
+      }
+    },
+    "Capy requires access to usage for the whole organization." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capy 要求有权访问整个组织的用量。"
           }
         }
       }
@@ -820,6 +866,16 @@
         }
       }
     },
+    "Connected Subscriptions" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已关联的订阅"
+          }
+        }
+      }
+    },
     "Connecting…" : {
       "localizations" : {
         "zh-Hans" : {
@@ -846,6 +902,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "继续"
+          }
+        }
+      }
+    },
+    "Continue in your browser to see usage and balances for your whole organization." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在浏览器中继续，以查看整个组织的用量和余额。"
           }
         }
       }
@@ -1056,6 +1122,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "严重"
+          }
+        }
+      }
+    },
+    "Current Billing Period" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前账期"
           }
         }
       }
@@ -1296,6 +1372,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "错误"
+          }
+        }
+      }
+    },
+    "Est. API Value" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预估 API 价值"
+          }
+        }
+      }
+    },
+    "Estimates for usage Capy didn't bill. They don't show what other providers charged." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这是 Capy 未计费用量的估值，不代表其他提供商实际收取的费用。"
           }
         }
       }
@@ -1732,6 +1828,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "日志级别"
+          }
+        }
+      }
+    },
+    "Machine Minutes" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "机器分钟数"
           }
         }
       }
@@ -2426,6 +2532,16 @@
         }
       }
     },
+    "Own API Keys" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自有 API 密钥"
+          }
+        }
+      }
+    },
     "Pace Marks" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2676,6 +2792,16 @@
         }
       }
     },
+    "Remaining" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "剩余"
+          }
+        }
+      }
+    },
     "Remove %@?" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2876,12 +3002,32 @@
         }
       }
     },
+    "Resets soon" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "即将重置"
+          }
+        }
+      }
+    },
     "Resetting your usage…" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在重置你的用量…"
+          }
+        }
+      }
+    },
+    "Review Credits" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "代码审查额度"
           }
         }
       }
@@ -3182,6 +3328,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登录失败。"
+          }
+        }
+      }
+    },
+    "Sign-in is unavailable for %@." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂时无法登录 %@。"
           }
         }
       }
@@ -3788,6 +3944,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "卸载"
+          }
+        }
+      }
+    },
+    "Unlimited" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不限量"
           }
         }
       }

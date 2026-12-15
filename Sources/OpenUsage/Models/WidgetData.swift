@@ -28,6 +28,7 @@ struct WidgetData: Hashable {
     /// 0 — the reset date is what tells the two apart.
     var startsOnFirstUse = false
     var showsPaceMarks = true
+    var isGrantedBalance = false
 
     var isBounded: Bool { limit != nil }
 
@@ -82,6 +83,9 @@ struct WidgetData: Hashable {
     var valueText: String {
         guard hasData else { return Self.noDataValue }
         if let valueTextOverride { return valueTextOverride }
+        if isGrantedBalance, isBounded {
+            return MetricFormatter.number(fraction * 100, kind: .percent, style: .row)
+        }
         if let first = values.first {
             return MetricFormatter.number(first.number, kind: first.kind, style: .row, currencyCode: first.currencyCode)
         }
@@ -91,6 +95,9 @@ struct WidgetData: Hashable {
     var menuBarValue: String {
         guard hasData else { return Self.noDataValue }
         if let valueTextOverride { return valueTextOverride }
+        if isGrantedBalance, let remaining = values.first?.number ?? limit.map({ $0 - used }) {
+            return MetricFormatter.number(remaining, kind: kind, style: .row)
+        }
         if let first = values.first {
             return MetricFormatter.number(first.number, kind: first.kind, style: .tray, currencyCode: first.currencyCode)
         }

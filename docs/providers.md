@@ -13,6 +13,7 @@ How each provider signs in and what its card shows.
 | Grok Build | Browser (cursor.com) | Total Usage, Build Models, Other Models, Extra Usage, Grok Bot, Requests, Credits, Today, Yesterday, Last 30 Days |
 | Amp | Device code (Amp) | Agent Usage, Orb Hours, Amp Free, Credits |
 | Antigravity | Google through the Antigravity CLI | Gemini 5h, Gemini Weekly, Argon Weekly, Other 5h, Other Weekly |
+| Capy | Sample Data only | Credits, Review Credits, Machine Minutes, Today, Yesterday, Last 30 Days |
 | Copilot | Device code (GitHub or GHE.com) | Credits, Extra Usage, Chat, Completions |
 | Copilot organization | Organization and token | Org Credits, Org Spend |
 | Devin | Browser (devin.ai) | Daily, Weekly, Extra Usage |
@@ -138,6 +139,22 @@ How the history is read:
   [Google’s guidance on polling](https://github.com/google-antigravity/antigravity-cli/issues/2053#issuecomment-7276575602).
 - Gemini and Other (Claude and GPT) each have five-hour and weekly limits when reported. Argon Weekly appears
   only when Google reports a separate allowance. An unused window can have no reset time.
+
+## Capy
+
+In a development build, turn on **Sample Data** and open **All Usage**. Choose **Organization**
+to see the current billing period, balances and grants, resets, charges, and tokens.
+
+- **Credits** shows the dollars left in the menu bar. A balance without a grant shows its
+  amount instead of a percentage. Unlimited balances have no meter.
+- Days start at 00:00 UTC. Last 30 Days includes today. Recent totals can change as usage settles.
+  Tokens count input and output once, including cached input.
+- **Billed by Capy** counts only charges Capy reports. **Est. API Value** shows Capy's separate
+  estimates for connected subscriptions and your own API keys, not what those providers charged.
+
+Live sign-in isn't available. [Capy's public API](https://docs.capy.ai/api-reference/authentication)
+documents API keys only. Its [balance response](https://docs.capy.ai/api-reference/usage/get-usage-balance)
+omits grants, reset dates, review credits, and machine minutes. The sample uses fictional values.
 
 ## Copilot
 

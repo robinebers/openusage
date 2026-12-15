@@ -157,6 +157,7 @@ final class AccountProviderRuntime: ProviderRuntime {
         case .oauth: return .signInExpired(account.kind)
         case .apiKey: return rejectedAPIKey
         case .organizationToken: return .keyRejected("GitHub rejected the token.")
+        case nil: return .unavailable("Sign-in is unavailable for \(account.kind.displayName).")
         }
     }
 
@@ -172,6 +173,7 @@ final class AccountProviderRuntime: ProviderRuntime {
             case .cursor: try await refreshCursor(credential)
             case .amp: try await refreshAmp(credential)
             case .antigravity: try await refreshAntigravity(credential)
+            case .capy: try await refreshCapy(credential)
             case .copilot: try await refreshCopilot(credential)
             case .devin: try await refreshDevin(credential)
             case .grok: try await refreshGrok(credential)
@@ -459,6 +461,7 @@ final class AccountProviderRuntime: ProviderRuntime {
         var snapshot = ProviderSnapshot(provider: provider, plan: usage.plan, lines: usage.lines, notice: usage.notice)
         if case .antigravity(let profile) = credential { snapshot.antigravityProfileID = profile.id }
         snapshot.lineTitles = usage.lineTitles.isEmpty ? nil : usage.lineTitles
+        snapshot.capyUsage = usage.capyUsage
         if account.kind == .claude { snapshot.resetGrants = claudeResetGrants(claude.session) }
         HistoryRow.append(to: &snapshot, for: widgetDescriptors, in: usage.history)
         return snapshot

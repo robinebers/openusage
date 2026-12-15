@@ -67,9 +67,9 @@ struct LimitsEnvelope: Encodable {
                 let boundedLimit = max(0, rawLimit)
                 let boundedUsed = max(0, rawUsed)
                 used = resource.kind == .consumption ? boundedUsed : nil
-                available = resource.kind == .balance ? boundedUsed : nil
                 limit = boundedLimit
                 remaining = max(0, boundedLimit - boundedUsed)
+                available = resource.kind == .balance ? remaining : nil
                 utilization = boundedLimit > 0 ? boundedUsed / boundedLimit : nil
                 resetsAt = reset.map(OpenUsageISO8601.string(from:))
                 windowSeconds = periodMs.map { Double($0) / 1_000 }

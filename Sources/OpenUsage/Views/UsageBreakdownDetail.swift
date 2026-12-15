@@ -169,7 +169,7 @@ struct UsageBreakdownContent: View {
     }
 }
 
-private struct UsageSummary: View {
+struct UsageSummary: View {
     let title: String
     let figures: [String]
 

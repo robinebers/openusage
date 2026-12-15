@@ -53,6 +53,9 @@ Add your accounts from the app's Accounts screen. OpenUsage never reads other to
 files, or logs. See [Accounts](docs/accounts.md). Coming from 0.7.x? See
 [Upgrading from 0.7.x](docs/settings.md#upgrading-from-07x).
 
+Development builds also preview **[Capy](docs/providers.md#capy)** organization balances and usage
+with Sample Data. Live sign-in isn't available.
+
 ## Features
 
 - **Menu bar.** Show up to three accounts by default. The [starting readings](docs/menu-bar.md#what-appears)

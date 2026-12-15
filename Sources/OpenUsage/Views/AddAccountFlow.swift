@@ -9,7 +9,7 @@ enum AddAccountChoice: Hashable {
     case cliproxyHub
 
     static var all: [AddAccountChoice] {
-        ProviderKind.allCases.map(AddAccountChoice.provider) + [.cliproxyHub]
+        ProviderKind.allCases.filter { !$0.authMethods.isEmpty }.map(AddAccountChoice.provider) + [.cliproxyHub]
     }
 }
 
@@ -42,7 +42,7 @@ final class AddAccountFlow {
 
     private let store: AccountStore
     private let openURL: (URL) -> Void
-    private let login: (ProviderKind, ProviderAuthMethod, String, GitHubDomain) -> any ProviderLogin
+    private let login: (ProviderKind, ProviderAuthMethod, String, GitHubDomain) -> (any ProviderLogin)?
     private let connectHub: @MainActor (String, String) async throws -> Void
     private let replaceCredential: @MainActor (AccountCredential, String) async throws -> Void
     private let accountSignedInAgain: Account?
@@ -54,7 +54,7 @@ final class AddAccountFlow {
     init(
         store: AccountStore,
         openURL: @escaping (URL) -> Void = { _ = NSWorkspace.shared.open($0) },
-        login: @escaping (ProviderKind, ProviderAuthMethod, String, GitHubDomain) -> any ProviderLogin = ProviderLoginCatalog.login(for:method:organization:domain:),
+        login: @escaping (ProviderKind, ProviderAuthMethod, String, GitHubDomain) -> (any ProviderLogin)? = ProviderLoginCatalog.login(for:method:organization:domain:),
         connectHub: @escaping @MainActor (String, String) async throws -> Void = { _, _ in },
         replaceCredential: @escaping @MainActor (AccountCredential, String) async throws -> Void = { _, _ in },
         signingInAgainTo account: Account? = nil
@@ -205,7 +205,10 @@ final class AddAccountFlow {
         isWorking = true
         let organization = method == .organizationToken ? self.organization.trimmed : nil
         let gitHubDomain = gitHubDomain
-        let login = login(kind, method, organization ?? "", gitHubDomain ?? .github)
+        guard let login = login(kind, method, organization ?? "", gitHubDomain ?? .github) else {
+            fail(String(localized: "Sign-in is unavailable for \(kind.displayName)."))
+            return
+        }
         task = Task {
             do {
                 let result = try await login.login(

@@ -58,6 +58,17 @@ extension Provider {
                 percent(metric.key, metric.title, metricLabel: metric.label, exportKey: metric.exportKey,
                         periodDurationMs: metric.window.periodMs, startsOnFirstUse: metric.window == .session)
             }
+        case .capy:
+            [
+                metric("credits", "Credits", export: .init("credits", kind: .balance, unit: "usd", source: .progressOrValue(kind: .dollars))),
+                metric("reviewCredits", "Review Credits", kind: .count,
+                       export: .init("reviewCredits", kind: .balance, unit: "credits", source: .progressOrValue(kind: .count))),
+                metric("machineMinutes", "Machine Minutes", kind: .count,
+                       export: .init("machineMinutes", kind: .balance, unit: "minutes", source: .progressOrValue(kind: .count))),
+                history("today", .window(.today, .spend, then: .tokens)),
+                history("yesterday", .window(.yesterday, .spend, then: .tokens)),
+                history("last30", .window(.lastDays(30), .spend, then: .tokens))
+            ]
         case .copilot where organization != nil:
             [
                 metric("orgCredits", "Org Credits",
