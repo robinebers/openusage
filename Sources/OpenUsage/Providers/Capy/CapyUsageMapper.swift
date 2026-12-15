@@ -6,25 +6,28 @@ extension AccountProviderRuntime {
               let organization = saved.extras[CapyLogin.organizationKey] else { throw ProviderError.signInExpired(.capy) }
         let tokens = try await freshTokens(credential, grant: CapyLogin.refresh(session: session))
         let date = now()
-        let usage = try await CapyUsageClient(http: http).fetch(token: tokens.accessToken, organization: organization, now: date)
-        return CapyUsageMapper.map(usage, now: date)
+        let client = CapyUsageClient(http: http)
+        let usage = try await client.fetch(token: tokens.accessToken, organization: organization, now: date)
+        let days = try await client.modelDays(token: tokens.accessToken, organization: organization, now: date)
+        return CapyUsageMapper.map(usage, days: days, now: date)
     }
 }
 
 enum CapyUsageMapper {
-    static func map(_ usage: CapyUsage, now: Date) -> ProviderUsage {
+    /// `days` adds each window's models and tokens by kind; the window totals come from `usage`.
+    static func map(_ usage: CapyUsage, days: [Date: UsageDay] = [:], now: Date) -> ProviderUsage {
         let lines = [
             balance("Credits", usage.credits, format: .dollars),
-            balance("Review Credits", usage.reviewCredits, format: .count(suffix: "")),
-            balance("Machine Minutes", usage.machineMinutes, format: .count(suffix: ""))
+            balance("Reviews", usage.reviewCredits, format: .count(suffix: "")),
+            balance("Minutes", usage.machineMinutes, format: .count(suffix: ""))
         ].compactMap(\.self)
-        var history = UsageHistory(calendar: .utc, asOf: now)
+        var history = UsageHistory(calendar: .utc, asOf: now, days: days)
         history.reported = [
             .today: usage.today.historyTotals,
             .yesterday: usage.yesterday.historyTotals,
             .lastDays(30): usage.last30Days.historyTotals
         ]
-        return ProviderUsage(lines: lines, history: history, capyUsage: usage)
+        return ProviderUsage(lines: lines, history: history)
     }
 
     private static func balance(_ label: String, _ balance: CapyUsage.Balance?, format: ProgressFormat) -> MetricLine? {
@@ -39,9 +42,7 @@ enum CapyUsageMapper {
 }
 
 private extension CapyUsage.Totals {
-    /// The API value of all usage, like other providers' daily rows: what Capy billed plus the estimated value of
-    /// usage through connected subscriptions and the organization's own keys.
     var historyTotals: UsageTotals {
-        UsageTotals(values: [.spend: billedDollars + (connectedSubscription ?? 0) + (byok ?? 0), .tokens: Double(tokens)])
+        UsageTotals(values: [.spend: dollars, .tokens: Double(tokens)])
     }
 }

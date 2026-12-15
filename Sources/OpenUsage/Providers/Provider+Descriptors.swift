@@ -61,9 +61,9 @@ extension Provider {
         case .capy:
             [
                 metric("credits", "Credits", export: .init("credits", kind: .balance, unit: "usd", source: .progressOrValue(kind: .dollars))),
-                metric("reviewCredits", "Review Credits", kind: .count,
+                metric("reviewCredits", "Reviews", kind: .count,
                        export: .init("reviewCredits", kind: .balance, unit: "credits", source: .progressOrValue(kind: .count))),
-                metric("machineMinutes", "Machine Minutes", kind: .count,
+                metric("machineMinutes", "Minutes", kind: .count,
                        export: .init("machineMinutes", kind: .balance, unit: "minutes", source: .progressOrValue(kind: .count))),
                 history("today", .window(.today, .spend, then: .tokens)),
                 history("yesterday", .window(.yesterday, .spend, then: .tokens)),

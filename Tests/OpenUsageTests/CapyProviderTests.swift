@@ -8,7 +8,7 @@ final class CapyProviderTests: XCTestCase {
         XCTAssertTrue(AddAccountChoice.all.contains(.provider(kind)))
         XCTAssertTrue(ProviderLoginCatalog.login(for: kind, method: .oauth, organization: "", domain: .github) is CapyLogin)
         XCTAssertEqual(Account(kind: kind, label: "Studio").provider.widgetDescriptors.map(\.title), [
-            "Credits", "Review Credits", "Machine Minutes", "Today", "Yesterday", "Last 30 Days"
+            "Credits", "Reviews", "Minutes", "Today", "Yesterday", "Last 30 Days"
         ])
     }
 
@@ -60,6 +60,14 @@ final class CapyProviderTests: XCTestCase {
         let http = RoutingHTTPClient { request in
             switch request.url.path() {
             case "/app/orgs/org_1/billing": return .json(CapyUsageClientTests.billing)
+            case "/app/orgs/org_1/billing/usage/series" where CapyUsageClientTests.query(request)["dimension"] == "entry":
+                return .json(#"""
+                {"bucket":"day","keys":[{"key":"opus","label":"Claude Opus 5.5"},{"key":"machines","label":"Machines"}],
+                 "buckets":[{"start":"2026-12-14T00:00:00.000Z","totalCredits":0,"slices":[
+                   {"key":"opus","credits":0,"estCredits":25000,"tokens":{"inputTokens":9000000,"outputTokens":500000,"cacheReadTokens":6000000,"cacheWriteTokens":1000000}},
+                   {"key":"astra","credits":170,"tokens":{"inputTokens":0,"outputTokens":0,"cacheReadTokens":0,"cacheWriteTokens":0}},
+                   {"key":"machines","credits":900},{"key":"token_fee","credits":100}]}]}
+                """#)
             case "/app/orgs/org_1/billing/usage/series":
                 return CapyUsageClientTests.series(CapyUsageClientTests.bucket("2026-12-14", #"""
                 {"key":"paid","credits":21170,"tokens":{"inputTokens":9000000,"outputTokens":500000,"cacheReadTokens":0,"cacheWriteTokens":0}},
@@ -82,7 +90,12 @@ final class CapyProviderTests: XCTestCase {
         XCTAssertEqual(lines.prefix(3).map(\.data.amountText), ["35% left", "72% left", "48% left"])
         XCTAssertEqual(lines.prefix(3).map { $0.data.compactResetText(now: now) }, ["19d 14h", "6d 14h", "19d 14h"])
         XCTAssertEqual(lines.suffix(3).map(\.data.unboundedDetail), ["$0 · 0 tokens", "$25.17 · 9.5M tokens", "$25.17 · 9.5M tokens"])
-        XCTAssertEqual(store.snapshots[runtime.provider.id]?.capyUsage?.period?.totals?.billedDollars, 21.17)
+        let last30 = try XCTUnwrap(store.usageBreakdown(for: try XCTUnwrap(lines.last).descriptor))
+        XCTAssertEqual(last30.models(by: .cost).map(\.name), ["Claude Opus 5.5", "astra"])
+        XCTAssertEqual(last30.models(by: .cost).map(\.dollars), [25, 0.17])
+        XCTAssertEqual(last30.models(by: .tokens).first?.tokens, 9_500_000)
+        XCTAssertEqual(last30.tokenParts.map(\.title), ["Cache Read", "Input", "Cache Write", "Output"])
+        XCTAssertTrue(last30.tokenPartsFillTotal)
         store.meterStyle = .used
         XCTAssertEqual(store.menuBarItems(using: layout).map(\.value), ["$111.55"])
     }
@@ -97,12 +110,10 @@ final class CapyProviderTests: XCTestCase {
         usage.apply(try CapyBillingState.decode(Data(json.utf8)))
         XCTAssertEqual(CapyUsageMapper.map(usage, now: Date()).lines, [
             .badge(label: "Credits", text: "Unlimited"),
-            .values(label: "Review Credits", values: [.init(number: 0, kind: .count, label: "left")]),
-            .values(label: "Machine Minutes", values: [.init(number: 150, kind: .count, label: "left")])
+            .values(label: "Reviews", values: [.init(number: 0, kind: .count, label: "left")]),
+            .values(label: "Minutes", values: [.init(number: 150, kind: .count, label: "left")])
         ])
-        XCTAssertNil(usage.period)
         for broken in [#"{"included":[{"feature":"review_credits"},{"feature":"review_credits"}]}"#,
-                       #"{"period":{"start":"2027-01-04T00:00:00Z","end":"2026-12-04T00:00:00Z"}}"#,
                        #"{"balance":{"remainingCredits":"lots"}}"#] {
             XCTAssertThrowsError(try CapyBillingState.decode(Data(broken.utf8))) { XCTAssertEqual($0 as? ProviderError, .invalidResponse) }
         }

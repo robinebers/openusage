@@ -124,22 +124,6 @@
         }
       }
     },
-    "%@ of %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ of %2$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ / %2$@"
-          }
-        }
-      }
-    },
     "%@ points at another copy of OpenUsage. Install points it at this one." : {
       "localizations" : {
         "zh-Hans" : {
@@ -596,16 +580,6 @@
         }
       }
     },
-    "Billed by Capy" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Capy 计费金额"
-          }
-        }
-      }
-    },
     "Breakdown Unavailable" : {
       "localizations" : {
         "zh-Hans" : {
@@ -876,16 +850,6 @@
         }
       }
     },
-    "Connected Subscriptions" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已关联的订阅"
-          }
-        }
-      }
-    },
     "Connecting…" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1126,16 +1090,6 @@
         }
       }
     },
-    "Current Billing Period" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "当前账期"
-          }
-        }
-      }
-    },
     "Current usage unavailable." : {
       "localizations" : {
         "zh-Hans" : {
@@ -1372,26 +1326,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "错误"
-          }
-        }
-      }
-    },
-    "Est. API Value" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "预估 API 价值"
-          }
-        }
-      }
-    },
-    "Estimates for usage Capy didn't bill. They don't show what other providers charged." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这是 Capy 未计费用量的估值，不代表其他提供商实际收取的费用。"
           }
         }
       }
@@ -1832,16 +1766,6 @@
         }
       }
     },
-    "Machine Minutes" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "机器分钟数"
-          }
-        }
-      }
-    },
     "Maintained also by [Mert](https://github.com/validatedev) & [David](https://github.com/davidarny)" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1928,6 +1852,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Meta 设备登录被拒绝。"
+          }
+        }
+      }
+    },
+    "Minutes" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分钟"
           }
         }
       }
@@ -2532,16 +2466,6 @@
         }
       }
     },
-    "Own API Keys" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "自有 API 密钥"
-          }
-        }
-      }
-    },
     "Pace Marks" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2792,16 +2716,6 @@
         }
       }
     },
-    "Remaining" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "剩余"
-          }
-        }
-      }
-    },
     "Remove %@?" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3002,16 +2916,6 @@
         }
       }
     },
-    "Resets soon" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "即将重置"
-          }
-        }
-      }
-    },
     "Resetting your usage…" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3022,12 +2926,12 @@
         }
       }
     },
-    "Review Credits" : {
+    "Reviews" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "代码审查额度"
+            "value" : "评审"
           }
         }
       }

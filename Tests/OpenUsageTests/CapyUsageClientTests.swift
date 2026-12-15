@@ -52,7 +52,6 @@ final class CapyUsageClientTests: XCTestCase {
             XCTAssertEqual(query["timeZone"], "UTC")
             XCTAssertEqual(query["dimension"], "route")
             XCTAssertEqual(query["to"], "2026-12-15T09:41:00.000Z")
-            if query["from"] == "2026-12-04T00:00:00.000Z" { return Self.series(recent[0], recent[1], recent[2]) }
             XCTAssertEqual(query["from"], "2026-11-16T00:00:00.000Z")
             return Self.series(Self.bucket("2026-11-20", #"{"key":"paid","credits":10000}"#), recent[0], recent[1], recent[2])
         }
@@ -63,23 +62,10 @@ final class CapyUsageClientTests: XCTestCase {
         XCTAssertEqual(usage.credits, .init(remaining: 111.55, granted: 320, resetsAt: date("2027-01-04T00:00:00Z")))
         XCTAssertEqual(usage.reviewCredits, .init(remaining: 72, granted: 100, resetsAt: date("2026-12-22T00:00:00Z")))
         XCTAssertEqual(usage.machineMinutes, .init(remaining: 14_370, granted: 30_000, resetsAt: date("2027-01-04T00:00:00Z")))
-        XCTAssertEqual(usage.today, .init(billedDollars: 1.5, tokens: 140, connectedSubscription: 5, byok: 6))
-        XCTAssertEqual(usage.yesterday, .init(billedDollars: 3.5, tokens: 10, byok: 4))
-        XCTAssertEqual(usage.last30Days, .init(billedDollars: 15, tokens: 152, connectedSubscription: 5, byok: 10))
-        XCTAssertEqual(usage.period?.totals, CapyUsage.Totals(billedDollars: 5, tokens: 152, connectedSubscription: 5, byok: 10))
-        XCTAssertEqual(http.requests.count, 3)
-    }
-
-    func testThePeriodReadsItsOwnRangeEvenWhenItStartsMidDay() async throws {
-        let billing = #"{"period":{"start":"2026-12-15T08:00:00Z","end":"2027-01-15T08:00:00Z"}}"#
-        let http = Self.http(billing: billing) { query in
-            if query["from"] == "2026-12-15T08:00:00.000Z" { return Self.series(Self.bucket("2026-12-15", #"{"key":"paid","credits":2000}"#)) }
-            return Self.series(Self.bucket("2026-12-15", #"{"key":"paid","credits":3000}"#))
-        }
-        let usage = try await CapyUsageClient(http: http).fetch(token: "session-jwt", organization: "org_1", now: Self.now)
-        XCTAssertEqual(usage.today, .init(billedDollars: 3))
-        XCTAssertEqual(usage.period?.totals, CapyUsage.Totals(billedDollars: 2))
-        XCTAssertNil(usage.credits)
+        XCTAssertEqual(usage.today, .init(dollars: 12.5, tokens: 140))
+        XCTAssertEqual(usage.yesterday, .init(dollars: 7.5, tokens: 10))
+        XCTAssertEqual(usage.last30Days, .init(dollars: 30, tokens: 152))
+        XCTAssertEqual(http.requests.count, 2)
     }
 
     func testRefusalsAndBrokenPagesNeverPublishPartialUsage() async {

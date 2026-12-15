@@ -73,7 +73,6 @@ struct DashboardAccountCaption: View {
     var status = AccountStatus()
     var hasSiblingAccounts = false
     var editingMenuBar = false
-    var capyUsage: CapyUsage?
 
     @Environment(AccountRenameStore.self) private var renaming: AccountRenameStore?
 
@@ -84,7 +83,7 @@ struct DashboardAccountCaption: View {
 
     @ViewBuilder
     var body: some View {
-        if showsName || account.provider.domain != nil || plan != nil || capyUsage != nil || status.isShowing {
+        if showsName || account.provider.domain != nil || plan != nil || status.isShowing {
             caption.padding(.bottom, DashboardGrid.captionGap)
         }
     }
@@ -104,9 +103,7 @@ struct DashboardAccountCaption: View {
             }
             status.glyph
             Spacer(minLength: DashboardGrid.columnGap)
-            if let capyUsage, capyUsage.hasDetail, !editingMenuBar {
-                CapyOrganizationBadge(usage: capyUsage)
-            } else if let plan {
+            if let plan {
                 PlanBadge(plan: plan)
             }
             if editingMenuBar, hasSiblingAccounts {
@@ -119,15 +116,11 @@ struct DashboardAccountCaption: View {
     }
 }
 
-struct PlanBadge: View {
+private struct PlanBadge: View {
     let plan: String
-    var disclosure = false
 
     var body: some View {
-        HStack(spacing: 4) {
-            Text(plan)
-            if disclosure { Image(systemName: "chevron.forward").imageScale(.small) }
-        }
+        Text(plan)
             .font(DashboardGrid.planFont)
             .foregroundStyle(.secondary)
             .lineLimit(1)

@@ -1,36 +1,24 @@
 import Foundation
 
-struct CapyUsage: Codable, Hashable, Sendable {
-    struct Balance: Codable, Hashable, Sendable {
+struct CapyUsage: Hashable, Sendable {
+    struct Balance: Hashable, Sendable {
         var remaining: Double?
         var granted: Double?
         var resetsAt: Date?
         var unlimited = false
     }
 
-    struct Totals: Codable, Hashable, Sendable {
-        var billedDollars: Double = 0
+    /// A span's API value and tokens.
+    struct Totals: Hashable, Sendable {
+        var dollars: Double = 0
         var tokens = 0
-        var connectedSubscription: Double?
-        var byok: Double?
 
         fileprivate mutating func add(_ other: Self) throws {
             guard tokens <= Int.max - other.tokens else { throw ProviderError.invalidResponse }
             tokens += other.tokens
-            billedDollars += other.billedDollars
-            if let value = other.connectedSubscription { connectedSubscription = (connectedSubscription ?? 0) + value }
-            if let value = other.byok { byok = (byok ?? 0) + value }
-            guard billedDollars.isFinite, (connectedSubscription ?? 0).isFinite, (byok ?? 0).isFinite else {
-                throw ProviderError.invalidResponse
-            }
+            dollars += other.dollars
+            guard dollars.isFinite else { throw ProviderError.invalidResponse }
         }
-    }
-
-    struct Period: Codable, Hashable, Sendable {
-        var start: Date
-        var end: Date
-        /// Nil when the period's usage was not read.
-        var totals: Totals?
     }
 
     /// Capy counts usage in credits; 1,000 credits are one dollar.
@@ -42,7 +30,6 @@ struct CapyUsage: Codable, Hashable, Sendable {
     var today = Totals()
     var yesterday = Totals()
     var last30Days = Totals()
-    var period: Period?
 }
 
 /// Reads an organization's billing state and daily usage the way Capy's Usage page does.
@@ -71,7 +58,6 @@ struct CapyUsageClient: Sendable {
         let billing = try await getData(org, token: token)
         var usage = CapyUsage()
         usage.apply(try CapyBillingState.decode(billing))
-        usage.period?.totals = .init()
 
         let today = Calendar.utc.startOfDay(for: now)
         let yesterday = today.addingTimeInterval(-86_400)
@@ -81,25 +67,56 @@ struct CapyUsageClient: Sendable {
             if start >= yesterday && start < today { try usage.yesterday.add(totals) }
             try usage.last30Days.add(totals)
         }
-        if let period = usage.period, period.start < now {
-            for (_, totals) in try await series(period.start..<min(period.end, now), path: org + "/usage/series", token: token) {
-                try usage.period?.totals?.add(totals)
-            }
-        }
         return usage
+    }
+
+    /// The last 30 UTC days by model: each model's API value (what Capy billed plus the estimate for usage it didn't
+    /// bill) and tokens, and the day's tokens by kind. Machine time and Capy's token fee are not models.
+    func modelDays(token: String, organization: String, now: Date) async throws -> [Date: UsageDay] {
+        let last30 = Calendar.utc.startOfDay(for: now).addingTimeInterval(-29 * 86_400)
+        let path = "orgs/\(organization.urlFormEncoded)/billing/usage/series"
+        let (buckets, labels) = try await read(last30..<now, dimension: "entry", path: path, token: token)
+        var days: [Date: UsageDay] = [:]
+        for (start, bucket) in buckets {
+            var parts = UsageTotals()
+            var models: [String: UsageTotals] = [:]
+            for slice in try Self.slices(bucket) where slice.key != "machines" && slice.key != "token_fee" {
+                let name = labels[slice.key] ?? slice.key
+                let tokens = try Self.tokenParts(slice.fields["tokens"])
+                parts = parts.adding(tokens)
+                let estimate = try Self.number(slice.fields["estCredits"]) ?? 0
+                guard estimate.isFinite else { throw ProviderError.invalidResponse }
+                let dollars = (slice.credits + estimate) / CapyUsage.creditsPerDollar
+                let model = UsageTotals(values: [.spend: dollars, .tokens: tokens.values.values.reduce(0, +)])
+                models[name] = (models[name] ?? UsageTotals()).adding(model)
+            }
+            days[Calendar.utc.startOfDay(for: start), default: UsageDay(totals: UsageTotals())].add(UsageDay(totals: parts, byModel: models))
+        }
+        return days
     }
 
     /// Reads the usage series by charge route in UTC days, the way Capy's Usage page does.
     private func series(_ window: Range<Date>, path: String, token: String) async throws -> [(Date, CapyUsage.Totals)] {
-        let query = "timeZone=UTC&dimension=route"
+        try await read(window, dimension: "route", path: path, token: token).buckets.map { start, bucket in
+            (start, try Self.totals(bucket))
+        }
+    }
+
+    private func read(_ window: Range<Date>, dimension: String, path: String, token: String)
+        async throws -> (buckets: [(Date, [String: Any])], labels: [String: String]) {
+        let query = "timeZone=UTC&dimension=\(dimension)"
             + "&from=\(OpenUsageISO8601.string(from: window.lowerBound).urlFormEncoded)"
             + "&to=\(OpenUsageISO8601.string(from: window.upperBound).urlFormEncoded)"
         guard let body = try await get("\(path)?\(query)", token: token) as? [String: Any],
               let buckets = body["buckets"] as? [[String: Any]] else { throw ProviderError.invalidResponse }
-        return try buckets.map { bucket in
+        let keys = body["keys"] as? [[String: Any]] ?? []
+        let labels = Dictionary(keys.compactMap { key in
+            ProviderParse.text(key["key"]).flatMap { name in ProviderParse.text(key["label"]).map { (name, $0) } }
+        }, uniquingKeysWith: { first, _ in first })
+        return (try buckets.map { bucket in
             guard let start = ProviderParse.date(bucket["start"]) else { throw ProviderError.invalidResponse }
-            return (start, try Self.totals(bucket))
-        }
+            return (start, bucket)
+        }, labels)
     }
 
     private func get(_ path: String, token: String) async throws -> Any {
@@ -116,39 +133,50 @@ struct CapyUsageClient: Sendable {
         return response.body
     }
 
-    /// Capy bills the paid route and its token fee; usage through connected subscriptions and the organization's own
-    /// keys carries only an estimated API value. Tokens count once per route, cache reads and writes included.
+    /// The API value of all usage, like other providers' daily rows: what Capy billed (the paid route and its token
+    /// fee) plus the estimated value of usage through connected subscriptions and the organization's own keys.
+    /// Tokens count once per route, cache reads and writes included.
     private static func totals(_ bucket: [String: Any]) throws -> CapyUsage.Totals {
-        guard let slices = bucket["slices"] as? [[String: Any]] else { throw ProviderError.invalidResponse }
         var totals = CapyUsage.Totals()
-        for slice in slices {
-            guard let key = ProviderParse.text(slice["key"]), let credits = try number(slice["credits"]) else {
-                throw ProviderError.invalidResponse
-            }
-            let dollars = credits / CapyUsage.creditsPerDollar
+        for slice in try slices(bucket) {
             var part = CapyUsage.Totals()
-            switch key {
-            case "paid", "token_fee": part.billedDollars = dollars
-            case "subscription": part.connectedSubscription = dollars
-            case "byok": part.byok = dollars
-            default: break
+            if ["paid", "token_fee", "subscription", "byok"].contains(slice.key) {
+                part.dollars = slice.credits / CapyUsage.creditsPerDollar
             }
-            if key != "token_fee" { part.tokens = try tokenCount(slice["tokens"]) }
+            if slice.key != "token_fee" {
+                guard let tokens = Int(exactly: try tokenParts(slice.fields["tokens"]).values.values.reduce(0, +)) else {
+                    throw ProviderError.invalidResponse
+                }
+                part.tokens = tokens
+            }
             try totals.add(part)
         }
         return totals
     }
 
-    private static func tokenCount(_ raw: Any?) throws -> Int {
+    private static func slices(_ bucket: [String: Any]) throws -> [(key: String, credits: Double, fields: [String: Any])] {
+        guard let slices = bucket["slices"] as? [[String: Any]] else { throw ProviderError.invalidResponse }
+        return try slices.map { slice in
+            guard let key = ProviderParse.text(slice["key"]), let credits = try number(slice["credits"]), credits.isFinite else {
+                throw ProviderError.invalidResponse
+            }
+            return (key, credits, slice)
+        }
+    }
+
+    /// Capy's input count includes cache reads and writes; the parts split it so they add up to the total.
+    private static func tokenParts(_ raw: Any?) throws -> UsageTotals {
         let tokens = try fields(raw)
-        let counts = try ["inputTokens", "outputTokens", "cacheReadTokens", "cacheWriteTokens"].map { key -> Int in
-            guard let count = Int(exactly: try number(tokens[key]) ?? 0), count >= 0 else { throw ProviderError.invalidResponse }
+        let counts = try ["inputTokens", "outputTokens", "cacheReadTokens", "cacheWriteTokens"].map { key -> Double in
+            let count = try number(tokens[key]) ?? 0
+            guard count >= 0, count < 1e15, count == count.rounded() else { throw ProviderError.invalidResponse }
             return count
         }
-        let (cached, overflow) = counts[2].addingReportingOverflow(counts[3])
-        let (total, overflow2) = max(counts[0], cached).addingReportingOverflow(counts[1])
-        guard !overflow, !overflow2 else { throw ProviderError.invalidResponse }
-        return total
+        let (input, output, cacheRead, cacheWrite) = (counts[0], counts[1], counts[2], counts[3])
+        return UsageTotals(values: [
+            .inputTokens: max(0, input - cacheRead - cacheWrite), .cacheReadTokens: cacheRead,
+            .cacheWriteTokens: cacheWrite, .outputTokens: output
+        ])
     }
 
     private static func fields(_ raw: Any?) throws -> [String: Any] {

@@ -81,8 +81,7 @@ struct WidgetGroupedListView: View {
         return VStack(alignment: .leading, spacing: 0) {
             DashboardAccountCaption(
                 account: account, plan: dataStore.plan(of: account), status: accountStatus,
-                hasSiblingAccounts: family.accounts.count > 1, editingMenuBar: editingMenuBar,
-                capyUsage: dataStore.snapshots[account.id]?.capyUsage
+                hasSiblingAccounts: family.accounts.count > 1, editingMenuBar: editingMenuBar
             )
             .highPriorityGesture(accountDragGesture(for: account, in: family), including: account.members.isEmpty ? .all : .subviews)
             .reorderActions(account.id, among: editingMenuBar ? family.accounts.map(\.id) : []) { layout.reorderProvider(dragged: account.id, target: $0) }

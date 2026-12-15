@@ -1,6 +1,6 @@
 import Foundation
 
-/// Capy's billing state: the organization's credit balance, its billing period, and the allowances included
+/// Capy's billing state: the organization's credit balance and the allowances included
 /// with its plan.
 struct CapyBillingState: Decodable, Sendable {
     struct Balance: Decodable, Sendable {
@@ -15,11 +15,6 @@ struct CapyBillingState: Decodable, Sendable {
         var resetsAt: Date?
     }
 
-    struct Period: Decodable, Sendable {
-        var start: Date
-        var end: Date
-    }
-
     struct Allowance: Decodable, Sendable {
         var feature: String
         var granted: Double?
@@ -30,7 +25,6 @@ struct CapyBillingState: Decodable, Sendable {
     }
 
     var balance: Balance?
-    var period: Period?
     var included: [Allowance]?
 
     static func decode(_ data: Data) throws -> CapyBillingState {
@@ -45,7 +39,7 @@ struct CapyBillingState: Decodable, Sendable {
         do {
             let state = try decoder.decode(CapyBillingState.self, from: data)
             let features = state.included?.map(\.feature) ?? []
-            guard Set(features).count == features.count, state.period.map({ $0.start < $0.end }) ?? true else {
+            guard Set(features).count == features.count else {
                 throw ProviderError.invalidResponse
             }
             return state
@@ -56,7 +50,7 @@ struct CapyBillingState: Decodable, Sendable {
 }
 
 extension CapyUsage {
-    /// Takes the balances and billing period the billing state reports, each with its own reset. A field the state
+    /// Takes the balances the billing state reports, each with its own reset. A field the state
     /// leaves out stays unreported. Credits read as dollars, and machine hours as the minutes Capy shows.
     mutating func apply(_ billing: CapyBillingState) {
         if let balance = billing.balance {
@@ -66,9 +60,6 @@ extension CapyUsage {
                 resetsAt: balance.sources?.compactMap(\.resetsAt).min(),
                 unlimited: balance.unlimited ?? credits?.unlimited ?? false
             )
-        }
-        if let state = billing.period, period?.start != state.start || period?.end != state.end {
-            period = Period(start: state.start, end: state.end, totals: nil)
         }
         for allowance in billing.included ?? [] {
             let scale = allowance.feature == "machine_hours" ? 60.0 : 1
