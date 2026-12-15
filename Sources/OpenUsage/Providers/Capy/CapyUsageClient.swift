@@ -29,7 +29,8 @@ struct CapyUsage: Codable, Hashable, Sendable {
     struct Period: Codable, Hashable, Sendable {
         var start: Date
         var end: Date
-        var totals: Totals
+        /// Nil when the period came from somewhere the usage series was not read for.
+        var totals: Totals?
     }
 
     var credits: Balance?
@@ -72,7 +73,7 @@ struct CapyUsageClient: Sendable {
                 if start >= today { try usage.today.add(totals) }
                 if start >= yesterday && start < today { try usage.yesterday.add(totals) }
                 if start >= last30 { try usage.last30Days.add(totals) }
-                if let period = usage.period, start >= period.start { try usage.period?.totals.add(totals) }
+                if let period = usage.period, start >= period.start { try usage.period?.totals?.add(totals) }
             }
         }
         return usage

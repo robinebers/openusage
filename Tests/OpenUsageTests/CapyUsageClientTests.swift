@@ -55,7 +55,7 @@ final class CapyUsageClientTests: XCTestCase {
         let period = try XCTUnwrap(usage.period)
         XCTAssertEqual(period.start, OpenUsageISO8601.date(from: "2026-12-01T00:00:00Z"))
         XCTAssertEqual(period.end, OpenUsageISO8601.date(from: "2027-01-01T00:00:00Z"))
-        XCTAssertEqual(period.totals, .init(billedDollars: 13.5, tokens: 132, connectedSubscription: 5, byok: 10))
+        XCTAssertEqual(period.totals, CapyUsage.Totals(billedDollars: 13.5, tokens: 132, connectedSubscription: 5, byok: 10))
     }
 
     func testPeriodBeginningMidDayOnlyIncludesItsClippedPartOfToday() async throws {

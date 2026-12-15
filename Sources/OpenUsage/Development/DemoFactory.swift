@@ -99,17 +99,7 @@ enum DemoFactory {
     }
 
     private static func capySnapshot(for provider: Provider, now: Date) -> ProviderSnapshot {
-        let reset = now.addingTimeInterval(5 * day + 14 * hour)
-        let usage = CapyUsage(
-            credits: .init(remaining: 111.55, granted: 320, resetsAt: reset),
-            reviewCredits: .init(remaining: 72, granted: 100, resetsAt: reset),
-            machineMinutes: .init(remaining: 14_366, granted: 30_000, resetsAt: reset),
-            today: .init(billedDollars: 8.62, tokens: 3_700_000),
-            yesterday: .init(billedDollars: 21.17, tokens: 9_500_000),
-            last30Days: .init(billedDollars: 492.18, tokens: 218_400_000),
-            period: .init(start: reset.addingTimeInterval(-30 * day), end: reset,
-                          totals: .init(billedDollars: 208.45, tokens: 96_200_000, connectedSubscription: 50.60, byok: 12.80))
-        )
+        let usage = CapyDemoFixture.usage(now: now)
         let mapped = CapyUsageMapper.map(usage, now: now)
         var snapshot = ProviderSnapshot(provider: provider, plan: nil, lines: mapped.lines, refreshedAt: now)
         snapshot.capyUsage = usage

@@ -154,7 +154,10 @@ to see the current billing period, balances and grants, resets, charges, and tok
 
 Live sign-in isn't available. [Capy's public API](https://docs.capy.ai/api-reference/authentication)
 documents API keys only. Its [balance response](https://docs.capy.ai/api-reference/usage/get-usage-balance)
-omits grants, reset dates, review credits, and machine minutes. The sample uses fictional values.
+omits grants, reset dates, review credits, and machine minutes. OpenUsage maps them from Capy's billing state:
+the credit balance resets at its earliest source reset, each included allowance keeps its own reset, and machine
+time counts only when reported in minutes. No public endpoint serves that state yet, so the sample decodes a
+fictional one.
 
 ## Copilot
 
