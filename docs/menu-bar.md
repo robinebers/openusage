@@ -20,7 +20,9 @@ The default is **3**. Session and Weekly from the same account count as one.
 
 OpenUsage takes the first accounts in All Usage order with readings to show, after
 applying **Show Priority Only**. To show an account first, drag it higher in
-**Customize**. If space is tight, fewer readings may appear. Your choices stay checked.
+**Customize**. If space is tight, OpenUsage keeps the first readings that fit. If adding
+more crowds the item out, it keeps the shorter list until there’s more room or the
+readings change. Your choices stay checked.
 
 ## Show Priority Only
 

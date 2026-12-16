@@ -17,11 +17,22 @@ enum MenuBarStripLayout {
 
         var id: String { items[0].id }
 
+        func hasSameAppearance(as other: Column) -> Bool {
+            mark?.icon == other.mark?.icon && mark?.badge == other.mark?.badge &&
+                items.elementsEqual(other.items) { $0.value == $1.value }
+        }
+
         @MainActor var totalWidth: CGFloat {
             guard let mark else { return gap + width }
             let badge = AccountBadge.overhang(for: mark.badge).width
             return gap + markSize + badge + markGap + width
         }
+    }
+
+    static func availableWidth(window: CGRect?, screen: CGRect?, rightOfNotch: CGRect?) -> CGFloat? {
+        guard let window, let screen, !window.intersection(screen).isEmpty,
+              window.maxY > screen.maxY - window.height else { return nil }
+        return availableWidth(rightEdge: window.maxX, screen: screen, rightOfNotch: rightOfNotch)
     }
 
     /// A status item grows left from its right edge. Allow for the button's side margins

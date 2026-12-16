@@ -94,7 +94,9 @@ JSON from each account's metric declarations. The command never refreshes and ne
 - `PriorityBoard` ranks readings for the Priority tab. `MenuBarContentBuilder` takes selected
   readings in All Usage order, optionally filters them by the same `PriorityItem.Reason` rules,
   then applies the account limit. `MenuBarStripLayout` pairs readings within each account and fits them
-  between the status button’s right edge and the notch or screen edge.
+  between the status button’s right edge and the notch or screen edge. If a wider strip
+  fails to fit, `StatusItemController` restores the last fit and waits for more room or
+  new content before retrying. VoiceOver updates independently of the image.
 - `WidgetGroupedListView` shows All Usage. During menu bar customization it presents the same
   cards with checkboxes and drag handles. `LayoutStore` saves selections and order.
 - `DashboardView` switches between the dashboard (`DashboardContentView`), Accounts
