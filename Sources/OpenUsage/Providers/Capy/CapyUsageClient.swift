@@ -19,6 +19,7 @@ struct CapyUsage: Hashable, Sendable {
 struct CapyUsageClient: Sendable {
     static let apiBase = URL(string: "https://api.capy.ai/api/v1/usage/")!
     var http: any HTTPClient
+    var retryDelay: Duration = .seconds(1)
 
     private struct BalanceBody: Decodable {
         struct Organization: Decodable { var name: String? }
@@ -142,8 +143,13 @@ struct CapyUsageClient: Sendable {
         return day
     }
 
+    /// Capy's usage analytics answer 503 now and then while they sync, so a read tries twice more before failing.
     private func get(_ url: URL, key: String) async throws -> Data {
-        let response = try await http.get(url, bearer: key, headers: ["Accept": "application/json"])
+        var response = try await http.get(url, bearer: key, headers: ["Accept": "application/json"])
+        for _ in 0..<2 where response.statusCode == 503 {
+            try await Task.sleep(for: retryDelay)
+            response = try await http.get(url, bearer: key, headers: ["Accept": "application/json"])
+        }
         if response.statusCode == 403 {
             throw ProviderError.unavailable("Capy didn’t allow this key to read the organization’s usage. Use a key with access to the whole organization.")
         }

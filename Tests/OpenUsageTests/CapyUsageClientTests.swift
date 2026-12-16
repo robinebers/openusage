@@ -105,6 +105,17 @@ final class CapyUsageClientTests: XCTestCase {
         XCTAssertEqual(history.summary(over: .lastDays(30)).usage.totals[.cacheReadTokens], 80)
     }
 
+    func testABriefUsageOutageIsReadAgainBeforeItFails() async throws {
+        let calls = TestSwitch(0)
+        let http = Self.http { _ in
+            calls.value += 1
+            return calls.value < 3 ? .status(503) : Self.page(Self.item("2026-12-15", type: "llm", label: "GPT-6.3 Astra", billed: 2))
+        }
+        let days = try await CapyUsageClient(http: http, retryDelay: .zero).days(key: "capy_key", now: Self.now)
+        XCTAssertEqual(UsageHistory(calendar: .utc, asOf: Self.now, days: days).summary(over: .today).usage.totals[.spend], 2)
+        XCTAssertEqual(http.requests.count, 3)
+    }
+
     func testRefusalsAndBrokenPagesNeverPublishPartialUsage() async {
         let cases: [(HTTPResponse, ProviderError)] = [
             (.status(401), .signInExpired(.capy)),
@@ -115,7 +126,7 @@ final class CapyUsageClientTests: XCTestCase {
         ]
         for (answer, expected) in cases {
             do {
-                _ = try await CapyUsageClient(http: Self.http { _ in answer }).days(key: "capy_key", now: Self.now)
+                _ = try await CapyUsageClient(http: Self.http { _ in answer }, retryDelay: .zero).days(key: "capy_key", now: Self.now)
                 XCTFail("expected \(expected)")
             } catch {
                 XCTAssertEqual(error as? ProviderError, expected)
