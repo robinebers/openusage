@@ -132,7 +132,8 @@ How the history is read:
 - Choose **Antigravity** in Accounts, sign in with Google, and paste the code into OpenUsage.
   If the browser stays closed, choose **Open Browser** or **Copy Link**.
 - Each account gets a private CLI profile. The CLI's `cli.log` link can stay in place between
-  refreshes. [Older accounts need to sign in again](accounts.md#sign-in-again).
+  refreshes, and OpenUsage deletes the CLI's older logs before each run.
+  [Older accounts need to sign in again](accounts.md#sign-in-again).
 - OpenUsage runs `agy usage --json` at sign-in, every 5 minutes, and on **⌘R**. The last reading
   stays visible between refreshes.
 - Gemini and Other (Claude and GPT) each have five-hour and weekly limits when reported. Argon Weekly appears

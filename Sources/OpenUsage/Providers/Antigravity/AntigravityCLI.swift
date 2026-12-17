@@ -95,6 +95,7 @@ struct AntigravityCLI: Sendable {
             do { try checkHome(directory) } catch {
                 throw ProviderError.signInExpired(.antigravity)
             }
+            pruneLogs(directory)
             do { try process.run() } catch { throw Self.install }
             running[directory, default: []].append(process)
         }

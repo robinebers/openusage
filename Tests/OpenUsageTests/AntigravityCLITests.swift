@@ -182,6 +182,27 @@ final class AntigravityCLITests: XCTestCase {
         XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: link.path), "log/cli-20261208_115600.log")
     }
 
+    func testRepeatedUsageKeepsOnlyTheCurrentAndNewestCLILogs() async throws {
+        let cli = try fixture("""
+        run=$(($(cat runs 2>/dev/null || echo 0) + 1))
+        echo "$run" > runs
+        mkdir -p .gemini/antigravity-cli/log
+        cd .gemini/antigravity-cli
+        touch "log/cli-20261208_11560$run.log"
+        ln -sfh "log/cli-20261208_11560$run.log" cli.log
+        echo '{}'
+        """)
+        let id = UUID()
+        try cli.create(profile: id)
+        for _ in 0..<5 { _ = try await cli.usage(profile: id) }
+        let log = cli.home(id).appending(path: ".gemini/antigravity-cli/log")
+        let names = try FileManager.default.contentsOfDirectory(atPath: log.path).sorted()
+        XCTAssertEqual(names.count, 2, "each run removes the logs before the current one: \(names)")
+        let link = cli.home(id).appending(path: ".gemini/antigravity-cli/cli.log")
+        XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: link.path), "log/" + names[1])
+        XCTAssertNoThrow(try cli.checkHome(cli.home(id)))
+    }
+
     func testRejectsUnsafeCLILogLinks() throws {
         let cli = try fixture("exit 1")
         let id = UUID()
