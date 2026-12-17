@@ -27,8 +27,7 @@ public struct UsageReader {
         return matches
     }
 
-    package var automaticIDs: [String] { providers.filter { $0.kind.refreshesAutomatically }.map(\.id) }
-    package var manualOnlyIDs: [String] { providers.filter { !$0.kind.refreshesAutomatically }.map(\.id) }
+    package var providerIDs: [String] { providers.map(\.id) }
 
     package func read() -> UsageReadResult {
         let snapshots = ProviderSnapshotCache(userDefaults: defaults).load(for: providers)

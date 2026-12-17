@@ -2,6 +2,7 @@
 
 `openusage` prints the usage the app last fetched, as JSON, and exits. By default it reads the
 cache without asking for a refresh. It never signs in, reads a credential, or launches the app.
+The app fetches accounts every 5 minutes.
 
 ```sh
 openusage                  # every account
@@ -25,10 +26,6 @@ including provider rate limits.
 The command waits about 2 seconds for the app to answer and up to 130 seconds for it to finish.
 If the refresh fails, the last fetched values still print, with a warning on stderr.
 
-[Antigravity](providers.md#antigravity) updates only at sign-in and on manual refresh in the app
-(⌘R). `--refresh` warns on stderr and uses its cached readings. This doesn't affect the exit code
-when other accounts can refresh.
-
 ## Install on `PATH`
 
 - **Settings → Advanced → Command Line → Install…** asks for an administrator password, then links
@@ -41,10 +38,10 @@ when other accounts can refresh.
 
 | Code | Meaning |
 |---|---|
-| 0 | Printed. With `--refresh`, the app refreshed or reused a reading under its 60-second rule for every selected account that refreshes automatically. All those readings are in the updated cache. |
+| 0 | Printed. With `--refresh`, the app refreshed or reused a reading under its 60-second rule for every selected account. All those readings are in the updated cache. |
 | 2 | Invalid arguments, or a provider argument that names no account. |
 | 4 | Nothing fetched yet for the named accounts. Open OpenUsage and add or refresh an account. The empty envelope still prints. Also returned when the app's settings can't be opened. Takes precedence over 5. |
-| 5 | Refresh unavailable or incomplete: the app didn't answer in time, a read failed or is waiting to retry, a reading is missing from the updated cache, or only manual accounts were selected. |
+| 5 | Refresh unavailable or incomplete: the app didn't answer in time, a read failed or is waiting to retry, or a reading is missing from the updated cache. |
 
 ## Output
 
@@ -89,7 +86,7 @@ when other accounts can refresh.
 | `plan` | The plan the provider reports. |
 | `fetchedAt` | When the app last fetched the account successfully. |
 | `expiresAt` | 10 minutes after `fetchedAt`, two refresh intervals. |
-| `stale` | `expiresAt` has passed. For Antigravity, refresh manually to update the reading. |
+| `stale` | `expiresAt` has passed. |
 
 Each resource is one value with a `unit`:
 

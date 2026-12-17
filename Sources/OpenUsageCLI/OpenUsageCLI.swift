@@ -27,25 +27,21 @@ struct OpenUsageCLI {
             }
             let reader = try UsageReader(defaults, providerID: arguments.providerID)
             var reply: CLIRefreshWaiter.Reply?
-            if arguments.refresh {
-                for id in reader.manualOnlyIDs {
-                    warn("\(id) refreshes only in OpenUsage (⌘R)")
-                }
-                if !reader.automaticIDs.isEmpty {
-                    let channel = CLIRefreshChannel(bundleIdentifier: app.bundleIdentifier)
-                    reply = CLIRefreshWaiter(channel: channel).request(providerID: arguments.providerID)
-                    defaults.synchronize()
-                }
+            let ids = reader.providerIDs
+            if arguments.refresh, !ids.isEmpty {
+                let channel = CLIRefreshChannel(bundleIdentifier: app.bundleIdentifier)
+                reply = CLIRefreshWaiter(channel: channel).request(providerID: arguments.providerID)
+                defaults.synchronize()
             }
             let result = reader.read()
-            let warnings = refreshWarnings(reply, ids: reader.automaticIDs, fetchedAt: result.fetchedAt)
+            let warnings = refreshWarnings(reply, ids: ids, fetchedAt: result.fetchedAt)
             for warning in warnings { warn(warning) }
             FileHandle.standardOutput.write(result.data)
             FileHandle.standardOutput.write(Data("\n".utf8))
             if !result.hasSnapshots {
                 fail("nothing fetched yet; open OpenUsage and add or refresh an account", code: 4)
             }
-            if arguments.refresh, reply == nil || !warnings.isEmpty { exit(5) }
+            if !warnings.isEmpty { exit(5) }
         } catch CLIError.usage(let message) {
             fail("\(message)\nRun 'openusage --help' for usage.", code: 2)
         } catch UsageReaderError.unknownProvider(let providerID) {
@@ -69,7 +65,7 @@ struct OpenUsageCLI {
                     return fetchedAt[id] == nil ? "\(id): no recent reading in the cache" : nil
                 case .rateLimited: return "\(id): waiting for the provider's rate limit to reset"
                 case .backedOff: return "\(id): waiting to retry after a failed refresh"
-                case .failed, .manualOnly, nil: return "\(id): could not refresh; check the account in OpenUsage"
+                case .failed, nil: return "\(id): could not refresh; check the account in OpenUsage"
                 }
             }
         }
@@ -93,8 +89,8 @@ struct OpenUsageCLI {
                   account of that kind. Omit it for every account.
 
     Options:
-      --refresh      Ask the running app to update readings at least 60 seconds old and wait.
-                     Antigravity refreshes only in the app (⌘R). Provider retry waits still apply.
+      --refresh      Ask the running app to update missing readings and those at least 60 seconds old.
+                     Wait for reads in progress. Provider retry waits still apply.
       --force        Accepted for compatibility; does nothing.
       -v, --version
       -h, --help

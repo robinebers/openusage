@@ -89,20 +89,20 @@ final class CLIRefreshTests: XCTestCase {
         XCTAssertEqual(runtime.refreshCount, 0)
     }
 
-    func testListenerAcknowledgesBeforeWorkAndReportsManualAccountsWithoutFetchingThem() async throws {
-        let automatic = runtime("a")
-        let manual = runtime("b", kind: .antigravity)
-        let store = WidgetDataStore.forTesting([automatic, manual], defaults: isolatedDefaults(), now: { self.now })
+    func testListenerAcknowledgesBeforeRefreshingAntigravity() async throws {
+        let other = runtime("a")
+        let antigravity = runtime("b", kind: .antigravity)
+        let store = WidgetDataStore.forTesting([other, antigravity], defaults: isolatedDefaults(), now: { self.now })
         let channel = RequestChannel()
         channel.listen(store: store)
         let id = UUID()
         channel.receive?(.accepted(UUID()))
-        channel.receive?(.request(id, providerID: nil))
+        channel.receive?(.request(id, providerID: "antigravity"))
         XCTAssertEqual(channel.sent, [.accepted(id)])
 
         try await waitUntil { channel.sent.count == 2 }
-        XCTAssertEqual(channel.sent, [.accepted(id), .done(id, ["a": .refreshed, "b": .manualOnly])])
-        XCTAssertEqual([automatic.refreshCount, manual.refreshCount], [1, 0])
+        XCTAssertEqual(channel.sent, [.accepted(id), .done(id, ["b": .refreshed])])
+        XCTAssertEqual([other.refreshCount, antigravity.refreshCount], [0, 1])
     }
 
     private func runtime(_ id: String, kind: ProviderKind = .codex) -> StubRuntime {
