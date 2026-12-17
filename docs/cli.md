@@ -23,7 +23,8 @@ openusage codex --refresh  # update ChatGPT accounts first
 `--refresh` asks the running app to fetch the selected accounts in parallel. The app waits for
 reads already in progress and reuses readings less than 60 seconds old when it checks them.
 For missing or older readings, it observes [retry waits](refreshing.md#when-a-fetch-fails),
-including provider rate limits.
+including provider rate limits. If a rate limit arrives while an account is disabled and you
+turn it back on before the command finishes, the command warns you if the wait still applies.
 
 The command waits 2 seconds for the app to answer, then returns as soon as the refresh finishes.
 It allows up to 13 minutes and 12 seconds for the first attempt and all five offline retries.

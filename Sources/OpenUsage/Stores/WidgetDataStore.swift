@@ -154,7 +154,7 @@ final class WidgetDataStore {
             statuses[provider.id] = switch outcome {
             case .refreshed: .refreshed
             case .cacheHit: .cacheHit
-            case .skipped: .failed
+            case .skipped: backoffs[provider.id]?.holds(at: now(), forced: true) == true ? .rateLimited : .failed
             case .backedOff: backoffs[provider.id]?.providerAsked == true ? .rateLimited : .backedOff
             case .failed: backoffs[provider.id]?.providerAsked == true ? .rateLimited : .failed
             }

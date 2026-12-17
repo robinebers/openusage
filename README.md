@@ -77,6 +77,7 @@ files, or logs. See [Accounts](docs/accounts.md). Coming from 0.7.x? See
 - **Languages.** Follows your macOS language; English and Simplified Chinese are supported.
 - **[Command line](docs/cli.md).** Print cached usage for enabled accounts as JSON. With
   `openusage --refresh`, the running app reuses readings less than 60 seconds old and updates older ones.
+  The command warns you when a provider's rate limit prevents an update.
 - **[Automatic updates](docs/updates.md).** Signed, notarized updates, with an optional beta channel.
 - **[Proxy support](docs/proxy.md).** Route provider requests through a SOCKS5, HTTP, or HTTPS proxy.
 
