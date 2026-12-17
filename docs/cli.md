@@ -1,8 +1,7 @@
 # Command line
 
 `openusage` prints the usage the app last fetched, as JSON, and exits. It never refreshes, signs in,
-reads a credential, or launches the app. The app fetches most accounts every 5 minutes.
-[Antigravity](providers.md#antigravity) updates at sign-in and on manual [refresh](refreshing.md).
+reads a credential, or launches the app. The app fetches accounts every 5 minutes.
 
 ```sh
 openusage                  # every account
@@ -74,7 +73,7 @@ openusage codex@1a2b3c4d   # one account, by its id
 | `plan` | The plan the provider reports. |
 | `fetchedAt` | When the app last fetched the account successfully. |
 | `expiresAt` | 10 minutes after `fetchedAt`, two refresh intervals. |
-| `stale` | `expiresAt` has passed. For Antigravity, refresh manually to update the reading. |
+| `stale` | `expiresAt` has passed. |
 
 Each resource is one value with a `unit`:
 

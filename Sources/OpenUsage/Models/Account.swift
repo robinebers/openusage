@@ -22,8 +22,6 @@ enum ProviderKind: String, Codable, CaseIterable, Sendable {
     case openrouter
     case zai
 
-    var refreshesAutomatically: Bool { self != .antigravity }
-
     var displayName: String {
         switch self {
         case .claude: "Claude"

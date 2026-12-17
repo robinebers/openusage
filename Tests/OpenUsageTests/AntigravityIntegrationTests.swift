@@ -74,7 +74,7 @@ final class AntigravityIntegrationTests: XCTestCase {
         XCTAssertEqual(removed, [profile.id])
     }
 
-    func testNoSnapshotRequestsManualRefreshAndOfflineFailureNeverRetries() async throws {
+    func testAnOfflineFailureRetriesAutomaticallyAndIsNotRetriedDuringBackoff() async throws {
         let defaults = isolatedDefaults()
         let accounts = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
         let profile = AntigravityProfile(id: UUID(), email: nil)
@@ -87,13 +87,10 @@ final class AntigravityIntegrationTests: XCTestCase {
         }
         let store = WidgetDataStore.forTesting([runtime], defaults: defaults, offlineRetryDelays: [0, 0])
         await store.refreshAll()
-        XCTAssertEqual(reads.value, 0)
-        XCTAssertNil(store.problem(for: account.cardID))
-        XCTAssertTrue(store.stalenessHint(for: account.cardID)?.contains("Refresh") == true)
-        await store.refreshAll(force: true)
-        await store.refreshAll()
-        XCTAssertEqual(reads.value, 1)
+        XCTAssertEqual(reads.value, 3, "the first read and its two offline retries")
         XCTAssertNotNil(store.errorMessage(for: account.cardID))
+        await store.refreshAll()
+        XCTAssertEqual(reads.value, 3, "the failure's backoff holds the next pass")
     }
 
     func testLegacyRequiresSignInAndKeepsItsPlaceWithoutUsingOldTokensOrReadings() async throws {
