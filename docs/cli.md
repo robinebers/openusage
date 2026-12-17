@@ -1,19 +1,34 @@
 # Command line
 
-`openusage` prints the usage the app last fetched, as JSON, and exits. It never refreshes, signs in,
-reads a credential, or launches the app. The app fetches accounts every 5 minutes.
+`openusage` prints the usage the app last fetched, as JSON, and exits. By default it reads the
+cache without asking for a refresh. It never signs in, reads a credential, or launches the app.
+The app fetches accounts every 5 minutes.
 
 ```sh
 openusage                  # every account
 openusage codex            # every ChatGPT account (the provider id stays codex)
 openusage codex@1a2b3c4d   # one account, by its id
+openusage codex --refresh  # update ChatGPT accounts first
 ```
 
 - The argument is an account id (the `providers` key in the output) or a provider kind from the
   [Resources](#resources) table. Anything else is an error. [Disabled accounts](accounts.md#disable-an-account)
-  are left out.
+  are left out, even with `--refresh`. If only disabled accounts match, the command prints an
+  empty envelope and exits with code 4.
 - `--help` and `--version` print and exit.
 - `--force` from 0.7.x is accepted and does nothing. The command says so on stderr.
+
+## Refresh before printing
+
+`--refresh` asks the running app to fetch the selected accounts in parallel. The app waits for
+reads already in progress and reuses readings less than 60 seconds old when it checks them.
+For missing or older readings, it observes [retry waits](refreshing.md#when-a-fetch-fails),
+including provider rate limits. If a rate limit arrives while an account is disabled and you
+turn it back on before the command finishes, the command warns you if the wait still applies.
+
+The command waits 2 seconds for the app to answer, then returns as soon as the refresh finishes.
+It allows up to 13 minutes and 12 seconds for the first attempt and all five offline retries.
+If the refresh fails or times out, the last fetched values still print, with a warning on stderr.
 
 ## Install on `PATH`
 
@@ -27,9 +42,10 @@ openusage codex@1a2b3c4d   # one account, by its id
 
 | Code | Meaning |
 |---|---|
-| 0 | Printed. |
+| 0 | Printed. With `--refresh`, the app refreshed or reused a reading under its 60-second rule for every selected account. All those readings are in the updated cache. |
 | 2 | Invalid arguments, or a provider argument that names no account. |
-| 4 | Nothing fetched yet for the named accounts. Open OpenUsage and add, enable, or refresh an account. The empty envelope still prints. Also returned when the app's settings can't be opened. |
+| 4 | Nothing fetched yet for the named accounts. Open OpenUsage and add, enable, or refresh an account. The empty envelope still prints. Also returned when the app's settings can't be opened. Takes precedence over 5. |
+| 5 | Refresh unavailable or incomplete: the app didn't answer in time, a read failed or is waiting to retry, or a reading is missing from the updated cache. |
 
 ## Output
 

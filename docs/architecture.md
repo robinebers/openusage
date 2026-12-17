@@ -74,7 +74,7 @@ It leaves `openusage.layout.v2`, `menuBarLimit`, and `menuBarAlwaysShows` untouc
 - Each pass reads the hub login lists that are due, refreshes accounts, checks quota notifications,
   and ticks telemetry.
 - An account is skipped if its snapshot is less than an interval old or it is in backoff
-  (`RefreshBackoff`). Each account has a two-minute deadline.
+  (`RefreshBackoff`). Each attempt has a two-minute deadline.
 - Halfway between passes, `refreshHourlyReads` runs reads a provider must not get in the same burst
   as usage, such as Claude's plan. Claude's reset grants are read right after usage, at most hourly.
 - ⌘R runs `AppContainer.refreshNow`, which reads every hub's login list and then runs
@@ -84,7 +84,13 @@ It leaves `openusage.layout.v2`, `menuBarLimit`, and `menuBarAlwaysShows` untouc
 
 `OpenUsageCLI` finds the app bundle it ships inside and hands off to `UsageReader`, which reads
 the stored accounts and the snapshot cache. `LimitsEnvelope` writes the `openusage.limits.v2`
-JSON from each account's metric declarations. The command never refreshes and never opens the Keychain.
+JSON from each account's metric declarations. The command never opens the Keychain.
+
+With `--refresh`, the helper and app both use `UsageReader` to select enabled accounts. The
+helper checks again after the refresh in case an account was disabled while it waited. A
+bundle-specific `DistributedNotificationCenter` channel carries the request, acknowledgement and
+completion, matched by UUID. Only the single-instance lock owner listens. `WidgetDataStore`
+shares in-flight reads and applies a 60-second cache window without forcing a full refresh pass.
 
 ## Views
 

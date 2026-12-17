@@ -111,6 +111,7 @@ final class DisabledAccountTests: QuietWindowTestCase {
         let http = RoutingHTTPClient { _ in
             requests.value += 1
             await network.hold()
+            XCTAssertTrue(Task.isCancelled)
             return .json(Self.ampUsage)
         }
         let store = AccountStore(defaults: defaults, vault: InMemoryCredentialVault(), hubKeys: InMemoryHubKeyVault())
@@ -122,17 +123,118 @@ final class DisabledAccountTests: QuietWindowTestCase {
         await network.waitUntilHeld()
         XCTAssertEqual(dataStore.refreshingProviderIDs, [amp.cardID])
         let waiter = Task { await dataStore.refresh(providerID: amp.cardID, force: true) }
+        var reader = try UsageReader(defaults, providerID: amp.cardID)
+        let cli = Task { try await dataStore.refreshForCLI(providerID: amp.cardID) }
         for _ in 0..<5 { await Task.yield() }
 
         store.setEnabled(false, for: amp.id)
         await network.release()
         let outcome = await refresh.value
         let waited = await waiter.value
+        let statuses = try await cli.value
+        reader.synchronizeAfterRefresh()
 
         XCTAssertEqual(outcome, .skipped)
         XCTAssertEqual(waited, .skipped, "a forced refresh waiting on the read doesn't start another once disabled")
+        XCTAssertTrue(statuses.isEmpty)
+        XCTAssertTrue(reader.providerIDs.isEmpty)
         XCTAssertEqual(requests.value, 1)
         XCTAssertNil(dataStore.snapshots[amp.cardID], "the disabled account keeps no late reading")
+    }
+
+    func testReenablingDuringCLIRefreshHonorsTheTokenRenewalsRetryAfter() async throws {
+        let defaults = isolatedDefaults()
+        let renewal = HeldResponse()
+        let http = RoutingHTTPClient { _ in
+            await renewal.hold()
+            return .status(429, headers: ["retry-after": "600"])
+        }
+        let store = AccountStore(defaults: defaults, vault: InMemoryCredentialVault(), hubKeys: InMemoryHubKeyVault())
+        let expired = OAuthTokens(accessToken: "old-access", refreshToken: "refresh", expiresAt: .distantPast)
+        let amp = try store.add(kind: .amp, label: "Amp", credential: .oauth(expired))
+        let container = AppContainer.forTesting(accounts: store, defaults: defaults, http: http)
+        let dataStore = container.dataStore
+
+        let cli = Task { try await dataStore.refreshForCLI(providerID: amp.cardID) }
+        await renewal.waitUntilHeld()
+        store.setEnabled(false, for: amp.id)
+        store.setEnabled(true, for: amp.id)
+        let releasedAt = Date()
+        await renewal.release()
+        let statuses = try await cli.value
+        let forced = await dataStore.refresh(providerID: amp.cardID, force: true)
+
+        XCTAssertEqual(statuses, [amp.cardID: .rateLimited])
+        XCTAssertEqual(forced, .backedOff)
+        XCTAssertEqual(http.requests.map(\.url), [AmpLogin.authenticateURL])
+        XCTAssertGreaterThanOrEqual(try XCTUnwrap(dataStore.backoffs[amp.cardID]).retryAt, releasedAt + 600)
+        XCTAssertNil(dataStore.snapshots[amp.cardID])
+    }
+
+    func testCLIReportsARateLimitReceivedWhileDisabledIfReenabledBeforeAnotherAccountFinishes() async throws {
+        let defaults = isolatedDefaults()
+        let renewal = HeldResponse()
+        let otherRead = HeldResponse()
+        let http = RoutingHTTPClient { request in
+            if request.url == AmpLogin.authenticateURL {
+                await renewal.hold()
+                return .status(429, headers: ["retry-after": "600"])
+            }
+            await otherRead.hold()
+            return .json(Self.ampUsage)
+        }
+        let store = AccountStore(defaults: defaults, vault: InMemoryCredentialVault(), hubKeys: InMemoryHubKeyVault())
+        let expired = OAuthTokens(accessToken: "old-access", refreshToken: "refresh", expiresAt: .distantPast)
+        let amp = try store.add(kind: .amp, label: "Amp", credential: .oauth(expired))
+        let other = try store.add(kind: .amp, label: "Other", credential: .oauth(OAuthTokens(accessToken: "other")))
+        let container = AppContainer.forTesting(accounts: store, defaults: defaults, http: http)
+        let dataStore = container.dataStore
+
+        let cli = Task { try await dataStore.refreshForCLI(providerID: "amp") }
+        await renewal.waitUntilHeld()
+        await otherRead.waitUntilHeld()
+        store.setEnabled(false, for: amp.id)
+        let releasedAt = Date()
+        await renewal.release()
+        try await waitUntil { !dataStore.refreshingProviderIDs.contains(amp.cardID) }
+        store.setEnabled(true, for: amp.id)
+        await otherRead.release()
+        let statuses = try await cli.value
+        let forced = await dataStore.refresh(providerID: amp.cardID, force: true)
+
+        XCTAssertEqual(statuses[amp.cardID], .rateLimited)
+        XCTAssertEqual(statuses[other.cardID], .refreshed)
+        XCTAssertEqual(forced, .backedOff)
+        XCTAssertGreaterThanOrEqual(try XCTUnwrap(dataStore.backoffs[amp.cardID]).retryAt, releasedAt + 600)
+        XCTAssertEqual(http.requests.filter { $0.url == AmpLogin.authenticateURL }.count, 1)
+        XCTAssertNil(dataStore.snapshots[amp.cardID])
+    }
+
+    func testCLIRefreshLeavesOutDisabledAccountsButRecognizesTheirIDs() async throws {
+        let defaults = isolatedDefaults()
+        let store = AccountStore(defaults: defaults, vault: InMemoryCredentialVault(), hubKeys: InMemoryHubKeyVault())
+        let paused = try store.add(kind: .amp, label: "Work", credential: .oauth(OAuthTokens(accessToken: "work")))
+        let active = try store.add(kind: .amp, label: "Home", credential: .oauth(OAuthTokens(accessToken: "home")))
+        store.setEnabled(false, for: paused.id)
+        ProviderSnapshotCache(userDefaults: defaults).save([paused.cardID: snapshot(paused)])
+        let requests = TestSwitch(0)
+        let container = AppContainer.forTesting(accounts: store, defaults: defaults, http: RoutingHTTPClient { _ in
+            requests.value += 1
+            return .json(Self.ampUsage)
+        })
+
+        let reader = try UsageReader(defaults, providerID: "amp")
+        let statuses = try await container.dataStore.refreshForCLI(providerID: "amp")
+        XCTAssertEqual(reader.providerIDs, [active.cardID])
+        XCTAssertEqual(statuses, [active.cardID: .refreshed])
+        XCTAssertEqual(try providers(in: reader.read()), [active.cardID])
+        XCTAssertEqual(requests.value, 1)
+
+        let disabled = try UsageReader(defaults, providerID: paused.cardID)
+        XCTAssertTrue(disabled.providerIDs.isEmpty)
+        let result = disabled.read()
+        XCTAssertFalse(result.hasSnapshots)
+        XCTAssertTrue(try providers(in: result).isEmpty)
     }
 
     func testTheAccountPageEnabledSwitchDisablesAndReenablesTheAccount() async throws {

@@ -6,6 +6,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     private var container: AppContainer?
     private var statusItemController: StatusItemController?
     private var singleInstanceLock: SingleInstanceLock.Token?
+    private var cliRefresh: CLIRefreshChannel?
     private let updater = UpdaterController()
 
     public func applicationDidFinishLaunching(_ notification: Notification) {
@@ -34,8 +35,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         if Bundle.main.bundleIdentifier == DevelopmentDataMode.demoBundleID {
             let container = DemoSession.makeContainer(defaults: .standard)
             AppearanceSetting.applyCurrent()
-            self.container = container
-            container.startRefreshing()
+            start(container)
             statusItemController = StatusItemController(container: container, updater: updater)
             return
         }
@@ -43,13 +43,21 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         AppearanceSetting.applyCurrent()
         if singleInstanceLock != nil { AntigravityCLI().recoverInterruptedSignIns(defaults: .standard) }
         let container = AppContainer(telemetry: PostHogTelemetrySink(), telemetryDefaults: TelemetryRecorder.suite)
-        self.container = container
-        container.startRefreshing()
+        start(container)
         Task { await APIKeyV1Files.importOnce(into: container.accounts) }
         statusItemController = StatusItemController(container: container, updater: updater)
         let launchDurationMS = Int((ProcessInfo.processInfo.systemUptime - processStartedAt) * 1_000)
         AppLog.info(.lifecycle, "launch to status item ready: \(launchDurationMS) ms")
         updater.start()
+    }
+
+    private func start(_ container: AppContainer) {
+        self.container = container
+        container.startRefreshing()
+        if singleInstanceLock != nil, let bundleID = Bundle.main.bundleIdentifier {
+            cliRefresh = CLIRefreshChannel(bundleIdentifier: bundleID)
+            cliRefresh?.listen(store: container.dataStore)
+        }
     }
 
     public func applicationWillTerminate(_ notification: Notification) {

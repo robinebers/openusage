@@ -17,8 +17,9 @@ Keychain items, auth files, logs, databases, or environment variables.
   and is deleted with the hub. Hub accounts hold no token.
 - Account names, the layout, settings, and the last fetched usage live in the app's preferences.
 - Provider responses are never written to disk. Nothing syncs to iCloud.
-- The [`openusage` command](cli.md) reads only that last fetched usage. It makes no network request
-  and reads no Keychain item.
+- The [`openusage` command](cli.md) reads saved accounts and usage. It makes no network request
+  and reads no Keychain item. `--refresh` asks the running app to fetch usage. Local macOS
+  notifications carry account IDs and refresh status, not usage values or credentials.
 - A [proxy](proxy.md) password stays in your `~/.openusage/config.json`. OpenUsage reads it but never
   writes or logs it.
 

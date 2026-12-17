@@ -64,8 +64,8 @@ files, or logs. See [Accounts](docs/accounts.md). Coming from 0.7.x? See
 - **All Usage.** Every account and limit in one place, with resets, your pace, and an optional mark
   where an even pace would be.
 - **Your layout.** Drag providers, accounts, and readings into order. Hide anything you don’t track.
-- **Disable accounts.** Turn an account off on its page to pause it without removing its sign-in or
-  settings.
+- **Disable accounts.** Pause an account without losing its sign-in or settings. Turning it back on
+  respects [provider rate limits](docs/refreshing.md#when-a-fetch-fails).
 - **Unify multiple accounts.** Show your Claude or ChatGPT accounts as one card, with one bar per limit.
 - **Rate-limit resets.** See and spend Claude, ChatGPT, and Z.ai resets.
 - **Share.** Copy a picture of your usage to the clipboard.
@@ -75,7 +75,9 @@ files, or logs. See [Accounts](docs/accounts.md). Coming from 0.7.x? See
   through too fast while they still have plenty left, and see limits about to reset mostly unused.
 - **Global shortcut.** Toggle the panel from anywhere.
 - **Languages.** Follows your macOS language; English and Simplified Chinese are supported.
-- **[Command line](docs/cli.md).** Your usage as JSON, for scripts and agents.
+- **[Command line](docs/cli.md).** Print cached usage for enabled accounts as JSON. With
+  `openusage --refresh`, the running app reuses readings less than 60 seconds old and updates older ones.
+  The command warns you when a provider's rate limit prevents an update.
 - **[Automatic updates](docs/updates.md).** Signed, notarized updates, with an optional beta channel.
 - **[Proxy support](docs/proxy.md).** Route provider requests through a SOCKS5, HTTP, or HTTPS proxy.
 
