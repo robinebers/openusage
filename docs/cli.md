@@ -10,7 +10,8 @@ openusage codex@1a2b3c4d   # one account, by its id
 ```
 
 - The argument is an account id (the `providers` key in the output) or a provider kind from the
-  [Resources](#resources) table. Anything else is an error.
+  [Resources](#resources) table. Anything else is an error. [Disabled accounts](accounts.md#disable-an-account)
+  are left out.
 - `--help` and `--version` print and exit.
 - `--force` from 0.7.x is accepted and does nothing. The command says so on stderr.
 
@@ -28,7 +29,7 @@ openusage codex@1a2b3c4d   # one account, by its id
 |---|---|
 | 0 | Printed. |
 | 2 | Invalid arguments, or a provider argument that names no account. |
-| 4 | Nothing fetched yet for the named accounts. Open OpenUsage and add or refresh an account. The empty envelope still prints. Also returned when the app's settings can't be opened. |
+| 4 | Nothing fetched yet for the named accounts. Open OpenUsage and add, enable, or refresh an account. The empty envelope still prints. Also returned when the app's settings can't be opened. |
 
 ## Output
 
