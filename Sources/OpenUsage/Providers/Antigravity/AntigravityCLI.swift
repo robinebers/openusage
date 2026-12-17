@@ -95,7 +95,8 @@ struct AntigravityCLI: Sendable {
             do { try checkHome(directory) } catch {
                 throw ProviderError.signInExpired(.antigravity)
             }
-            pruneLogs(directory)
+            // Another run in this profile may be about to link cli.log to a log pruning would delete.
+            if running[directory] == nil { pruneLogs(directory) }
             do { try process.run() } catch { throw Self.install }
             running[directory, default: []].append(process)
         }
