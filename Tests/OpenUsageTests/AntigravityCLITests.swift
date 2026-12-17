@@ -32,6 +32,33 @@ final class AntigravityCLITests: XCTestCase {
         }
     }
 
+    func testFindsExecutableMiseInstallInsteadOfShim() throws {
+        let fm = FileManager.default
+        let home = fm.temporaryDirectory.appending(path: UUID().uuidString)
+        let mise = home.appending(path: ".local/share/mise")
+        let installs = mise.appending(path: "installs/antigravity-cli")
+        let version = installs.appending(path: "1.5.25")
+        try fm.createDirectory(at: version, withIntermediateDirectories: true)
+        addTeardownBlock { try FileManager.default.removeItem(at: home) }
+        try fm.createDirectory(at: mise.appending(path: "shims"), withIntermediateDirectories: true)
+        let shim = mise.appending(path: "shims/agy")
+        try Data().write(to: shim)
+        try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: shim.path)
+
+        let binary = version.appending(path: "antigravity")
+        try Data().write(to: binary)
+        try fm.createSymbolicLink(atPath: version.appending(path: "agy").path, withDestinationPath: "antigravity")
+        let latest = installs.appending(path: "latest")
+        try fm.createSymbolicLink(atPath: latest.path, withDestinationPath: "./1.5.25")
+        XCTAssertNil(AntigravityCLI.findExecutable(home: home, systemRoot: home))
+
+        try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: binary.path)
+        XCTAssertEqual(AntigravityCLI.findExecutable(home: home, systemRoot: home), latest.appending(path: "agy"))
+        let global = installs.appending(path: "global")
+        try fm.createSymbolicLink(atPath: global.path, withDestinationPath: "./1.5.25")
+        XCTAssertEqual(AntigravityCLI.findExecutable(home: home, systemRoot: home), global.appending(path: "agy"))
+    }
+
     func testLoginAndUsageShareOnlyTheirOwnPrivateHome() async throws {
         let cli = try fixture("""
         case "$*" in

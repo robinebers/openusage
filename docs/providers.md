@@ -129,6 +129,8 @@ How the history is read:
 
 - [Install Google's Antigravity CLI](https://antigravity.google/docs/cli/getting-started)
   (`agy` 1.5.22 or later). OpenUsage checks `~/.local/bin`, `/opt/homebrew/bin`, and `/usr/local/bin`.
+  For mise installs, it then checks `~/.local/share/mise/installs/antigravity-cli/global/agy`
+  followed by `~/.local/share/mise/installs/antigravity-cli/latest/agy`. It skips the mise shim.
 - Choose **Antigravity** in Accounts, sign in with Google, and paste the code into OpenUsage.
   If the browser stays closed, choose **Open Browser** or **Copy Link**.
 - Each account gets a private CLI profile. The CLI's `cli.log` link can stay in place between
