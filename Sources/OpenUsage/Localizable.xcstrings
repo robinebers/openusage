@@ -454,6 +454,16 @@
         }
       }
     },
+    "All accounts are disabled. Turn one back on in Accounts." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所有账户均已停用。请在“账户”中重新启用一个。"
+          }
+        }
+      }
+    },
     "Amp Free" : {
       "shouldTranslate" : false
     },
@@ -1170,6 +1180,16 @@
         }
       }
     },
+    "Disabled" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已停用"
+          }
+        }
+      }
+    },
     "Dismiss" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1216,6 +1236,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "编辑账户…"
+          }
+        }
+      }
+    },
+    "Enabled" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已启用"
           }
         }
       }

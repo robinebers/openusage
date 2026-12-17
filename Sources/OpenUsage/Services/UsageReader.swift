@@ -17,7 +17,7 @@ public enum UsageReader {
             accounts = accounts.filter { $0.cardID == token || $0.kind.rawValue == token }
             guard !accounts.isEmpty else { throw UsageReaderError.unknownProvider(token) }
         }
-        let providers = accounts.map(\.provider)
+        let providers = accounts.filter(\.isEnabled).map(\.provider)
         let snapshots = ProviderSnapshotCache(userDefaults: defaults).load(for: providers)
         return UsageReadResult(data: LimitsEnvelope(providers: providers, snapshots: snapshots).data, hasSnapshots: !snapshots.isEmpty)
     }
