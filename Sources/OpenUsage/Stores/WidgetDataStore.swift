@@ -222,12 +222,13 @@ final class WidgetDataStore {
             AppLog.debug(.refresh, "dropped \(providerID) refresh; the account was removed")
             return .skipped
         }
-        guard provider.provider.isEnabled else {
-            AppLog.debug(.refresh, "dropped \(providerID) refresh; the account was disabled")
-            return .skipped
-        }
-        guard !Task.isCancelled else {
-            AppLog.debug(.refresh, "cancelled \(providerID) refresh; keeping last-good snapshot")
+        let enabled = provider.provider.isEnabled
+        guard enabled, !Task.isCancelled else {
+            if case .failure(let failure) = result, case .rateLimited = failure.kind {
+                let outcome = recordFailure(failure, providerID: providerID)
+                return enabled ? outcome : .skipped
+            }
+            AppLog.debug(.refresh, "dropped \(providerID) refresh; \(enabled ? "cancelled" : "account disabled")")
             return .skipped
         }
         let durationMs = durationMilliseconds(since: start)

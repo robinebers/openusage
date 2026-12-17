@@ -46,7 +46,8 @@ its right-click menu. Return saves and Esc cancels.
 Turn off **Enabled** on the account's page to pause an account without removing it. A disabled
 account keeps its name, place, metric settings, menu bar choices, and sign-in. It isn't refreshed and
 is left out of All Usage, Priority, the menu bar, notifications, and the [command line](cli.md). It
-shows **Disabled** in the Accounts list. Turn **Enabled** back on to refresh it and show it again.
+shows **Disabled** in the Accounts list. Turn **Enabled** back on to show it again. It refreshes
+unless the [provider asked it to wait](refreshing.md#when-a-fetch-fails).
 For an account from a CLIProxyAPI hub, disabling it here hides it without changing the login on the hub.
 
 ## Hide and order metrics

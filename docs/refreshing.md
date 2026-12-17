@@ -3,7 +3,8 @@
 OpenUsage refreshes accounts every 5 minutes. There is no setting for the interval.
 
 A [disabled account](accounts.md#disable-an-account) isn't refreshed by any trigger, including **⌘R**
-and its **Refresh** menu item. Turning it back on refreshes it once.
+and its **Refresh** menu item. Turning it back on refreshes it once unless the provider asked it
+to wait, even if the rate limit arrived while the account was disabled.
 
 ## When data updates
 

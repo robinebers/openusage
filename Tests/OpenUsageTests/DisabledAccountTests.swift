@@ -142,6 +142,35 @@ final class DisabledAccountTests: QuietWindowTestCase {
         XCTAssertNil(dataStore.snapshots[amp.cardID], "the disabled account keeps no late reading")
     }
 
+    func testReenablingDuringCLIRefreshHonorsTheTokenRenewalsRetryAfter() async throws {
+        let defaults = isolatedDefaults()
+        let renewal = HeldResponse()
+        let http = RoutingHTTPClient { _ in
+            await renewal.hold()
+            return .status(429, headers: ["retry-after": "600"])
+        }
+        let store = AccountStore(defaults: defaults, vault: InMemoryCredentialVault(), hubKeys: InMemoryHubKeyVault())
+        let expired = OAuthTokens(accessToken: "old-access", refreshToken: "refresh", expiresAt: .distantPast)
+        let amp = try store.add(kind: .amp, label: "Amp", credential: .oauth(expired))
+        let container = AppContainer.forTesting(accounts: store, defaults: defaults, http: http)
+        let dataStore = container.dataStore
+
+        let cli = Task { try await dataStore.refreshForCLI(providerID: amp.cardID) }
+        await renewal.waitUntilHeld()
+        store.setEnabled(false, for: amp.id)
+        store.setEnabled(true, for: amp.id)
+        let releasedAt = Date()
+        await renewal.release()
+        let statuses = try await cli.value
+        let forced = await dataStore.refresh(providerID: amp.cardID, force: true)
+
+        XCTAssertEqual(statuses, [amp.cardID: .rateLimited])
+        XCTAssertEqual(forced, .backedOff)
+        XCTAssertEqual(http.requests.map(\.url), [AmpLogin.authenticateURL])
+        XCTAssertGreaterThanOrEqual(try XCTUnwrap(dataStore.backoffs[amp.cardID]).retryAt, releasedAt + 600)
+        XCTAssertNil(dataStore.snapshots[amp.cardID])
+    }
+
     func testCLIRefreshLeavesOutDisabledAccountsButRecognizesTheirIDs() async throws {
         let defaults = isolatedDefaults()
         let store = AccountStore(defaults: defaults, vault: InMemoryCredentialVault(), hubKeys: InMemoryHubKeyVault())
