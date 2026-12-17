@@ -133,9 +133,8 @@ How the history is read:
   If the browser stays closed, choose **Open Browser** or **Copy Link**.
 - Each account gets a private CLI profile. The CLI's `cli.log` link can stay in place between
   refreshes. [Older accounts need to sign in again](accounts.md#sign-in-again).
-- OpenUsage runs `agy usage --json` at sign-in and when you refresh manually. Press **⌘R** or choose
-  **Refresh** on the account. The last reading stays visible between refreshes. See
-  [Google’s guidance on polling](https://github.com/google-antigravity/antigravity-cli/issues/2053#issuecomment-7276575602).
+- OpenUsage runs `agy usage --json` at sign-in, every 5 minutes, and on **⌘R**. The last reading
+  stays visible between refreshes.
 - Gemini and Other (Claude and GPT) each have five-hour and weekly limits when reported. Argon Weekly appears
   only when Google reports a separate allowance. An unused window can have no reset time.
 
