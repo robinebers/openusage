@@ -5,7 +5,7 @@ import OpenUsage
 struct CLIRefreshWaiter {
     let channel: any CLIRefreshTransport
     var acknowledgementTimeout: TimeInterval = 2
-    var completionTimeout: TimeInterval = 130
+    var completionTimeout = CLIRefreshChannel.completionTimeout
 
     enum Reply: Equatable {
         case unavailable

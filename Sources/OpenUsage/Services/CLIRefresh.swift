@@ -20,6 +20,13 @@ package protocol CLIRefreshTransport: AnyObject {
 
 @MainActor
 package final class CLIRefreshChannel: NSObject, CLIRefreshTransport {
+    package static var completionTimeout: TimeInterval {
+        let delays = RefreshSetting.offlineRetryDelays
+        let attempts = TimeInterval(delays.count + 1)
+        let deliveryMargin: TimeInterval = 10
+        return attempts * WidgetDataStore.defaultProviderRefreshTimeout + delays.reduce(0, +) + deliveryMargin
+    }
+
     private let name: Notification.Name
     private var receive: (@MainActor (CLIRefreshMessage) -> Void)?
 

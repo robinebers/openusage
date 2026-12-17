@@ -74,7 +74,7 @@ It leaves `openusage.layout.v2`, `menuBarLimit`, and `menuBarAlwaysShows` untouc
 - Each pass reads the hub login lists that are due, refreshes accounts, checks quota notifications,
   and ticks telemetry.
 - An account is skipped if its snapshot is less than an interval old or it is in backoff
-  (`RefreshBackoff`). Each account has a two-minute deadline.
+  (`RefreshBackoff`). Each attempt has a two-minute deadline.
 - Halfway between passes, `refreshHourlyReads` runs reads a provider must not get in the same burst
   as usage, such as Claude's plan. Claude's reset grants are read right after usage, at most hourly.
 - ⌘R runs `AppContainer.refreshNow`, which reads every hub's login list and then runs

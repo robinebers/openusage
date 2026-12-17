@@ -61,8 +61,8 @@ When a provider rate-limits OpenUsage (HTTP 429, or GitHub's HTTP 403), the acco
 `Retry-After` asks, up to an hour, or on the doubling schedule. Claude's wait covers every card
 signed in to the same Anthropic login, and survives a relaunch.
 
-An account that doesn't answer within two minutes shows "Refresh timed out after 120s" and is tried
-again on a later pass.
+Each attempt has a two-minute deadline. If it expires, the account shows "Refresh timed out after
+120s" and is tried again on a later pass.
 
 Values more than two refresh cycles old get a clock next to the account's name, and the
 [`openusage` command](cli.md) marks them `"stale": true`.

@@ -1,9 +1,18 @@
-import OpenUsage
+@testable import OpenUsage
 import XCTest
 @testable import OpenUsageCLI
 
 @MainActor
 final class CLIRefreshWaiterTests: XCTestCase {
+    func testCompletionTimeoutCoversEveryAttemptAndOfflineRetryDelay() {
+        let waiter = CLIRefreshWaiter(channel: ReplyChannel { _ in [] })
+        var budget = WidgetDataStore.defaultProviderRefreshTimeout
+        for delay in RefreshSetting.offlineRetryDelays {
+            budget += delay + WidgetDataStore.defaultProviderRefreshTimeout
+        }
+        XCTAssertGreaterThan(waiter.completionTimeout, budget)
+    }
+
     func testOtherRequestsRepliesDoNotAcknowledgeThisRequest() {
         let channel = ReplyChannel { _ in [.accepted(UUID()), .done(UUID(), [:])] }
         let waiter = CLIRefreshWaiter(channel: channel, acknowledgementTimeout: 0.01, completionTimeout: 0.01)

@@ -23,8 +23,9 @@ reads already in progress and reuses readings less than 60 seconds old when it c
 For missing or older readings, it observes [retry waits](refreshing.md#when-a-fetch-fails),
 including provider rate limits.
 
-The command waits about 2 seconds for the app to answer and up to 130 seconds for it to finish.
-If the refresh fails, the last fetched values still print, with a warning on stderr.
+The command waits 2 seconds for the app to answer, then returns as soon as the refresh finishes.
+It allows up to 13 minutes and 12 seconds for the first attempt and all five offline retries.
+If the refresh fails or times out, the last fetched values still print, with a warning on stderr.
 
 ## Install on `PATH`
 
