@@ -53,6 +53,20 @@ extension AntigravityCLI {
         guard pendingLog == nil else { throw ProviderError.signInExpired(.antigravity) }
     }
 
+    /// agy starts a new log on every run and never deletes old ones, so keep only the one `cli.log`
+    /// points to. Call after `checkHome`, which rules out links and shared files in the folder.
+    func pruneLogs(_ directory: URL) {
+        let fm = FileManager.default
+        let folder = directory.appending(path: ".gemini/antigravity-cli", directoryHint: .isDirectory)
+        let current = try? fm.destinationOfSymbolicLink(atPath: folder.appending(path: "cli.log").path)
+        guard let names = try? fm.contentsOfDirectory(atPath: folder.appending(path: "log").path) else { return }
+        for name in names where "log/" + name != current && name.wholeMatch(of: #/cli-[0-9]{8}_[0-9]{6}\.log/#) != nil {
+            do { try fm.removeItem(at: folder.appending(path: "log/" + name)) } catch {
+                AppLog.error(LogTag.auth("antigravity"), "could not remove an old CLI log")
+            }
+        }
+    }
+
     private func pending(_ id: UUID) -> URL {
         home(id).appending(path: ".openusage-pending")
     }

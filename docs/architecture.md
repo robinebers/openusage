@@ -72,7 +72,7 @@ It leaves `openusage.layout.v2`, `menuBarLimit`, and `menuBarAlwaysShows` untouc
 `AppContainer.startRefreshing` runs at launch and then every 5 minutes (`RefreshSetting.interval`).
 
 - Each pass reads the hub login lists that are due, refreshes accounts, checks quota notifications,
-  and ticks telemetry. Antigravity reads usage only at sign-in and on manual refresh.
+  and ticks telemetry.
 - An account is skipped if its snapshot is less than an interval old or it is in backoff
   (`RefreshBackoff`). Each account has a two-minute deadline.
 - Halfway between passes, `refreshHourlyReads` runs reads a provider must not get in the same burst

@@ -182,6 +182,53 @@ final class AntigravityCLITests: XCTestCase {
         XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: link.path), "log/cli-20261208_115600.log")
     }
 
+    func testRepeatedUsageKeepsOnlyTheCurrentAndNewestCLILogs() async throws {
+        let cli = try fixture("""
+        run=$(($(cat runs 2>/dev/null || echo 0) + 1))
+        echo "$run" > runs
+        mkdir -p .gemini/antigravity-cli/log
+        cd .gemini/antigravity-cli
+        touch "log/cli-20261208_11560$run.log"
+        ln -sfh "log/cli-20261208_11560$run.log" cli.log
+        echo '{}'
+        """)
+        let id = UUID()
+        try cli.create(profile: id)
+        for _ in 0..<5 { _ = try await cli.usage(profile: id) }
+        let log = cli.home(id).appending(path: ".gemini/antigravity-cli/log")
+        let names = try FileManager.default.contentsOfDirectory(atPath: log.path).sorted()
+        XCTAssertEqual(names.count, 2, "each run removes the logs before the current one: \(names)")
+        let link = cli.home(id).appending(path: ".gemini/antigravity-cli/cli.log")
+        XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: link.path), "log/" + names[1])
+        XCTAssertNoThrow(try cli.checkHome(cli.home(id)))
+    }
+
+    func testAnOverlappingRunKeepsTheLogAnotherRunIsAboutToLink() async throws {
+        let cli = try fixture("""
+        run=$(($(cat runs 2>/dev/null || echo 0) + 1))
+        echo "$run" > runs
+        mkdir -p .gemini/antigravity-cli/log
+        touch ".gemini/antigravity-cli/log/cli-20261208_11560$run.log"
+        if [ "$run" = 1 ]; then
+          i=0; while [ ! -e go ] && [ $i -lt 100 ]; do sleep 0.05; i=$((i + 1)); done
+        fi
+        ln -sfh "log/cli-20261208_11560$run.log" .gemini/antigravity-cli/cli.log
+        echo '{}'
+        """)
+        let id = UUID()
+        try cli.create(profile: id)
+        let home = cli.home(id)
+        let first = Task { try await cli.usage(profile: id) }
+        let firstLog = home.appending(path: ".gemini/antigravity-cli/log/cli-20261208_115601.log")
+        for _ in 0..<100 where !FileManager.default.fileExists(atPath: firstLog.path) {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        _ = try await cli.usage(profile: id)
+        try Data().write(to: home.appending(path: "go"))
+        _ = try await first.value
+        XCTAssertNoThrow(try cli.checkHome(home), "the first run's log survived the overlapping run")
+    }
+
     func testRejectsUnsafeCLILogLinks() throws {
         let cli = try fixture("exit 1")
         let id = UUID()

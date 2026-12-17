@@ -720,16 +720,6 @@
         }
       }
     },
-    "Choose Refresh or press ⌘R." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "选择“刷新”或按 ⌘R。"
-          }
-        }
-      }
-    },
     "Choose a provider to sign in to." : {
       "localizations" : {
         "zh-Hans" : {
