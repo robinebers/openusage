@@ -6,17 +6,26 @@ struct AntigravityCLI: Sendable {
     var root = URL.applicationSupportDirectory
         .appending(path: Bundle.main.bundleIdentifier ?? "com.robinebers.openusage.dev")
         .appending(path: "Antigravity")
-    var executable: URL? = [
-        FileManager.default.homeDirectoryForCurrentUser.appending(path: ".local/bin/agy"),
-        URL(filePath: "/opt/homebrew/bin/agy"),
-        URL(filePath: "/usr/local/bin/agy")
-    ].first { FileManager.default.isExecutableFile(atPath: $0.path) }
+    var executable = Self.findExecutable()
     var loginTimeout: Duration = .seconds(600)
 
     private static let install = ProviderError.unavailable("Install Antigravity CLI (agy) 1.5.22 or later, then try again.")
     private static let failed = ProviderError.unavailable("Antigravity CLI couldn’t complete the request. Try again.")
     private static let timedOut = ProviderError.unavailable("Antigravity CLI timed out. Try again.")
     private static let running = Mutex<[URL: [Process]]>([:])
+
+    static func findExecutable(
+        home: URL = FileManager.default.homeDirectoryForCurrentUser, systemRoot: URL = URL(filePath: "/")
+    ) -> URL? {
+        let mise = home.appending(path: ".local/share/mise/installs/antigravity-cli")
+        return [
+            home.appending(path: ".local/bin/agy"),
+            systemRoot.appending(path: "opt/homebrew/bin/agy"),
+            systemRoot.appending(path: "usr/local/bin/agy"),
+            mise.appending(path: "global/agy"),
+            mise.appending(path: "latest/agy")
+        ].first { FileManager.default.isExecutableFile(atPath: $0.path) }
+    }
 
     func create(profile: UUID) throws {
         do {
