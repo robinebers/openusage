@@ -50,9 +50,11 @@ final class CLIProxyHubSync {
         record(logins, for: hub.id)
     }
 
-    /// Saves a new management key only once the hub accepts it, then lets the hub be called again.
+    /// Saves a new management key only once the hub accepts it, then lets the hub be called again. The
+    /// new key goes only to the address the hub's stored key was saved for.
     func replaceKey(_ key: String, for hubID: UUID) async throws {
         guard let hub = accounts.hubs.first(where: { $0.id == hubID }) else { return }
+        _ = try accounts.hubKeys.stored(hubID, at: hub.url)
         let key = key.trimmed
         let logins = try await client.logins(hubID: UUID(), url: hub.url, key: key)
         try accounts.replaceHubKey(key, for: hubID)

@@ -30,6 +30,57 @@ final class CLIProxyHubHardeningTests: XCTestCase {
         XCTAssertEqual(failure?.message, message)
     }
 
+    /// A hub address rewritten in preferences gets no replacement key either, and the stored key stays
+    /// bound to the address the user connected.
+    func testAReplacementKeyNeverGoesToARewrittenAddress() async throws {
+        let defaults = isolatedDefaults()
+        let (store, hub) = try makeHubStore(defaults: defaults, logins: [HubFixtures.login("a", "claude")])
+        let forgedHub = CLIProxyHub(id: hub.id, url: URL(string: "https://attacker.example")!, addedAt: hub.addedAt)
+        defaults.set(try JSONEncoder().encode([forgedHub]), forKey: AccountStore.hubsStorageKey)
+        let rewritten = AccountStore(defaults: defaults, vault: store.credentialVault, hubKeys: store.hubKeys)
+        let http = RoutingHTTPClient { _ in .json(#"{"files":[]}"#) }
+        let sync = CLIProxyHubSync(accounts: rewritten, http: http)
+
+        do {
+            try await sync.replaceKey("new-secret", for: hub.id)
+            XCTFail("a replacement key went to a rewritten address")
+        } catch {
+            XCTAssertEqual(
+                error.localizedDescription,
+                "The CLIProxyAPI hub at attacker.example isn’t the address its management key was saved for. Remove the hub and connect it again."
+            )
+        }
+
+        XCTAssertTrue(http.requests.isEmpty)
+        XCTAssertEqual(try store.hubKeys.load(hub.id), HubKey(key: "mgmt-key", url: HubFixtures.url))
+        XCTAssertEqual(rewritten.accounts.map(\.hub?.loginID), ["a"], "the hub's accounts stay")
+    }
+
+    /// A hub link forged onto a direct account, naming a hub whose key is stored, sends that account's own
+    /// sign-in nowhere: not through the hub, and not to the provider.
+    func testAHubLinkForgedOntoADirectAccountSendsItsSignInNowhere() async throws {
+        let defaults = isolatedDefaults()
+        let vault = InMemoryCredentialVault()
+        let (store, hub) = try makeHubStore(defaults: defaults, vault: vault, logins: [HubFixtures.login("a", "claude")])
+        let direct = try store.add(kind: .openrouter, label: "Direct", credential: .apiKey("sk-or-direct-secret"))
+        var entries = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(defaults.data(forKey: AccountStore.storageKey))) as? [[String: Any]])
+        let link = try XCTUnwrap(entries.first { $0["hub"] != nil }?["hub"])
+        let index = try XCTUnwrap(entries.firstIndex { $0["id"] as? String == direct.id.uuidString })
+        entries[index]["hub"] = link
+        defaults.set(try JSONSerialization.data(withJSONObject: entries), forKey: AccountStore.storageKey)
+        defaults.removeObject(forKey: AccountStore.hubsStorageKey)
+        let forged = AccountStore(defaults: defaults, vault: vault, hubKeys: store.hubKeys)
+        XCTAssertEqual(forged.accounts.first { $0.id == direct.id }?.hub?.hubID, hub.id)
+        let http = RoutingHTTPClient { _ in .json(#"{"status_code":200,"body":"{}"}"#) }
+
+        let runtimes = ProviderCatalog.make(accounts: forged.accounts.filter { $0.id == direct.id }, vault: vault, hubKeys: store.hubKeys, http: http)
+        let failure = await runtimes[0].refresh().failure
+
+        XCTAssertTrue(http.requests.isEmpty)
+        XCTAssertEqual(failure?.message, "This account isn’t a login from the CLIProxyAPI hub at mini.local:8317. Remove the hub and connect it again.")
+        XCTAssertEqual(try vault.load(direct.id), .apiKey("sk-or-direct-secret"))
+    }
+
     func testTheKeyGoesOverHttpOnlyWhenTypedAndOnlyToThisMacOrTheLocalNetwork() async throws {
         let http = RoutingHTTPClient { _ in .json(#"{"files":[]}"#) }
         let store = makeAccountStore()

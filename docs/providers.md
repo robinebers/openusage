@@ -150,6 +150,8 @@ How the history is read:
 - A GHE.com sign-in checks your Copilot seat once and isn't added without one. The account shows its
   domain on the dashboard and **Signed in at** its domain on its page. **Sign In Again…** keeps the
   domain.
+- The sign-in goes only to github.com or a GHE.com domain. An account whose saved domain is anything
+  else isn't read; remove it and add it again.
 - Extra Usage hides when the plan doesn't allow it.
 
 To see an organization's billing, add it as its own account. Choose Copilot, then **Organization

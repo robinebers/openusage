@@ -140,6 +140,10 @@ final class AddAccountFlow {
     /// Starts once the sheet shows: creating a flow must not open a browser.
     func startSigningInAgain() {
         guard isSigningInAgain, prompt == nil, !isWorking else { return }
+        guard !isEnteringDomain else {
+            AppLog.error(LogTag.auth("copilot"), "the account's saved domain is not a GHE.com address; not signing in there")
+            return fail(String(localized: GitHubDomain.invalidSavedMessage))
+        }
         signIn()
     }
 
