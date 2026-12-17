@@ -104,10 +104,12 @@ final class DisabledAccountTests: QuietWindowTestCase {
         XCTAssertNotNil(dataStore.snapshots[amp.cardID])
     }
 
-    func testDisablingAnAccountDropsTheLateAnswerOfARefreshInFlight() async throws {
+    func testDisablingAnAccountDropsTheLateAnswerOfARefreshInFlightAndStartsNoOther() async throws {
         let defaults = isolatedDefaults()
         let network = HeldResponse()
+        let requests = TestSwitch(0)
         let http = RoutingHTTPClient { _ in
+            requests.value += 1
             await network.hold()
             return .json(Self.ampUsage)
         }
@@ -119,12 +121,17 @@ final class DisabledAccountTests: QuietWindowTestCase {
         let refresh = Task { await dataStore.refresh(providerID: amp.cardID, force: true) }
         await network.waitUntilHeld()
         XCTAssertEqual(dataStore.refreshingProviderIDs, [amp.cardID])
+        let waiter = Task { await dataStore.refresh(providerID: amp.cardID, force: true) }
+        for _ in 0..<5 { await Task.yield() }
 
         store.setEnabled(false, for: amp.id)
         await network.release()
         let outcome = await refresh.value
+        let waited = await waiter.value
 
         XCTAssertEqual(outcome, .skipped)
+        XCTAssertEqual(waited, .skipped, "a forced refresh waiting on the read doesn't start another once disabled")
+        XCTAssertEqual(requests.value, 1)
         XCTAssertNil(dataStore.snapshots[amp.cardID], "the disabled account keeps no late reading")
     }
 

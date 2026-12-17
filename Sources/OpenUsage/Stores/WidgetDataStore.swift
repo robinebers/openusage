@@ -173,7 +173,7 @@ final class WidgetDataStore {
                 return await refresh(providerID: providerID, force: force, rereadHourly: rereadHourly)
             }
         }
-        guard let provider = providersByID[providerID] else { return .skipped }
+        guard let provider = providersByID[providerID], provider.provider.isEnabled else { return .skipped }
         let start = ProcessInfo.processInfo.systemUptime
         let work = Task { [providerRefreshTimeout, offlineRetryDelays] in
             var retries = offlineRetryDelays[...]
