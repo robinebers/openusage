@@ -15,6 +15,7 @@ reading, choose **Refresh** to load it.
 | Adding an account | That account |
 | **⌘R**, or clicking **Next update in …** | Every account, skipping the cache and the wait after a failure |
 | A provider's or an account's **Refresh** menu item | Its accounts, like ⌘R |
+| [`openusage --refresh`](cli.md#refresh-before-printing) | Selected accounts except Antigravity, if a reading is missing or at least 60 seconds old. Waits for reads in progress and respects retry waits |
 | Claiming a rate-limit reset | That account |
 | Launch, opening Accounts, **⌘R**, and hourly | Each [CLIProxyAPI hub](cliproxyapi.md#staying-in-sync)'s login list. ⌘R reads it before usage |
 | Replacing a hub's management key | Every account from that hub |

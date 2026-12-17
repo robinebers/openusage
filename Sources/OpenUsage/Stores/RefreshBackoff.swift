@@ -3,8 +3,13 @@ import Foundation
 struct RefreshBackoff: Equatable {
     var failures: Int
     var retryAt: Date
-    var providerAsked: Bool
+    var kind: RefreshFailure.Kind
     var message: String
+
+    var providerAsked: Bool {
+        if case .rateLimited = kind { return true }
+        return false
+    }
 
     func holds(at now: Date, forced: Bool) -> Bool {
         now < retryAt && (providerAsked || !forced)
@@ -14,12 +19,12 @@ struct RefreshBackoff: Equatable {
         let failures = previous?.failures ?? 0
         switch failure.kind {
         case .unreachable, .offline:
-            return RefreshBackoff(failures: failures, retryAt: now + RefreshSetting.failureBackoffBase, providerAsked: false, message: failure.message)
+            return RefreshBackoff(failures: failures, retryAt: now + RefreshSetting.failureBackoffBase, kind: failure.kind, message: failure.message)
         case .refused:
-            return RefreshBackoff(failures: failures + 1, retryAt: now + delay(failures: failures + 1), providerAsked: false, message: failure.message)
+            return RefreshBackoff(failures: failures + 1, retryAt: now + delay(failures: failures + 1), kind: failure.kind, message: failure.message)
         case .rateLimited(let retryAfter):
             let wait = retryAfter ?? delay(failures: failures + 1)
-            return RefreshBackoff(failures: failures + 1, retryAt: now + wait, providerAsked: true, message: failure.message)
+            return RefreshBackoff(failures: failures + 1, retryAt: now + wait, kind: failure.kind, message: failure.message)
         }
     }
 

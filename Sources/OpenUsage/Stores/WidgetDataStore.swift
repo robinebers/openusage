@@ -26,7 +26,7 @@ final class WidgetDataStore {
     var snapshots: [String: ProviderSnapshot] = [:] {
         didSet { latchBurningFast() }
     }
-    private var inFlight: [String: Task<Result<ProviderSnapshot, RefreshFailure>, Never>] = [:]
+    private var inFlight: [String: Task<RefreshOutcome, Never>] = [:]
     var refreshingProviderIDs: Set<String> { Set(inFlight.keys) }
     var lastRefreshAt: Date?
 
@@ -131,9 +131,9 @@ final class WidgetDataStore {
     }
 
     @discardableResult
-    func refresh(providerIDs: [String], force: Bool) async -> [RefreshOutcome] {
+    func refresh(providerIDs: [String], force: Bool, forCLI: Bool = false) async -> [RefreshOutcome] {
         let tasks = providerIDs.map { providerID in
-            Task { await self.refresh(providerID: providerID, force: force, rereadHourly: force) }
+            Task { await self.refresh(providerID: providerID, force: force, rereadHourly: force, forCLI: forCLI) }
         }
         var outcomes: [RefreshOutcome] = []
         outcomes.reserveCapacity(tasks.count)
@@ -143,55 +143,87 @@ final class WidgetDataStore {
         return outcomes
     }
 
+    func refreshForCLI(providerID: String?) async throws -> [String: CLIRefreshStatus] {
+        let providers = try UsageReader.select(registry.providers, matching: providerID)
+        let outcomes = await CLIProxyHubClient.$relistMissingLogins.withValue(false) {
+            await refresh(providerIDs: providers.map(\.id), force: false, forCLI: true)
+        }
+        var statuses: [String: CLIRefreshStatus] = [:]
+        for (provider, outcome) in zip(providers, outcomes) {
+            statuses[provider.id] = switch outcome {
+            case .refreshed: .refreshed
+            case .cacheHit: .cacheHit
+            case .skipped: provider.kind.refreshesAutomatically ? .failed : .manualOnly
+            case .backedOff: backoffs[provider.id]?.providerAsked == true ? .rateLimited : .backedOff
+            case .failed:
+                switch backoffs[provider.id]?.kind {
+                case .rateLimited: .rateLimited
+                case .offline: .offline
+                case .unreachable: .unreachable
+                case .refused, nil: .failed
+                }
+            }
+        }
+        if !defaults.synchronize() { AppLog.error(.cache, "Could not synchronize usage after CLI refresh") }
+        return statuses
+    }
 
     enum RefreshOutcome: Sendable { case refreshed, failed, cacheHit, skipped, backedOff }
 
     @discardableResult
-    func refresh(providerID: String, force: Bool = false, rereadHourly: Bool = false) async -> RefreshOutcome {
+    func refresh(providerID: String, force: Bool = false, rereadHourly: Bool = false, forCLI: Bool = false) async -> RefreshOutcome {
         if !force, providersByID[providerID]?.provider.kind.refreshesAutomatically == false { return .skipped }
-        if !force, let shown = snapshots[providerID],
-           (0..<RefreshSetting.interval).contains(now().timeIntervalSince(shown.refreshedAt)) {
+        if forCLI, let running = inFlight[providerID] { return await running.value }
+        let freshness = forCLI ? CLIRefreshStatus.freshness : RefreshSetting.interval
+        let backoff = backoffs[providerID].flatMap { $0.holds(at: now(), forced: force) ? $0 : nil }
+        if !force, (!forCLI || backoff == nil), let shown = snapshots[providerID],
+           (0..<freshness).contains(now().timeIntervalSince(shown.refreshedAt)) {
             AppLog.debug(.refresh, "cache hit \(providerID)")
             return .cacheHit
         }
         if !force { AppLog.debug(.refresh, "cache miss \(providerID)") }
 
-        if let backoff = backoffs[providerID], backoff.holds(at: now(), forced: force) {
+        if let backoff {
             AppLog.debug(.refresh, "backoff skip \(providerID) (\(Int(backoff.retryAt.timeIntervalSince(now())))s left)")
             return .backedOff
         }
 
-        if let running = inFlight[providerID] {
+        while let running = inFlight[providerID] {
             guard force else {
                 AppLog.debug(.refresh, "cache skip \(providerID) (already in flight)")
                 return .skipped
             }
-            if case .failure(let failure) = await running.value, case .rateLimited = failure.kind {
-                return .backedOff
-            }
-            if let next = inFlight[providerID], next != running {
-                return await refresh(providerID: providerID, force: force, rereadHourly: rereadHourly)
-            }
+            _ = await running.value
+            if backoffs[providerID]?.holds(at: now(), forced: true) == true { return .backedOff }
         }
         guard let provider = providersByID[providerID] else { return .skipped }
-        let start = ProcessInfo.processInfo.systemUptime
-        let work = Task { [providerRefreshTimeout, offlineRetryDelays] in
-            var retries = provider.provider.kind.refreshesAutomatically ? offlineRetryDelays[...] : []
-            while true {
-                if rereadHourly { provider.forgetHourlyReads() }
-                let result = await ProviderRefreshDeadline.run(timeout: providerRefreshTimeout) { () -> Result<ProviderSnapshot, RefreshFailure> in
-                    guard !Task.isCancelled else { return .failure(RefreshFailure(error: CancellationError())) }
-                    return await provider.refresh()
-                }
-                    ?? .failure(RefreshFailure("Refresh timed out after \(Int(providerRefreshTimeout))s", kind: .refused))
-                guard case .failure(let failure) = result, failure.kind == .offline, let delay = retries.popFirst() else { return result }
-                AppLog.warn(.refresh, "\(providerID) offline: \(failure.logMessage) Retrying in \(Int(delay.rounded(.up)))s.")
-                guard (try? await Task.sleep(for: .seconds(delay))) != nil else { return result }
-            }
+        let work = Task {
+            defer { if self.providersByID[providerID] === provider { self.inFlight[providerID] = nil } }
+            return await self.performRefresh(provider, providerID: providerID, rereadHourly: rereadHourly)
         }
         inFlight[providerID] = work
-        defer { if inFlight[providerID] == work { inFlight[providerID] = nil } }
-        let result = await work.value
+        return await withTaskCancellationHandler {
+            await work.value
+        } onCancel: {
+            work.cancel()
+        }
+    }
+
+    private func performRefresh(_ provider: ProviderRuntime, providerID: String, rereadHourly: Bool) async -> RefreshOutcome {
+        let start = ProcessInfo.processInfo.systemUptime
+        var retries = provider.provider.kind.refreshesAutomatically ? offlineRetryDelays[...] : []
+        var result: Result<ProviderSnapshot, RefreshFailure>
+        while true {
+            if rereadHourly { provider.forgetHourlyReads() }
+            result = await ProviderRefreshDeadline.run(timeout: providerRefreshTimeout) { () -> Result<ProviderSnapshot, RefreshFailure> in
+                guard !Task.isCancelled else { return .failure(RefreshFailure(error: CancellationError())) }
+                return await provider.refresh()
+            }
+                ?? .failure(RefreshFailure("Refresh timed out after \(Int(providerRefreshTimeout))s", kind: .refused))
+            guard case .failure(let failure) = result, failure.kind == .offline, let delay = retries.popFirst() else { break }
+            AppLog.warn(.refresh, "\(providerID) offline: \(failure.logMessage) Retrying in \(Int(delay.rounded(.up)))s.")
+            guard (try? await Task.sleep(for: .seconds(delay))) != nil else { break }
+        }
         guard providersByID[providerID] === provider else {
             AppLog.debug(.refresh, "dropped \(providerID) refresh; the account was removed")
             return .skipped

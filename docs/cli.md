@@ -1,19 +1,32 @@
 # Command line
 
-`openusage` prints the usage the app last fetched, as JSON, and exits. It never refreshes, signs in,
-reads a credential, or launches the app. The app fetches most accounts every 5 minutes.
-[Antigravity](providers.md#antigravity) updates at sign-in and on manual [refresh](refreshing.md).
+`openusage` prints the usage the app last fetched, as JSON, and exits. By default it reads the
+cache without asking for a refresh. It never signs in, reads a credential, or launches the app.
 
 ```sh
 openusage                  # every account
 openusage codex            # every ChatGPT account (the provider id stays codex)
 openusage codex@1a2b3c4d   # one account, by its id
+openusage codex --refresh  # update ChatGPT accounts first
 ```
 
 - The argument is an account id (the `providers` key in the output) or a provider kind from the
   [Resources](#resources) table. Anything else is an error.
 - `--help` and `--version` print and exit.
 - `--force` from 0.7.x is accepted and does nothing. The command says so on stderr.
+
+## Refresh before printing
+
+`--refresh` asks the running app to fetch the selected accounts in parallel. It reuses readings
+less than 60 seconds old and waits for any read already in progress. The app still observes
+[retry waits](refreshing.md#when-a-fetch-fails), including provider rate limits.
+
+The command waits about 2 seconds for the app to answer and up to 130 seconds for it to finish.
+If the refresh fails, the last fetched values still print, with a warning on stderr.
+
+[Antigravity](providers.md#antigravity) updates only at sign-in and on manual refresh in the app
+(⌘R). `--refresh` warns on stderr and uses its cached readings. This doesn't affect the exit code
+when other accounts can refresh.
 
 ## Install on `PATH`
 
@@ -27,9 +40,10 @@ openusage codex@1a2b3c4d   # one account, by its id
 
 | Code | Meaning |
 |---|---|
-| 0 | Printed. |
+| 0 | Printed. With `--refresh`, every selected account that refreshes automatically has a reading less than 60 seconds old. |
 | 2 | Invalid arguments, or a provider argument that names no account. |
-| 4 | Nothing fetched yet for the named accounts. Open OpenUsage and add or refresh an account. The empty envelope still prints. Also returned when the app's settings can't be opened. |
+| 4 | Nothing fetched yet for the named accounts. Open OpenUsage and add or refresh an account. The empty envelope still prints. Also returned when the app's settings can't be opened. Takes precedence over 5. |
+| 5 | Refresh unavailable or incomplete: the app didn't answer in time, a read failed or is waiting to retry, or only manual accounts were selected. |
 
 ## Output
 

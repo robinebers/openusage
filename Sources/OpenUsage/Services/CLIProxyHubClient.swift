@@ -6,6 +6,7 @@ import Network
 /// call goes through the hub's key gate. Neither the key nor a body is ever logged.
 struct CLIProxyHubClient: Sendable {
     static let tokenPlaceholder = "$TOKEN$"
+    @TaskLocal static var relistMissingLogins = true
 
     let http: any HTTPClient
     let gate: CLIProxyHubGate
@@ -108,7 +109,7 @@ struct CLIProxyHubClient: Sendable {
             LogTag.auth("cliproxy"),
             "\(host) \(path) -> HTTP \(response.statusCode) (\(refusal)), hub \(response.header("X-CPA-VERSION") ?? "version unknown")"
         )
-        if refusal == .loginMissing { await loginMissing(hubID) }
+        if refusal == .loginMissing, Self.relistMissingLogins { await loginMissing(hubID) }
         throw refusal.error(host: host, upstream: upstream)
     }
 

@@ -17,6 +17,14 @@ final class CLIArgumentsTests: XCTestCase {
         XCTAssertEqual(try CLIArguments.parse(["--force", "Codex"]), CLIArguments(providerID: "codex", force: true))
     }
 
+    func testRefreshIsOptInAndIndependentOfTheLegacyForceFlag() throws {
+        XCTAssertFalse(try CLIArguments.parse([]).refresh)
+        XCTAssertEqual(try CLIArguments.parse(["--refresh"]), CLIArguments(refresh: true))
+        XCTAssertEqual(try CLIArguments.parse(["Codex", "--refresh"]), CLIArguments(providerID: "codex", refresh: true))
+        XCTAssertEqual(try CLIArguments.parse(["--refresh", "--force"]), CLIArguments(force: true, refresh: true))
+        XCTAssertThrowsError(try CLIArguments.parse(["--refresh", "--now"]))
+    }
+
     func testRejectsUnknownOptionsAndMultipleProviders() {
         XCTAssertThrowsError(try CLIArguments.parse(["--json"]))
         XCTAssertThrowsError(try CLIArguments.parse(["claude", "codex"]))
