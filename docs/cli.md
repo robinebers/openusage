@@ -13,7 +13,8 @@ openusage codex --refresh  # update ChatGPT accounts first
 
 - The argument is an account id (the `providers` key in the output) or a provider kind from the
   [Resources](#resources) table. Anything else is an error. [Disabled accounts](accounts.md#disable-an-account)
-  are left out.
+  are left out, even with `--refresh`. If only disabled accounts match, the command prints an
+  empty envelope and exits with code 4.
 - `--help` and `--version` print and exit.
 - `--force` from 0.7.x is accepted and does nothing. The command says so on stderr.
 

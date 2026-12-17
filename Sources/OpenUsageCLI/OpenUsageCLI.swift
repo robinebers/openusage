@@ -25,16 +25,15 @@ struct OpenUsageCLI {
             guard let defaults = UserDefaults(suiteName: app.bundleIdentifier) else {
                 fail("Could not open the OpenUsage settings domain.", code: 4)
             }
-            let reader = try UsageReader(defaults, providerID: arguments.providerID)
+            var reader = try UsageReader(defaults, providerID: arguments.providerID)
             var reply: CLIRefreshWaiter.Reply?
-            let ids = reader.providerIDs
-            if arguments.refresh, !ids.isEmpty {
+            if arguments.refresh, !reader.providerIDs.isEmpty {
                 let channel = CLIRefreshChannel(bundleIdentifier: app.bundleIdentifier)
                 reply = CLIRefreshWaiter(channel: channel).request(providerID: arguments.providerID)
-                defaults.synchronize()
+                reader.synchronizeAfterRefresh()
             }
             let result = reader.read()
-            let warnings = refreshWarnings(reply, ids: ids, fetchedAt: result.fetchedAt)
+            let warnings = refreshWarnings(reply, ids: reader.providerIDs, fetchedAt: result.fetchedAt)
             for warning in warnings { warn(warning) }
             FileHandle.standardOutput.write(result.data)
             FileHandle.standardOutput.write(Data("\n".utf8))
@@ -54,6 +53,7 @@ struct OpenUsageCLI {
     static func refreshWarnings(
         _ reply: CLIRefreshWaiter.Reply?, ids: [String], fetchedAt: [String: Date]
     ) -> [String] {
+        guard !ids.isEmpty else { return [] }
         switch reply {
         case nil: return []
         case .unavailable: return ["OpenUsage did not respond; make sure the app is running"]
@@ -86,7 +86,7 @@ struct OpenUsageCLI {
     Print cached usage as openusage.limits.v2 JSON. This command never signs in or launches the app.
 
     provider      An account id (codex@1a2b3c4d) or a provider kind (claude, codex) for every
-                  account of that kind. Omit it for every account.
+                  enabled account of that kind. Omit it for every enabled account.
 
     Options:
       --refresh      Ask the running app to update missing readings and those at least 60 seconds old.

@@ -86,7 +86,8 @@ It leaves `openusage.layout.v2`, `menuBarLimit`, and `menuBarAlwaysShows` untouc
 the stored accounts and the snapshot cache. `LimitsEnvelope` writes the `openusage.limits.v2`
 JSON from each account's metric declarations. The command never opens the Keychain.
 
-With `--refresh`, the helper first asks the running app to update the selected accounts. A
+With `--refresh`, the helper and app both use `UsageReader` to select enabled accounts. The
+helper checks again after the refresh in case an account was disabled while it waited. A
 bundle-specific `DistributedNotificationCenter` channel carries the request, acknowledgement and
 completion, matched by UUID. Only the single-instance lock owner listens. `WidgetDataStore`
 shares in-flight reads and applies a 60-second cache window without forcing a full refresh pass.

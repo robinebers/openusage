@@ -104,7 +104,9 @@ final class WidgetDataStore {
         let previous = providersByID
         providersByID = Dictionary(uniqueKeysWithValues: providers.map { ($0.provider.id, $0) })
         let ids = Set(providersByID.keys)
-        for (id, task) in inFlight where providersByID[id] !== previous[id] { task.cancel() }
+        for (id, task) in inFlight where providersByID[id] !== previous[id] || providersByID[id]?.provider.isEnabled == false {
+            task.cancel()
+        }
         inFlight = inFlight.filter { providersByID[$0.key] === previous[$0.key] }
         let next = snapshots.filter { ids.contains($0.key) }
         let removed = next.count < snapshots.count
@@ -148,6 +150,7 @@ final class WidgetDataStore {
         let outcomes = await refresh(providerIDs: providers.map(\.id), force: false, forCLI: true)
         var statuses: [String: CLIRefreshStatus] = [:]
         for (provider, outcome) in zip(providers, outcomes) {
+            guard providersByID[provider.id]?.provider.isEnabled == true else { continue }
             statuses[provider.id] = switch outcome {
             case .refreshed: .refreshed
             case .cacheHit: .cacheHit
@@ -205,9 +208,9 @@ final class WidgetDataStore {
         var retries = offlineRetryDelays[...]
         var result: Result<ProviderSnapshot, RefreshFailure>
         while true {
-            if rereadHourly { provider.forgetHourlyReads() }
             result = await ProviderRefreshDeadline.run(timeout: providerRefreshTimeout) { () -> Result<ProviderSnapshot, RefreshFailure> in
                 guard !Task.isCancelled else { return .failure(RefreshFailure(error: CancellationError())) }
+                if rereadHourly { provider.forgetHourlyReads() }
                 return await provider.refresh()
             }
                 ?? .failure(RefreshFailure("Refresh timed out after \(Int(providerRefreshTimeout))s", kind: .refused))
@@ -249,8 +252,9 @@ final class WidgetDataStore {
             guard let provider = providersByID[id], provider.provider.isEnabled, inFlight[id] == nil, let snapshot = snapshots[id],
                   backoffs[id]?.holds(at: now(), forced: false) != true
             else { continue }
-            let read = await ProviderRefreshDeadline.run(timeout: providerRefreshTimeout) {
-                await provider.refreshHourlyReads(of: snapshot)
+            let read = await ProviderRefreshDeadline.run(timeout: providerRefreshTimeout) { () -> ProviderSnapshot? in
+                guard provider.provider.isEnabled else { return nil }
+                return await provider.refreshHourlyReads(of: snapshot)
             }
             guard let read else {
                 AppLog.warn(.refresh, "\(id) hourly reads timed out after \(Int(providerRefreshTimeout))s")

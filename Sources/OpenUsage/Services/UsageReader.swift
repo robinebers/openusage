@@ -13,7 +13,7 @@ public enum UsageReaderError: Error, Sendable {
 @MainActor
 public struct UsageReader {
     private let defaults: UserDefaults
-    private let providers: [Provider]
+    private var providers: [Provider]
 
     package init(_ defaults: UserDefaults, providerID: String?) throws {
         self.defaults = defaults
@@ -30,6 +30,14 @@ public struct UsageReader {
     }
 
     package var providerIDs: [String] { providers.map(\.id) }
+
+    package mutating func synchronizeAfterRefresh() {
+        defaults.synchronize()
+        let requested = Set(providerIDs)
+        providers = AccountStore.load(from: defaults).accounts
+            .filter { $0.isEnabled && requested.contains($0.cardID) }
+            .map(\.provider)
+    }
 
     package func read() -> UsageReadResult {
         let snapshots = ProviderSnapshotCache(userDefaults: defaults).load(for: providers)
