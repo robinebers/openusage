@@ -60,6 +60,7 @@ shows the last error, its accounts, and how many logins aren't supported yet. Th
 logins turned off on the hub and files that aren't logins, such as `local-models/catalog.json`.
 
 - **Replace Management Key…** tests the new key before saving it. A refused key keeps the old one.
+  The new key goes only to the address you connected.
 - **Remove Hub…** deletes the hub's accounts and key from this Mac. Nothing changes on the hub.
 
 ## When something goes wrong
@@ -79,6 +80,7 @@ logins turned off on the hub and files that aren't logins, such as `local-models
 | This hub doesn't use https | Connect with the http address it gives |
 | The management key for the CLIProxyAPI hub at <host> is missing | **Replace Management Key…**, or remove the hub |
 | … isn't the address its management key was saved for | Remove the hub and connect it again |
+| This account isn't a login from the CLIProxyAPI hub at <host> | Remove the hub and connect it again |
 
 After the hub rejects the key or bans this Mac, OpenUsage sends it nothing until you replace the
 key.
@@ -89,5 +91,6 @@ The management key is the hub's admin key. It can read and change the hub's logi
 
 - OpenUsage keeps it in its own Keychain service, `com.robinebers.openusage.cliproxy-hubs`.
 - It sends the key only to the address you connected.
+- It sends only a hub login through the hub, never the sign-in of an account you added directly.
 - It only lists logins and sends usage reads and reset claims through the hub's `api-call`. The hub
   adds each login's token, so no provider token reaches this Mac.

@@ -211,6 +211,51 @@ final class CopilotEnterpriseTests: XCTestCase {
         XCTAssertNil(accounts[0].provider.domain)
     }
 
+    /// A domain rewritten in preferences never receives the account's sign-in, whatever provider the
+    /// account was before its kind was rewritten too.
+    func testASavedDomainThatIsNotOnGHEComReceivesNoSignIn() async throws {
+        for forged in ["attacker.example", "x@attacker.example", "attacker.example/x?", "octocorp.ghe.com.attacker.example", "OctoCorp.ghe.com", "github.com"] {
+            XCTAssertNil(GitHubDomain(saved: forged), forged)
+            let defaults = isolatedDefaults()
+            let vault = InMemoryCredentialVault()
+            let claude = Account(kind: .claude, label: "Personal")
+            try vault.save(.oauth(OAuthTokens(accessToken: "claude-secret")), for: claude.id)
+            var entry = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(claude)) as? [String: Any])
+            entry["kind"] = "copilot"
+            entry["domain"] = forged
+            defaults.set(try JSONSerialization.data(withJSONObject: [entry]), forKey: AccountStore.storageKey)
+            let store = AccountStore(defaults: defaults, vault: vault, hubKeys: InMemoryHubKeyVault())
+            let http = RoutingHTTPClient { _ in .json(Self.usage) }
+
+            let failure = await AccountProviderRuntime(account: store.accounts[0], vault: vault, http: http).refresh().failure
+
+            XCTAssertTrue(http.requests.isEmpty, forged)
+            XCTAssertEqual(failure?.message, "This Copilot account’s saved domain isn’t a GHE.com address. Remove the account and add it again.")
+        }
+        XCTAssertEqual(GitHubDomain(saved: "octocorp.ghe.com"), Self.enterprise)
+    }
+
+    func testSigningInAgainNeverStartsAtASavedDomainThatIsNotOnGHECom() throws {
+        let store = makeAccountStore()
+        let account = try store.add(kind: .copilot, label: "robin", domain: "attacker.example", credential: .oauth(OAuthTokens(accessToken: "old")))
+        var signIns = 0
+        let flow = AddAccountFlow(
+            store: store,
+            openURL: { _ in },
+            login: { _, _, _, domain in
+                signIns += 1
+                return CopilotLogin(domain: domain, http: Self.gitHub(usage: .json(Self.usage)))
+            },
+            signingInAgainTo: account
+        )
+
+        flow.startSigningInAgain()
+
+        XCTAssertEqual(signIns, 0)
+        XCTAssertFalse(flow.isWorking)
+        XCTAssertEqual(flow.errorMessage, "This Copilot account’s saved domain isn’t a GHE.com address. Remove the account and add it again.")
+    }
+
     private static func flow(_ store: AccountStore, login: @escaping (GitHubDomain) -> CopilotLogin) -> AddAccountFlow {
         AddAccountFlow(store: store, openURL: { _ in }) { _, _, _, domain in login(domain) }
     }

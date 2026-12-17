@@ -126,7 +126,19 @@ final class AccountProviderRuntime: ProviderRuntime {
         }
     }
 
+    /// The account's sign-in. A hub account's is only ever the hub's placeholder: a hub link comes from
+    /// preferences, so a link put on a direct account must not send that account's own sign-in through a hub.
     func loadCredential() async throws -> AccountCredential {
+        let credential = try await storedCredential()
+        guard let hub = account.hub else { return credential }
+        guard case .oauth(let tokens) = credential, tokens.accessToken == CLIProxyHubClient.tokenPlaceholder else {
+            AppLog.error(LogTag.auth("cliproxy"), "\(account.cardID) is linked to \(hub.host) but its sign-in is not a hub login; not sending it")
+            throw ProviderError.unavailable("This account isn’t a login from the CLIProxyAPI hub at \(hub.host). Remove the hub and connect it again.")
+        }
+        return credential
+    }
+
+    private func storedCredential() async throws -> AccountCredential {
         if account.kind == .antigravity {
             guard let profile = account.antigravityProfile else { throw refusedCredential }
             return .antigravity(profile)
@@ -276,7 +288,11 @@ final class AccountProviderRuntime: ProviderRuntime {
             return ProviderUsage(plan: nil, lines: try await CopilotUsageClient(http: http).organizationUsage(organization, token: token))
         }
         guard case .oauth(let tokens) = credential else { throw ProviderError.invalidResponse }
-        let response = try await CopilotUsageClient(http: http).fetchUsage(token: tokens.accessToken, domain: GitHubDomain(saved: account.domain))
+        guard let domain = GitHubDomain(saved: account.domain) else {
+            AppLog.error(LogTag.auth("copilot"), "\(account.cardID) has a saved domain that is not a GHE.com address; not sending its sign-in")
+            throw ProviderError.unavailable(GitHubDomain.invalidSavedMessage)
+        }
+        let response = try await CopilotUsageClient(http: http).fetchUsage(token: tokens.accessToken, domain: domain)
         try ProviderError.requireSuccess(response, kind: .copilot)
         return try CopilotUsageMapper.map(response)
     }

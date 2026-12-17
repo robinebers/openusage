@@ -3572,6 +3572,16 @@
         }
       }
     },
+    "This Copilot account’s saved domain isn’t a GHE.com address. Remove the account and add it again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 Copilot 账户保存的域名不是 GHE.com 地址。请移除该账户后重新添加。"
+          }
+        }
+      }
+    },
     "This Month" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3598,6 +3608,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此账户已添加为 %@。"
+          }
+        }
+      }
+    },
+    "This account isn’t a login from the CLIProxyAPI hub at %@. Remove the hub and connect it again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此账户不是 CLIProxyAPI Hub（%@）上的登录，请移除该 Hub 后重新连接。"
           }
         }
       }
