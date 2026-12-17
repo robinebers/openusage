@@ -61,7 +61,7 @@ final class AppContainer {
             defaults: telemetryDefaults,
             snapshot: { [accounts, layout] in
                 TelemetryConfigSnapshot(
-                    accounts: accounts.accounts,
+                    accounts: accounts.accounts.filter(\.isEnabled),
                     enabledMetricIDs: layout.visibleDescriptors.map(\.kindScopedKey)
                 )
             }
@@ -175,7 +175,8 @@ final class AppContainer {
                     data: dataStore.data(for:),
                     isOn: { defaults.bool(forKey: $0.settingKey) },
                     now: Date(),
-                    providerName: { id in layout.provider(id: id)?.fullName ?? id }
+                    providerName: { id in layout.provider(id: id)?.fullName ?? id },
+                    isAccountEnabled: { id in layout.provider(id: id)?.isEnabled == true }
                 )
                 telemetry.tick()
                 let next = ContinuousClock.now + .seconds(RefreshSetting.interval)
@@ -189,6 +190,7 @@ final class AppContainer {
 
     private func syncAccounts() {
         let previous = dataStore.providersByID
+        let wasEnabled = Dictionary(uniqueKeysWithValues: previous.map { ($0.key, $0.value.provider.isEnabled) })
         let providers = makeRuntimes(accounts.accounts, Array(previous.values))
         let registry = WidgetRegistry.from(providers)
         layout.apply(registry: registry)
@@ -196,8 +198,14 @@ final class AppContainer {
             popover.customizeProviderID = nil
         }
         dataStore.apply(providers: providers, registry: registry)
-        for runtime in providers where previous[runtime.provider.id] !== runtime {
-            Task { await dataStore.refresh(providerID: runtime.provider.id, force: true) }
+        for runtime in providers {
+            let id = runtime.provider.id
+            guard runtime.provider.isEnabled else { continue }
+            let isNew = previous[id] !== runtime
+            let reenabled = wasEnabled[id] == false
+            if isNew || reenabled {
+                Task { await dataStore.refresh(providerID: id, force: true) }
+            }
         }
     }
 }

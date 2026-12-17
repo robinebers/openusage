@@ -119,6 +119,14 @@ final class AccountStore {
         didChange?()
     }
 
+    /// Disables or re-enables an account in place. Its sign-in, name, order, and settings stay.
+    func setEnabled(_ enabled: Bool, for id: UUID) {
+        guard let index = accounts.firstIndex(where: { $0.id == id }), accounts[index].isEnabled != enabled else { return }
+        accounts[index].isEnabled = enabled
+        persist()
+        didChange?()
+    }
+
     func remove(_ id: UUID) throws {
         guard let accountIndex = accounts.firstIndex(where: { $0.id == id }) else { return }
         do {

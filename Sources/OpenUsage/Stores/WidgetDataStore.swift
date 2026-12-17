@@ -27,7 +27,12 @@ final class WidgetDataStore {
         didSet { latchBurningFast() }
     }
     private var inFlight: [String: Task<Result<ProviderSnapshot, RefreshFailure>, Never>] = [:]
+    private var hourlyInFlight: Set<String> = []
     var refreshingProviderIDs: Set<String> { Set(inFlight.keys) }
+    /// A refresh or hourly read is underway, so the account's Enabled switch waits for it to finish.
+    func isBusy(providerID: String) -> Bool {
+        inFlight[providerID] != nil || hourlyInFlight.contains(providerID)
+    }
     var lastRefreshAt: Date?
 
     private(set) var backoffs: [String: RefreshBackoff] = [:]
@@ -104,8 +109,12 @@ final class WidgetDataStore {
         let previous = providersByID
         providersByID = Dictionary(uniqueKeysWithValues: providers.map { ($0.provider.id, $0) })
         let ids = Set(providersByID.keys)
-        for (id, task) in inFlight where providersByID[id] !== previous[id] { task.cancel() }
-        inFlight = inFlight.filter { providersByID[$0.key] === previous[$0.key] }
+        func isCurrentAndEnabled(_ id: String) -> Bool {
+            providersByID[id] === previous[id] && providersByID[id]?.provider.isEnabled == true
+        }
+        for (id, task) in inFlight where !isCurrentAndEnabled(id) { task.cancel() }
+        inFlight = inFlight.filter { isCurrentAndEnabled($0.key) }
+        hourlyInFlight = hourlyInFlight.filter { isCurrentAndEnabled($0) }
         let next = snapshots.filter { ids.contains($0.key) }
         let removed = next.count < snapshots.count
         snapshots = next
@@ -114,7 +123,7 @@ final class WidgetDataStore {
     }
 
     func refreshAll(force: Bool = false) async {
-        await refreshPass(registry.providers.map(\.id), force: force)
+        await refreshPass(registry.providers.filter(\.isEnabled).map(\.id), force: force)
     }
 
     private func refreshPass(_ providerIDs: [String], force: Bool) async {
@@ -148,7 +157,7 @@ final class WidgetDataStore {
 
     @discardableResult
     func refresh(providerID: String, force: Bool = false, rereadHourly: Bool = false) async -> RefreshOutcome {
-        if !force, providersByID[providerID]?.provider.kind.refreshesAutomatically == false { return .skipped }
+        guard providersByID[providerID]?.provider.isEnabled == true else { return .skipped }
         if !force, let shown = snapshots[providerID],
            (0..<RefreshSetting.interval).contains(now().timeIntervalSince(shown.refreshedAt)) {
             AppLog.debug(.refresh, "cache hit \(providerID)")
@@ -166,17 +175,19 @@ final class WidgetDataStore {
                 AppLog.debug(.refresh, "cache skip \(providerID) (already in flight)")
                 return .skipped
             }
-            if case .failure(let failure) = await running.value, case .rateLimited = failure.kind {
-                return .backedOff
-            }
+            let previousResult = await running.value
+            guard !running.isCancelled, !Task.isCancelled else { return .skipped }
             if let next = inFlight[providerID], next != running {
                 return await refresh(providerID: providerID, force: force, rereadHourly: rereadHourly)
             }
+            if case .failure(let failure) = previousResult, case .rateLimited = failure.kind {
+                return .backedOff
+            }
         }
-        guard let provider = providersByID[providerID] else { return .skipped }
+        guard let provider = providersByID[providerID], provider.provider.isEnabled else { return .skipped }
         let start = ProcessInfo.processInfo.systemUptime
         let work = Task { [providerRefreshTimeout, offlineRetryDelays] in
-            var retries = provider.provider.kind.refreshesAutomatically ? offlineRetryDelays[...] : []
+            var retries = offlineRetryDelays[...]
             while true {
                 if rereadHourly { provider.forgetHourlyReads() }
                 let result = await ProviderRefreshDeadline.run(timeout: providerRefreshTimeout) { () -> Result<ProviderSnapshot, RefreshFailure> in
@@ -194,6 +205,10 @@ final class WidgetDataStore {
         let result = await work.value
         guard providersByID[providerID] === provider else {
             AppLog.debug(.refresh, "dropped \(providerID) refresh; the account was removed")
+            return .skipped
+        }
+        guard !work.isCancelled, provider.provider.isEnabled else {
+            AppLog.debug(.refresh, "dropped \(providerID) refresh; the account was disabled or refreshed again")
             return .skipped
         }
         guard !Task.isCancelled else {
@@ -218,10 +233,13 @@ final class WidgetDataStore {
     }
 
     func refreshHourlyReads() async {
-        for id in registry.providers.map(\.id) {
-            guard let provider = providersByID[id], inFlight[id] == nil, let snapshot = snapshots[id],
+        for id in registry.providers.filter(\.isEnabled).map(\.id) {
+            guard let provider = providersByID[id], provider.provider.isEnabled,
+                  inFlight[id] == nil, !hourlyInFlight.contains(id), let snapshot = snapshots[id],
                   backoffs[id]?.holds(at: now(), forced: false) != true
             else { continue }
+            hourlyInFlight.insert(id)
+            defer { hourlyInFlight.remove(id) }
             let read = await ProviderRefreshDeadline.run(timeout: providerRefreshTimeout) {
                 await provider.refreshHourlyReads(of: snapshot)
             }
@@ -229,7 +247,7 @@ final class WidgetDataStore {
                 AppLog.warn(.refresh, "\(id) hourly reads timed out after \(Int(providerRefreshTimeout))s")
                 continue
             }
-            guard let updated = read, providersByID[id] === provider, snapshots[id] == snapshot else { continue }
+            guard let updated = read, providersByID[id] === provider, provider.provider.isEnabled, snapshots[id] == snapshot else { continue }
             snapshots[id] = updated
             cache.save(snapshots)
         }
@@ -239,8 +257,7 @@ final class WidgetDataStore {
         let backoff = RefreshBackoff.after(failure, previous: backoffs[providerID], now: now())
         backoffs[providerID] = backoff
         let wait = Int(backoff.retryAt.timeIntervalSince(now()))
-        let retry = providersByID[providerID]?.provider.kind.refreshesAutomatically == true ? " Next try in \(wait)s." : ""
-        AppLog.warn(.refresh, "\(providerID) failed: \(failure.logMessage)\(retry)")
+        AppLog.warn(.refresh, "\(providerID) failed: \(failure.logMessage) Next try in \(wait)s.")
         return .failed
     }
 
@@ -318,8 +335,7 @@ final class WidgetDataStore {
 
     func families(in groups: [ProviderMetrics], keeping selected: Set<String> = []) -> [DashboardFamily] {
         DashboardFamily.make(groups: groups, keeping: selected, isWaiting: { provider in
-            snapshots[provider.id] == nil && (provider.kind.refreshesAutomatically || inFlight[provider.id] != nil)
-                && problem(for: provider.id) == nil
+            snapshots[provider.id] == nil && problem(for: provider.id) == nil
         }) {
             DashboardLine(descriptor: $0, data: data(for: $0))
         }
@@ -338,9 +354,6 @@ final class WidgetDataStore {
     func stalenessHint(for providerID: String) -> String? {
         let date = now()
         let backoff = backoffs[providerID]
-        if backoff == nil, snapshots[providerID] == nil, providersByID[providerID]?.provider.antigravityProfileID != nil {
-            return String(localized: "Choose Refresh or press ⌘R.")
-        }
         if let backoff, backoff.providerAsked, date < backoff.retryAt {
             let name = providersByID[providerID]?.provider.displayName ?? String(localized: "The provider")
             return String(localized: "\(name) asked OpenUsage to wait. Retrying at \(Formatters.compactClock(backoff.retryAt, now: date)).")

@@ -18,11 +18,12 @@ final class QuotaNotificationEvaluator {
         data: (WidgetDescriptor) -> WidgetData,
         isOn: (PaceMilestone) -> Bool,
         now: Date,
-        providerName: @MainActor (String) -> String
+        providerName: @MainActor (String) -> String,
+        isAccountEnabled: @MainActor (String) -> Bool
     ) async {
         let metrics = descriptors.map { ($0, data($0)) }.filter { $0.1.isBounded }
         var nextState: [String: NotificationState] = [:]
-        for (descriptor, data) in metrics {
+        for (descriptor, data) in metrics where isAccountEnabled(descriptor.providerID) {
             let key = descriptor.id
             let state = data.meterState(now: now)
             let previous = notificationState[key] ?? NotificationState()
@@ -43,7 +44,7 @@ final class QuotaNotificationEvaluator {
                     next.firedMilestones.insert(milestone)
                     continue
                 }
-                let delivered = isOn(milestone)
+                let delivered = isAccountEnabled(descriptor.providerID) && isOn(milestone)
                     ? await deliver(milestone, data: data, providerID: descriptor.providerID, providerName: providerName)
                     : false
                 if delivered {

@@ -62,6 +62,18 @@ if [ "$CHECK" = 1 ]; then
 fi
 xcrun xcstringstool sync "$target" --stringsdata "${sources[@]}"
 
+# xcstringstool sorts keys differently across Xcode versions (Xcode 27.3 reorders some keys). Keep the
+# catalog in plain code-point order so CI and local checkouts produce the same file.
+python3 -I - "$target" <<'PY'
+import json, sys
+path = sys.argv[1]
+with open(path, encoding="utf-8") as file:
+    catalog = json.load(file)
+with open(path, "w", encoding="utf-8") as file:
+    json.dump(catalog, file, indent=2, separators=(",", " : "), ensure_ascii=False, sort_keys=True)
+    file.write("\n")
+PY
+
 [ "$CHECK" = 1 ] || exit 0
 status=0
 if ! diff -q "$CATALOG" "$target" >/dev/null; then

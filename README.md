@@ -38,7 +38,7 @@ The app updates itself with signed, notarized [Sparkle](docs/updates.md) updates
 - **[Grok Build](docs/providers.md#grok-build)**: total usage, model usage, extra usage, requests, credits, daily spend and tokens
 - **[Amp](docs/providers.md#amp)**: agent usage, orb hours, Amp Free, credits
 - **[Antigravity](docs/providers.md#antigravity)**: Gemini, Argon, and Claude/GPT limits via `agy` 1.5.22 or later.
-  Manual refreshes reuse each account's private CLI profile.
+  Each account uses its own private CLI profile.
 - **[Copilot](docs/providers.md#copilot)**: credits, extra usage, chat, completions, organization billing, GitHub Enterprise on GHE.com
 - **[Devin](docs/providers.md#devin)**: daily and weekly quota, extra usage
 - **[Grok](docs/providers.md#grok)**: weekly limit, extra usage
@@ -64,6 +64,8 @@ files, or logs. See [Accounts](docs/accounts.md). Coming from 0.7.x? See
 - **All Usage.** Every account and limit in one place, with resets, your pace, and an optional mark
   where an even pace would be.
 - **Your layout.** Drag providers, accounts, and readings into order. Hide anything you don’t track.
+- **Disable accounts.** Turn an account off on its page to pause it without removing its sign-in or
+  settings.
 - **Unify multiple accounts.** Show your Claude or ChatGPT accounts as one card, with one bar per limit.
 - **Rate-limit resets.** See and spend Claude, ChatGPT, and Z.ai resets.
 - **Share.** Copy a picture of your usage to the clipboard.

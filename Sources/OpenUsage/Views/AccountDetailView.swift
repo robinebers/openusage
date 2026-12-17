@@ -14,22 +14,26 @@ struct AccountDetailView: View {
 
     var body: some View {
         if let provider = layout.provider(id: providerID) {
+            let account = container.accounts.account(cardID: providerID)
+            let isEnabled = account?.isEnabled ?? true
             VStack(alignment: .leading, spacing: PanelMetrics.sectionSpacing) {
                 if let host = provider.hubHost {
                     metricsCard
+                    if account != nil {
+                        enabledRow
+                    }
                     infoRow(icon: CLIProxyHub.markID, String(localized: "Managed by \(host)"))
                 } else {
                     let problem = dataStore.problem(for: providerID)
-                    if let problem {
+                    if isEnabled, let problem {
                         ProblemCard(message: problem)
                     }
-                    let account = container.accounts.account(cardID: providerID)
-                    if account?.authMethod == .oauth, problem != nil || keyAccountID == providerID {
+                    if isEnabled, account?.authMethod == .oauth, problem != nil || keyAccountID == providerID {
                         signInAgainRow
                     }
                     metricsCard
-                    if provider.kind == .antigravity, !provider.needsAntigravitySignIn {
-                        infoRow(icon: provider.icon, String(localized: "Choose Refresh or press ⌘R."))
+                    if account != nil {
+                        enabledRow
                     }
                     if let domain = provider.domain {
                         infoRow(icon: provider.icon, String(localized: "Signed in at \(domain)"))
@@ -61,6 +65,27 @@ struct AccountDetailView: View {
         } else {
             EmptyView()
         }
+    }
+
+    private var enabledRow: some View {
+        HStack(spacing: 10) {
+            Text("Enabled")
+            Spacer(minLength: 8)
+            Toggle("Enabled", isOn: Binding(
+                get: { container.accounts.account(cardID: providerID)?.isEnabled ?? true },
+                set: { enabled in
+                    guard let account = container.accounts.account(cardID: providerID) else { return }
+                    container.accounts.setEnabled(enabled, for: account.id)
+                }
+            ))
+            .labelsHidden()
+            .toggleStyle(.switch)
+            .controlSize(.small)
+            .disabled(dataStore.isBusy(providerID: providerID))
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, PanelMetrics.controlRowPadding)
+        .cardSurface()
     }
 
     @ViewBuilder

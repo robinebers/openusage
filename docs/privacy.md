@@ -45,9 +45,9 @@ be detected, so use the copy button to share a picture.
   paths of the binaries on that stack. These usually include OpenUsage's own path, so when the app runs
   from inside your home folder (such as `~/Downloads`) a report can include your Mac user folder's name.
   It also holds the app and macOS version.
-- **Provider account counts** say how many accounts are configured for each provider, split between
-  direct accounts and accounts imported from CLIProxyAPI. They use the same random install id as the
-  app use ping and don't report refresh activity. Turn them off in **Settings → Advanced → Privacy →
+- **Provider account counts** say how many enabled accounts are configured for each provider, split
+  between direct accounts and accounts imported from CLIProxyAPI. They use the same random install id
+  as the app use ping and don't report refresh activity. Turn them off in **Settings → Advanced → Privacy →
   Help Make OpenUsage Better**. They are on by default for new installs, and existing installs keep their
   stored choice.
 - Every event above also carries what the analytics library adds on its own: the Mac model, the screen

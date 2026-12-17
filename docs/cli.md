@@ -1,8 +1,7 @@
 # Command line
 
 `openusage` prints the usage the app last fetched, as JSON, and exits. It never refreshes, signs in,
-reads a credential, or launches the app. The app fetches most accounts every 5 minutes.
-[Antigravity](providers.md#antigravity) updates at sign-in and on manual [refresh](refreshing.md).
+reads a credential, or launches the app. The app fetches accounts every 5 minutes.
 
 ```sh
 openusage                  # every account
@@ -11,7 +10,8 @@ openusage codex@1a2b3c4d   # one account, by its id
 ```
 
 - The argument is an account id (the `providers` key in the output) or a provider kind from the
-  [Resources](#resources) table. Anything else is an error.
+  [Resources](#resources) table. Anything else is an error. [Disabled accounts](accounts.md#disable-an-account)
+  are left out.
 - `--help` and `--version` print and exit.
 - `--force` from 0.7.x is accepted and does nothing. The command says so on stderr.
 
@@ -74,7 +74,7 @@ openusage codex@1a2b3c4d   # one account, by its id
 | `plan` | The plan the provider reports. |
 | `fetchedAt` | When the app last fetched the account successfully. |
 | `expiresAt` | 10 minutes after `fetchedAt`, two refresh intervals. |
-| `stale` | `expiresAt` has passed. For Antigravity, refresh manually to update the reading. |
+| `stale` | `expiresAt` has passed. |
 
 Each resource is one value with a `unit`:
 

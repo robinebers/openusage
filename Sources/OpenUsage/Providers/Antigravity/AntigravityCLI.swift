@@ -15,6 +15,9 @@ struct AntigravityCLI: Sendable {
 
     private static let install = ProviderError.unavailable("Install Antigravity CLI (agy) 1.5.22 or later, then try again.")
     private static let failed = ProviderError.unavailable("Antigravity CLI couldn’t complete the request. Try again.")
+    private static let offline = ProviderError.unreachable(
+        "Connection failed. Check your internet connection and try again.", offline: true
+    )
     private static let timedOut = ProviderError.unavailable("Antigravity CLI timed out. Try again.")
     private static let running = Mutex<[URL: [Process]]>([:])
 
@@ -134,10 +137,19 @@ struct AntigravityCLI: Sendable {
                 throw ProviderError.signInExpired(.antigravity)
             }
             if pastedCode != nil { throw LoginError.failed("Antigravity couldn’t sign you in. Try signing in again.") }
+            if Self.isOfflineFailure(message) { throw Self.offline }
             throw Self.failed
         }
         guard pastedCode == nil || sentCode else { throw LoginError.invalidResponse }
         return stdout
+    }
+
+    /// Go's network errors when the CLI has no route or DNS, so the refresh can retry the way an
+    /// offline URLSession read does instead of waiting out the slower refusal backoff.
+    private static func isOfflineFailure(_ message: String) -> Bool {
+        let text = message.lowercased()
+        return ["network is unreachable", "no route to host", "network is down", "no such host",
+                "temporary failure in name resolution"].contains { text.contains($0) }
     }
 
     private static func stop(_ process: Process) {

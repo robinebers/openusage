@@ -43,7 +43,8 @@ final class QuotaNotificationEvaluatorTests: XCTestCase {
             data: \.sample,
             isOn: on.contains,
             now: now ?? start,
-            providerName: { id in readings.first { $0.provider.id == id }?.provider.fullName ?? id }
+            providerName: { id in readings.first { $0.provider.id == id }?.provider.fullName ?? id },
+            isAccountEnabled: { _ in true }
         )
     }
 

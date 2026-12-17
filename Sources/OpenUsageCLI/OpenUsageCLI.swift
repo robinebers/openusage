@@ -29,7 +29,7 @@ struct OpenUsageCLI {
             FileHandle.standardOutput.write(result.data)
             FileHandle.standardOutput.write(Data("\n".utf8))
             if !result.hasSnapshots {
-                fail("nothing fetched yet; open OpenUsage and add or refresh an account", code: 4)
+                fail("nothing fetched yet; open OpenUsage and add, enable, or refresh an account", code: 4)
             }
         } catch CLIError.usage(let message) {
             fail("\(message)\nRun 'openusage --help' for usage.", code: 2)
