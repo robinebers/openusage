@@ -21,10 +21,12 @@ public struct UsageReader {
     }
 
     static func select(_ providers: [Provider], matching providerID: String?) throws -> [Provider] {
-        guard let token = providerID?.lowercased() else { return providers }
-        let matches = providers.filter { $0.id == token || $0.kind.rawValue == token }
-        guard !matches.isEmpty else { throw UsageReaderError.unknownProvider(token) }
-        return matches
+        var matches = providers
+        if let token = providerID?.lowercased() {
+            matches = providers.filter { $0.id == token || $0.kind.rawValue == token }
+            guard !matches.isEmpty else { throw UsageReaderError.unknownProvider(token) }
+        }
+        return matches.filter(\.isEnabled)
     }
 
     package var providerIDs: [String] { providers.map(\.id) }

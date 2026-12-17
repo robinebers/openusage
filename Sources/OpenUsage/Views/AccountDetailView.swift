@@ -17,17 +17,19 @@ struct AccountDetailView: View {
             VStack(alignment: .leading, spacing: PanelMetrics.sectionSpacing) {
                 if let host = provider.hubHost {
                     metricsCard
+                    enabledRow
                     infoRow(icon: CLIProxyHub.markID, String(localized: "Managed by \(host)"))
                 } else {
                     let problem = dataStore.problem(for: providerID)
-                    if let problem {
+                    if provider.isEnabled, let problem {
                         ProblemCard(message: problem)
                     }
                     let account = container.accounts.account(cardID: providerID)
-                    if account?.authMethod == .oauth, problem != nil || keyAccountID == providerID {
+                    if provider.isEnabled, account?.authMethod == .oauth, problem != nil || keyAccountID == providerID {
                         signInAgainRow
                     }
                     metricsCard
+                    enabledRow
                     if let domain = provider.domain {
                         infoRow(icon: provider.icon, String(localized: "Signed in at \(domain)"))
                     }
@@ -58,6 +60,26 @@ struct AccountDetailView: View {
         } else {
             EmptyView()
         }
+    }
+
+    private var enabledRow: some View {
+        HStack(spacing: 10) {
+            Text("Enabled")
+            Spacer(minLength: 8)
+            Toggle("Enabled", isOn: Binding(
+                get: { layout.provider(id: providerID)?.isEnabled ?? true },
+                set: { enabled in
+                    guard let account = container.accounts.account(cardID: providerID) else { return }
+                    container.accounts.setEnabled(enabled, for: account.id)
+                }
+            ))
+            .labelsHidden()
+            .toggleStyle(.switch)
+            .controlSize(.small)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, PanelMetrics.controlRowPadding)
+        .cardSurface()
     }
 
     @ViewBuilder

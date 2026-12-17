@@ -99,7 +99,7 @@ final class SignInAgainVisibilityTests: QuietWindowTestCase {
         _ = await container.dataStore.refresh(providerID: id, force: true)
         let view = AccountDetailView(providerID: id, reorderLift: .constant(nil), frameStore: ReorderFrameStore())
             .openUsageEnvironment(container, updater: UpdaterController())
-        let (window, host) = show(view, in: .titled, size: CGSize(width: PanelMetrics.width, height: 240))
+        let (window, host) = show(view, in: .titled, size: CGSize(width: PanelMetrics.width, height: 420))
         return Page(test: self, container: container, window: window, host: host, id: id)
     }
 }

@@ -64,6 +64,8 @@ files, or logs. See [Accounts](docs/accounts.md). Coming from 0.7.x? See
 - **All Usage.** Every account and limit in one place, with resets, your pace, and an optional mark
   where an even pace would be.
 - **Your layout.** Drag providers, accounts, and readings into order. Hide anything you don’t track.
+- **Disable accounts.** Turn an account off on its page to pause it without removing its sign-in or
+  settings.
 - **Unify multiple accounts.** Show your Claude or ChatGPT accounts as one card, with one bar per limit.
 - **Rate-limit resets.** See and spend Claude, ChatGPT, and Z.ai resets.
 - **Share.** Copy a picture of your usage to the clipboard.
