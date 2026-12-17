@@ -20,7 +20,7 @@ struct OpenUsageCLI {
             }
 
             if arguments.force {
-                warn("--force does nothing; the command prints what the app last fetched")
+                warn("--force does nothing")
             }
             guard let defaults = UserDefaults(suiteName: app.bundleIdentifier) else {
                 fail("Could not open the OpenUsage settings domain.", code: 4)
@@ -56,7 +56,7 @@ struct OpenUsageCLI {
     }
 
     static func refreshWarnings(
-        _ reply: CLIRefreshWaiter.Reply?, ids: [String], fetchedAt: [String: Date], now: Date = Date()
+        _ reply: CLIRefreshWaiter.Reply?, ids: [String], fetchedAt: [String: Date]
     ) -> [String] {
         switch reply {
         case nil: return []
@@ -66,12 +66,9 @@ struct OpenUsageCLI {
             return ids.compactMap { id in
                 switch statuses[id] {
                 case .cacheHit, .refreshed:
-                    if let date = fetchedAt[id], (0..<CLIRefreshStatus.freshness).contains(now.timeIntervalSince(date)) { return nil }
-                    return "\(id): no recent reading in the cache"
+                    return fetchedAt[id] == nil ? "\(id): no recent reading in the cache" : nil
                 case .rateLimited: return "\(id): waiting for the provider's rate limit to reset"
                 case .backedOff: return "\(id): waiting to retry after a failed refresh"
-                case .offline: return "\(id): no network connection"
-                case .unreachable: return "\(id): could not reach the provider"
                 case .failed, .manualOnly, nil: return "\(id): could not refresh; check the account in OpenUsage"
                 }
             }

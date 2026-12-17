@@ -73,7 +73,8 @@ files, or logs. See [Accounts](docs/accounts.md). Coming from 0.7.x? See
   through too fast while they still have plenty left, and see limits about to reset mostly unused.
 - **Global shortcut.** Toggle the panel from anywhere.
 - **Languages.** Follows your macOS language; English and Simplified Chinese are supported.
-- **[Command line](docs/cli.md).** Print cached usage as JSON, or ask the running app to update it with `openusage --refresh`.
+- **[Command line](docs/cli.md).** Print cached usage as JSON. With `openusage --refresh`, the
+  running app reuses readings less than 60 seconds old and updates older ones.
 - **[Automatic updates](docs/updates.md).** Signed, notarized updates, with an optional beta channel.
 - **[Proxy support](docs/proxy.md).** Route provider requests through a SOCKS5, HTTP, or HTTPS proxy.
 

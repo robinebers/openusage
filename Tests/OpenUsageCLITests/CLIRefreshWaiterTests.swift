@@ -30,12 +30,17 @@ final class CLIRefreshWaiterTests: XCTestCase {
     }
 
     func testSuccessRequiresEverySelectedReadingInTheUpdatedCache() {
-        let now = Date()
-        let reply = CLIRefreshWaiter.Reply.done(["a": .refreshed, "b": .cacheHit, "c": .rateLimited])
-        let warnings = OpenUsageCLI.refreshWarnings(
-            reply, ids: ["a", "b", "c", "d"], fetchedAt: ["a": now, "b": now - 60], now: now
-        )
-        XCTAssertEqual(warnings.map { $0.prefix(2) }, ["b:", "c:", "d:"])
+        let reply = CLIRefreshWaiter.Reply.done(["a": .refreshed, "b": .cacheHit])
+        let fetchedAt = ["a": Date() - 61, "b": Date() - 60.5]
+        XCTAssertEqual(OpenUsageCLI.refreshWarnings(reply, ids: ["a", "b"], fetchedAt: fetchedAt), [])
+        let missing = OpenUsageCLI.refreshWarnings(reply, ids: ["a", "b"], fetchedAt: ["a": Date()])
+        XCTAssertEqual(missing, ["b: no recent reading in the cache"])
+    }
+
+    func testWarnsForRateLimitsAndMissingReplies() {
+        let reply = CLIRefreshWaiter.Reply.done(["a": .rateLimited])
+        let warnings = OpenUsageCLI.refreshWarnings(reply, ids: ["a", "b"], fetchedAt: [:])
+        XCTAssertEqual(warnings.map { $0.prefix(2) }, ["a:", "b:"])
         XCTAssertTrue(warnings.contains { $0.contains("rate limit") })
     }
 }

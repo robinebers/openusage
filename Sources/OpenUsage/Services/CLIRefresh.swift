@@ -1,9 +1,9 @@
 import Foundation
 
 package enum CLIRefreshStatus: String, Codable, Sendable {
-    case refreshed, cacheHit, manualOnly, backedOff, rateLimited, offline, unreachable, failed
+    case refreshed, cacheHit, manualOnly, backedOff, rateLimited, failed
 
-    package static let freshness: TimeInterval = 60
+    static let freshness: TimeInterval = 60
 }
 
 package enum CLIRefreshMessage: Codable, Equatable, Sendable {

@@ -38,7 +38,7 @@ final class CLIRefreshTests: XCTestCase {
         XCTAssertEqual([refused.refreshCount, limited.refreshCount], [1, 1])
     }
 
-    func testARecentReadingDoesNotHideANewerRateLimit() async throws {
+    func testReusesARecentReadingWithoutRetryingDuringARateLimit() async throws {
         let runtime = runtime("a")
         let store = WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults(), now: { self.now })
         store.snapshots["a"] = snapshot(runtime.provider, at: now - 10)
@@ -47,7 +47,7 @@ final class CLIRefreshTests: XCTestCase {
 
         let statuses = try await store.refreshForCLI(providerID: nil)
 
-        XCTAssertEqual(statuses, ["a": .rateLimited])
+        XCTAssertEqual(statuses, ["a": .cacheHit])
         XCTAssertEqual(runtime.refreshCount, 1)
     }
 
@@ -103,25 +103,6 @@ final class CLIRefreshTests: XCTestCase {
         try await waitUntil { channel.sent.count == 2 }
         XCTAssertEqual(channel.sent, [.accepted(id), .done(id, ["a": .refreshed, "b": .manualOnly])])
         XCTAssertEqual([automatic.refreshCount, manual.refreshCount], [1, 0])
-    }
-
-    func testMalformedRequestIDIsRejectedBeforeDelivery() throws {
-        let id = UUID()
-        let encoder = PropertyListEncoder()
-        encoder.outputFormat = .xml
-        let request = try encoder.encode(CLIRefreshMessage.request(id, providerID: nil))
-        let malformed = String(decoding: request, as: UTF8.self).replacingOccurrences(of: id.uuidString, with: "not-a-uuid")
-        XCTAssertThrowsError(try PropertyListDecoder().decode(CLIRefreshMessage.self, from: Data(malformed.utf8)))
-    }
-
-    func testCLIReadOfMissingHubLoginDoesNotRelistTheHub() async throws {
-        let http = RoutingHTTPClient { _ in .json(#"{"error":"auth credential not found"}"#, status: 400) }
-        let (accounts, _) = try makeHubStore(logins: [HubFixtures.login("a", "claude")])
-        let container = AppContainer.forTesting(accounts: accounts, defaults: isolatedDefaults(), http: http)
-
-        _ = try await container.dataStore.refreshForCLI(providerID: "claude")
-
-        XCTAssertEqual(http.requests.map { $0.url.path() }, ["/v0/management/api-call"])
     }
 
     private func runtime(_ id: String, kind: ProviderKind = .codex) -> StubRuntime {

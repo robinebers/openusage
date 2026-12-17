@@ -145,9 +145,7 @@ final class WidgetDataStore {
 
     func refreshForCLI(providerID: String?) async throws -> [String: CLIRefreshStatus] {
         let providers = try UsageReader.select(registry.providers, matching: providerID)
-        let outcomes = await CLIProxyHubClient.$relistMissingLogins.withValue(false) {
-            await refresh(providerIDs: providers.map(\.id), force: false, forCLI: true)
-        }
+        let outcomes = await refresh(providerIDs: providers.map(\.id), force: false, forCLI: true)
         var statuses: [String: CLIRefreshStatus] = [:]
         for (provider, outcome) in zip(providers, outcomes) {
             statuses[provider.id] = switch outcome {
@@ -155,13 +153,7 @@ final class WidgetDataStore {
             case .cacheHit: .cacheHit
             case .skipped: provider.kind.refreshesAutomatically ? .failed : .manualOnly
             case .backedOff: backoffs[provider.id]?.providerAsked == true ? .rateLimited : .backedOff
-            case .failed:
-                switch backoffs[provider.id]?.kind {
-                case .rateLimited: .rateLimited
-                case .offline: .offline
-                case .unreachable: .unreachable
-                case .refused, nil: .failed
-                }
+            case .failed: backoffs[provider.id]?.providerAsked == true ? .rateLimited : .failed
             }
         }
         if !defaults.synchronize() { AppLog.error(.cache, "Could not synchronize usage after CLI refresh") }
@@ -175,15 +167,14 @@ final class WidgetDataStore {
         if !force, providersByID[providerID]?.provider.kind.refreshesAutomatically == false { return .skipped }
         if forCLI, let running = inFlight[providerID] { return await running.value }
         let freshness = forCLI ? CLIRefreshStatus.freshness : RefreshSetting.interval
-        let backoff = backoffs[providerID].flatMap { $0.holds(at: now(), forced: force) ? $0 : nil }
-        if !force, (!forCLI || backoff == nil), let shown = snapshots[providerID],
+        if !force, let shown = snapshots[providerID],
            (0..<freshness).contains(now().timeIntervalSince(shown.refreshedAt)) {
             AppLog.debug(.refresh, "cache hit \(providerID)")
             return .cacheHit
         }
         if !force { AppLog.debug(.refresh, "cache miss \(providerID)") }
 
-        if let backoff {
+        if let backoff = backoffs[providerID], backoff.holds(at: now(), forced: force) {
             AppLog.debug(.refresh, "backoff skip \(providerID) (\(Int(backoff.retryAt.timeIntervalSince(now())))s left)")
             return .backedOff
         }

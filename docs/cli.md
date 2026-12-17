@@ -17,9 +17,10 @@ openusage codex --refresh  # update ChatGPT accounts first
 
 ## Refresh before printing
 
-`--refresh` asks the running app to fetch the selected accounts in parallel. It reuses readings
-less than 60 seconds old and waits for any read already in progress. The app still observes
-[retry waits](refreshing.md#when-a-fetch-fails), including provider rate limits.
+`--refresh` asks the running app to fetch the selected accounts in parallel. The app waits for
+reads already in progress and reuses readings less than 60 seconds old when it checks them.
+For missing or older readings, it observes [retry waits](refreshing.md#when-a-fetch-fails),
+including provider rate limits.
 
 The command waits about 2 seconds for the app to answer and up to 130 seconds for it to finish.
 If the refresh fails, the last fetched values still print, with a warning on stderr.
@@ -40,10 +41,10 @@ when other accounts can refresh.
 
 | Code | Meaning |
 |---|---|
-| 0 | Printed. With `--refresh`, every selected account that refreshes automatically has a reading less than 60 seconds old. |
+| 0 | Printed. With `--refresh`, the app refreshed or reused a reading under its 60-second rule for every selected account that refreshes automatically. All those readings are in the updated cache. |
 | 2 | Invalid arguments, or a provider argument that names no account. |
 | 4 | Nothing fetched yet for the named accounts. Open OpenUsage and add or refresh an account. The empty envelope still prints. Also returned when the app's settings can't be opened. Takes precedence over 5. |
-| 5 | Refresh unavailable or incomplete: the app didn't answer in time, a read failed or is waiting to retry, or only manual accounts were selected. |
+| 5 | Refresh unavailable or incomplete: the app didn't answer in time, a read failed or is waiting to retry, a reading is missing from the updated cache, or only manual accounts were selected. |
 
 ## Output
 
