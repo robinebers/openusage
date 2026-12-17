@@ -112,4 +112,93 @@ final class DisabledAccountEdgeCaseTests: XCTestCase {
         XCTAssertEqual(reads.value, 3, "the offline failure did not take the fast retry path")
         XCTAssertEqual(store.backoffs[account.cardID]?.failures, 0, "an offline failure increased the refusal backoff")
     }
+
+    func testACancelledHourlyReadCannotUpdateTheSnapshotAfterReenable() async throws {
+        let defaults = isolatedDefaults()
+        let provider = Provider(id: "hourly-account", kind: .claude, accountLabel: "Work")
+        let runtime = RefreshStubRuntime(provider: provider)
+        let initial = ProviderSnapshot(providerID: provider.id, displayName: provider.displayName, lines: [.percent("Session", 10)])
+        let updated = ProviderSnapshot(providerID: provider.id, displayName: provider.displayName, lines: [.percent("Session", 80)])
+        let hold = HeldResponse()
+        runtime.onHourly = { _ in
+            await hold.hold()
+            return updated
+        }
+        let store = WidgetDataStore.forTesting([runtime], defaults: defaults)
+        store.snapshots[provider.id] = initial
+        let hourly = Task { await store.refreshHourlyReads() }
+        await hold.waitUntilHeld()
+        XCTAssertTrue(store.isBusy(providerID: provider.id))
+
+        runtime.provider.isEnabled = false
+        store.apply(providers: [runtime], registry: WidgetRegistry.from([runtime]))
+        XCTAssertFalse(store.isBusy(providerID: provider.id), "disabling stops treating the cancelled hourly read as busy")
+
+        runtime.provider.isEnabled = true
+        store.apply(providers: [runtime], registry: WidgetRegistry.from([runtime]))
+        await hold.release()
+        await hourly.value
+
+        XCTAssertEqual(store.snapshots[provider.id]?.lines, initial.lines, "a cancelled hourly read cannot land after re-enable")
+    }
+
+    func testAForcedRereadWaitingOnAReplacedRuntimeStillRuns() async throws {
+        let defaults = isolatedDefaults()
+        let provider = Provider(id: "replace-account", kind: .openrouter)
+        let hold = HeldResponse()
+        let old = RefreshStubRuntime(provider: provider)
+        old.onRefresh = {
+            await hold.hold()
+            return .success(ProviderSnapshot(providerID: provider.id, displayName: provider.displayName, lines: [.percent("Session", 10)]))
+        }
+        let store = WidgetDataStore.forTesting([old], defaults: defaults)
+        let first = Task { await store.refresh(providerID: provider.id, force: true) }
+        await hold.waitUntilHeld()
+        let forced = Task { await store.refresh(providerID: provider.id, force: true, rereadHourly: true) }
+        try await Task.sleep(for: .milliseconds(20))
+
+        let replacement = RefreshStubRuntime(provider: provider)
+        let fresh = ProviderSnapshot(providerID: provider.id, displayName: provider.displayName, lines: [.percent("Session", 50)])
+        replacement.onRefresh = {
+            .success(ProviderSnapshot(providerID: provider.id, displayName: provider.displayName, lines: [.percent("Session", 25)]))
+        }
+        store.replaceProvider(replacement, snapshot: fresh)
+        await hold.release()
+        let oldOutcome = await first.value
+        let outcome = await forced.value
+
+        XCTAssertEqual(oldOutcome, .skipped)
+        XCTAssertEqual(outcome, .refreshed, "the waiting forced refresh continues with the replacement runtime")
+        XCTAssertEqual(replacement.refreshes, 1)
+        XCTAssertEqual(replacement.forgottenHourlyReads, 1, "the requested hourly reread is kept")
+        XCTAssertEqual(store.snapshots[provider.id]?.lines, [.percent("Session", 25)])
+    }
+}
+
+@MainActor
+private final class RefreshStubRuntime: ProviderRuntime {
+    var provider: Provider
+    var onRefresh: () async -> Result<ProviderSnapshot, RefreshFailure> = {
+        .failure(RefreshFailure(error: CancellationError()))
+    }
+    var onHourly: (ProviderSnapshot) async -> ProviderSnapshot? = { _ in nil }
+    private(set) var refreshes = 0
+    private(set) var forgottenHourlyReads = 0
+
+    init(provider: Provider) {
+        self.provider = provider
+    }
+
+    func refresh() async -> Result<ProviderSnapshot, RefreshFailure> {
+        refreshes += 1
+        return await onRefresh()
+    }
+
+    func forgetHourlyReads() {
+        forgottenHourlyReads += 1
+    }
+
+    func refreshHourlyReads(of snapshot: ProviderSnapshot) async -> ProviderSnapshot? {
+        await onHourly(snapshot)
+    }
 }

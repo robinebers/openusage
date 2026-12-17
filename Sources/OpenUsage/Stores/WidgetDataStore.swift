@@ -27,11 +27,17 @@ final class WidgetDataStore {
         didSet { latchBurningFast() }
     }
     private var inFlight: [String: Task<Result<ProviderSnapshot, RefreshFailure>, Never>] = [:]
-    private var hourlyInFlight: Set<String> = []
+    private var hourlyInFlight: [String: Task<HourlyReadOutcome, Never>] = [:]
     var refreshingProviderIDs: Set<String> { Set(inFlight.keys) }
     /// A refresh or hourly read is underway, so the account's Enabled switch waits for it to finish.
     func isBusy(providerID: String) -> Bool {
-        inFlight[providerID] != nil || hourlyInFlight.contains(providerID)
+        inFlight[providerID] != nil || hourlyInFlight[providerID] != nil
+    }
+
+    private enum HourlyReadOutcome: Sendable {
+        case timedOut
+        case noUpdate
+        case updated(ProviderSnapshot)
     }
     var lastRefreshAt: Date?
 
@@ -114,7 +120,8 @@ final class WidgetDataStore {
         }
         for (id, task) in inFlight where !isCurrentAndEnabled(id) { task.cancel() }
         inFlight = inFlight.filter { isCurrentAndEnabled($0.key) }
-        hourlyInFlight = hourlyInFlight.filter { isCurrentAndEnabled($0) }
+        for (id, task) in hourlyInFlight where !isCurrentAndEnabled(id) { task.cancel() }
+        hourlyInFlight = hourlyInFlight.filter { isCurrentAndEnabled($0.key) }
         let next = snapshots.filter { ids.contains($0.key) }
         let removed = next.count < snapshots.count
         snapshots = next
@@ -176,7 +183,7 @@ final class WidgetDataStore {
                 return .skipped
             }
             let previousResult = await running.value
-            guard !running.isCancelled, !Task.isCancelled else { return .skipped }
+            guard !Task.isCancelled else { return .skipped }
             if let next = inFlight[providerID], next != running {
                 return await refresh(providerID: providerID, force: force, rereadHourly: rereadHourly)
             }
@@ -235,21 +242,34 @@ final class WidgetDataStore {
     func refreshHourlyReads() async {
         for id in registry.providers.filter(\.isEnabled).map(\.id) {
             guard let provider = providersByID[id], provider.provider.isEnabled,
-                  inFlight[id] == nil, !hourlyInFlight.contains(id), let snapshot = snapshots[id],
+                  inFlight[id] == nil, hourlyInFlight[id] == nil, let snapshot = snapshots[id],
                   backoffs[id]?.holds(at: now(), forced: false) != true
             else { continue }
-            hourlyInFlight.insert(id)
-            defer { hourlyInFlight.remove(id) }
-            let read = await ProviderRefreshDeadline.run(timeout: providerRefreshTimeout) {
-                await provider.refreshHourlyReads(of: snapshot)
+            let task = Task { [providerRefreshTimeout] () -> HourlyReadOutcome in
+                let read = await ProviderRefreshDeadline.run(timeout: providerRefreshTimeout) {
+                    await provider.refreshHourlyReads(of: snapshot)
+                }
+                guard let read else { return .timedOut }
+                guard let updated = read else { return .noUpdate }
+                return .updated(updated)
             }
-            guard let read else {
-                AppLog.warn(.refresh, "\(id) hourly reads timed out after \(Int(providerRefreshTimeout))s")
+            hourlyInFlight[id] = task
+            defer { if hourlyInFlight[id] == task { hourlyInFlight[id] = nil } }
+            let outcome = await task.value
+            guard !task.isCancelled else {
+                AppLog.debug(.refresh, "cancelled \(id) hourly reads; keeping last-good snapshot")
                 continue
             }
-            guard let updated = read, providersByID[id] === provider, provider.provider.isEnabled, snapshots[id] == snapshot else { continue }
-            snapshots[id] = updated
-            cache.save(snapshots)
+            switch outcome {
+            case .timedOut:
+                AppLog.warn(.refresh, "\(id) hourly reads timed out after \(Int(providerRefreshTimeout))s")
+            case .noUpdate:
+                break
+            case .updated(let updated):
+                guard providersByID[id] === provider, provider.provider.isEnabled, snapshots[id] == snapshot else { continue }
+                snapshots[id] = updated
+                cache.save(snapshots)
+            }
         }
     }
 
