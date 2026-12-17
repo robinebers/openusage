@@ -29,7 +29,7 @@ openusage codex@1a2b3c4d   # one account, by its id
 |---|---|
 | 0 | Printed. |
 | 2 | Invalid arguments, or a provider argument that names no account. |
-| 4 | Nothing fetched yet for the named accounts. Open OpenUsage and add or refresh an account. The empty envelope still prints. Also returned when the app's settings can't be opened. |
+| 4 | Nothing fetched yet for the named accounts. Open OpenUsage and add, enable, or refresh an account. The empty envelope still prints. Also returned when the app's settings can't be opened. |
 
 ## Output
 

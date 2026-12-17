@@ -39,8 +39,8 @@ be detected, so use the copy button to share a picture.
 | Provider account counts | Once per active install per local day | Yes |
 
 - The **app use** ping says the app was active today, with the app and macOS version, which providers
-  you have accounts for, and which metrics they have. Metric ids name the provider and metric
-  (`claude.session`), never the account. A random install id lets the team count daily users.
+  have at least one enabled account, and which metrics are shown. Metric ids name the provider and
+  metric (`claude.session`), never the account. A random install id lets the team count daily users.
 - A **crash report** holds the crash's reason text, the stack trace where it crashed, and the full file
   paths of the binaries on that stack. These usually include OpenUsage's own path, so when the app runs
   from inside your home folder (such as `~/Downloads`) a report can include your Mac user folder's name.
