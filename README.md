@@ -39,6 +39,7 @@ The app updates itself with signed, notarized [Sparkle](docs/updates.md) updates
 - **[Amp](docs/providers.md#amp)**: agent usage, orb hours, Amp Free, credits
 - **[Antigravity](docs/providers.md#antigravity)**: Gemini, Argon, and Claude/GPT limits via `agy` 1.5.22 or later.
   OpenUsage supports mise installs. Each account uses its own private CLI profile.
+- **[Capy](docs/providers.md#capy)**: organization credits, reviews, machine minutes, and daily API value, tokens and top models
 - **[Copilot](docs/providers.md#copilot)**: credits, extra usage, chat, completions, organization billing, GitHub Enterprise on GHE.com
 - **[Devin](docs/providers.md#devin)**: daily and weekly quota, extra usage
 - **[Grok](docs/providers.md#grok)**: weekly limit, extra usage

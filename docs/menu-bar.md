@@ -45,6 +45,7 @@ If Claude reports only Weekly, it appears on its own. If Session becomes availab
 | Claude, ChatGPT, Muse Code, Z.ai | Session and Weekly |
 | Antigravity | Gemini 5h and Gemini Weekly |
 | Amp | Agent Usage and Orb Hours |
+| Capy | Credits in dollars left, even when the dashboard shows Used |
 | Copilot | Credits for individuals, Org Credits for organizations |
 | Devin | Weekly and Extra Usage |
 | Grok | Weekly |

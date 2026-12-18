@@ -336,6 +336,7 @@ final class WidgetDataStore {
         }
 
         result.displayMode = meterStyle
+        result.isGrantedBalance = descriptor.providerKind == .capy && descriptor.limitResource?.kind == .balance
         result.priorityLimits = priorityLimits
         result.resetDisplayMode = resetDisplayMode
         result.showsPaceMarks = showsPaceMarks

@@ -25,6 +25,7 @@ final class UnreportedRowsTests: XCTestCase {
             }
         }
         XCTAssertEqual(shown, [
+            "capy.today": "$0 · 0 tokens", "capy.yesterday": "$0 · 0 tokens", "capy.last30": "$0 · 0 tokens",
             "codex.today": "0 tokens", "codex.yesterday": "0 tokens", "codex.last30": "0 tokens",
             "cursor.today": "$0 · 0 tokens", "cursor.yesterday": "$0 · 0 tokens", "cursor.last30": "$0 · 0 tokens",
             "ollama.today": "$0 · 0 tokens", "ollama.yesterday": "$0 · 0 tokens", "ollama.last30": "$0 · 0 tokens",

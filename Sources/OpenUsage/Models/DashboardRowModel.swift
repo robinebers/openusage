@@ -68,6 +68,9 @@ extension WidgetData {
         guard hasMeterStyleToggle, let limit else { return nil }
         let other = displayMode == .remaining ? used : max(0, limit - used)
         let word = (displayMode == .remaining ? WidgetDisplayMode.used : .remaining).label.lowercased()
+        if isGrantedBalance, limit > 0 {
+            return "\(MetricFormatter.number(other / limit * 100, kind: .percent, style: .row)) \(word)"
+        }
         return "\(MetricFormatter.number(other, kind: kind, style: .row, currencyCode: currencyCode)) \(word)"
     }
 }

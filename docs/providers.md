@@ -13,6 +13,7 @@ How each provider signs in and what its card shows.
 | Grok Build | Browser (cursor.com) | Total Usage, Build Models, Other Models, Extra Usage, Grok Bot, Requests, Credits, Today, Yesterday, Last 30 Days |
 | Amp | Device code (Amp) | Agent Usage, Orb Hours, Amp Free, Credits |
 | Antigravity | Google through the Antigravity CLI | Gemini 5h, Gemini Weekly, Argon Weekly, Other 5h, Other Weekly |
+| Capy | Read-only API key | Credits, Reviews, Minutes, Today, Yesterday, Last 30 Days |
 | Copilot | Device code (GitHub or GHE.com) | Credits, Extra Usage, Chat, Completions |
 | Copilot organization | Organization and token | Org Credits, Org Spend |
 | Devin | Browser (devin.ai) | Daily, Weekly, Extra Usage |
@@ -140,6 +141,22 @@ How the history is read:
   stays visible between refreshes.
 - Gemini and Other (Claude and GPT) each have five-hour and weekly limits when reported. Argon Weekly appears
   only when Google reports a separate allowance. An unused window can have no reset time.
+
+## Capy
+
+- Create a `read_only` service user and its key in Capy's **Settings → API**, give it access to the whole
+  organization, and paste the key when you add Capy in Accounts. The account is named after the key's
+  organization.
+- **Credits**, **Reviews** (review credits), and **Minutes** (machine minutes) show what's left of each grant
+  and when it resets. Each allowance has its own reset. A balance with no grant shows its amount, and an
+  unlimited one shows Unlimited. **Credits** shows the dollars left in the menu bar.
+- **Today**, **Yesterday**, and **Last 30 Days** show the API value of all usage and its tokens: what Capy
+  billed plus the estimated value of usage through connected subscriptions and your own API keys. Days start at
+  00:00 UTC. Last 30 Days includes today. Recent totals can change as usage settles. Tokens count input and
+  output once, including cached input.
+- Hover a day row for its top models by API value or tokens, and its tokens by kind. Machine time and Capy's
+  token fee are not models.
+- The right-click menu adds a **Usage Dashboard** link.
 
 ## Copilot
 

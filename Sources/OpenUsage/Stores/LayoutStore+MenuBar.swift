@@ -35,6 +35,7 @@ extension LayoutStore {
         case .claude, .codex, .muse, .zai: ["session", "weekly"]
         case .antigravity: ["geminiPro", "geminiWeekly"]
         case .amp: ["agent", "orbHours"]
+        case .capy: ["credits"]
         case .devin: ["weekly", "extra"]
         case .opencodeGo: ["session", "weekly", "monthly"]
         case .openrouter: ["balance"]

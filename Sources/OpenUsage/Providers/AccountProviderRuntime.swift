@@ -184,6 +184,7 @@ final class AccountProviderRuntime: ProviderRuntime {
             case .cursor: try await refreshCursor(credential)
             case .amp: try await refreshAmp(credential)
             case .antigravity: try await refreshAntigravity(credential)
+            case .capy: try await refreshCapy(credential)
             case .copilot: try await refreshCopilot(credential)
             case .devin: try await refreshDevin(credential)
             case .grok: try await refreshGrok(credential)

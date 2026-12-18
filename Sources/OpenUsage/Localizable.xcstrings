@@ -680,6 +680,16 @@
         }
       }
     },
+    "Capy didn’t allow this key to read the organization’s usage. Use a key with access to the whole organization." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capy 不允许此密钥读取组织的用量。请使用可访问整个组织的密钥。"
+          }
+        }
+      }
+    },
     "Change Domain" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1846,6 +1856,16 @@
         }
       }
     },
+    "Minutes" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分钟"
+          }
+        }
+      }
+    },
     "Month Through %@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2906,6 +2926,16 @@
         }
       }
     },
+    "Reviews" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "评审"
+          }
+        }
+      }
+    },
     "Running Out" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3828,6 +3858,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "卸载"
+          }
+        }
+      }
+    },
+    "Unlimited" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不限量"
           }
         }
       }
