@@ -38,7 +38,11 @@ final class CapyProviderTests: XCTestCase {
         let lines = try XCTUnwrap(store.accounts(in: layout.displayGroups).first).lines
 
         XCTAssertEqual(lines.prefix(3).map(\.data.amountText), ["35% left", "72% left", "48% left"])
-        XCTAssertEqual(lines.prefix(3).map(\.data.valueText), ["35%", "72%", "48%"], "the bar shows the percent alone, like every meter")
+        let barText = lines.prefix(3).map { line -> String? in
+            guard case .bar(_, _, let value, _, _) = line.data.dashboardRow(now: now).mark else { return nil }
+            return value
+        }
+        XCTAssertEqual(barText, ["35%", "72%", "48%"], "the bar shows the percent alone, like every meter, so it fits its column")
         XCTAssertEqual(lines.prefix(3).map { $0.data.compactResetText(now: now) }, ["19d 14h", "6d 14h", "19d 14h"])
         XCTAssertEqual(lines.suffix(3).map(\.data.unboundedDetail), ["$0 · 0 tokens", "$26.25 · 9.5M tokens", "$26.25 · 9.5M tokens"])
         let last30 = try XCTUnwrap(store.usageBreakdown(for: try XCTUnwrap(lines.last).descriptor))
