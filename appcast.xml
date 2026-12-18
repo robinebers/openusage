@@ -3,6 +3,46 @@
     <channel>
         <title>OpenUsage</title>
         <item>
+            <title>0.8.3-beta.1</title>
+            <pubDate>Fri, 18 Dec 2026 19:32:13 +0000</pubDate>
+            <sparkle:channel>beta</sparkle:channel>
+            <sparkle:version>932</sparkle:version>
+            <sparkle:shortVersionString>0.8.3-beta.1</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[## v0.8.3-beta.1
+
+### New Features
+- Add Capy as a provider: paste a read-only API key to see your organization's credits, review credits, machine minutes, daily usage and top models. ([openusage#1793](https://github.com/robinebers/openusage/pull/1793)) by @robinebers
+- Run `openusage --refresh` to ask the running app for fresh usage before printing results. ([openusage#1806](https://github.com/robinebers/openusage/pull/1806)) by @robinebers
+- Turn off **Enabled** to pause an account without removing it or signing out. ([openusage#1810](https://github.com/robinebers/openusage/pull/1810)) by @robinebers
+
+### Bug Fixes
+- OpenUsage now checks saved settings so tampering with them can’t redirect sign-ins or hub keys. ([openusage#1808](https://github.com/robinebers/openusage/pull/1808)) by @robinebers
+- OpenUsage now finds the Antigravity CLI (`agy`) when installed with mise. ([openusage#1805](https://github.com/robinebers/openusage/pull/1805)) by @robinebers
+- Antigravity usage now refreshes automatically every five minutes. OpenUsage also clears old `agy` logs. ([openusage#1809](https://github.com/robinebers/openusage/pull/1809)) by @robinebers
+- Menu bar readings no longer flash when space gets tight. Hidden readings return when there’s room. ([openusage#1796](https://github.com/robinebers/openusage/pull/1796)) by @robinebers
+
+### Chores
+- Updated the PostHog SDK from 4.2.4 to 4.5.1. ([openusage#1791](https://github.com/robinebers/openusage/pull/1791)) by @dependabot
+
+---
+
+### Changelog
+**Full Changelog**: [v0.8.2...v0.8.3-beta.1](https://github.com/robinebers/openusage/compare/v0.8.2...v0.8.3-beta.1)
+
+- [70dead3](https://github.com/robinebers/openusage/commit/70dead306041a57f9bd6d494495394dc680e3144) Add Capy as a provider by @robinebers
+- [ecfa390](https://github.com/robinebers/openusage/commit/ecfa390c2516de48ea05a91e9c5ea364be620861) Request fresh usage from the CLI by @robinebers
+- [235cdf5](https://github.com/robinebers/openusage/commit/235cdf518809e7674bafd28deb617f6ac7c3016c) Pause individual accounts by @robinebers
+- [d3ae1ea](https://github.com/robinebers/openusage/commit/d3ae1ea86529c697b7cc4366f88b55949264eeef) Validate sign-in and hub settings by @robinebers
+- [fc7b369](https://github.com/robinebers/openusage/commit/fc7b369cf3ac6d4b837822352e0613d3f4bef809) Find mise installations of agy by @robinebers
+- [8c20377](https://github.com/robinebers/openusage/commit/8c203773d3f2e8fa38ee773d5e733c0598b8ccce) Refresh Antigravity automatically and clean up logs by @robinebers
+- [a8eeef7](https://github.com/robinebers/openusage/commit/a8eeef7d484dfb3f0c0491231feee566e8eb6a15) Prevent flashing in crowded menu bars by @robinebers
+- [33096ba](https://github.com/robinebers/openusage/commit/33096ba1423fcc0bf7722a1164f1ea95a6029d43) Update PostHog to 4.5.1 by @dependabot
+
+]]></description>
+            <enclosure url="https://github.com/robinebers/openusage/releases/download/v0.8.3-beta.1/OpenUsage-0.8.3-beta.1.dmg" length="21288639" type="application/octet-stream" sparkle:edSignature="tFLtF1eAx6p93aMhAySTo8JPrPBg//+9BOo2DJLAiay3uuQmNBZJpNQnN3tC76UQi4YudzUpM9NEL1uE1N+sDQ=="/>
+        </item>
+        <item>
             <title>0.8.2</title>
             <pubDate>Sat, 12 Dec 2026 08:45:03 +0000</pubDate>
             <sparkle:version>924.1</sparkle:version>
