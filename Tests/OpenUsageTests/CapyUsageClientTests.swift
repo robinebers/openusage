@@ -73,6 +73,7 @@ final class CapyUsageClientTests: XCTestCase {
             XCTAssertEqual(query["to"], "2026-12-15T09:41:00.000Z")
             XCTAssertEqual(query["granularity"], "day")
             XCTAssertEqual(query["groupBy"], "item")
+            XCTAssertEqual(query["limit"], "1000")
             if query["cursor"] == "2:a+b" {
                 return Self.page(
                     Self.item("2026-12-15", type: "llm", label: "Claude Opus 5.5", subscription: 5, input: 100, output: 20, cacheRead: 80),

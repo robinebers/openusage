@@ -38,6 +38,7 @@ final class CapyProviderTests: XCTestCase {
         let lines = try XCTUnwrap(store.accounts(in: layout.displayGroups).first).lines
 
         XCTAssertEqual(lines.prefix(3).map(\.data.amountText), ["35% left", "72% left", "48% left"])
+        XCTAssertEqual(lines.prefix(3).map(\.data.valueText), ["35%", "72%", "48%"], "the bar shows the percent alone, like every meter")
         XCTAssertEqual(lines.prefix(3).map { $0.data.compactResetText(now: now) }, ["19d 14h", "6d 14h", "19d 14h"])
         XCTAssertEqual(lines.suffix(3).map(\.data.unboundedDetail), ["$0 · 0 tokens", "$26.25 · 9.5M tokens", "$26.25 · 9.5M tokens"])
         let last30 = try XCTUnwrap(store.usageBreakdown(for: try XCTUnwrap(lines.last).descriptor))
@@ -47,6 +48,36 @@ final class CapyProviderTests: XCTestCase {
         XCTAssertTrue(last30.tokenPartsFillTotal)
         store.meterStyle = .used
         XCTAssertEqual(store.menuBarItems(using: layout).map(\.value), ["$111.55"])
+    }
+
+    func testAnOverdrawnGrantStaysAUsedUpMeterWithItsResetAndExportsWhatIsOwed() async throws {
+        let now = CapyUsageClientTests.now
+        let overdrawn = #"""
+        {"organization":{"id":"org_1","name":"Studio"},"grantedDollars":320,"usedDollars":323.25,"remainingDollars":-3.25,
+         "resetsAt":"2027-01-04T00:00:00.000Z","unlimited":false,"included":[]}
+        """#
+        let http = CapyUsageClientTests.http(balance: overdrawn) { _ in CapyUsageClientTests.page() }
+        let runtime = try AccountProviderRuntime.forTesting(.capy, credential: .apiKey("capy_key"), http: http, now: { now })
+        let defaults = isolatedDefaults()
+        let layout = LayoutStore(registry: .from([runtime]), defaults: defaults)
+        let store = WidgetDataStore.forTesting([runtime], defaults: defaults, now: { now })
+        await store.refreshAll()
+        let credits = try XCTUnwrap(store.accounts(in: layout.displayGroups).first?.lines.first)
+
+        XCTAssertTrue(credits.data.isSpent)
+        XCTAssertEqual(credits.data.amountText, "0% left")
+        XCTAssertEqual(credits.data.compactResetText(now: now), "19d 14h")
+        XCTAssertEqual(store.menuBarItems(using: layout).map(\.value), ["-$3.25"])
+        let snapshot = try XCTUnwrap(store.snapshots[runtime.provider.id])
+        let export = try XCTUnwrap(JSONSerialization.jsonObject(
+            with: LimitsEnvelope(providers: [runtime.provider], snapshots: [runtime.provider.id: snapshot], generatedAt: now).data
+        ) as? [String: Any])
+        let resources = try XCTUnwrap(((export["providers"] as? [String: Any])?[runtime.provider.id] as? [String: Any])?["resources"] as? [String: Any])
+        let exported = try XCTUnwrap(resources["credits"] as? [String: Any])
+        XCTAssertEqual(exported["available"] as? Double, -3.25)
+        XCTAssertEqual(exported["limit"] as? Double, 320)
+        XCTAssertEqual(exported["remaining"] as? Double, 0)
+        XCTAssertEqual(exported["resetsAt"] as? String, "2027-01-04T00:00:00.000Z")
     }
 
     func testUnlimitedAndUngrantedBalancesShowWithoutAMeter() {

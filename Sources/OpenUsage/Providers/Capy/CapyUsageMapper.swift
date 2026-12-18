@@ -31,7 +31,7 @@ enum CapyUsageMapper {
         guard let balance else { return nil }
         if balance.unlimited { return .badge(label: label, text: String(localized: "Unlimited")) }
         guard let remaining = balance.remaining else { return nil }
-        guard let granted = balance.granted, granted > 0, remaining >= 0, remaining <= granted else {
+        guard let granted = balance.granted, granted > 0, remaining <= granted else {
             return .values(label: label, values: [MetricValue(number: remaining, kind: format.metricKind, label: "left")])
         }
         return .progress(label: label, used: granted - remaining, limit: granted, format: format, resetsAt: balance.resetsAt)

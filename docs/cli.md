@@ -95,7 +95,8 @@ If the refresh fails or times out, the last fetched values still print, with a w
 Each resource is one value with a `unit`:
 
 - `kind` is `consumption` (`used`) or `balance` (`available`).
-- Bounded consumption adds `limit`, `remaining`, and a 0–1 `utilization`.
+- Bounded consumption adds `limit`, `remaining`, and a 0–1 `utilization`. A bounded balance adds the same, and its
+  `available` is what's left, negative once overdrawn.
 - `resetsAt`, `windowSeconds`, and `expiresAt` (a list of instants for a balance of resets) appear
   only when the provider supplies them.
 - A resource with no current value is left out, not shown as zero.

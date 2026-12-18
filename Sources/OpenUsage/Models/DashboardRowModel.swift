@@ -32,7 +32,7 @@ extension WidgetData {
             mark: .bar(
                 fill: fraction,
                 severity: severity,
-                value: isGrantedBalance ? amountText : valueText,
+                value: valueText,
                 reset: compactResetText(now: now),
                 isUsedUp: isSpent
             ),

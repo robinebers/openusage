@@ -83,8 +83,8 @@ struct CapyUsageClient: Sendable {
         for allowance in body.included ?? [] {
             let balance = CapyUsage.Balance(remaining: allowance.remaining, granted: allowance.granted, resetsAt: allowance.resetsAt)
             switch (allowance.feature, allowance.unit?.lowercased()) {
-            case ("review_credits", nil), ("review_credits", "credits"): usage.reviewCredits = balance
-            case ("machine_minutes", nil), ("machine_minutes", "minutes"): usage.machineMinutes = balance
+            case ("review_credits", "credits"): usage.reviewCredits = balance
+            case ("machine_minutes", "minutes"): usage.machineMinutes = balance
             default: continue
             }
         }
@@ -105,12 +105,14 @@ struct CapyUsageClient: Sendable {
             URLQueryItem(name: "from", value: OpenUsageISO8601.string(from: today.addingTimeInterval(-29 * 86_400))),
             URLQueryItem(name: "to", value: OpenUsageISO8601.string(from: now)),
             URLQueryItem(name: "granularity", value: "day"),
-            URLQueryItem(name: "groupBy", value: "item")
+            URLQueryItem(name: "groupBy", value: "item"),
+            URLQueryItem(name: "limit", value: "1000")
         ]
         var cursors: Set<String> = []
         var cursor: String?
         repeat {
             components.queryItems = query + (cursor.map { [URLQueryItem(name: "cursor", value: $0)] } ?? [])
+            components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
             let page = try Self.decode(SeriesPage.self, from: try await get(components.url!, key: key))
             for item in page.items {
                 let day = Calendar.utc.startOfDay(for: item.start)
