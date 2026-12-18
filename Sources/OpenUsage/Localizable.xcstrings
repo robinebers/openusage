@@ -454,6 +454,16 @@
         }
       }
     },
+    "All accounts are disabled. Turn one back on in Accounts." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所有账户均已停用。请在“账户”中重新启用一个。"
+          }
+        }
+      }
+    },
     "Amp Free" : {
       "shouldTranslate" : false
     },
@@ -726,16 +736,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "检查更新…"
-          }
-        }
-      }
-    },
-    "Choose Refresh or press ⌘R." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "选择“刷新”或按 ⌘R。"
           }
         }
       }
@@ -1190,6 +1190,16 @@
         }
       }
     },
+    "Disabled" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已停用"
+          }
+        }
+      }
+    },
     "Dismiss" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1236,6 +1246,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "编辑账户…"
+          }
+        }
+      }
+    },
+    "Enabled" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已启用"
           }
         }
       }
@@ -3602,6 +3622,16 @@
         }
       }
     },
+    "This Copilot account’s saved domain isn’t a GHE.com address. Remove the account and add it again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 Copilot 账户保存的域名不是 GHE.com 地址。请移除该账户后重新添加。"
+          }
+        }
+      }
+    },
     "This Month" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3628,6 +3658,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此账户已添加为 %@。"
+          }
+        }
+      }
+    },
+    "This account isn’t a login from the CLIProxyAPI hub at %@. Remove the hub and connect it again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此账户不是 CLIProxyAPI Hub（%@）上的登录，请移除该 Hub 后重新连接。"
           }
         }
       }

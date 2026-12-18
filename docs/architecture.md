@@ -72,9 +72,9 @@ It leaves `openusage.layout.v2`, `menuBarLimit`, and `menuBarAlwaysShows` untouc
 `AppContainer.startRefreshing` runs at launch and then every 5 minutes (`RefreshSetting.interval`).
 
 - Each pass reads the hub login lists that are due, refreshes accounts, checks quota notifications,
-  and ticks telemetry. Antigravity reads usage only at sign-in and on manual refresh.
+  and ticks telemetry.
 - An account is skipped if its snapshot is less than an interval old or it is in backoff
-  (`RefreshBackoff`). Each account has a two-minute deadline.
+  (`RefreshBackoff`). Each attempt has a two-minute deadline.
 - Halfway between passes, `refreshHourlyReads` runs reads a provider must not get in the same burst
   as usage, such as Claude's plan. Claude's reset grants are read right after usage, at most hourly.
 - ⌘R runs `AppContainer.refreshNow`, which reads every hub's login list and then runs
@@ -84,7 +84,13 @@ It leaves `openusage.layout.v2`, `menuBarLimit`, and `menuBarAlwaysShows` untouc
 
 `OpenUsageCLI` finds the app bundle it ships inside and hands off to `UsageReader`, which reads
 the stored accounts and the snapshot cache. `LimitsEnvelope` writes the `openusage.limits.v2`
-JSON from each account's metric declarations. The command never refreshes and never opens the Keychain.
+JSON from each account's metric declarations. The command never opens the Keychain.
+
+With `--refresh`, the helper and app both use `UsageReader` to select enabled accounts. The
+helper checks again after the refresh in case an account was disabled while it waited. A
+bundle-specific `DistributedNotificationCenter` channel carries the request, acknowledgement and
+completion, matched by UUID. Only the single-instance lock owner listens. `WidgetDataStore`
+shares in-flight reads and applies a 60-second cache window without forcing a full refresh pass.
 
 ## Views
 
@@ -94,7 +100,9 @@ JSON from each account's metric declarations. The command never refreshes and ne
 - `PriorityBoard` ranks readings for the Priority tab. `MenuBarContentBuilder` takes selected
   readings in All Usage order, optionally filters them by the same `PriorityItem.Reason` rules,
   then applies the account limit. `MenuBarStripLayout` pairs readings within each account and fits them
-  between the status button’s right edge and the notch or screen edge.
+  between the status button’s right edge and the notch or screen edge. If a wider strip
+  fails to fit, `StatusItemController` restores the last fit and waits for more room or
+  new content before retrying. VoiceOver updates independently of the image.
 - `WidgetGroupedListView` shows All Usage. During menu bar customization it presents the same
   cards with checkboxes and drag handles. `LayoutStore` saves selections and order.
 - `DashboardView` switches between the dashboard (`DashboardContentView`), Accounts

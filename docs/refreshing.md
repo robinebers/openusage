@@ -1,20 +1,21 @@
 # Refreshing
 
-OpenUsage refreshes most accounts every 5 minutes. There is no setting for the interval.
+OpenUsage refreshes accounts every 5 minutes. There is no setting for the interval.
 
-[Antigravity](providers.md#antigravity) updates only at sign-in and on manual refresh, including
-**⌘R**. Launch and wake leave its last reading in place. If a signed-in account has no saved
-reading, choose **Refresh** to load it.
+A [disabled account](accounts.md#disable-an-account) isn't refreshed by any trigger, including **⌘R**
+and its **Refresh** menu item. Turning it back on refreshes it once unless the provider asked it
+to wait, even if the rate limit arrived while the account was disabled.
 
 ## When data updates
 
 | Trigger | What refreshes |
 | --- | --- |
-| Launch | Automatically refreshed accounts whose saved values are 5 minutes old or more |
-| Every 5 minutes | All except Antigravity. A pass missed during sleep runs on wake |
+| Launch | Accounts whose saved values are 5 minutes old or more |
+| Every 5 minutes | Every account. A pass missed during sleep runs on wake |
 | Adding an account | That account |
 | **⌘R**, or clicking **Next update in …** | Every account, skipping the cache and the wait after a failure |
 | A provider's or an account's **Refresh** menu item | Its accounts, like ⌘R |
+| [`openusage --refresh`](cli.md#refresh-before-printing) | Selected accounts if a reading is missing or at least 60 seconds old. Waits for reads in progress and respects retry waits |
 | Claiming a rate-limit reset | That account |
 | Launch, opening Accounts, **⌘R**, and hourly | Each [CLIProxyAPI hub](cliproxyapi.md#staying-in-sync)'s login list. ⌘R reads it before usage |
 | Replacing a hub's management key | Every account from that hub |
@@ -48,7 +49,7 @@ relaunch too.
 A failed refresh keeps the last good values. The account shows under **Needs Attention** in
 Priority, and **Fix** opens its page with the reason. The next successful refresh clears the error.
 
-For accounts that refresh automatically, a failed read can delay the next try:
+A failed read can delay the next try:
 
 - 5 minutes, doubling with each failure in a row, up to an hour.
 - One request an hour if its key or sign-in keeps being refused.
@@ -64,8 +65,8 @@ When a provider rate-limits OpenUsage (HTTP 429, or GitHub's HTTP 403), the acco
 `Retry-After` asks, up to an hour, or on the doubling schedule. Claude's wait covers every card
 signed in to the same Anthropic login, and survives a relaunch.
 
-An account that doesn't answer within two minutes shows "Refresh timed out after 120s" and is tried
-again on a later pass.
+Each attempt has a two-minute deadline. If it expires, the account shows "Refresh timed out after
+120s" and is tried again on a later pass.
 
 Values more than two refresh cycles old get a clock next to the account's name, and the
 [`openusage` command](cli.md) marks them `"stale": true`.

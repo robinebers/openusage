@@ -10,12 +10,22 @@ struct AccountListRow<Grip: View>: View {
             grip
         } title: {
             Text(provider.displayName)
-                .foregroundStyle(.primary)
+                .foregroundStyle(provider.isEnabled ? .primary : .secondary)
                 .layoutPriority(1)
             if let accountLabel = provider.labelBesideName {
                 Text(accountLabel)
                     .foregroundStyle(.secondary)
                     .concealingAccountName(of: provider)
+            }
+            if !provider.isEnabled {
+                Text("Disabled")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 2)
+                    .background(Theme.controlFill, in: Capsule())
             }
         }
     }

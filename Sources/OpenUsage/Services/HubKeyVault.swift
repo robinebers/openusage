@@ -19,16 +19,24 @@ protocol HubKeyVault: Sendable {
 extension HubKeyVault {
     /// The hub's management key, only for the address it was saved for.
     func key(for hubID: UUID, at url: URL) throws -> String {
-        let host = CLIProxyHub.host(of: url)
-        guard let stored = try load(hubID) else {
+        guard let stored = try stored(hubID, at: url) else {
+            let host = CLIProxyHub.host(of: url)
             AppLog.error(LogTag.auth("cliproxy"), "\(host) has no stored management key")
             throw ProviderError.unavailable("The management key for the CLIProxyAPI hub at \(host) is missing. Replace it in Accounts.")
         }
+        return stored.key
+    }
+
+    /// The hub's stored key, or nil when it has none. Throws when the key was saved for another address,
+    /// so neither that key nor a replacement for it goes to `url`.
+    func stored(_ hubID: UUID, at url: URL) throws -> HubKey? {
+        guard let stored = try load(hubID) else { return nil }
         guard stored.url == url else {
+            let host = CLIProxyHub.host(of: url)
             AppLog.error(LogTag.auth("cliproxy"), "\(host) is not the address its management key was saved for; not sending it")
             throw ProviderError.unavailable("The CLIProxyAPI hub at \(host) isn’t the address its management key was saved for. Remove the hub and connect it again.")
         }
-        return stored.key
+        return stored
     }
 }
 

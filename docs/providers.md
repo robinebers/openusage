@@ -130,13 +130,15 @@ How the history is read:
 
 - [Install Google's Antigravity CLI](https://antigravity.google/docs/cli/getting-started)
   (`agy` 1.5.22 or later). OpenUsage checks `~/.local/bin`, `/opt/homebrew/bin`, and `/usr/local/bin`.
+  For mise installs, it then checks `~/.local/share/mise/installs/antigravity-cli/global/agy`
+  followed by `~/.local/share/mise/installs/antigravity-cli/latest/agy`. It skips the mise shim.
 - Choose **Antigravity** in Accounts, sign in with Google, and paste the code into OpenUsage.
   If the browser stays closed, choose **Open Browser** or **Copy Link**.
 - Each account gets a private CLI profile. The CLI's `cli.log` link can stay in place between
-  refreshes. [Older accounts need to sign in again](accounts.md#sign-in-again).
-- OpenUsage runs `agy usage --json` at sign-in and when you refresh manually. Press **⌘R** or choose
-  **Refresh** on the account. The last reading stays visible between refreshes. See
-  [Google’s guidance on polling](https://github.com/google-antigravity/antigravity-cli/issues/2053#issuecomment-7276575602).
+  refreshes, and OpenUsage deletes the CLI's older logs before each run.
+  [Older accounts need to sign in again](accounts.md#sign-in-again).
+- OpenUsage runs `agy usage --json` at sign-in, every 5 minutes, and on **⌘R**. The last reading
+  stays visible between refreshes.
 - Gemini and Other (Claude and GPT) each have five-hour and weekly limits when reported. Argon Weekly appears
   only when Google reports a separate allowance. An unused window can have no reset time.
 
@@ -165,6 +167,8 @@ How the history is read:
 - A GHE.com sign-in checks your Copilot seat once and isn't added without one. The account shows its
   domain on the dashboard and **Signed in at** its domain on its page. **Sign In Again…** keeps the
   domain.
+- The sign-in goes only to github.com or a GHE.com domain. An account whose saved domain is anything
+  else isn't read; remove it and add it again.
 - Extra Usage hides when the plan doesn't allow it.
 
 To see an organization's billing, add it as its own account. Choose Copilot, then **Organization

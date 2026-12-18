@@ -32,6 +32,44 @@ final class AntigravityCLITests: XCTestCase {
         }
     }
 
+    func testFindsExecutableMiseInstallInsteadOfShim() throws {
+        let fm = FileManager.default
+        let systemRoot = fm.temporaryDirectory.appending(path: UUID().uuidString)
+        let home = systemRoot.appending(path: "Users/test")
+        let mise = home.appending(path: ".local/share/mise")
+        let installs = mise.appending(path: "installs/antigravity-cli")
+        let version = installs.appending(path: "1.5.25")
+        try fm.createDirectory(at: version, withIntermediateDirectories: true)
+        addTeardownBlock { try FileManager.default.removeItem(at: systemRoot) }
+        try fm.createDirectory(at: mise.appending(path: "shims"), withIntermediateDirectories: true)
+        let shim = mise.appending(path: "shims/agy")
+        try Data().write(to: shim)
+        try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: shim.path)
+
+        let binary = version.appending(path: "antigravity")
+        try Data().write(to: binary)
+        try fm.createSymbolicLink(atPath: version.appending(path: "agy").path, withDestinationPath: "antigravity")
+        let latest = installs.appending(path: "latest")
+        try fm.createSymbolicLink(atPath: latest.path, withDestinationPath: "./1.5.25")
+        XCTAssertNil(AntigravityCLI.findExecutable(home: home, systemRoot: systemRoot))
+
+        try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: binary.path)
+        XCTAssertEqual(AntigravityCLI.findExecutable(home: home, systemRoot: systemRoot), latest.appending(path: "agy"))
+        let global = installs.appending(path: "global")
+        try fm.createSymbolicLink(atPath: global.path, withDestinationPath: "./1.5.25")
+        XCTAssertEqual(AntigravityCLI.findExecutable(home: home, systemRoot: systemRoot), global.appending(path: "agy"))
+
+        for executable in [
+            systemRoot.appending(path: "usr/local/bin/agy"),
+            systemRoot.appending(path: "opt/homebrew/bin/agy"),
+            home.appending(path: ".local/bin/agy")
+        ] {
+            try fm.createDirectory(at: executable.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try fm.copyItem(at: binary, to: executable)
+            XCTAssertEqual(AntigravityCLI.findExecutable(home: home, systemRoot: systemRoot), executable)
+        }
+    }
+
     func testLoginAndUsageShareOnlyTheirOwnPrivateHome() async throws {
         let cli = try fixture("""
         case "$*" in
@@ -180,6 +218,53 @@ final class AntigravityCLITests: XCTestCase {
         _ = try await cli.usage(profile: id)
         let link = cli.home(id).appending(path: ".gemini/antigravity-cli/cli.log")
         XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: link.path), "log/cli-20261208_115600.log")
+    }
+
+    func testRepeatedUsageKeepsOnlyTheCurrentAndNewestCLILogs() async throws {
+        let cli = try fixture("""
+        run=$(($(cat runs 2>/dev/null || echo 0) + 1))
+        echo "$run" > runs
+        mkdir -p .gemini/antigravity-cli/log
+        cd .gemini/antigravity-cli
+        touch "log/cli-20261208_11560$run.log"
+        ln -sfh "log/cli-20261208_11560$run.log" cli.log
+        echo '{}'
+        """)
+        let id = UUID()
+        try cli.create(profile: id)
+        for _ in 0..<5 { _ = try await cli.usage(profile: id) }
+        let log = cli.home(id).appending(path: ".gemini/antigravity-cli/log")
+        let names = try FileManager.default.contentsOfDirectory(atPath: log.path).sorted()
+        XCTAssertEqual(names.count, 2, "each run removes the logs before the current one: \(names)")
+        let link = cli.home(id).appending(path: ".gemini/antigravity-cli/cli.log")
+        XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: link.path), "log/" + names[1])
+        XCTAssertNoThrow(try cli.checkHome(cli.home(id)))
+    }
+
+    func testAnOverlappingRunKeepsTheLogAnotherRunIsAboutToLink() async throws {
+        let cli = try fixture("""
+        run=$(($(cat runs 2>/dev/null || echo 0) + 1))
+        echo "$run" > runs
+        mkdir -p .gemini/antigravity-cli/log
+        touch ".gemini/antigravity-cli/log/cli-20261208_11560$run.log"
+        if [ "$run" = 1 ]; then
+          i=0; while [ ! -e go ] && [ $i -lt 100 ]; do sleep 0.05; i=$((i + 1)); done
+        fi
+        ln -sfh "log/cli-20261208_11560$run.log" .gemini/antigravity-cli/cli.log
+        echo '{}'
+        """)
+        let id = UUID()
+        try cli.create(profile: id)
+        let home = cli.home(id)
+        let first = Task { try await cli.usage(profile: id) }
+        let firstLog = home.appending(path: ".gemini/antigravity-cli/log/cli-20261208_115601.log")
+        for _ in 0..<100 where !FileManager.default.fileExists(atPath: firstLog.path) {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        _ = try await cli.usage(profile: id)
+        try Data().write(to: home.appending(path: "go"))
+        _ = try await first.value
+        XCTAssertNoThrow(try cli.checkHome(home), "the first run's log survived the overlapping run")
     }
 
     func testRejectsUnsafeCLILogLinks() throws {

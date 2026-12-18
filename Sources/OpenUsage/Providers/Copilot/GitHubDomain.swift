@@ -9,8 +9,17 @@ enum GitHubDomain: Hashable, Sendable {
 
     static let invalidMessage = String(localized: "OpenUsage works with GitHub Enterprise on GHE.com. Enter an address like octocorp.ghe.com.")
 
-    init(saved domain: String?) {
-        self = domain.map(Self.enterprise) ?? .github
+    static let invalidSavedMessage: LocalizedStringResource = "This Copilot account’s saved domain isn’t a GHE.com address. Remove the account and add it again."
+
+    /// Reads an account's saved domain back. Nil when it is not one `saved` would have written:
+    /// preferences are not the Keychain, and the account's sign-in is sent to this domain.
+    init?(saved domain: String?) {
+        guard let domain else {
+            self = .github
+            return
+        }
+        guard let parsed = Self(parsing: domain), parsed.saved == domain else { return nil }
+        self = parsed
     }
 
     /// Reads a typed or pasted address. It trims and lowercases it and drops the scheme and path, so a

@@ -5,7 +5,8 @@ The dashboard opens above the current app’s windows.
 
 See what needs attention on **Priority**. Open **All Usage** for every account, limit, and balance.
 Click **Customize** to choose [menu bar](docs/menu-bar.md) readings by account and drag them
-into order. **Open Settings** takes you to [Display](docs/settings.md#menu-bar) without losing your place.
+into order. When space is tight, your first readings stay in view.
+**Open Settings** takes you to [Display](docs/settings.md#menu-bar) without losing your place.
 Hidden readings keep their settings, even when you [unify accounts](docs/dashboard.md#unify-multiple-accounts).
 
 Upgrading from 0.8.1? [Priority pins for your current accounts carry over](docs/menu-bar.md#upgrading-from-081).
@@ -37,7 +38,7 @@ The app updates itself with signed, notarized [Sparkle](docs/updates.md) updates
 - **[Grok Build](docs/providers.md#grok-build)**: total usage, model usage, extra usage, requests, credits, daily spend and tokens
 - **[Amp](docs/providers.md#amp)**: agent usage, orb hours, Amp Free, credits
 - **[Antigravity](docs/providers.md#antigravity)**: Gemini, Argon, and Claude/GPT limits via `agy` 1.5.22 or later.
-  Manual refreshes reuse each account's private CLI profile.
+  OpenUsage supports mise installs. Each account uses its own private CLI profile.
 - **[Capy](docs/providers.md#capy)**: organization credits, reviews, machine minutes, and daily API value, tokens and top models
 - **[Copilot](docs/providers.md#copilot)**: credits, extra usage, chat, completions, organization billing, GitHub Enterprise on GHE.com
 - **[Devin](docs/providers.md#devin)**: daily and weekly quota, extra usage
@@ -64,6 +65,8 @@ files, or logs. See [Accounts](docs/accounts.md). Coming from 0.7.x? See
 - **All Usage.** Every account and limit in one place, with resets, your pace, and an optional mark
   where an even pace would be.
 - **Your layout.** Drag providers, accounts, and readings into order. Hide anything you don’t track.
+- **Disable accounts.** Pause an account without losing its sign-in or settings. Turning it back on
+  respects [provider rate limits](docs/refreshing.md#when-a-fetch-fails).
 - **Unify multiple accounts.** Show your Claude or ChatGPT accounts as one card, with one bar per limit.
 - **Rate-limit resets.** See and spend Claude, ChatGPT, and Z.ai resets.
 - **Share.** Copy a picture of your usage to the clipboard.
@@ -73,7 +76,9 @@ files, or logs. See [Accounts](docs/accounts.md). Coming from 0.7.x? See
   through too fast while they still have plenty left, and see limits about to reset mostly unused.
 - **Global shortcut.** Toggle the panel from anywhere.
 - **Languages.** Follows your macOS language; English and Simplified Chinese are supported.
-- **[Command line](docs/cli.md).** Your usage as JSON, for scripts and agents.
+- **[Command line](docs/cli.md).** Print cached usage for enabled accounts as JSON. With
+  `openusage --refresh`, the running app reuses readings less than 60 seconds old and updates older ones.
+  The command warns you when a provider's rate limit prevents an update.
 - **[Automatic updates](docs/updates.md).** Signed, notarized updates, with an optional beta channel.
 - **[Proxy support](docs/proxy.md).** Route provider requests through a SOCKS5, HTTP, or HTTPS proxy.
 
