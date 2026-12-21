@@ -160,8 +160,9 @@ final class ProviderLoginTests: XCTestCase {
         let start = try XCTUnwrap(http.requests.first { $0.url.path == "/oidc/device/authorization" })
         XCTAssertEqual(start.formFields, ["client_id": MuseLogin.clientID], "no scope field at all")
         let token = try XCTUnwrap(http.requests.first { $0.url.path == "/oidc/device/token" })
-        XCTAssertEqual(token.formFields["grant_type"], "urn:ietf:params:oauth:grant-type:device_code")
-        XCTAssertEqual(token.formFields["device_code"], "device")
+        XCTAssertEqual(token.formFields, [
+            "client_id": MuseLogin.clientID, "device_code": "device", "grant_type": "urn:ietf:params:oauth:grant-type:device_code"
+        ])
         let key = try XCTUnwrap(http.requests.first { $0.url.path == "/muse-code/key" })
         XCTAssertEqual(key.headers["Authorization"], "Bearer dca:muse-access")
         XCTAssertEqual(key.jsonBody?["onboard"] as? Bool, false)
@@ -173,7 +174,7 @@ final class ProviderLoginTests: XCTestCase {
         let http = RoutingHTTPClient { request in
             switch (request.url.host, request.url.path) {
             case ("ampcode.com", "/api/auth/cli-device-authorization"):
-                return .json(#"{"device_code":"device","user_code":"DS2-3VV-FPM","verification_uri":"https://ampcode.com/auth/cli/device","verification_uri_complete":"https://ampcode.com/auth/cli/device?user_code=DS2-3VV-FPM","expires_in":300,"interval":1}"#)
+                return .json(#"{"device_code":"device","user_code":"DS2-3VV-FPM","verification_uri":"https://ampcode.com/auth/cli/device","verification_uri_complete":"https://ampcode.com/auth/cli/device?user_code=DS2-3VV-FPM&src=server","expires_in":300,"interval":1}"#)
             case ("ampcode.com", "/api/auth/cli-device-token"):
                 polls.value += 1
                 if polls.value == 1 { return .json(#"{"error":"authorization_pending"}"#, status: 400) }
@@ -197,7 +198,7 @@ final class ProviderLoginTests: XCTestCase {
         )))
         XCTAssertEqual(prompt.value?.deviceCode?.userCode, "DS2-3VV-FPM")
         XCTAssertEqual(
-            prompt.value?.deviceCode?.verificationURL, URL(string: "https://ampcode.com/auth/cli/device?user_code=DS2-3VV-FPM"),
+            prompt.value?.deviceCode?.verificationURL, URL(string: "https://ampcode.com/auth/cli/device?user_code=DS2-3VV-FPM&src=server"),
             "the page Amp returns for its own code; any other code ends at Amp's update-required page"
         )
         let start = try XCTUnwrap(http.requests.first)
