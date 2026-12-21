@@ -169,16 +169,19 @@ final class ProviderLoginTests: XCTestCase {
 
     func testAmpDeviceLoginOpensTheAmpCLIPageAndNamesTheAccountByItsUsageEmail() async throws {
         let accessToken = unsignedJWT(#"{"sub":"user_01AMP","exp":1794290794}"#)
+        let polls = TestSwitch(0)
         let http = RoutingHTTPClient { request in
-            switch request.url.path {
-            case "/user_management/authorize/device":
-                .json(#"{"device_code":"device","user_code":"AMPC-ODE1","verification_uri":"https://auth.ampcode.com/device","verification_uri_complete":"https://auth.ampcode.com/device?user_code=AMPC-ODE1","expires_in":300,"interval":1}"#)
-            case "/user_management/authenticate":
-                .json(#"{"user":{"id":"user_01AMP","email":"amp@example.com"},"access_token":"\#(accessToken)","refresh_token":"amp-refresh","authentication_method":"MagicAuth"}"#)
-            case "/api/internal":
-                .json(#"{"ok":true,"result":{"displayText":"Signed in as amp@example.com (example)\nIndividual credits: $1.00 remaining"}}"#)
+            switch (request.url.host, request.url.path) {
+            case ("ampcode.com", "/api/auth/cli-device-authorization"):
+                return .json(#"{"device_code":"device","user_code":"DS2-3VV-FPM","verification_uri":"https://ampcode.com/auth/cli/device","verification_uri_complete":"https://ampcode.com/auth/cli/device?user_code=DS2-3VV-FPM","expires_in":300,"interval":1}"#)
+            case ("ampcode.com", "/api/auth/cli-device-token"):
+                polls.value += 1
+                if polls.value == 1 { return .json(#"{"error":"authorization_pending"}"#, status: 400) }
+                return .json(#"{"access_token":"\#(accessToken)","refresh_token":"amp-refresh"}"#)
+            case (_, "/api/internal"):
+                return .json(#"{"ok":true,"result":{"displayText":"Signed in as amp@example.com (example)\nIndividual credits: $1.00 remaining"}}"#)
             default:
-                .json("{}", status: 404)
+                return .json("{}", status: 404)
             }
         }
         let prompt = TestSwitch<LoginPrompt?>(nil)
@@ -192,16 +195,23 @@ final class ProviderLoginTests: XCTestCase {
             expiresAt: Date(timeIntervalSince1970: 1_794_290_794),
             extras: [OAuthTokens.identityKey: "amp:user_01AMP"]
         )))
-        XCTAssertEqual(prompt.value?.deviceCode?.userCode, "AMPC-ODE1")
+        XCTAssertEqual(prompt.value?.deviceCode?.userCode, "DS2-3VV-FPM")
         XCTAssertEqual(
-            prompt.value?.deviceCode?.verificationURL, URL(string: "https://ampcode.com/auth/cli/device?user_code=AMPC-ODE1"),
-            "the page amp login opens, which carries the browser's Amp session to the confirm step"
+            prompt.value?.deviceCode?.verificationURL, URL(string: "https://ampcode.com/auth/cli/device?user_code=DS2-3VV-FPM"),
+            "the page Amp returns for its own code; any other code ends at Amp's update-required page"
         )
-        let start = try XCTUnwrap(http.requests.first { $0.url.path == "/user_management/authorize/device" })
-        XCTAssertEqual(start.formFields, ["client_id": AmpLogin.clientID])
-        let token = try XCTUnwrap(http.requests.first { $0.url.path == "/user_management/authenticate" })
-        XCTAssertEqual(token.formFields["grant_type"], "urn:ietf:params:oauth:grant-type:device_code")
-        XCTAssertEqual(token.formFields["device_code"], "device")
+        let start = try XCTUnwrap(http.requests.first)
+        XCTAssertEqual(start.url, URL(string: "https://ampcode.com/api/auth/cli-device-authorization"))
+        XCTAssertEqual(start.body, Data(), "the Amp CLI starts with an empty form")
+        let tokenRequests = http.requests.filter { $0.url.path != "/api/internal" }.dropFirst()
+        XCTAssertEqual(tokenRequests.count, 2)
+        for poll in tokenRequests {
+            XCTAssertEqual(poll.url, URL(string: "https://ampcode.com/api/auth/cli-device-token"))
+            XCTAssertEqual(
+                poll.formFields, ["device_code": "device", "grant_type": "urn:ietf:params:oauth:grant-type:device_code"],
+                "Amp rejects a device token request that names a client"
+            )
+        }
         let usage = try XCTUnwrap(http.requests.first { $0.url.path == "/api/internal" })
         XCTAssertEqual(usage.headers["Authorization"], "Bearer \(accessToken)")
     }

@@ -107,9 +107,10 @@ struct MuseLogin: ProviderLogin {
     }
 }
 
-/// Amp's device sign-in, under the Amp CLI's own public WorkOS client and through the page `amp login`
-/// opens, which carries the browser's Amp session to the confirm step. The account takes the address
-/// Amp's usage text reports for it, so the sign-in proves it can read usage.
+/// Amp's device sign-in, the server-side flow `amp login` runs on ampcode.com: it names no client, and
+/// Amp's confirm page knows only the codes this flow hands out. The token is a WorkOS token that renews
+/// under the Amp CLI's own public client. The account takes the address Amp's usage text reports for it,
+/// so the sign-in proves it can read usage.
 struct AmpLogin: ProviderLogin {
     static let clientID = "client_01JNSEYM3V0J5AXK4YXNXRXTGP"
     static let authenticateURL = URL(string: "https://authapi.ampcode.com/user_management/authenticate")!
@@ -118,11 +119,10 @@ struct AmpLogin: ProviderLogin {
     func login(prompt: @Sendable (LoginPrompt) async -> Void, pastedCode: AsyncStream<String>) async throws -> (label: String, credential: AccountCredential) {
         let token = try await deviceAuthorization(
             provider: "Amp",
-            startURL: URL(string: "https://authapi.ampcode.com/user_management/authorize/device")!,
-            tokenURL: Self.authenticateURL,
-            clientID: Self.clientID,
+            startURL: URL(string: "https://ampcode.com/api/auth/cli-device-authorization")!,
+            tokenURL: URL(string: "https://ampcode.com/api/auth/cli-device-token")!,
+            clientID: nil,
             scopes: nil,
-            verificationPage: URL(string: "https://ampcode.com/auth/cli/device")!,
             deniedMessage: "Amp device sign-in was denied.",
             http: http,
             prompt: prompt
@@ -274,11 +274,10 @@ private func deviceAuthorization(
     provider: String,
     startURL: URL,
     tokenURL: URL,
-    clientID: String,
+    clientID: String?,
     scopes: String?,
     startFields: [String: String] = [:],
     headers: [String: String] = [:],
-    verificationPage: URL? = nil,
     deniedMessage: LocalizedStringResource,
     http: any HTTPClient,
     prompt: @Sendable (LoginPrompt) async -> Void
@@ -287,18 +286,15 @@ private func deviceAuthorization(
     fields["client_id"] = clientID
     fields["scope"] = scopes
     let device = try await http.postForm(startURL, fields, headers: headers).decoded(DeviceCode.self)
-    let page = verificationPage?.appending(queryItems: [URLQueryItem(name: "user_code", value: device.userCode)])
-    let candidates = [page] + [device.verificationURIComplete, device.verificationURI].map { $0.flatMap { URL(string: $0, relativeTo: startURL)?.absoluteURL } }
-    guard let verificationURL = candidates.compactMap({ $0 }).first(where: { $0.scheme == "https" && $0.host?.isEmpty == false }) else {
+    let candidates = [device.verificationURIComplete, device.verificationURI].compactMap { $0.flatMap { URL(string: $0, relativeTo: startURL)?.absoluteURL } }
+    guard let verificationURL = candidates.first(where: { $0.scheme == "https" && $0.host?.isEmpty == false }) else {
         throw LoginError.invalidResponse
     }
     await prompt(.deviceCode(userCode: device.userCode, verificationURL: verificationURL))
     return try await DeviceCodePoller.poll(interval: device.interval ?? 5, expiresIn: TimeInterval(device.expiresIn)) {
-        let response = try await http.postForm(tokenURL, [
-            "client_id": clientID,
-            "device_code": device.deviceCode,
-            "grant_type": "urn:ietf:params:oauth:grant-type:device_code"
-        ], headers: headers)
+        var fields = ["device_code": device.deviceCode, "grant_type": "urn:ietf:params:oauth:grant-type:device_code"]
+        fields["client_id"] = clientID
+        let response = try await http.postForm(tokenURL, fields, headers: headers)
         if let token = try? JSONDecoder().decode(OAuthTokenResponse.self, from: response.body) {
             return .complete(token)
         }
