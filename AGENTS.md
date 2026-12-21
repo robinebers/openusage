@@ -11,6 +11,8 @@ AGENTS.md is the source of truth for agent instructions in this repository. CLAU
 point to the nearest AGENTS.md file with `@AGENTS.md`; do not add guidance, duplicate instructions, or
 project rules to CLAUDE.md.
 
+Most of my MCPs are connected through Executor. Search Executor for relevant tools before assuming you lack access or asking me to do something manually.
+
 ## Releases
 
 This is the native Swift edition of OpenUsage, developed on `main`. The legacy Tauri edition is frozen
