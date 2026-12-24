@@ -30,7 +30,7 @@ final class VercelProviderTests: XCTestCase {
         XCTAssertEqual(usage.plan, "Token Pass")
         XCTAssertEqual(usage.lines, [
             .percent("Session", 25, resetsAt: try date("2026-12-18T17:40:00.000Z"), periodMs: MetricPeriod.sessionMs),
-            .percent("Monthly", 25, resetsAt: try date("2027-01-01T00:00:00.000Z"), periodMs: MetricPeriod.monthMs),
+            .percent("Monthly", 25, resetsAt: try date("2027-01-01T00:00:00.000Z")),
             .values(label: "AI Gateway Credits", values: [MetricValue(number: 12.5, kind: .dollars)])
         ])
     }
@@ -46,12 +46,21 @@ final class VercelProviderTests: XCTestCase {
     func testTokenPassPlusHasNoSessionAndAProratedGrantIsMeasuredAgainstItself() throws {
         let plus = try VercelUsageMapper.map(Data(#"{"token_pass":{"granted":"20","remaining":"18","resets_at":"2027-01-01T00:00:00.000Z","window":null}}"#.utf8))
         XCTAssertEqual(plus.lines.map(\.label), ["Monthly"])
-        XCTAssertEqual(plus.lines.first, .percent("Monthly", 10, resetsAt: try date("2027-01-01T00:00:00.000Z"), periodMs: MetricPeriod.monthMs))
+        XCTAssertEqual(plus.lines.first, .percent("Monthly", 10, resetsAt: try date("2027-01-01T00:00:00.000Z")))
 
         let prorated = try VercelUsageMapper.map(Data(#"{"token_pass":{"granted":"2.5","remaining":"2.5","window":{"limit":"1","used":"0.5"}}}"#.utf8))
         XCTAssertEqual(prorated.lines, [
             .percent("Session", 50, resetsAt: nil, periodMs: MetricPeriod.sessionMs),
-            .percent("Monthly", 0, resetsAt: nil, periodMs: MetricPeriod.monthMs)
+            .percent("Monthly", 0, resetsAt: nil)
+        ])
+    }
+
+    func testProratedMonthKeepsItsResetWithoutInventingAPaceWindow() throws {
+        let usage = try VercelUsageMapper.map(Data(#"""
+        {"token_pass":{"granted":"2.50","remaining":"1.25","resets_at":"2027-01-01T00:00:00.000Z"}}
+        """#.utf8))
+        XCTAssertEqual(usage.lines, [
+            .percent("Monthly", 50, resetsAt: try date("2027-01-01T00:00:00.000Z"), periodMs: nil)
         ])
     }
 
@@ -61,7 +70,7 @@ final class VercelProviderTests: XCTestCase {
             {"balance":"-2","token_pass":{"granted":"5","remaining":"\#(remaining)","window":{"limit":"1","used":"0.5","resets_at":"2026-12-18T17:40:00.000Z"}}}
             """#.utf8))
             XCTAssertEqual(usage.lines, [
-                .percent("Monthly", 100, resetsAt: nil, periodMs: MetricPeriod.monthMs),
+                .percent("Monthly", 100, resetsAt: nil),
                 .values(label: "AI Gateway Credits", values: [MetricValue(number: 0, kind: .dollars)])
             ], remaining)
         }

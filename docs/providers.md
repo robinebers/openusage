@@ -264,7 +264,8 @@ The right-click menu adds a **Credits** link.
   featured-model request, so a window no request has opened shows no reset. Token Pass Plus has no
   window, so it has no Session row. Session hides once the month's credit is used up.
 - **Monthly** is how much of this billing period's Token Pass credit is used, and when it resets. A
-  prorated first month is measured against its own, smaller grant.
+  prorated first month is measured against its own, smaller grant. Vercel supplies the reset date
+  without the start date, so Monthly has no pace projection, Burning Fast alert or Use It or Lose It alert.
 - **Extra Usage** is the team's AI Gateway credits balance. Standard keys and sign-ins spend it once
   Token Pass runs out; a Token Pass-only key never does.
 - A team without a Token Pass shows an error that says so. A malformed response is treated as a failed check.

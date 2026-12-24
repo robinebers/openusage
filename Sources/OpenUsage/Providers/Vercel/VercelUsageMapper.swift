@@ -41,10 +41,11 @@ enum VercelUsageMapper {
         if remaining > 0, let window = pass["window"] as? [String: Any], let line = sessionLine(window) {
             lines.append(line)
         }
+        // The reset alone cannot tell us when a prorated grant began. Leave Monthly unpaced.
         if granted > 0 {
             lines.append(.percent(
                 "Monthly", ProviderParse.clampPercent((granted - remaining) / granted * 100),
-                resetsAt: ProviderParse.date(pass["resets_at"]), periodMs: MetricPeriod.monthMs
+                resetsAt: ProviderParse.date(pass["resets_at"])
             ))
         }
         if let balance = ProviderParse.number(root["balance"]) {
