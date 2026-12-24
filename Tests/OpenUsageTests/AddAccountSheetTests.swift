@@ -6,6 +6,29 @@ import XCTest
 
 @MainActor
 final class AddAccountSheetTests: QuietWindowTestCase {
+    func testVercelSignInChoicesHaveEqualTopAndBottomInsets() async throws {
+        let flow = AddAccountFlow(store: makeAccountStore())
+        flow.choose(.vercel)
+        let host = SheetHost(presentation: SheetPresentation(), flow: flow)
+        let window = show(host, in: .titled, size: CGSize(width: 400, height: 700)).window
+        let sheet = try await waitForSheet(on: window)
+
+        func choiceList(in view: NSView) -> NSTableView? {
+            if let table = view as? NSTableView { return table }
+            for child in view.subviews {
+                if let table = choiceList(in: child) { return table }
+            }
+            return nil
+        }
+
+        let list = try XCTUnwrap(choiceList(in: XCTUnwrap(sheet.contentView)))
+        XCTAssertEqual(list.numberOfRows, 2)
+        let top = list.rect(ofRow: 0).minY - list.visibleRect.minY
+        let bottom = list.visibleRect.maxY - list.rect(ofRow: 1).maxY
+        XCTAssertGreaterThan(top, 0)
+        XCTAssertEqual(top, bottom, accuracy: 1)
+    }
+
     func testKeyboardSelectionOpensSignInAndEscapeReturnsToTheListThenCloses() async throws {
         let url = try XCTUnwrap(URL(string: "https://example.com/authorize"))
         var opened: [URL] = []
