@@ -193,6 +193,7 @@ enum DemoFactory {
         case .ollama: ["Free", "Pro", "Max"]
         case .opencodeGo: ["Go", "Go Plus", "Go Teams"]
         case .openrouter: ["Pay As You Go"]
+        case .vercel: [VercelUsageMapper.plan]
         case .zai: ["Lite", "Pro", "Max"]
         // A kind with no sample plans shows none, as Antigravity does.
         default: []

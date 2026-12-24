@@ -86,10 +86,10 @@ final class AppContainer {
         }
     }
 
-    /// OpenCode supports both sign-in methods. Only a saved Go key can be replaced in place.
+    /// OpenCode and Vercel support both sign-in methods. Only a saved API key can be replaced in place.
     func signsInWithKey(_ providerID: String) async -> Bool {
         guard let runtime = dataStore.providersByID[providerID] as? AccountProviderRuntime,
-              runtime.account.kind == .opencodeGo, runtime.account.hub == nil,
+              [.opencodeGo, .vercel].contains(runtime.account.kind), runtime.account.hub == nil,
               case .apiKey? = try? await runtime.loadCredential() else { return false }
         return true
     }

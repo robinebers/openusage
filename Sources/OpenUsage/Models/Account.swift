@@ -21,6 +21,7 @@ enum ProviderKind: String, Codable, CaseIterable, Sendable {
     case ollama
     case opencodeGo = "opencode"
     case openrouter
+    case vercel
     case zai
 
     var displayName: String {
@@ -38,6 +39,7 @@ enum ProviderKind: String, Codable, CaseIterable, Sendable {
         case .ollama: "Ollama"
         case .opencodeGo: "OpenCode"
         case .openrouter: "OpenRouter"
+        case .vercel: "Vercel"
         case .zai: "Z.ai"
         }
     }
@@ -86,6 +88,8 @@ enum ProviderKind: String, Codable, CaseIterable, Sendable {
         case .openrouter: [.init(label: "Status Page", url: URL(string: "https://status.openrouter.ai/")!),
                            .init(label: "Usage Dashboard", url: URL(string: "https://openrouter.ai/activity")!),
                            .init(label: "Credits", url: URL(string: "https://openrouter.ai/settings/credits")!)]
+        case .vercel: [.init(label: "Status Page", url: URL(string: "https://www.vercel-status.com/")!),
+                       .init(label: "Usage Dashboard", url: VercelUsageClient.tokenPassPage)]
         case .zai: [.init(label: "Usage Dashboard", url: URL(string: "https://z.ai/manage-apikey/coding-plan/personal/my-plan")!),
                     .init(label: "API Keys", url: URL(string: "https://z.ai/manage-apikey/apikey-list")!)]
         }
@@ -99,6 +103,7 @@ enum ProviderKind: String, Codable, CaseIterable, Sendable {
         case .ollama: [.apiKey(keyPage: URL(string: "https://ollama.com/settings/keys")!)]
         case .opencodeGo: [.oauth, .apiKey(keyPage: URL(string: "https://opencode.ai/console")!)]
         case .openrouter: [.apiKey(keyPage: URL(string: "https://openrouter.ai/settings/management-keys")!)]
+        case .vercel: [.oauth, .apiKey(keyPage: VercelUsageClient.apiKeysPage)]
         case .zai: [.apiKey(keyPage: URL(string: "https://z.ai/manage-apikey/apikey-list")!)]
         }
     }
@@ -122,7 +127,8 @@ struct Account: Codable, Identifiable, Hashable, Sendable {
     /// A disabled account keeps its place, name, settings, and sign-in, but isn't refreshed or shown.
     var isEnabled = true
 
-    /// Sign In Again always uses the Console for OpenCode, even when the saved credential is a Go key.
+    /// Sign In Again always uses the Console for OpenCode and the Vercel sign-in for Vercel, even when the
+    /// saved credential is an API key.
     var authMethod: ProviderAuthMethod {
         organization != nil ? .organizationToken : kind.authMethods[0]
     }

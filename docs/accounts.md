@@ -8,6 +8,7 @@ on the dashboard.
 1. Click **Add New Account**.
 2. Pick a provider.
    - **OpenCode** offers **Sign In with OpenCode** (Console device code) or **Use an API Key** (Go key).
+   - **Vercel** offers **Sign In with Vercel** (device code) or **Use an API Key** (AI Gateway key).
    - **Copilot** offers **Sign In with GitHub** (your own seat) or **Organization Billing** (an
      organization's credits and spend). For GitHub, leave the domain blank for github.com or enter
      your company's GHE.com address.

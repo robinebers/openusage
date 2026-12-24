@@ -2066,6 +2066,16 @@
         }
       }
     },
+    "None of your Vercel teams has a Token Pass. Subscribe on the Token Pass tab in AI Gateway, then try again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 Vercel 团队都没有 Token Pass。请在 AI Gateway 的 Token Pass 标签页订阅后重试。"
+          }
+        }
+      }
+    },
     "Nothing is running out." : {
       "localizations" : {
         "zh-Hans" : {
@@ -2262,6 +2272,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenUsage 无法使用此账户的钥匙串项目（%@）。"
+          }
+        }
+      }
+    },
+    "OpenUsage couldn’t check every Vercel team for a Token Pass. Click Try Again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenUsage 未能检查每个 Vercel 团队是否有 Token Pass。请点击“重试”。"
           }
         }
       }
@@ -3642,6 +3662,16 @@
         }
       }
     },
+    "This Vercel team has no Token Pass. Subscribe on the Token Pass tab in AI Gateway." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 Vercel 团队没有 Token Pass。请在 AI Gateway 的 Token Pass 标签页订阅。"
+          }
+        }
+      }
+    },
     "This Week" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3998,6 +4028,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已用完"
+          }
+        }
+      }
+    },
+    "Vercel device sign-in was denied." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vercel 设备登录被拒绝。"
+          }
+        }
+      }
+    },
+    "Vercel listed no teams this sign-in can read." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vercel 未列出此次登录可读取的团队。"
           }
         }
       }

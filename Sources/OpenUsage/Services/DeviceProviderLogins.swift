@@ -265,12 +265,14 @@ enum ProviderLoginCatalog {
         case .grok: GrokLogin()
         case .muse: MuseLogin()
         case .opencodeGo where method == .oauth: OpenCodeLogin()
-        case .capy, .ollama, .opencodeGo, .openrouter, .zai: APIKeyLogin(kind: kind)
+        case .vercel where method == .oauth: VercelLogin()
+        case .capy, .ollama, .opencodeGo, .openrouter, .vercel, .zai: APIKeyLogin(kind: kind)
         }
     }
 }
 
-private func deviceAuthorization(
+/// Runs an RFC 8628 device sign-in: shows the code, then polls the token endpoint until the user confirms.
+func deviceAuthorization(
     provider: String,
     startURL: URL,
     tokenURL: URL,

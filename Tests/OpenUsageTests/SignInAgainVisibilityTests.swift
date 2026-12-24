@@ -31,6 +31,19 @@ final class SignInAgainVisibilityTests: QuietWindowTestCase {
         XCTAssertTrue(page.clickingDownThePageSignsInAgain())
     }
 
+    func testAVercelKeyAccountOffersKeyReplacementAndASignInDoesNot() async throws {
+        let keyed = try await hostPage(kind: .vercel, credential: .apiKey("vck_key")) { _ in
+            .json(#"{"balance":"1","token_pass":{"granted":"5","remaining":"5"}}"#)
+        }
+        let keyedSignsInWithKey = await keyed.container.signsInWithKey(keyed.id)
+        XCTAssertTrue(keyedSignsInWithKey)
+        let signedIn = try await hostPage(kind: .vercel, credential: .oauth(.init(accessToken: "vercel", extras: [VercelLogin.teamKey: "team_1"]))) { _ in
+            .json(#"{"balance":"1","token_pass":{"granted":"5","remaining":"5"}}"#)
+        }
+        let signedInSignsInWithKey = await signedIn.container.signsInWithKey(signedIn.id)
+        XCTAssertFalse(signedInSignsInWithKey)
+    }
+
     func testOpenCodeConsoleAccountDoesNotOfferKeyReplacement() async throws {
         useAccessibilityTree()
         let page = try await hostPage(kind: .opencodeGo, credential: .oauth(.init(accessToken: "console"))) { request in

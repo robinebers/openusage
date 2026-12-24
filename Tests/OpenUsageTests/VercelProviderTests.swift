@@ -1,0 +1,190 @@
+import Foundation
+import XCTest
+@testable import OpenUsage
+
+/// AI Gateway's credits answer for a team on the $5 plan with an open 5-hour window, keys as fx's tests record them.
+private let fiveDollarPass = #"""
+{"balance":"12.5","total_used":"40","token_pass":{"granted":"5","remaining":"3.75","resets_at":"2027-01-01T00:00:00.000Z",
+"window":{"limit":"1","resets_at":"2026-12-18T17:40:00.000Z","started_at":"2026-12-18T12:40:00.000Z","used":"0.25"}}}
+"""#
+
+@MainActor
+final class VercelProviderTests: XCTestCase {
+
+    private func date(_ text: String) throws -> Date {
+        try XCTUnwrap(OpenUsageISO8601.date(from: text))
+    }
+
+    func testVercelSignsInWithVercelOrAnAPIKeyAndShowsItsMetricsInOrder() throws {
+        let kind = try XCTUnwrap(ProviderKind(rawValue: "vercel"))
+        XCTAssertTrue(AddAccountChoice.all.contains(.provider(kind)))
+        XCTAssertEqual(kind.authMethods, [.oauth, .apiKey(keyPage: VercelUsageClient.apiKeysPage)])
+        XCTAssertTrue(ProviderLoginCatalog.login(for: kind, method: .oauth, organization: "", domain: .github) is VercelLogin)
+        XCTAssertTrue(ProviderLoginCatalog.login(for: kind, method: kind.authMethods[1], organization: "", domain: .github) is APIKeyLogin)
+        XCTAssertEqual(Account(kind: kind, label: "Acme").provider.widgetDescriptors.map(\.title), ["Session", "Monthly", "Extra Usage"])
+        XCTAssertEqual(kind.links.map(\.label), ["Status Page", "Usage Dashboard"])
+    }
+
+    func testTheFiveDollarPassShowsItsWindowItsMonthAndTheGatewayCredits() throws {
+        let usage = try VercelUsageMapper.map(Data(fiveDollarPass.utf8))
+        XCTAssertEqual(usage.plan, "Token Pass")
+        XCTAssertEqual(usage.lines, [
+            .percent("Session", 25, resetsAt: try date("2026-12-18T17:40:00.000Z"), periodMs: MetricPeriod.sessionMs),
+            .percent("Monthly", 25, resetsAt: try date("2027-01-01T00:00:00.000Z"), periodMs: MetricPeriod.monthMs),
+            .values(label: "AI Gateway Credits", values: [MetricValue(number: 12.5, kind: .dollars)])
+        ])
+    }
+
+    func testAWindowNoRequestOpenedYetIsUnspentWithNoReset() throws {
+        let usage = try VercelUsageMapper.map(Data(#"""
+        {"balance":"0","token_pass":{"granted":"5","remaining":"5","resets_at":"2027-01-01T00:00:00.000Z",
+        "window":{"limit":"1","resets_at":null,"started_at":null,"used":"0"}}}
+        """#.utf8))
+        XCTAssertEqual(usage.lines.first, .percent("Session", 0, resetsAt: nil, periodMs: MetricPeriod.sessionMs))
+    }
+
+    func testTokenPassPlusHasNoSessionAndAProratedGrantIsMeasuredAgainstItself() throws {
+        let plus = try VercelUsageMapper.map(Data(#"{"token_pass":{"granted":"20","remaining":"18","resets_at":"2027-01-01T00:00:00.000Z","window":null}}"#.utf8))
+        XCTAssertEqual(plus.lines.map(\.label), ["Monthly"])
+        XCTAssertEqual(plus.lines.first, .percent("Monthly", 10, resetsAt: try date("2027-01-01T00:00:00.000Z"), periodMs: MetricPeriod.monthMs))
+
+        let prorated = try VercelUsageMapper.map(Data(#"{"token_pass":{"granted":"2.5","remaining":"2.5","window":{"limit":"1","used":"0.5"}}}"#.utf8))
+        XCTAssertEqual(prorated.lines, [
+            .percent("Session", 50, resetsAt: nil, periodMs: MetricPeriod.sessionMs),
+            .percent("Monthly", 0, resetsAt: nil, periodMs: MetricPeriod.monthMs)
+        ])
+    }
+
+    func testAUsedUpMonthHidesTheWindowAndAnOverspentOneStaysFull() throws {
+        for remaining in ["0", "-1"] {
+            let usage = try VercelUsageMapper.map(Data(#"""
+            {"balance":"-2","token_pass":{"granted":"5","remaining":"\#(remaining)","window":{"limit":"1","used":"0.5","resets_at":"2026-12-18T17:40:00.000Z"}}}
+            """#.utf8))
+            XCTAssertEqual(usage.lines, [
+                .percent("Monthly", 100, resetsAt: nil, periodMs: MetricPeriod.monthMs),
+                .values(label: "AI Gateway Credits", values: [MetricValue(number: 0, kind: .dollars)])
+            ], remaining)
+        }
+        let overWindow = try VercelUsageMapper.map(Data(#"{"token_pass":{"granted":"5","remaining":"4","window":{"limit":"1","used":"1.0000001"}}}"#.utf8))
+        XCTAssertEqual(overWindow.lines.first, .percent("Session", 100, resetsAt: nil, periodMs: MetricPeriod.sessionMs))
+    }
+
+    func testATeamWithoutATokenPassSaysSoAndOtherShapesAreInvalid() throws {
+        for body in [#"{"balance":"1","token_pass":null}"#, #"{"balance":"1"}"#] {
+            XCTAssertThrowsError(try VercelUsageMapper.map(Data(body.utf8))) { error in
+                XCTAssertEqual(error as? ProviderError, .unavailable("This Vercel team has no Token Pass. Subscribe on the Token Pass tab in AI Gateway."))
+            }
+            XCTAssertEqual(try VercelUsageMapper.hasTokenPass(Data(body.utf8)), false)
+        }
+        for body in ["", "[]", "not json", #"{"token_pass":"5"}"#, #"{"token_pass":{"granted":"x","remaining":"\u001b[2K"}}"#] {
+            XCTAssertThrowsError(try VercelUsageMapper.map(Data(body.utf8)), body) { error in
+                XCTAssertEqual(error as? ProviderError, .invalidResponse, body)
+            }
+        }
+    }
+
+    func testASignInReadsItsOwnTeamAndAnAPIKeyNamesNone() async throws {
+        let http = RoutingHTTPClient { _ in .json(fiveDollarPass) }
+        let tokens = OAuthTokens(accessToken: "vercel-access", extras: [VercelLogin.teamKey: "team_acme"])
+        let signedIn = try await AccountProviderRuntime.forTesting(.vercel, credential: .oauth(tokens), http: http).refresh().get()
+        XCTAssertEqual(signedIn.lines.map(\.label), ["Session", "Monthly", "AI Gateway Credits"])
+
+        let keyed = try await AccountProviderRuntime.forTesting(.vercel, credential: .apiKey(" vck_key "), http: http).refresh().get()
+        XCTAssertEqual(keyed.plan, "Token Pass")
+
+        XCTAssertEqual(http.requests.map(\.url.absoluteString), [
+            "https://ai-gateway.vercel.sh/coding-agent/v1/credits?teamId=team_acme",
+            "https://ai-gateway.vercel.sh/coding-agent/v1/credits"
+        ])
+        XCTAssertEqual(http.requests.map { $0.headers["Authorization"] }, ["Bearer vercel-access", "Bearer vck_key"])
+    }
+
+    func testARefusedKeyAsksForANewOneAndARefusedSignInRenewsOnce() async throws {
+        let refused = try await AccountProviderRuntime.forTesting(
+            .vercel, credential: .apiKey("vck_old"), http: RoutingHTTPClient { _ in .json(#"{"error":{"type":"authentication_error"}}"#, status: 401) }
+        ).refresh()
+        XCTAssertEqual(refused.failure?.message, "Vercel rejected the API key. Replace it on the account's page.")
+
+        let http = RoutingHTTPClient { request in
+            if request.url.path == "/login/oauth/token" {
+                return .json(#"{"access_token":"renewed","refresh_token":"rotated","expires_in":3600,"token_type":"Bearer"}"#)
+            }
+            return request.headers["Authorization"] == "Bearer renewed" ? .json(fiveDollarPass) : .json("{}", status: 401)
+        }
+        let tokens = OAuthTokens(accessToken: "stale", refreshToken: "refresh", extras: [VercelLogin.teamKey: "team_acme"])
+        let renewed = try await AccountProviderRuntime.forTesting(.vercel, credential: .oauth(tokens), http: http).refresh().get()
+        XCTAssertEqual(renewed.lines.count, 3)
+        let renewal = try XCTUnwrap(http.requests.first { $0.url.path == "/login/oauth/token" })
+        XCTAssertEqual(renewal.formFields, ["grant_type": "refresh_token", "client_id": VercelLogin.clientID, "refresh_token": "refresh"])
+    }
+
+    func testTheSignInPicksTheDefaultTeamWithATokenPassAndNamesTheAccountAfterIt() async throws {
+        let http = Self.signIn(passes: ["team_side": true, "team_acme": true, "team_none": false], defaultTeam: "team_acme")
+        let prompt = TestSwitch<LoginPrompt?>(nil)
+
+        let result = try await VercelLogin(http: http).login(prompt: { prompt.value = $0 }, pastedCode: AsyncStream { $0.finish() })
+
+        XCTAssertEqual(result.label, "Acme")
+        guard case .oauth(let tokens) = result.credential else { return XCTFail("expected a sign-in") }
+        XCTAssertEqual(tokens.accessToken, "vercel-access")
+        XCTAssertEqual(tokens.refreshToken, "vercel-refresh")
+        XCTAssertNotNil(tokens.expiresAt)
+        XCTAssertEqual(tokens.extras, [OAuthTokens.identityKey: "vercel:team_acme", VercelLogin.teamKey: "team_acme"])
+        XCTAssertEqual(prompt.value?.deviceCode?.userCode, "ABCD-EFGH")
+        XCTAssertEqual(prompt.value?.deviceCode?.verificationURL, URL(string: "https://vercel.com/oauth/device?user_code=ABCD-EFGH"))
+        let start = try XCTUnwrap(http.requests.first { $0.url.path == "/login/oauth/device-authorization" })
+        XCTAssertEqual(start.formFields, ["client_id": VercelLogin.clientID, "scope": "openid offline_access"])
+        let checked = http.requests.filter { $0.url.path == "/coding-agent/v1/credits" }.compactMap(\.url.query)
+        XCTAssertEqual(Set(checked), ["teamId=team_side", "teamId=team_acme", "teamId=team_none"], "a limited team isn't checked")
+    }
+
+    func testWithoutADefaultPassTheFirstListedTeamWithOneIsChosen() async throws {
+        let http = Self.signIn(passes: ["team_side": true, "team_acme": true, "team_none": false], defaultTeam: "team_none")
+        let result = try await VercelLogin(http: http).login(prompt: { _ in }, pastedCode: AsyncStream { $0.finish() })
+        XCTAssertEqual(result.label, "Side Project")
+    }
+
+    func testASignInWithNoTokenPassOnAnyTeamSaysSoAndAFailedCheckAsksToTryAgain() async throws {
+        let cases: [([String: Bool?], String)] = [
+            (["team_side": false, "team_acme": false, "team_none": false],
+             "None of your Vercel teams has a Token Pass. Subscribe on the Token Pass tab in AI Gateway, then try again."),
+            (["team_side": false, "team_acme": nil, "team_none": false],
+             "OpenUsage couldn’t check every Vercel team for a Token Pass. Click Try Again.")
+        ]
+        for (passes, message) in cases {
+            do {
+                let result = try await VercelLogin(http: Self.signIn(passes: passes, defaultTeam: nil))
+                    .login(prompt: { _ in }, pastedCode: AsyncStream { $0.finish() })
+                XCTFail("signed in to \(result.label) without a Token Pass")
+            } catch {
+                XCTAssertEqual(error.localizedDescription, message)
+            }
+        }
+    }
+
+    /// Vercel's sign-in endpoints, and a credits answer for each team: a pass, none, or a failure for nil.
+    private static func signIn(passes: [String: Bool?], defaultTeam: String?) -> RoutingHTTPClient {
+        RoutingHTTPClient { request in
+            switch request.url.path {
+            case "/login/oauth/device-authorization":
+                return .json(#"{"device_code":"device","user_code":"ABCD-EFGH","verification_uri":"https://vercel.com/device","verification_uri_complete":"https://vercel.com/oauth/device?user_code=ABCD-EFGH","expires_in":600,"interval":5}"#)
+            case "/login/oauth/token":
+                return .json(#"{"access_token":"vercel-access","refresh_token":"vercel-refresh","expires_in":3600,"token_type":"Bearer","scope":"openid offline_access"}"#)
+            case "/v2/teams":
+                return .json(#"""
+                {"teams":[{"id":"team_side","slug":"side","name":"Side Project"},{"id":"team_acme","slug":"acme","name":"Acme"},
+                {"id":"team_saml","slug":"corp","name":"Corp","limited":true,"limitedBy":["scope"]},{"id":"team_none","slug":"none"}],
+                "pagination":{"count":4,"next":null}}
+                """#)
+            case "/v2/user":
+                return .json(defaultTeam.map { #"{"user":{"id":"user_1","defaultTeamId":"\#($0)"}}"# } ?? #"{"user":{"id":"user_1"}}"#)
+            case "/coding-agent/v1/credits":
+                let team = request.url.query?.replacingOccurrences(of: "teamId=", with: "") ?? ""
+                guard let entry = passes[team], let hasPass = entry else { return .json("{}", status: 503) }
+                return .json(hasPass ? fiveDollarPass : #"{"balance":"0","token_pass":null}"#)
+            default:
+                return .json("{}", status: 404)
+            }
+        }
+    }
+}
