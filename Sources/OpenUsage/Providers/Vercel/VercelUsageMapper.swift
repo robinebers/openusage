@@ -33,16 +33,15 @@ enum VercelUsageMapper {
 
     static func map(_ body: Data) throws -> ProviderUsage {
         guard let root = ProviderParse.jsonObject(body) else { throw ProviderError.invalidResponse }
-        guard let pass = try tokenPass(in: root) else {
+        guard let (pass, granted, remaining) = try tokenPass(in: root) else {
             throw ProviderError.unavailable("This Vercel team has no Token Pass. Subscribe on the Token Pass tab in AI Gateway.")
         }
         var lines: [MetricLine] = []
-        let remaining = ProviderParse.number(pass["remaining"])
         // Once the month's credit is used up, no new window opens until it resets, as fx shows it.
-        if remaining.map({ $0 > 0 }) ?? true, let window = pass["window"] as? [String: Any], let line = sessionLine(window) {
+        if remaining > 0, let window = pass["window"] as? [String: Any], let line = sessionLine(window) {
             lines.append(line)
         }
-        if let remaining, let granted = ProviderParse.number(pass["granted"]), granted > 0 {
+        if granted > 0 {
             lines.append(.percent(
                 "Monthly", ProviderParse.clampPercent((granted - remaining) / granted * 100),
                 resetsAt: ProviderParse.date(pass["resets_at"]), periodMs: MetricPeriod.monthMs
@@ -62,10 +61,15 @@ enum VercelUsageMapper {
     }
 
     /// The team's Token Pass. A null or absent `token_pass`, as an older AI Gateway sends, is none.
-    private static func tokenPass(in root: [String: Any]) throws -> [String: Any]? {
-        guard let value = root["token_pass"], !(value is NSNull) else { return nil }
-        guard let pass = value as? [String: Any] else { throw ProviderError.invalidResponse }
-        return pass
+    private static func tokenPass(in root: [String: Any]) throws -> ([String: Any], Double, Double)? {
+        guard let value = root["token_pass"], !(value is NSNull) else {
+            guard ProviderParse.number(root["balance"]) != nil else { throw ProviderError.invalidResponse }
+            return nil
+        }
+        guard let pass = value as? [String: Any],
+              let granted = ProviderParse.number(pass["granted"]),
+              let remaining = ProviderParse.number(pass["remaining"]) else { throw ProviderError.invalidResponse }
+        return (pass, granted, remaining)
     }
 
     /// The share of the 5-hour window spent, from its own `used` and `limit`.

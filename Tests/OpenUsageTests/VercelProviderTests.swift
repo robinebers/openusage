@@ -76,7 +76,8 @@ final class VercelProviderTests: XCTestCase {
             }
             XCTAssertEqual(try VercelUsageMapper.hasTokenPass(Data(body.utf8)), false)
         }
-        for body in ["", "[]", "not json", #"{"token_pass":"5"}"#, #"{"token_pass":{"granted":"x","remaining":"\u001b[2K"}}"#] {
+        for body in ["", "[]", "not json", "{}", #"{"balance":"1","token_pass":{}}"#, #"{"token_pass":"5"}"#, #"{"token_pass":{"granted":"x","remaining":"\u001b[2K"}}"#] {
+            XCTAssertThrowsError(try VercelUsageMapper.hasTokenPass(Data(body.utf8)), body)
             XCTAssertThrowsError(try VercelUsageMapper.map(Data(body.utf8)), body) { error in
                 XCTAssertEqual(error as? ProviderError, .invalidResponse, body)
             }

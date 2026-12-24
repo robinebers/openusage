@@ -42,7 +42,7 @@ except for Claude, which asks for today's scopes and falls back to the old ones 
 | Devin | none | The same sign-in the Devin CLI uses, so the session token it returns can do what the CLI can. OpenUsage only reads your quota with it. |
 | Grok | `openid email offline_access grok-cli:access` | OpenUsage doesn't ask for `api:access`, which would let the token run Grok models. |
 | OpenCode Console | none | The same device sign-in the OpenCode CLI uses to connect a Console account, scoped to the workspace you pick. |
-| Vercel | `openid offline_access` | The same device sign-in fx, Vercel's coding agent, uses. OpenUsage reads only your team list and the chosen team's Token Pass with it. |
+| Vercel | `openid offline_access` | The same device sign-in fx, Vercel's coding agent, uses. OpenUsage reads your team list, default team and AI Gateway credits to find a Token Pass. |
 | Muse Code | none | Meta's device sign-in takes no scopes. The usage read also returns the account's Model API key, which OpenUsage never reads or stores. |
 
 A narrower grant applies the next time you add an account. To get it for an existing account, remove
@@ -256,8 +256,8 @@ The right-click menu adds a **Credits** link.
 ## Vercel
 
 - Sign in with a Vercel device code, the sign-in fx uses. Token Pass belongs to a team, so OpenUsage
-  checks your teams and picks one with a Token Pass: your default team if it has one, otherwise the first
-  in Vercel's list. The account takes the team's name. A team that needs SAML or MFA again is skipped.
+  checks up to 20 accessible teams from the first 100 listed. Among those with a pass, it picks
+  your default team if available, otherwise the first in Vercel's list. The account takes the team's name.  A team that needs SAML or MFA again is skipped.
 - To track a different team, choose **Use an API Key** and paste an AI Gateway API key created on that
   team. To change the key, choose **Replace API Key…** on the account's page.
 - **Session** is the 5-hour window of Token Pass ($5 per month). The window starts with your first
@@ -267,7 +267,7 @@ The right-click menu adds a **Credits** link.
   prorated first month is measured against its own, smaller grant.
 - **Extra Usage** is the team's AI Gateway credits balance. Standard keys and sign-ins spend it once
   Token Pass runs out; a Token Pass-only key never does.
-- A team without a Token Pass shows an error that says so.
+- A team without a Token Pass shows an error that says so. A malformed response is treated as a failed check.
 - The right-click menu adds a **Usage Dashboard** link to the Token Pass tab.
 
 ## Z.ai
