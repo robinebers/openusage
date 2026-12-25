@@ -256,8 +256,10 @@ The right-click menu adds a **Credits** link.
 ## Vercel
 
 - Sign in with a Vercel device code, the sign-in fx uses. Token Pass belongs to a team, so OpenUsage
-  checks up to 20 accessible teams from the first 100 listed. Among those with a pass, it picks
-  your default team if available, otherwise the first in Vercel's list. The account takes the team's name.  A team that needs SAML or MFA again is skipped.
+  checks up to 20 teams, four at a time. It checks your default team first, even if it is missing
+  from the first 100 listed. Teams requiring renewed SAML or MFA are skipped. If your default team
+  has no pass, OpenUsage picks the first listed team with one. It uses the team name when available
+  and the team ID otherwise.
 - To track a different team, choose **Use an API Key** and paste an AI Gateway API key created on that
   team. To change the key, choose **Replace API Key…** on the account's page.
 - **Session** is the 5-hour window of Token Pass ($5 per month). The window starts with your first

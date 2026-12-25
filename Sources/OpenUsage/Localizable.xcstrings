@@ -2256,6 +2256,16 @@
         }
       }
     },
+    "OpenUsage checked only the first %lld Vercel teams. Use an AI Gateway API key for another team." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenUsage 仅检查了前 %lld 个 Vercel 团队。如需使用其他团队，请使用 AI Gateway API 密钥。"
+          }
+        }
+      }
+    },
     "OpenUsage couldn't check the saved sign-in for %@. Check Keychain access and try again." : {
       "localizations" : {
         "zh-Hans" : {
@@ -4028,6 +4038,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已用完"
+          }
+        }
+      }
+    },
+    "Vercel denied access to one or more teams. Use an AI Gateway API key for your Token Pass team." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vercel 拒绝访问一个或多个团队。请使用订阅了 Token Pass 的团队的 AI Gateway API 密钥。"
           }
         }
       }

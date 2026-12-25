@@ -25,25 +25,38 @@ struct VercelUsageClient: Sendable {
         return try await http.get(url, bearer: token.trimmed, headers: Self.headers)
     }
 
-    /// The teams the sign-in can use, in the order Vercel lists them. A team Vercel marks `limited` (one
+    /// The default team first, then the other teams in list order. A team Vercel marks `limited` (one
     /// that needs SAML or MFA again) can't be read with this sign-in, so it's left out.
-    func teams(accessToken: String) async throws -> [VercelTeam] {
+    func teams(accessToken: String) async throws -> (teams: [VercelTeam], hasMore: Bool) {
+        async let preferred = defaultTeamID(accessToken: accessToken)
         let response = try await http.get(Self.teamsURL, bearer: accessToken, headers: Self.headers)
         guard response.isSuccess else {
             AppLog.warn(LogTag.auth("vercel"), "team list failed with HTTP \(response.statusCode)")
             throw LoginError.requestFailed(response.statusCode)
         }
-        guard let entries = ProviderParse.jsonObject(response.body)?["teams"] as? [[String: Any]] else {
+        guard let root = ProviderParse.jsonObject(response.body), let entries = root["teams"] as? [[String: Any]] else {
             throw LoginError.invalidResponse
         }
-        return entries.compactMap { entry in
-            guard let id = ProviderParse.text(entry["id"]), ProviderParse.bool(entry["limited"]) != true else { return nil }
-            return VercelTeam(id: id, name: ProviderParse.text(entry["name"]) ?? ProviderParse.text(entry["slug"]) ?? id)
+        let defaultID = await preferred
+        var teams: [VercelTeam] = []
+        var foundDefault = false
+        for entry in entries {
+            guard let id = ProviderParse.text(entry["id"]) else { continue }
+            if id == defaultID { foundDefault = true }
+            guard ProviderParse.bool(entry["limited"]) != true else { continue }
+            let team = VercelTeam(id: id, name: ProviderParse.text(entry["name"]) ?? ProviderParse.text(entry["slug"]) ?? id)
+            if id == defaultID { teams.insert(team, at: 0) } else { teams.append(team) }
         }
+        // Some personal scopes appear only on /v2/user. Never re-add a listed but limited team.
+        if let defaultID, !foundDefault {
+            teams.insert(VercelTeam(id: defaultID, name: defaultID), at: 0)
+        }
+        let pagination = root["pagination"] as? [String: Any]
+        return (teams, pagination?["next"] is NSNumber)
     }
 
     /// The team Vercel opens the account on, or nil when the user read fails or names none.
-    func defaultTeamID(accessToken: String) async -> String? {
+    private func defaultTeamID(accessToken: String) async -> String? {
         do {
             let response = try await http.get(Self.userURL, bearer: accessToken, headers: Self.headers)
             guard response.isSuccess else {

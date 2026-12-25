@@ -172,6 +172,65 @@ final class VercelProviderTests: XCTestCase {
         }
     }
 
+    func testDefaultTeamOutsideTheScanOrMissingFromTheListIsPreferred() async throws {
+        for id in ["team_24", "personal"] {
+            let http = Self.teamScan(defaultTeam: id, pass: id)
+            let team = try await VercelLogin(http: http).tokenPassTeam(accessToken: "token")
+            XCTAssertEqual(team, VercelTeam(id: id, name: id == "personal" ? id : "Team 24"))
+            XCTAssertEqual(http.requests.filter { $0.url.path == "/coding-agent/v1/credits" }.count, 4)
+        }
+    }
+
+    func testLimitedDefaultTeamStaysExcluded() async throws {
+        let http = Self.signIn(passes: ["team_saml": true, "team_side": true], defaultTeam: "team_saml")
+        let team = try await VercelLogin(http: http).tokenPassTeam(accessToken: "token")
+        XCTAssertEqual(team.id, "team_side")
+        XCTAssertFalse(http.requests.contains { $0.url.query == "teamId=team_saml" })
+    }
+
+    func testTruncatedScanReportsTheLimitAndDoesNotCheckExtraTeams() async throws {
+        let http = Self.teamScan(defaultTeam: "team_24", pass: "team_20")
+        do {
+            _ = try await VercelLogin(http: http).tokenPassTeam(accessToken: "token")
+            XCTFail("found a pass outside the scan")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("only the first 20"))
+        }
+        let queries = http.requests.compactMap(\.url.query).filter { $0.hasPrefix("teamId=") }
+        XCTAssertEqual(queries.count, 20)
+        XCTAssertEqual(Set(queries), Set((1...19).map { "teamId=team_\($0)" } + ["teamId=team_24"]))
+    }
+
+    func testRefusalsSuggestAnAPIKeyAndTransientFailuresOfferRetry() async throws {
+        for status in [401, 403, 404, 408, 429, 503] {
+            let http = RoutingHTTPClient { request in
+                switch request.url.path {
+                case "/v2/teams": return .json(#"{"teams":[]}"#)
+                case "/v2/user": return .json(#"{"user":{"defaultTeamId":"personal"}}"#)
+                default: return .status(status)
+                }
+            }
+            do {
+                _ = try await VercelLogin(http: http).tokenPassTeam(accessToken: "token")
+                XCTFail("accepted HTTP \(status)")
+            } catch {
+                let expected = [408, 429, 503].contains(status) ? "Try Again" : "API key"
+                XCTAssertTrue(error.localizedDescription.contains(expected), "HTTP \(status): \(error)")
+            }
+        }
+    }
+
+    private static func teamScan(defaultTeam: String, pass: String) -> RoutingHTTPClient {
+        let teams = (1...24).map { #"{"id":"team_\#($0)","name":"Team \#($0)"}"# }.joined(separator: ",")
+        return RoutingHTTPClient { request in
+            switch request.url.path {
+            case "/v2/teams": return .json(#"{"teams":[\#(teams)]}"#)
+            case "/v2/user": return .json(#"{"user":{"defaultTeamId":"\#(defaultTeam)"}}"#)
+            default: return .json(request.url.query == "teamId=\(pass)" ? fiveDollarPass : #"{"balance":"0","token_pass":null}"#)
+            }
+        }
+    }
+
     /// Vercel's sign-in endpoints, and a credits answer for each team: a pass, none, or a failure for nil.
     private static func signIn(passes: [String: Bool?], defaultTeam: String?) -> RoutingHTTPClient {
         RoutingHTTPClient { request in
