@@ -15,6 +15,7 @@ struct VercelLogin: ProviderLogin {
     /// The most teams the sign-in checks for a Token Pass, including the default team.
     static let maxCheckedTeams = 20
     var http: any HTTPClient = URLSessionHTTPClient()
+    var savedTeamID: String?
 
     func login(prompt: @Sendable (LoginPrompt) async -> Void, pastedCode: AsyncStream<String>) async throws -> (label: String, credential: AccountCredential) {
         let token = try await deviceAuthorization(
@@ -27,7 +28,13 @@ struct VercelLogin: ProviderLogin {
             http: http,
             prompt: prompt
         )
-        let team = try await tokenPassTeam(accessToken: token.accessToken)
+        // replaceCredential validates the saved team's usage before committing the new tokens.
+        let team: VercelTeam
+        if let savedTeamID {
+            team = VercelTeam(id: savedTeamID, name: savedTeamID)
+        } else {
+            team = try await tokenPassTeam(accessToken: token.accessToken)
+        }
         return (team.name, .oauth(token.tokens(extras: [OAuthTokens.identityKey: "vercel:\(team.id)", Self.teamKey: team.id])))
     }
 
@@ -38,7 +45,6 @@ struct VercelLogin: ProviderLogin {
         let (teams, hasMore) = try await client.teams(accessToken: accessToken)
         let checked = teams.prefix(Self.maxCheckedTeams)
         guard !checked.isEmpty else { throw LoginError.failed("Vercel listed no teams this sign-in can read.") }
-        var incomplete = false
         var refused = false
         // Keep list priority independent of response order, and stop once a batch has a match.
         let batchSize = 4
@@ -58,13 +64,12 @@ struct VercelLogin: ProviderLogin {
                 switch result {
                 case .active: return batch[index]
                 case .refused: refused = true
-                case .failed: incomplete = true
+                case .failed:
+                    // An earlier team might have a pass. A later match cannot safely replace it.
+                    throw LoginError.failed("OpenUsage couldn’t check every Vercel team for a Token Pass. Click Try Again.")
                 case .absent: break
                 }
             }
-        }
-        if incomplete {
-            throw LoginError.failed("OpenUsage couldn’t check every Vercel team for a Token Pass. Click Try Again.")
         }
         if teams.count > checked.count || hasMore {
             throw LoginError.failed("OpenUsage checked only the first \(checked.count) Vercel teams. Use an AI Gateway API key for another team.")

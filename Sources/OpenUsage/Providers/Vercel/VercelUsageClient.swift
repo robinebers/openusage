@@ -37,7 +37,7 @@ struct VercelUsageClient: Sendable {
         guard let root = ProviderParse.jsonObject(response.body), let entries = root["teams"] as? [[String: Any]] else {
             throw LoginError.invalidResponse
         }
-        let defaultID = await preferred
+        let defaultID = try await preferred
         var teams: [VercelTeam] = []
         var foundDefault = false
         for entry in entries {
@@ -55,18 +55,21 @@ struct VercelUsageClient: Sendable {
         return (teams, pagination?["next"] is NSNumber)
     }
 
-    /// The team Vercel opens the account on, or nil when the user read fails or names none.
-    private func defaultTeamID(accessToken: String) async -> String? {
+    /// Only a successful user read can establish that there is no default team.
+    private func defaultTeamID(accessToken: String) async throws -> String? {
         do {
             let response = try await http.get(Self.userURL, bearer: accessToken, headers: Self.headers)
-            guard response.isSuccess else {
-                AppLog.warn(LogTag.auth("vercel"), "user read failed with HTTP \(response.statusCode); no default team")
-                return nil
+            guard response.isSuccess else { throw LoginError.requestFailed(response.statusCode) }
+            guard let user = ProviderParse.jsonObject(response.body)?["user"] as? [String: Any] else {
+                throw LoginError.invalidResponse
             }
-            return ProviderParse.text((ProviderParse.jsonObject(response.body)?["user"] as? [String: Any])?["defaultTeamId"])
+            guard let value = user["defaultTeamId"], !(value is NSNull) else { return nil }
+            guard let id = ProviderParse.text(value) else { throw LoginError.invalidResponse }
+            return id
         } catch {
-            AppLog.warn(LogTag.auth("vercel"), "user read failed; no default team: \(error.logDescription)")
-            return nil
+            try Task.checkCancellation()
+            AppLog.warn(LogTag.auth("vercel"), "default team lookup failed: \(error.logDescription)")
+            throw LoginError.failed("OpenUsage couldn’t check every Vercel team for a Token Pass. Click Try Again.")
         }
     }
 

@@ -80,5 +80,6 @@ If you added Antigravity directly in an older version, use **Sign In Again…** 
 its old Keychain item. To use an Antigravity login from a hub, add it directly in Accounts.
 
 When a sign-in expires, click **Sign In Again…** on the account's page. The account keeps its
-name, place, and settings. A Copilot account on GHE.com signs in again at its own domain. In
+name, place, and settings. Vercel device sign-in keeps the original team even if your default
+team has changed. A Copilot account on GHE.com signs in again at its own domain. In
 Priority, **Fix** on an account under **Needs Attention** opens that page.

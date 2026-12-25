@@ -172,6 +172,59 @@ final class VercelProviderTests: XCTestCase {
         }
     }
 
+    func testFailedUserLookupNeverSelectsAnotherSubscribedTeam() async throws {
+        for status in [503, 200, 0] {
+            let http = RoutingHTTPClient { request in
+                switch request.url.path {
+                case "/v2/teams": return .json(#"{"teams":[{"id":"first"},{"id":"preferred"}]}"#)
+                case "/v2/user":
+                    if status == 0 { throw URLError(.timedOut) }
+                    return .json(#"{"user":{"defaultTeamId":42}}"#, status: status)
+                default: return .json(fiveDollarPass)
+                }
+            }
+            do {
+                _ = try await VercelLogin(http: http).tokenPassTeam(accessToken: "token")
+                XCTFail("selected a team after a failed user lookup")
+            } catch {
+                XCTAssertTrue(error.localizedDescription.contains("Try Again"))
+            }
+            XCTAssertFalse(http.requests.contains { $0.url.path == "/coding-agent/v1/credits" })
+        }
+    }
+
+    func testFailedDefaultPassCheckDoesNotSelectAnotherTeam() async throws {
+        let http = Self.signIn(passes: ["team_side": true, "team_acme": nil], defaultTeam: "team_acme")
+        do {
+            _ = try await VercelLogin(http: http).tokenPassTeam(accessToken: "token")
+            XCTFail("selected a team after the default team check failed")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("Try Again"))
+        }
+    }
+
+    func testSigningInAgainReadsOnlyTheSavedTeamAfterTheDefaultChanges() async throws {
+        let store = makeAccountStore()
+        let extras = [VercelLogin.teamKey: "team_side", OAuthTokens.identityKey: "vercel:team_side"]
+        let account = try store.add(kind: .vercel, label: "Work", credential: .oauth(.init(accessToken: "old", extras: extras)))
+        let http = Self.signIn(passes: ["team_side": true, "team_acme": true], defaultTeam: "team_acme")
+        let flow = AddAccountFlow(
+            store: store, openURL: { _ in },
+            login: { _, _, _, _ in VercelLogin(http: http) },
+            replaceCredential: { credential, id in
+                XCTAssertEqual(id, account.cardID)
+                XCTAssertEqual(credential.signInIdentity, "vercel:team_side")
+                _ = try await AccountProviderRuntime.forTesting(.vercel, credential: credential, http: http).refresh().get()
+            },
+            signingInAgainTo: account
+        )
+        flow.startSigningInAgain()
+        try await waitUntil { !flow.isWorking }
+        XCTAssertTrue(flow.isFinished, flow.errorMessage ?? "sign-in did not finish")
+        XCTAssertEqual(http.requests.compactMap(\.url.query), ["teamId=team_side"])
+        XCTAssertFalse(http.requests.contains { $0.url.path == "/v2/user" || $0.url.path == "/v2/teams" })
+    }
+
     func testDefaultTeamOutsideTheScanOrMissingFromTheListIsPreferred() async throws {
         for id in ["team_24", "personal"] {
             let http = Self.teamScan(defaultTeam: id, pass: id)
