@@ -43,6 +43,31 @@ final class VercelProviderTests: XCTestCase {
         XCTAssertEqual(usage.lines.first, .percent("Session", 0, resetsAt: nil, periodMs: MetricPeriod.sessionMs))
     }
 
+    func testPlanUsesPlusOnlyForPositiveRemainingCreditWithoutAWindow() throws {
+        let cases = [
+            (#"{"granted":"20","remaining":"18"}"#, "Token Pass Plus"),
+            (#"{"granted":"20","remaining":"18","window":null}"#, "Token Pass Plus"),
+            (#"{"granted":"5","remaining":"5","window":{"limit":"1","used":"0"}}"#, "Token Pass"),
+            (#"{"granted":"5","remaining":"0"}"#, "Token Pass"),
+            (#"{"granted":"5","remaining":null}"#, "Token Pass")
+        ]
+        for (pass, plan) in cases {
+            let body = Data(#"{"balance":"1","token_pass":\#(pass)}"#.utf8)
+            XCTAssertEqual(try VercelUsageMapper.map(body).plan, plan, pass)
+        }
+    }
+
+    func testUnavailableMonthlyAmountsKeepTheSessionAndBalance() throws {
+        for amounts in [#""granted":"5","remaining":null"#, #""granted":null,"remaining":"2""#] {
+            let body = Data(#"{"balance":"3","token_pass":{\#(amounts),"window":{"limit":"1","used":"0.5"}}}"#.utf8)
+            XCTAssertTrue(try VercelUsageMapper.hasTokenPass(body))
+            XCTAssertEqual(try VercelUsageMapper.map(body).lines, [
+                .percent("Session", 50, resetsAt: nil, periodMs: MetricPeriod.sessionMs),
+                .values(label: "AI Gateway Credits", values: [MetricValue(number: 3, kind: .dollars)])
+            ])
+        }
+    }
+
     func testTokenPassPlusHasNoSessionAndAProratedGrantIsMeasuredAgainstItself() throws {
         let plus = try VercelUsageMapper.map(Data(#"{"token_pass":{"granted":"20","remaining":"18","resets_at":"2027-01-01T00:00:00.000Z","window":null}}"#.utf8))
         XCTAssertEqual(plus.lines.map(\.label), ["Monthly"])
@@ -154,10 +179,10 @@ final class VercelProviderTests: XCTestCase {
         XCTAssertEqual(result.label, "Side Project")
     }
 
-    func testASignInWithNoTokenPassOnAnyTeamSaysSoAndAFailedCheckAsksToTryAgain() async throws {
+    func testLimitedAndFailedChecksOfferDifferentRecoverySteps() async throws {
         let cases: [([String: Bool?], String)] = [
             (["team_side": false, "team_acme": false, "team_none": false],
-             "None of your Vercel teams has a Token Pass. Subscribe on the Token Pass tab in AI Gateway, then try again."),
+             "Vercel denied access to one or more teams. Use an AI Gateway API key for your Token Pass team."),
             (["team_side": false, "team_acme": nil, "team_none": false],
              "OpenUsage couldn’t check every Vercel team for a Token Pass. Click Try Again.")
         ]
@@ -200,6 +225,47 @@ final class VercelProviderTests: XCTestCase {
             XCTFail("selected a team after the default team check failed")
         } catch {
             XCTAssertTrue(error.localizedDescription.contains("Try Again"))
+        }
+    }
+
+    func testSigningInAgainRequiresASavedOAuthTeamBeforeStartingDeviceLogin() async throws {
+        for missing in [false, true] {
+            let vault = InMemoryCredentialVault()
+            let store = makeAccountStore(vault: vault)
+            let credential: AccountCredential = missing
+                ? .oauth(.init(accessToken: "old", extras: [VercelLogin.teamKey: "team_side"])) : .apiKey("key")
+            let account = try store.add(kind: .vercel, label: "Work", credential: credential)
+            if missing { try vault.delete(account.id) }
+            let http = Self.signIn(passes: ["team_acme": true], defaultTeam: "team_acme")
+            let flow = AddAccountFlow(
+                store: store, openURL: { _ in },
+                login: { _, _, _, _ in VercelLogin(http: http) },
+                replaceCredential: { _, _ in XCTFail("replaced an unconfirmed team") },
+                signingInAgainTo: account
+            )
+            flow.startSigningInAgain()
+            try await waitUntil { !flow.isWorking }
+            XCTAssertTrue(flow.errorMessage?.contains("saved Vercel team") == true)
+            XCTAssertTrue(http.requests.isEmpty)
+            XCTAssertEqual(try vault.load(account.id), missing ? nil : credential)
+        }
+    }
+
+    func testLimitedTeamsPreventAFalseNoSubscriptionMessage() async throws {
+        for limited in [true, false] {
+            let http = RoutingHTTPClient { request in
+                switch request.url.path {
+                case "/v2/user": return .json(#"{"user":{}}"#)
+                case "/v2/teams": return .json(#"{"teams":[{"id":"team","limited":\#(limited)}]}"#)
+                default: return .json(#"{"balance":"0","token_pass":null}"#)
+                }
+            }
+            do {
+                _ = try await VercelLogin(http: http).tokenPassTeam(accessToken: "token")
+                XCTFail("signed in without a pass")
+            } catch {
+                XCTAssertTrue(error.localizedDescription.contains(limited ? "denied access" : "None of your Vercel teams"))
+            }
         }
     }
 

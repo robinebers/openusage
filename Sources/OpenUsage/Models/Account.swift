@@ -127,8 +127,7 @@ struct Account: Codable, Identifiable, Hashable, Sendable {
     /// A disabled account keeps its place, name, settings, and sign-in, but isn't refreshed or shown.
     var isEnabled = true
 
-    /// Sign In Again always uses the Console for OpenCode and the Vercel sign-in for Vercel, even when the
-    /// saved credential is an API key.
+    /// OpenCode supports switching from a key to Console sign-in. Vercel key accounts only replace the key.
     var authMethod: ProviderAuthMethod {
         organization != nil ? .organizationToken : kind.authMethods[0]
     }

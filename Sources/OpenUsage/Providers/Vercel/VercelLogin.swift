@@ -17,6 +17,14 @@ struct VercelLogin: ProviderLogin {
     var http: any HTTPClient = URLSessionHTTPClient()
     var savedTeamID: String?
 
+    static func savedTeam(in credential: AccountCredential?) throws -> String {
+        guard case .oauth(let tokens) = credential, let id = ProviderParse.text(tokens.extras[teamKey]) else {
+            AppLog.warn(LogTag.auth("vercel"), "cannot confirm the saved team for sign-in")
+            throw LoginError.failed("OpenUsage can’t confirm the saved Vercel team. Use Replace API Key or add the account again.")
+        }
+        return id
+    }
+
     func login(prompt: @Sendable (LoginPrompt) async -> Void, pastedCode: AsyncStream<String>) async throws -> (label: String, credential: AccountCredential) {
         let token = try await deviceAuthorization(
             provider: "Vercel",
@@ -42,10 +50,10 @@ struct VercelLogin: ProviderLogin {
     /// that has one.
     func tokenPassTeam(accessToken: String) async throws -> VercelTeam {
         let client = VercelUsageClient(http: http)
-        let (teams, hasMore) = try await client.teams(accessToken: accessToken)
+        let (teams, hasMore, hasLimited) = try await client.teams(accessToken: accessToken)
         let checked = teams.prefix(Self.maxCheckedTeams)
-        guard !checked.isEmpty else { throw LoginError.failed("Vercel listed no teams this sign-in can read.") }
-        var refused = false
+        guard !checked.isEmpty || hasLimited else { throw LoginError.failed("Vercel listed no teams this sign-in can read.") }
+        var refused = hasLimited
         // Keep list priority independent of response order, and stop once a batch has a match.
         let batchSize = 4
         for start in stride(from: 0, to: checked.count, by: batchSize) {
@@ -71,7 +79,7 @@ struct VercelLogin: ProviderLogin {
                 }
             }
         }
-        if teams.count > checked.count || hasMore {
+        if !checked.isEmpty && (teams.count > checked.count || hasMore) {
             throw LoginError.failed("OpenUsage checked only the first \(checked.count) Vercel teams. Use an AI Gateway API key for another team.")
         }
         if refused {

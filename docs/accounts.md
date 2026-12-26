@@ -81,5 +81,6 @@ its old Keychain item. To use an Antigravity login from a hub, add it directly i
 
 When a sign-in expires, click **Sign In Again…** on the account's page. The account keeps its
 name, place, and settings. Vercel device sign-in keeps the original team even if your default
-team has changed. A Copilot account on GHE.com signs in again at its own domain. In
+team has changed. If the saved team is missing, add the account again. For Vercel key accounts,
+use **Replace API Key…** instead. A Copilot account on GHE.com signs in again at its own domain. In
 Priority, **Fix** on an account under **Needs Attention** opens that page.

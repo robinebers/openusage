@@ -30,6 +30,7 @@ extension AccountProviderRuntime {
 /// AI Gateway credits, which standard keys and sign-ins spend once Token Pass runs out.
 enum VercelUsageMapper {
     static let plan = "Token Pass"
+    static let plusPlan = "Token Pass Plus"
 
     static func map(_ body: Data) throws -> ProviderUsage {
         guard let root = ProviderParse.jsonObject(body) else { throw ProviderError.invalidResponse }
@@ -38,11 +39,11 @@ enum VercelUsageMapper {
         }
         var lines: [MetricLine] = []
         // Once the month's credit is used up, no new window opens until it resets, as fx shows it.
-        if remaining > 0, let window = pass["window"] as? [String: Any], let line = sessionLine(window) {
+        if remaining.map({ $0 > 0 }) ?? true, let window = pass["window"] as? [String: Any], let line = sessionLine(window) {
             lines.append(line)
         }
         // The reset alone cannot tell us when a prorated grant began. Leave Monthly unpaced.
-        if granted > 0 {
+        if let granted, granted > 0, let remaining {
             lines.append(.percent(
                 "Monthly", ProviderParse.clampPercent((granted - remaining) / granted * 100),
                 resetsAt: ProviderParse.date(pass["resets_at"])
@@ -52,7 +53,8 @@ enum VercelUsageMapper {
             lines.append(.values(label: "AI Gateway Credits", values: [MetricValue(number: max(0, balance), kind: .dollars)]))
         }
         guard !lines.isEmpty else { throw ProviderError.invalidResponse }
-        return ProviderUsage(plan: plan, lines: lines)
+        let noWindow = pass["window"] == nil || pass["window"] is NSNull
+        return ProviderUsage(plan: noWindow && (remaining ?? 0) > 0 ? plusPlan : plan, lines: lines)
     }
 
     /// Whether a credits answer has a Token Pass; it throws for one that isn't a credits answer.
@@ -62,14 +64,18 @@ enum VercelUsageMapper {
     }
 
     /// The team's Token Pass. A null or absent `token_pass`, as an older AI Gateway sends, is none.
-    private static func tokenPass(in root: [String: Any]) throws -> ([String: Any], Double, Double)? {
+    private static func tokenPass(in root: [String: Any]) throws -> ([String: Any], Double?, Double?)? {
         guard let value = root["token_pass"], !(value is NSNull) else {
             guard ProviderParse.number(root["balance"]) != nil else { throw ProviderError.invalidResponse }
             return nil
         }
-        guard let pass = value as? [String: Any],
-              let granted = ProviderParse.number(pass["granted"]),
-              let remaining = ProviderParse.number(pass["remaining"]) else { throw ProviderError.invalidResponse }
+        guard let pass = value as? [String: Any] else { throw ProviderError.invalidResponse }
+        let granted = ProviderParse.number(pass["granted"])
+        let remaining = ProviderParse.number(pass["remaining"])
+        // Gateway can return a null credit amount while the window and balance are still readable.
+        guard granted != nil || remaining != nil || (pass["window"] as? [String: Any]).flatMap(sessionLine) != nil else {
+            throw ProviderError.invalidResponse
+        }
         return (pass, granted, remaining)
     }
 

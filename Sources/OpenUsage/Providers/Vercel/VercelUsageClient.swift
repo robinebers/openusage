@@ -27,7 +27,7 @@ struct VercelUsageClient: Sendable {
 
     /// The default team first, then the other teams in list order. A team Vercel marks `limited` (one
     /// that needs SAML or MFA again) can't be read with this sign-in, so it's left out.
-    func teams(accessToken: String) async throws -> (teams: [VercelTeam], hasMore: Bool) {
+    func teams(accessToken: String) async throws -> (teams: [VercelTeam], hasMore: Bool, hasLimited: Bool) {
         async let preferred = defaultTeamID(accessToken: accessToken)
         let response = try await http.get(Self.teamsURL, bearer: accessToken, headers: Self.headers)
         guard response.isSuccess else {
@@ -40,10 +40,14 @@ struct VercelUsageClient: Sendable {
         let defaultID = try await preferred
         var teams: [VercelTeam] = []
         var foundDefault = false
+        var hasLimited = false
         for entry in entries {
             guard let id = ProviderParse.text(entry["id"]) else { continue }
             if id == defaultID { foundDefault = true }
-            guard ProviderParse.bool(entry["limited"]) != true else { continue }
+            if ProviderParse.bool(entry["limited"]) == true {
+                hasLimited = true
+                continue
+            }
             let team = VercelTeam(id: id, name: ProviderParse.text(entry["name"]) ?? ProviderParse.text(entry["slug"]) ?? id)
             if id == defaultID { teams.insert(team, at: 0) } else { teams.append(team) }
         }
@@ -52,7 +56,7 @@ struct VercelUsageClient: Sendable {
             teams.insert(VercelTeam(id: defaultID, name: defaultID), at: 0)
         }
         let pagination = root["pagination"] as? [String: Any]
-        return (teams, pagination?["next"] is NSNumber)
+        return (teams, pagination?["next"] is NSNumber, hasLimited)
     }
 
     /// Only a successful user read can establish that there is no default team.

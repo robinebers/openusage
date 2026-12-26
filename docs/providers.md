@@ -260,14 +260,17 @@ The right-click menu adds a **Credits** link.
   from the first 100 listed. Teams requiring renewed SAML or MFA are skipped. If your default team
   has no pass, OpenUsage picks the first listed team with one. It uses the team name when available
   and the team ID otherwise. If the default team lookup fails, retry sign-in. OpenUsage won’t
-  select another team while your default is unknown.
+  select another team while your default is unknown. If a team needs renewed SAML or MFA and no
+  accessible team has a pass, use that team’s AI Gateway API key.
 - To track a different team, choose **Use an API Key** and paste an AI Gateway API key created on that
   team. To change the key, choose **Replace API Key…** on the account's page.
 - **Session** is the 5-hour window of Token Pass ($5 per month). The window starts with your first
   featured-model request, so a window no request has opened shows no reset. Token Pass Plus has no
-  window, so it has no Session row. Session hides once the month's credit is used up.
+  window, so it has no Session row. The badge says **Token Pass Plus** only when there is no
+  window and monthly credit remains. Otherwise it says **Token Pass**. Session hides once the month's credit is used up.
 - **Monthly** is how much of this billing period's Token Pass credit is used, and when it resets. A
-  prorated first month is measured against its own, smaller grant. Vercel supplies the reset date
+  prorated first month is measured against its own, smaller grant. If either monthly amount is
+  unavailable, the other reported metrics still appear. Vercel supplies the reset date
   without the start date, so Monthly has no pace projection, Burning Fast alert or Use It or Lose It alert.
 - **Extra Usage** is the team's AI Gateway credits balance. Standard keys and sign-ins spend it once
   Token Pass runs out; a Token Pass-only key never does.

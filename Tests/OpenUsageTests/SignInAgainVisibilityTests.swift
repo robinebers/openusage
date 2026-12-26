@@ -32,16 +32,33 @@ final class SignInAgainVisibilityTests: QuietWindowTestCase {
     }
 
     func testAVercelKeyAccountOffersKeyReplacementAndASignInDoesNot() async throws {
+        useAccessibilityTree()
         let keyed = try await hostPage(kind: .vercel, credential: .apiKey("vck_key")) { _ in
             .json(#"{"balance":"1","token_pass":{"granted":"5","remaining":"5"}}"#)
         }
         let keyedSignsInWithKey = await keyed.container.signsInWithKey(keyed.id)
         XCTAssertTrue(keyedSignsInWithKey)
+        try await waitUntil { keyed.labels.contains("Replace API Key…") }
+        XCTAssertFalse(keyed.labels.contains("Sign In Again…"))
         let signedIn = try await hostPage(kind: .vercel, credential: .oauth(.init(accessToken: "vercel", extras: [VercelLogin.teamKey: "team_1"]))) { _ in
             .json(#"{"balance":"1","token_pass":{"granted":"5","remaining":"5"}}"#)
         }
         let signedInSignsInWithKey = await signedIn.container.signsInWithKey(signedIn.id)
         XCTAssertFalse(signedInSignsInWithKey)
+    }
+
+    func testRejectedVercelKeyOnlyOffersReplacement() async throws {
+        useAccessibilityTree()
+        let page = try await hostPage(kind: .vercel, credential: .apiKey("expired")) { _ in .status(401) }
+        try await waitUntil { page.labels.contains("Replace API Key…") }
+        XCTAssertFalse(page.labels.contains("Sign In Again…"))
+        let tokens = OAuthTokens(accessToken: "new", extras: [VercelLogin.teamKey: "other"])
+        do {
+            try await page.container.replaceCredential(.oauth(tokens), for: page.id)
+            XCTFail("replaced an API key with a different team's OAuth credential")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("saved Vercel team"))
+        }
     }
 
     func testOpenCodeConsoleAccountDoesNotOfferKeyReplacement() async throws {

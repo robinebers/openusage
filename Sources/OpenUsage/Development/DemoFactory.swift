@@ -75,9 +75,19 @@ enum DemoFactory {
                 guard position == 0 || scenario != nil || Int.random(in: 0..<3, using: &random) > 0 else { continue }
                 lines.append(line(for: descriptor, scenario: scenario, now: now, using: &random))
             }
+            var plan = plans(for: account).randomElement(using: &random)
+            if account.kind == .vercel, plan == VercelUsageMapper.plusPlan {
+                // Keep any scenario assigned to Session, and only show Plus with a monthly reading.
+                if let session = descriptors[index].first(where: { $0.key == "session" }), scenarios[session.id] == nil,
+                   case .progress(_, let used, let limit, _, _, _) = lines.first(where: { $0.label == "Monthly" }), used < limit {
+                    lines.removeAll { $0.label == session.metricLabel }
+                } else {
+                    plan = VercelUsageMapper.plan
+                }
+            }
             var snapshot = ProviderSnapshot(
                 provider: account.provider,
-                plan: plans(for: account).randomElement(using: &random),
+                plan: plan,
                 lines: lines,
                 notice: index == noticed ? "The provider is reporting delayed usage for this account." : nil,
                 refreshedAt: now
@@ -193,7 +203,7 @@ enum DemoFactory {
         case .ollama: ["Free", "Pro", "Max"]
         case .opencodeGo: ["Go", "Go Plus", "Go Teams"]
         case .openrouter: ["Pay As You Go"]
-        case .vercel: [VercelUsageMapper.plan]
+        case .vercel: [VercelUsageMapper.plan, VercelUsageMapper.plusPlan]
         case .zai: ["Lite", "Pro", "Max"]
         // A kind with no sample plans shows none, as Antigravity does.
         default: []

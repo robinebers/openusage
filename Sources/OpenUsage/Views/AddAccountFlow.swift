@@ -213,13 +213,8 @@ final class AddAccountFlow {
         task = Task {
             do {
                 var login = providerLogin
-                if var vercel = login as? VercelLogin, let account = accountSignedInAgain,
-                   case .oauth(let tokens) = try store.credential(for: account.id) {
-                    guard let teamID = ProviderParse.text(tokens.extras[VercelLogin.teamKey]) else {
-                        AppLog.warn(LogTag.auth("vercel"), "saved sign-in has no team ID")
-                        throw LoginError.invalidResponse
-                    }
-                    vercel.savedTeamID = teamID
+                if var vercel = login as? VercelLogin, let account = accountSignedInAgain {
+                    vercel.savedTeamID = try VercelLogin.savedTeam(in: store.credential(for: account.id))
                     login = vercel
                 }
                 let result = try await login.login(
