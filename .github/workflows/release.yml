@@ -29,7 +29,7 @@ jobs:
   release:
     runs-on: macos-26
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           # Build the requested tag. On a tag push `inputs.tag` is empty and checkout defaults to the
           # triggering tag; on workflow_dispatch this pins the tag instead of the default branch.
@@ -79,7 +79,7 @@ jobs:
       # Imports the Developer ID cert into a temporary keychain and adds it to the search list (cleaned up
       # automatically in a post step). Replaces a hand-rolled `security create-keychain`/`import` block.
       - name: Import Developer ID certificate
-        uses: apple-actions/import-codesign-certs@v7
+        uses: apple-actions/import-codesign-certs@288b8ec97b82c66b6f2a6baaf7acc8dfbcbe331c
         with:
           # Developer ID Application cert (.p12, base64) used to sign the app and DMG.
           p12-file-base64: ${{ secrets.APPLE_CERTIFICATE }}
@@ -172,7 +172,7 @@ jobs:
           posthog-cli dsym upload --directory dist/dSYMs --skip-on-conflict
 
       - name: Publish DMG to GitHub Releases
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
           name: OpenUsage ${{ steps.meta.outputs.version }}
@@ -249,7 +249,7 @@ jobs:
           cp feed/appcast.xml public/appcast.xml
 
       - name: Publish appcast to GitHub Pages
-        uses: peaceiris/actions-gh-pages@v4
+        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_branch: gh-pages

@@ -25,7 +25,7 @@ jobs:
   build:
     runs-on: macos-26
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ inputs.ref }}
           fetch-depth: 0          # full history so the CFBundleVersion (commit count) is correct
@@ -54,7 +54,7 @@ jobs:
           echo "Test build $VERSION." > "test-feed/OpenUsage-$VERSION.md"
 
       - name: Import Developer ID certificate
-        uses: apple-actions/import-codesign-certs@v7
+        uses: apple-actions/import-codesign-certs@288b8ec97b82c66b6f2a6baaf7acc8dfbcbe331c
         with:
           p12-file-base64: ${{ secrets.APPLE_CERTIFICATE }}
           p12-password: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
@@ -105,14 +105,14 @@ jobs:
             || { echo "Test appcast item for $DMG has no release notes in <description>." >&2; exit 1; }
 
       - name: Upload DMG
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           path: dist/OpenUsage-${{ steps.meta.outputs.version }}.dmg
           archive: false
           if-no-files-found: error
 
       - name: Upload test appcast
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           path: test-feed/appcast.xml
           archive: false
