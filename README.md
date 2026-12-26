@@ -47,6 +47,7 @@ The app updates itself with signed, notarized [Sparkle](docs/updates.md) updates
 - **[Ollama](docs/providers.md#ollama)**: session, weekly, monthly, extra usage, daily usage and tokens
 - **[OpenCode](docs/providers.md#opencode)**: session, weekly, monthly via Console sign-in or a Go API key
 - **[OpenRouter](docs/providers.md#openrouter)**: balance, spend, key limit, budget
+- **[Vercel](docs/providers.md#vercel)**: Token Pass and Token Pass Plus monthly usage and reset date, optional 5-hour window and AI Gateway balance. Sign-in checks up to 20 teams, starting with your default. Signing in again requires the saved team. Replace expired API keys in place. Use an AI Gateway API key for another team.
 - **[Z.ai](docs/providers.md#zai)**: session, weekly, web searches, rate-limit resets
 - **[CLIProxyAPI hubs](docs/cliproxyapi.md)**: every Claude, ChatGPT, Devin, and Grok login on
   a [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI) server

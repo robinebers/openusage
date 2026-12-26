@@ -15,6 +15,17 @@ final class DevelopmentDemoTests: XCTestCase {
         XCTAssertNotEqual(other, first, "another seed must draw other data")
     }
 
+    func testVercelDemoIncludesPlusWithoutASession() throws {
+        let accounts = (1...30).map { Account(kind: .vercel, label: "Demo \($0)") }
+        var random = DemoRandom(seed: 42)
+        let samples = DemoFactory.snapshots(for: accounts, now: now, using: &random).values
+        XCTAssertEqual(Set(samples.compactMap(\.plan)), ["Token Pass", "Token Pass Plus"])
+        for sample in samples where sample.plan == "Token Pass Plus" {
+            XCTAssertNil(sample.line(label: "Session"))
+            XCTAssertNotNil(sample.line(label: "Monthly"))
+        }
+    }
+
     func testAntigravityDemoUsesTheReportedWindows() throws {
         let account = Account(kind: .antigravity, label: "Demo")
         var random = DemoRandom(seed: 1)

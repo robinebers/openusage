@@ -86,10 +86,10 @@ final class AppContainer {
         }
     }
 
-    /// OpenCode supports both sign-in methods. Only a saved Go key can be replaced in place.
+    /// OpenCode and Vercel support both sign-in methods. Only a saved API key can be replaced in place.
     func signsInWithKey(_ providerID: String) async -> Bool {
         guard let runtime = dataStore.providersByID[providerID] as? AccountProviderRuntime,
-              runtime.account.kind == .opencodeGo, runtime.account.hub == nil,
+              [.opencodeGo, .vercel].contains(runtime.account.kind), runtime.account.hub == nil,
               case .apiKey? = try? await runtime.loadCredential() else { return false }
         return true
     }
@@ -104,6 +104,12 @@ final class AppContainer {
     func replaceCredential(_ credential: AccountCredential, for providerID: String) async throws {
         guard let runtime = dataStore.providersByID[providerID] as? AccountProviderRuntime else { return }
         let account = runtime.account
+        if account.kind == .vercel, case .oauth = credential {
+            let saved = try VercelLogin.savedTeam(in: accounts.credential(for: account.id))
+            guard try VercelLogin.savedTeam(in: credential) == saved else {
+                throw ProviderError.unavailable("That's a different account. Sign in to this one, or use Add New Account.")
+            }
+        }
         if let signedIn = credential.signInIdentity,
            let savedIdentity = try? accounts.credential(for: account.id)?.signInIdentity, savedIdentity != signedIn {
             throw ProviderError.unavailable("That's a different account. Sign in to this one, or use Add New Account.")
