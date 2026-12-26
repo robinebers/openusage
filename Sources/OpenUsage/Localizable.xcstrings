@@ -2256,12 +2256,12 @@
         }
       }
     },
-    "OpenUsage can’t confirm the saved Vercel team. Use Replace API Key or add the account again." : {
+    "OpenUsage can’t confirm the saved Vercel team. Add the account again." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenUsage 无法确认已保存的 Vercel 团队。请使用“替换 API 密钥”或重新添加账户。"
+            "value" : "OpenUsage 无法确认已保存的 Vercel 团队。请重新添加账户。"
           }
         }
       }

@@ -20,7 +20,7 @@ struct VercelLogin: ProviderLogin {
     static func savedTeam(in credential: AccountCredential?) throws -> String {
         guard case .oauth(let tokens) = credential, let id = ProviderParse.text(tokens.extras[teamKey]) else {
             AppLog.warn(LogTag.auth("vercel"), "cannot confirm the saved team for sign-in")
-            throw LoginError.failed("OpenUsage can’t confirm the saved Vercel team. Use Replace API Key or add the account again.")
+            throw LoginError.failed("OpenUsage can’t confirm the saved Vercel team. Add the account again.")
         }
         return id
     }
