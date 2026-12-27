@@ -148,9 +148,12 @@ final class CLIProxyHubAddressTests: XCTestCase {
         XCTAssertTrue(response.isSuccess)
     }
 
-    /// The hub at its new address: it lists its logins and answers every usage read.
+    /// The hub at its new address: it lists its logins, the last without an auth index, and answers every usage read.
     nonisolated private static func answer(_ request: HTTPRequest) throws -> HTTPResponse {
-        guard !request.url.path().hasSuffix("/auth-files") else { return .json(HubFixtures.listing(logins)) }
+        guard !request.url.path().hasSuffix("/auth-files") else {
+            let unindexed = HubLogin(id: "c", authIndex: nil, provider: "codex", label: "c", isOAuth: true, isDisabled: false, chatGPTAccountID: "acct-c")
+            return .json(HubFixtures.listing(logins.dropLast() + [unindexed]))
+        }
         let envelope: [String: Any] = ["status_code": 200, "body": ProviderFixtures.claudeUsage]
         return HTTPResponse(statusCode: 200, headers: [:], body: try JSONSerialization.data(withJSONObject: envelope))
     }

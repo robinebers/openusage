@@ -225,12 +225,15 @@ final class AccountStore {
         try hubKeys.save(HubKey(key: key, url: hub.url), for: hubID)
     }
 
-    /// Points a hub at the address it moved to and binds its key to that address. Its accounts follow with `mirror`.
+    /// Points a hub and its accounts at the address it moved to, and binds its key to that address.
     func moveHub(_ hubID: UUID, to url: URL, key: String) throws {
         guard let index = hubs.firstIndex(where: { $0.id == hubID }) else { return }
         try hubKeys.save(HubKey(key: key, url: url), for: hubID)
         hubs[index].url = url
+        for index in accounts.indices where accounts[index].hub?.hubID == hubID { accounts[index].hub?.hubURL = url }
         persistHubs()
+        persist()
+        didChange?()
     }
 
     /// Removes a hub together with every account mirrored from it, including those this build cannot

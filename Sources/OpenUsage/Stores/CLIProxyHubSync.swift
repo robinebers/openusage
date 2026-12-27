@@ -37,8 +37,8 @@ final class CLIProxyHubSync {
         record(logins, for: hub.id)
     }
 
-    /// Points a hub at the address the user typed once its login list answers there to the stored key, then
-    /// relinks its accounts. A hub whose address was rewritten in preferences is refused, as in `replaceKey`.
+    /// Points a hub at the address the user typed once its login list answers there to the stored key. A
+    /// hub whose address was rewritten in preferences is refused, as in `replaceKey`.
     func changeAddress(to input: String, for hubID: UUID) async throws {
         guard let hub = accounts.hubs.first(where: { $0.id == hubID }) else { return }
         let key = try accounts.hubKeys.key(for: hubID, at: hub.url)

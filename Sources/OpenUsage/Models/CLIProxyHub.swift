@@ -73,7 +73,7 @@ struct CLIProxyHub: Codable, Identifiable, Hashable, Sendable {
 /// same file.
 struct HubLink: Codable, Hashable, Sendable {
     let hubID: UUID
-    let hubURL: URL
+    var hubURL: URL
     let loginID: String
     var authIndex: String
     var chatGPTAccountID: String?
