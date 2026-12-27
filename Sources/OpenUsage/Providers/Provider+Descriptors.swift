@@ -134,6 +134,13 @@ extension Provider {
                 metric("budget", "Budget", limit: 100),
                 metric("freeRequests", "Free Requests", kind: .count, limit: 50)
             ]
+        case .vercel:
+            [
+                percent("session", "Session", startsOnFirstUse: true),
+                percent("monthly", "Monthly"),
+                metric("credits", "Extra Usage", metricLabel: "AI Gateway Credits", valueWord: "left",
+                       export: .init("credits", kind: .balance, unit: "usd", source: .value(kind: .dollars)))
+            ]
         case .zai:
             [
                 percent("session", "Session"),

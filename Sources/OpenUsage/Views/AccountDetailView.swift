@@ -11,6 +11,7 @@ struct AccountDetailView: View {
 
     @State private var removalError: String?
     @State private var keyAccountID: String?
+    @State private var checkedAccountID: String?
 
     var body: some View {
         if let provider = layout.provider(id: providerID) {
@@ -25,7 +26,9 @@ struct AccountDetailView: View {
                         ProblemCard(message: problem)
                     }
                     let account = container.accounts.account(cardID: providerID)
-                    if provider.isEnabled, account?.authMethod == .oauth, problem != nil || keyAccountID == providerID {
+                    if provider.isEnabled, account?.authMethod == .oauth,
+                       account?.kind != .vercel || (checkedAccountID == providerID && keyAccountID != providerID),
+                       problem != nil || keyAccountID == providerID {
                         signInAgainRow
                     }
                     metricsCard
@@ -56,6 +59,7 @@ struct AccountDetailView: View {
                 let usesKey = await container.signsInWithKey(providerID)
                 guard !Task.isCancelled else { return }
                 keyAccountID = usesKey ? providerID : nil
+                checkedAccountID = providerID
             }
         } else {
             EmptyView()

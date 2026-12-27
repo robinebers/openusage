@@ -22,6 +22,7 @@ How each provider signs in and what its card shows.
 | Ollama | API key | Session, Weekly, Monthly, Extra Usage, Today, Yesterday, Last 30 Days, Requests |
 | OpenCode | Device code (OpenCode Console) or Go API key | Session, Weekly, Monthly |
 | OpenRouter | Management API key, or a standard API key | Balance, Today, Yesterday, This Week, This Month, Prior 30 Days, Key Limit, Budget, Free Requests |
+| Vercel | Device code (Vercel), or an AI Gateway API key | Session, Monthly, Extra Usage |
 | Z.ai | API key | Session, Weekly, Web Searches, Limit Resets |
 
 ## What you grant
@@ -41,6 +42,7 @@ except for Claude, which asks for today's scopes and falls back to the old ones 
 | Devin | none | The same sign-in the Devin CLI uses, so the session token it returns can do what the CLI can. OpenUsage only reads your quota with it. |
 | Grok | `openid email offline_access grok-cli:access` | OpenUsage doesn't ask for `api:access`, which would let the token run Grok models. |
 | OpenCode Console | none | The same device sign-in the OpenCode CLI uses to connect a Console account, scoped to the workspace you pick. |
+| Vercel | `openid offline_access` | The same device sign-in fx, Vercel's coding agent, uses. OpenUsage reads your team list, default team and AI Gateway credits to find a Token Pass. |
 | Muse Code | none | Meta's device sign-in takes no scopes. The usage read also returns the account's Model API key, which OpenUsage never reads or stores. |
 
 A narrower grant applies the next time you add an account. To get it for an existing account, remove
@@ -250,6 +252,30 @@ day. It has no Balance, and its Yesterday and Prior 30 Days read $0. A daily, we
 limit resets at midnight UTC, and weeks start on Monday.
 
 The right-click menu adds a **Credits** link.
+
+## Vercel
+
+- Sign in with a Vercel device code, the sign-in fx uses. Token Pass belongs to a team, so OpenUsage
+  checks up to 20 teams, four at a time. It checks your default team first, even if it is missing
+  from the first 100 listed. Teams requiring renewed SAML or MFA are skipped. If your default team
+  has no pass, OpenUsage picks the first listed team with one. It uses the team name when available
+  and the team ID otherwise. If the default team lookup fails, retry sign-in. OpenUsage won’t
+  select another team while your default is unknown. If a team needs renewed SAML or MFA and no
+  accessible team has a pass, use that team’s AI Gateway API key.
+- To track a different team, choose **Use an API Key** and paste an AI Gateway API key created on that
+  team. To change the key, choose **Replace API Key…** on the account's page.
+- **Session** is the 5-hour window of Token Pass ($5 per month). The window starts with your first
+  featured-model request, so a window no request has opened shows no reset. Token Pass Plus has no
+  window, so it has no Session row. The badge says **Token Pass Plus** only when there is no
+  window and monthly credit remains. Otherwise it says **Token Pass**. Session hides once the month's credit is used up.
+- **Monthly** is how much of this billing period's Token Pass credit is used, and when it resets. A
+  prorated first month is measured against its own, smaller grant. If either monthly amount is
+  unavailable, the other reported metrics still appear. Vercel supplies the reset date
+  without the start date, so Monthly has no pace projection, Burning Fast alert or Use It or Lose It alert.
+- **Extra Usage** is the team's AI Gateway credits balance. Standard keys and sign-ins spend it once
+  Token Pass runs out; a Token Pass-only key never does.
+- A team without a Token Pass shows an error that says so. A malformed response is treated as a failed check.
+- The right-click menu adds a **Usage Dashboard** link to the Token Pass tab.
 
 ## Z.ai
 

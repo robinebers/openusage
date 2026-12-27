@@ -2066,6 +2066,16 @@
         }
       }
     },
+    "None of your Vercel teams has a Token Pass. Subscribe on the Token Pass tab in AI Gateway, then try again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 Vercel 团队都没有 Token Pass。请在 AI Gateway 的 Token Pass 标签页订阅后重试。"
+          }
+        }
+      }
+    },
     "Nothing is running out." : {
       "localizations" : {
         "zh-Hans" : {
@@ -2246,6 +2256,26 @@
         }
       }
     },
+    "OpenUsage can’t confirm the saved Vercel team. Add the account again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenUsage 无法确认已保存的 Vercel 团队。请重新添加账户。"
+          }
+        }
+      }
+    },
+    "OpenUsage checked only the first %lld Vercel teams. Use an AI Gateway API key for another team." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenUsage 仅检查了前 %lld 个 Vercel 团队。如需使用其他团队，请使用 AI Gateway API 密钥。"
+          }
+        }
+      }
+    },
     "OpenUsage couldn't check the saved sign-in for %@. Check Keychain access and try again." : {
       "localizations" : {
         "zh-Hans" : {
@@ -2262,6 +2292,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenUsage 无法使用此账户的钥匙串项目（%@）。"
+          }
+        }
+      }
+    },
+    "OpenUsage couldn’t check every Vercel team for a Token Pass. Click Try Again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenUsage 未能检查每个 Vercel 团队是否有 Token Pass。请点击“重试”。"
           }
         }
       }
@@ -3642,6 +3682,16 @@
         }
       }
     },
+    "This Vercel team has no Token Pass. Subscribe on the Token Pass tab in AI Gateway." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 Vercel 团队没有 Token Pass。请在 AI Gateway 的 Token Pass 标签页订阅。"
+          }
+        }
+      }
+    },
     "This Week" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3998,6 +4048,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已用完"
+          }
+        }
+      }
+    },
+    "Vercel denied access to one or more teams. Use an AI Gateway API key for your Token Pass team." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vercel 拒绝访问一个或多个团队。请使用订阅了 Token Pass 的团队的 AI Gateway API 密钥。"
+          }
+        }
+      }
+    },
+    "Vercel device sign-in was denied." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vercel 设备登录被拒绝。"
+          }
+        }
+      }
+    },
+    "Vercel listed no teams this sign-in can read." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vercel 未列出此次登录可读取的团队。"
           }
         }
       }

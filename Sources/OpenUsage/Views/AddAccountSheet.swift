@@ -107,6 +107,7 @@ private struct ChoiceList<Item: Hashable, Label: View>: View {
     let choose: (Item) -> Void
     @ViewBuilder let label: (Item) -> Label
     @FocusState private var isFocused: Bool
+    private let rowHeight: CGFloat = 28
 
     var body: some View {
         List(items, id: \.self, selection: $selection) { item in
@@ -122,10 +123,12 @@ private struct ChoiceList<Item: Hashable, Label: View>: View {
             .listItemTint(.monochrome)
         }
         .listStyle(.inset)
+        // Text-only sign-in choices otherwise use shorter rows than the provider icons.
+        .environment(\.defaultMinListRowHeight, rowHeight)
         .scrollContentBackground(.hidden)
         .scrollDisabled(true)
         .background(Theme.cardFill, in: .rect(cornerRadius: 10))
-        .frame(height: CGFloat(items.count) * 28 + 20)
+        .frame(height: CGFloat(items.count) * rowHeight + 20)
         .padding(.horizontal, 20)
         .focused($isFocused)
         .contextMenu(forSelectionType: Item.self, menu: { _ in }, primaryAction: { items in

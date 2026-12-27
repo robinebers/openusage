@@ -192,6 +192,7 @@ final class AccountProviderRuntime: ProviderRuntime {
             case .ollama: try await refreshOllama(credential)
             case .opencodeGo: try await refreshOpenCode(credential)
             case .openrouter: try await refreshOpenRouter(credential)
+            case .vercel: try await refreshVercel(credential)
             case .zai: try await refreshZAI(credential)
             }
         } catch ProviderError.signInExpired {

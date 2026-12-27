@@ -53,6 +53,7 @@ If Claude reports only Weekly, it appears on its own. If Session becomes availab
 | Ollama | First available of Session, Weekly, Monthly, or Extra Usage |
 | OpenCode | Session, Weekly, and Monthly |
 | OpenRouter | Balance |
+| Vercel | Session and Monthly |
 
 If none of these readings are available, OpenUsage shows the first available limit or
 balance in the provider’s usual order. You can also select history and reset counts.

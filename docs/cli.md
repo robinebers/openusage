@@ -126,6 +126,7 @@ account's right-click menu.
 | Ollama | `ollama` | `session`, `weekly`, `monthly`, `purchasedCredits` |
 | OpenCode | `opencode` | `session`, `weekly`, `monthly` |
 | OpenRouter | `openrouter` | `balance`, `keyLimit` |
+| Vercel | `vercel` | `session`, `monthly`, `credits` |
 | Z.ai | `zai` | `session`, `weekly`, `webSearches`, `rateLimitResets` |
 
 - ChatGPT `credits` is `0` when the balance is empty, and absent when ChatGPT reports no balance.
