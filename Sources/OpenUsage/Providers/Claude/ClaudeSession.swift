@@ -12,7 +12,7 @@ struct ClaudeRateLimitWindow: Codable, Equatable {
 final class ClaudeSession {
     fileprivate(set) var key: String
     private unowned let sessions: ClaudeSessions
-    private var usageInFlight: Task<HTTPResponse, Error>?
+    private var usageInFlight: (link: HubLink?, task: Task<HTTPResponse, Error>)?
     var resetGrants = ClaudeResetGrantsState()
     var planRead = SecondaryRead<String>()
     var organizationUUID: String?
@@ -41,12 +41,19 @@ final class ClaudeSession {
         return response
     }
 
-    func usage(at now: Date, _ request: @escaping @MainActor () async throws -> HTTPResponse) async throws -> HTTPResponse {
-        if let usageInFlight { return try await usageInFlight.value }
+    func usage(at now: Date, via link: HubLink?, _ request: @escaping @MainActor () async throws -> HTTPResponse) async throws -> HTTPResponse {
+        if let usageInFlight { return try await usageInFlight.task.value }
         let task = Task { try await self.send(at: now, request) }
-        usageInFlight = task
-        defer { usageInFlight = nil }
+        usageInFlight = (link, task)
+        defer { if usageInFlight?.task == task { usageInFlight = nil } }
         return try await task.value
+    }
+
+    /// Drops a read on its way through a link the hub has left. A read another card sent its own way goes on.
+    func cancelUsage(via link: HubLink) {
+        guard let usageInFlight, usageInFlight.link == link else { return }
+        usageInFlight.task.cancel()
+        self.usageInFlight = nil
     }
 }
 

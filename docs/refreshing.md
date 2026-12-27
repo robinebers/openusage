@@ -18,7 +18,7 @@ to wait, even if the rate limit arrived while the account was disabled.
 | [`openusage --refresh`](cli.md#refresh-before-printing) | Selected accounts if a reading is missing or at least 60 seconds old. Waits for reads in progress and respects retry waits |
 | Claiming a rate-limit reset | That account |
 | Launch, opening Accounts, **⌘R**, and hourly | Each [CLIProxyAPI hub](cliproxyapi.md#staying-in-sync)'s login list. ⌘R reads it before usage |
-| Replacing a hub's management key | Every account from that hub |
+| Changing a hub's address or replacing its management key | Every account from that hub |
 
 A wait a provider asked for (HTTP 429) holds even for ⌘R. Accounts fetch in parallel.
 

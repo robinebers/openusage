@@ -59,20 +59,23 @@ Each hub has a row under the accounts. A warning sign means the last read failed
 shows the last error, its accounts, and how many logins aren't supported yet. That count leaves out
 logins turned off on the hub and files that aren't logins, such as `local-models/catalog.json`.
 
+- **Change Address…** is for a hub that moved, such as to a new Tailscale name. The new address is
+  saved only once the hub answers there to the key you already saved. The hub keeps its accounts, with
+  their names, order, settings, and menu bar selections.
 - **Replace Management Key…** tests the new key before saving it. A refused key keeps the old one.
-  The new key goes only to the address you connected.
+  The new key goes only to the address you entered in OpenUsage.
 - **Remove Hub…** deletes the hub's accounts and key from this Mac. Nothing changes on the hub.
 
 ## When something goes wrong
 
 | The card or row says | Fix |
 |---|---|
-| Can't reach the CLIProxyAPI hub at <host> | Start the hub or check the address |
+| Can't reach the CLIProxyAPI hub at <host> | Start the hub. If it moved, **Change Address…** |
 | macOS is keeping OpenUsage from the CLIProxyAPI hub at <host> | Allow OpenUsage under **System Settings → Privacy & Security → Local Network** |
 | … rejected the management key | **Replace Management Key…** |
 | … blocked this Mac after too many wrong keys | Wait out the 30-minute ban, then replace the key |
 | … only allows management from its own machine | Turn on `allow-remote` in the hub's config |
-| … has its management API turned off | Set a management key in the hub's config, or fix the address |
+| … has its management API turned off | Set a management key in the hub's config, or **Change Address…** |
 | … has no working sign-in for this login | Sign the login in again on the hub |
 | This login is no longer on the CLIProxyAPI hub | Nothing. The account leaves once the hub's list drops it |
 | … couldn't reach Claude / ChatGPT | Check the hub's network |
@@ -83,14 +86,14 @@ logins turned off on the hub and files that aren't logins, such as `local-models
 | This account isn't a login from the CLIProxyAPI hub at <host> | Remove the hub and connect it again |
 
 After the hub rejects the key or bans this Mac, OpenUsage sends it nothing until you replace the
-key.
+key or change the address.
 
 ## What the management key can do
 
 The management key is the hub's admin key. It can read and change the hub's logins and settings.
 
 - OpenUsage keeps it in its own Keychain service, `com.robinebers.openusage.cliproxy-hubs`.
-- It sends the key only to the address you connected.
+- It sends the key only to an address you enter in OpenUsage.
 - It sends only a hub login through the hub, never the sign-in of an account you added directly.
 - It only lists logins and sends usage reads and reset claims through the hub's `api-call`. The hub
   adds each login's token, so no provider token reaches this Mac.

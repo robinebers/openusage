@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// A CLIProxyAPI hub's page in Accounts: why its last read failed, the accounts it mirrors, the logins
-/// OpenUsage can't show yet, and the hub's own key and removal. Each account opens its usual page.
+/// OpenUsage can't show yet, and the hub's own address, key, and removal. Each account opens its usual page.
 struct HubDetailView: View {
     let hubID: UUID
     @Environment(AppContainer.self) private var container
@@ -40,7 +40,10 @@ struct HubDetailView: View {
                     }
                 }
                 VStack(spacing: 0) {
-                    ReplaceKeyRow(field: String(localized: "Management Key")) { try await container.replaceHubKey($0, for: hubID) }
+                    ReplaceValueRow(field: String(localized: "Address"), current: hub.url.absoluteString) {
+                        try await container.hubs.changeAddress(to: $0, for: hubID)
+                    }
+                    ReplaceValueRow(field: String(localized: "Management Key")) { try await container.replaceHubKey($0, for: hubID) }
                     RemovalRow(
                         title: "Remove Hub…",
                         question: String(localized: "Remove the Hub at \(hub.host)?"),

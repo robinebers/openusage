@@ -384,6 +384,16 @@
         }
       }
     },
+    "Address" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "地址"
+          }
+        }
+      }
+    },
     "Adds a global openusage command that prints the usage the app last fetched." : {
       "localizations" : {
         "zh-Hans" : {
@@ -686,6 +696,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Capy 不允许此密钥读取组织的用量。请使用可访问整个组织的密钥。"
+          }
+        }
+      }
+    },
+    "Change %@…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更改 %@…"
           }
         }
       }
@@ -3748,6 +3768,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "检查期间该账户的登录状态发生了变化，请重试。"
+          }
+        }
+      }
+    },
+    "This hub changed while OpenUsage was checking it. Try again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "检查期间该 Hub 发生了变化，请重试。"
           }
         }
       }
