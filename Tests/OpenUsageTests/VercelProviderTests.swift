@@ -339,6 +339,32 @@ final class VercelProviderTests: XCTestCase {
         }
     }
 
+    func testOnlyRefusalsSayDeniedAndOtherAnswersNeverHideALaterPass() async throws {
+        let unchecked = "OpenUsage couldn’t check every Vercel team for a Token Pass. Click Try Again or use an AI Gateway API key."
+        let denied = "Vercel denied access to one or more teams. Use an AI Gateway API key for your Token Pass team."
+        for (status, message) in [(400, unchecked), (402, unchecked), (404, unchecked), (401, denied), (403, denied)] {
+            for laterPass in [false, true] {
+                let http = RoutingHTTPClient { request in
+                    switch request.url.path {
+                    case "/v2/teams": return .json(#"{"teams":[{"id":"first"},{"id":"later"}]}"#)
+                    case "/v2/user": return .json(#"{"user":{}}"#)
+                    default:
+                        if request.url.query == "teamId=first" { return .status(status) }
+                        return .json(laterPass ? fiveDollarPass : #"{"balance":"0","token_pass":null}"#)
+                    }
+                }
+                do {
+                    let team = try await VercelLogin(http: http).tokenPassTeam(accessToken: "token")
+                    XCTAssertTrue(laterPass, "HTTP \(status) signed in without a pass")
+                    XCTAssertEqual(team.id, "later", "HTTP \(status)")
+                } catch {
+                    XCTAssertFalse(laterPass, "HTTP \(status) hid the later team's pass")
+                    XCTAssertEqual(error.localizedDescription, message, "HTTP \(status)")
+                }
+            }
+        }
+    }
+
     private static func teamScan(defaultTeam: String, pass: String) -> RoutingHTTPClient {
         let teams = (1...24).map { #"{"id":"team_\#($0)","name":"Team \#($0)"}"# }.joined(separator: ",")
         return RoutingHTTPClient { request in
