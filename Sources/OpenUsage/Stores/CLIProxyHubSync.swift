@@ -28,26 +28,41 @@ final class CLIProxyHubSync {
 
     /// Connects a hub once its login list answers to the key, so a wrong URL or key saves nothing.
     func connect(url input: String, key: String) async throws {
+        let key = key.trimmed
+        let (url, logins) = try await logins(at: input, key: key)
+        try Task.checkCancellation()
+        guard !accounts.hubs.contains(where: { $0.url == url }) else { return }
+        let hub = CLIProxyHub(url: url)
+        try accounts.addHub(hub, key: key)
+        record(logins, for: hub.id)
+    }
+
+    /// Points a hub at the address the user typed once its login list answers there to the stored key, then
+    /// relinks its accounts. A hub whose address was rewritten in preferences is refused, as in `replaceKey`.
+    func changeAddress(to input: String, for hubID: UUID) async throws {
+        guard let hub = accounts.hubs.first(where: { $0.id == hubID }) else { return }
+        let key = try accounts.hubKeys.key(for: hubID, at: hub.url)
+        let (url, logins) = try await logins(at: input, key: key, movingHub: hubID)
+        await client.gate.reopen(hubID)
+        try accounts.moveHub(hubID, to: url, key: key)
+        record(logins, for: hubID)
+    }
+
+    /// The hub address in `input` and the login list it answers with. Saves nothing.
+    private func logins(at input: String, key: String, movingHub hubID: UUID? = nil) async throws -> (url: URL, logins: [HubLogin]) {
         guard let url = CLIProxyHub.baseURL(from: input) else {
             throw ProviderError.unavailable("Enter the hub’s address, like https://hub.example.com or http://192.168.1.20:8317.")
         }
-        let key = key.trimmed
         guard !key.isEmpty else { throw ProviderError.unavailable("Enter the hub’s management key.") }
-        if accounts.hubs.contains(where: { $0.url == url }) {
+        if accounts.hubs.contains(where: { $0.url == url && $0.id != hubID }) {
             throw ProviderError.unavailable("The hub at \(CLIProxyHub.host(of: url)) is already connected.")
         }
-        let hub = CLIProxyHub(url: url)
-        let logins: [HubLogin]
         do {
-            logins = try await client.logins(hubID: hub.id, url: url, key: key)
+            return (url, try await client.logins(hubID: UUID(), url: url, key: key))
         } catch ProviderError.unreachable(let message, _) {
             guard let plain = await client.plainHTTPAddress(of: url) else { throw ProviderError.unreachable(message) }
             throw ProviderError.unavailable("This hub doesn’t use https. Try \(plain.absoluteString).")
         }
-        try Task.checkCancellation()
-        guard !accounts.hubs.contains(where: { $0.url == url }) else { return }
-        try accounts.addHub(hub, key: key)
-        record(logins, for: hub.id)
     }
 
     /// Saves a new management key only once the hub accepts it, then lets the hub be called again. The
@@ -88,16 +103,19 @@ final class CLIProxyHubSync {
     }
 
     /// A listing that found no network path is tried again like a usage read that found none, and the hub
-    /// isn't flagged until the last try fails. A failed listing is due again at the next pass.
+    /// isn't flagged until the last try fails. A failed listing is due again at the next pass. An answer from
+    /// an address the hub has since left is dropped.
     private func read(_ hubID: UUID) async {
         var retries = RefreshSetting.offlineRetryDelays[...]
         while let hub = accounts.hubs.first(where: { $0.id == hubID }) {
             syncedAt[hubID] = Date()
             do {
                 let key = try accounts.hubKeys.key(for: hubID, at: hub.url)
-                return record(try await client.logins(hubID: hubID, url: hub.url, key: key), for: hubID)
+                let logins = try await client.logins(hubID: hubID, url: hub.url, key: key)
+                guard accounts.hubs.contains(hub) else { return }
+                return record(logins, for: hubID)
             } catch {
-                guard accounts.hubs.contains(where: { $0.id == hubID }) else { return }
+                guard accounts.hubs.contains(hub) else { return }
                 guard case ProviderError.unreachable(_, offline: true) = error, let delay = retries.popFirst() else {
                     syncedAt[hubID] = nil
                     statuses[hubID] = .failed(error.localizedDescription)

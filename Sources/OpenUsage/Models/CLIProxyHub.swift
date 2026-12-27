@@ -8,7 +8,7 @@ struct CLIProxyHub: Codable, Identifiable, Hashable, Sendable {
     static let markID = "cliproxyapi"
 
     let id: UUID
-    let url: URL
+    var url: URL
     let addedAt: Date
 
     init(id: UUID = UUID(), url: URL, addedAt: Date = Date()) {

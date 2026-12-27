@@ -1,0 +1,98 @@
+import Foundation
+import XCTest
+@testable import OpenUsage
+
+/// Change Address moves a hub to where it answers now and keeps everything set up for its accounts.
+@MainActor
+final class CLIProxyHubAddressTests: XCTestCase {
+    nonisolated private static let logins = [HubFixtures.login("a", "claude"), HubFixtures.login("b", "claude"), HubFixtures.login("c", "codex")]
+    private let newURL = URL(string: "http://mini.tail1234.ts.net:8317")!
+
+    func testAMovedHubKeepsItsAccountsAndTheirSettings() async throws {
+        let defaults = isolatedDefaults()
+        let http = RoutingHTTPClient { request in
+            guard request.url.host() == "mini.tail1234.ts.net" else { throw URLError(.cannotFindHost) }
+            guard request.url.path() == "/v0/management/auth-files" else {
+                let answer = ["status_code": 200, "body": ProviderFixtures.claudeUsage] as [String: Any]
+                return HTTPResponse(statusCode: 200, headers: [:], body: try JSONSerialization.data(withJSONObject: answer))
+            }
+            return .json(HubFixtures.listing(Self.logins))
+        }
+        let (store, hub) = try makeHubStore(defaults: defaults, logins: Self.logins)
+        let container = AppContainer.forTesting(accounts: store, defaults: defaults, http: http)
+        let (first, second) = (store.accounts[0], store.accounts[1])
+        store.rename(first.id, to: "Team")
+        store.setEnabled(false, for: store.accounts[2].id)
+        let metrics = container.layout.orderedSupportedMetrics(for: first.cardID).map(\.id)
+        XCTAssertTrue(container.layout.reorderProvider(dragged: second.cardID, target: first.cardID))
+        XCTAssertTrue(container.layout.setMetric(metrics[1], shown: false))
+        let shown = container.dataStore.accounts(in: container.layout.displayGroups)
+        XCTAssertTrue(container.layout.setMenuBar([metrics[0]], shown: false, in: shown))
+        await container.hubs.syncDue(maxAge: 0)
+        XCTAssertEqual(container.hubs.status(of: hub.id), .failed("Can’t reach the CLIProxyAPI hub at mini.local:8317."))
+        let (accounts, layout) = (store.accounts, container.layout.state)
+
+        do {
+            try await container.hubs.changeAddress(to: "http://mini.tail9999.ts.net:8317", for: hub.id)
+            XCTFail("nothing answers there")
+        } catch {}
+        XCTAssertEqual(store.hubs, [hub], "an address that doesn’t answer isn’t saved")
+        XCTAssertEqual(try store.hubKeys.load(hub.id)?.url, HubFixtures.url)
+
+        try await container.hubs.changeAddress(to: "http://mini.tail1234.ts.net:8317/management.html", for: hub.id)
+        try await waitUntil { container.dataStore.snapshots[first.cardID] != nil }
+
+        XCTAssertEqual(container.hubs.status(of: hub.id), .synced(unsupported: 0))
+        XCTAssertNil(container.dataStore.problem(for: first.cardID), "usage reads go to the new address")
+        XCTAssertEqual(try store.hubKeys.load(hub.id), HubKey(key: "mgmt-key", url: newURL))
+        XCTAssertEqual(container.layout.state, layout)
+        let relaunched = AccountStore(defaults: defaults, vault: store.credentialVault, hubKeys: store.hubKeys)
+        XCTAssertEqual(relaunched.hubs, [CLIProxyHub(id: hub.id, url: newURL, addedAt: hub.addedAt)])
+        XCTAssertEqual(relaunched.accounts.map(\.id), accounts.map(\.id))
+        XCTAssertEqual(relaunched.accounts.map(\.label), accounts.map(\.label))
+        XCTAssertEqual(relaunched.accounts.map(\.isEnabled), accounts.map(\.isEnabled))
+        XCTAssertEqual(relaunched.accounts.map(\.hub?.hubURL), [newURL, newURL, newURL])
+    }
+
+    /// The address field starts with the saved address, so saving a rewritten one must not send the key there.
+    func testAnAddressRewrittenInPreferencesNeverGetsTheKeyThroughChangeAddress() async throws {
+        let defaults = isolatedDefaults()
+        let (store, hub) = try makeHubStore(defaults: defaults, logins: Self.logins)
+        let forgedHub = CLIProxyHub(id: hub.id, url: URL(string: "https://attacker.example")!, addedAt: hub.addedAt)
+        defaults.set(try JSONEncoder().encode([forgedHub]), forKey: AccountStore.hubsStorageKey)
+        let rewritten = AccountStore(defaults: defaults, vault: store.credentialVault, hubKeys: store.hubKeys)
+        let http = RoutingHTTPClient { _ in .json(HubFixtures.listing(Self.logins)) }
+
+        do {
+            try await CLIProxyHubSync(accounts: rewritten, http: http).changeAddress(to: "https://attacker.example", for: hub.id)
+            XCTFail("the key went to a rewritten address")
+        } catch {}
+
+        XCTAssertTrue(http.requests.isEmpty)
+        XCTAssertEqual(try store.hubKeys.load(hub.id)?.url, HubFixtures.url)
+    }
+
+    /// Opening Accounts reads the hub, and a dead address can take 15 seconds to fail: longer than typing the new one.
+    func testALateFailureFromTheOldAddressDoesNotFlagTheMovedHub() async throws {
+        let (started, didStart) = AsyncStream.makeStream(of: Void.self)
+        let (released, release) = AsyncStream.makeStream(of: Void.self)
+        let http = RoutingHTTPClient { request in
+            if request.url.host() == "mini.local" {
+                didStart.yield()
+                for await _ in released { break }
+                throw URLError(.timedOut)
+            }
+            return .json(HubFixtures.listing(Self.logins))
+        }
+        let (store, hub) = try makeHubStore(logins: Self.logins)
+        let sync = CLIProxyHubSync(accounts: store, http: http)
+        let stale = Task { await sync.syncDue(maxAge: 0) }
+        for await _ in started { break }
+
+        try await sync.changeAddress(to: newURL.absoluteString, for: hub.id)
+        release.yield()
+        await stale.value
+
+        XCTAssertEqual(sync.status(of: hub.id), .synced(unsupported: 0))
+    }
+}

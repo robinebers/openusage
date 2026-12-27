@@ -384,6 +384,16 @@
         }
       }
     },
+    "Address" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "地址"
+          }
+        }
+      }
+    },
     "Adds a global openusage command that prints the usage the app last fetched." : {
       "localizations" : {
         "zh-Hans" : {
@@ -686,6 +696,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Capy 不允许此密钥读取组织的用量。请使用可访问整个组织的密钥。"
+          }
+        }
+      }
+    },
+    "Change %@…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更改 %@…"
           }
         }
       }

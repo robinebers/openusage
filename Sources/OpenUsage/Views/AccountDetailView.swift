@@ -38,7 +38,7 @@ struct AccountDetailView: View {
                     }
                     VStack(spacing: 0) {
                         if let account, let field = replacedField(account) {
-                            ReplaceKeyRow(field: field) { try await container.replaceKey($0, for: providerID) }
+                            ReplaceValueRow(field: field) { try await container.replaceKey($0, for: providerID) }
                         }
                         RemovalRow(
                             title: "Remove Account…",
@@ -254,12 +254,14 @@ struct AccountMetricRow<Grip: View>: View {
     }
 }
 
-/// Replaces a key in place: the new key is kept only once `commit` accepts it.
-struct ReplaceKeyRow: View {
+/// Replaces a key, or changes a hub's address, in place: what's typed is kept only once `commit` accepts it.
+struct ReplaceValueRow: View {
     let field: String
+    /// The value to edit, shown as it is typed. Nil for a key, which is typed anew and never shown.
+    var current: String?
     let commit: @MainActor (String) async throws -> Void
     @State private var isEditing = false
-    @State private var key = ""
+    @State private var value = ""
     @State private var isSaving = false
     @State private var errorMessage: String?
     @FocusState private var isFocused: Bool
@@ -270,9 +272,10 @@ struct ReplaceKeyRow: View {
 
     private var replaceButton: some View {
         Button {
+            value = current ?? ""
             isEditing = true
         } label: {
-            Text("Replace \(field)…")
+            Text(current == nil ? "Replace \(field)…" : "Change \(field)…")
                 .foregroundStyle(.tint)
                 .actionRowLabel()
         }
@@ -281,7 +284,7 @@ struct ReplaceKeyRow: View {
 
     private var editor: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SecureField(field, text: $key, prompt: Text("New \(field)"))
+            input
                 .textFieldStyle(.roundedBorder)
                 .focused($isFocused)
                 .onSubmit(save)
@@ -306,8 +309,16 @@ struct ReplaceKeyRow: View {
         .padding(12)
     }
 
+    @ViewBuilder private var input: some View {
+        if current == nil {
+            SecureField(field, text: $value, prompt: Text("New \(field)"))
+        } else {
+            TextField(field, text: $value, prompt: Text("New \(field)"))
+        }
+    }
+
     private var canSave: Bool {
-        !isSaving && !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !isSaving && !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     private func save() {
@@ -316,7 +327,7 @@ struct ReplaceKeyRow: View {
         errorMessage = nil
         Task {
             do {
-                try await commit(key)
+                try await commit(value)
                 close()
             } catch {
                 errorMessage = error.localizedDescription
@@ -327,7 +338,7 @@ struct ReplaceKeyRow: View {
 
     private func close() {
         isEditing = false
-        key = ""
+        value = ""
         errorMessage = nil
     }
 }
