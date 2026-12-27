@@ -59,10 +59,14 @@ struct VercelUsageClient: Sendable {
         return (teams, pagination?["next"] is NSNumber, hasLimited)
     }
 
-    /// Only a successful user read can establish that there is no default team.
+    /// A device grant can list teams even when Vercel returns 404 for the profile.
     private func defaultTeamID(accessToken: String) async throws -> String? {
         do {
             let response = try await http.get(Self.userURL, bearer: accessToken, headers: Self.headers)
+            if response.statusCode == 404 {
+                AppLog.warn(LogTag.auth("vercel"), "profile returned HTTP 404; checking teams in list order")
+                return nil
+            }
             guard response.isSuccess else { throw LoginError.requestFailed(response.statusCode) }
             guard let user = ProviderParse.jsonObject(response.body)?["user"] as? [String: Any] else {
                 throw LoginError.invalidResponse

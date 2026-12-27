@@ -259,9 +259,9 @@ The right-click menu adds a **Credits** link.
   checks up to 20 teams, four at a time. It checks your default team first, even if it is missing
   from the first 100 listed. Teams requiring renewed SAML or MFA are skipped. If your default team
   has no pass, OpenUsage picks the first listed team with one. It uses the team name when available
-  and the team ID otherwise. If the default team lookup fails, retry sign-in. OpenUsage won’t
-  select another team while your default is unknown. If a team needs renewed SAML or MFA and no
-  accessible team has a pass, use that team’s AI Gateway API key.
+  and the team ID otherwise. If Vercel returns a 404 for your profile, OpenUsage checks teams
+  in the order Vercel lists them. For other profile errors, retry sign-in. If a team needs
+  renewed SAML or MFA and no accessible team has a pass, use that team’s AI Gateway API key.
 - To track a different team, choose **Use an API Key** and paste an AI Gateway API key created on that
   team. To change the key, choose **Replace API Key…** on the account's page.
 - **Session** is the 5-hour window of Token Pass ($5 per month). The window starts with your first
