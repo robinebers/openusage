@@ -3,6 +3,50 @@
     <channel>
         <title>OpenUsage</title>
         <item>
+            <title>0.8.3-beta.2</title>
+            <pubDate>Sun, 27 Dec 2026 09:07:53 +0000</pubDate>
+            <sparkle:channel>beta</sparkle:channel>
+            <sparkle:version>943</sparkle:version>
+            <sparkle:shortVersionString>0.8.3-beta.2</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[## v0.8.3-beta.2
+
+### New Features
+- Add Vercel as a provider: sign in or paste an AI Gateway API key to see your Token Pass 5-hour and monthly usage and your AI Gateway balance. ([openusage#1823](https://github.com/robinebers/openusage/pull/1823)) by @aravhawk
+- Change a CLIProxyAPI hub's address on its page when it moves. Its accounts, names and settings stay. ([openusage#1832](https://github.com/robinebers/openusage/pull/1832)) by @robinebers
+
+### Bug Fixes
+- Amp sign-in now uses Amp's current sign-in flow, so it no longer stops at “Update the Amp CLI”. ([openusage#1817](https://github.com/robinebers/openusage/pull/1817)) by @robinebers
+- Updated Sparkle to 2.11.1, which fixes how the updater checks delta updates. ([openusage#1824](https://github.com/robinebers/openusage/pull/1824)) by @robinebers
+- Vercel sign-in says access was denied only when Vercel refuses a team. ([openusage#1831](https://github.com/robinebers/openusage/pull/1831)) by @robinebers
+
+### Chores
+- Updated the PostHog SDK from 4.5.1 to 4.7.0. ([openusage#1814](https://github.com/robinebers/openusage/pull/1814)), ([openusage#1828](https://github.com/robinebers/openusage/pull/1828)) by @dependabot
+- Pinned the release and CI workflow actions to exact versions. ([openusage#1825](https://github.com/robinebers/openusage/pull/1825)) by @robinebers
+- Updated the labeler workflow action to 7.0.0. ([openusage#1827](https://github.com/robinebers/openusage/pull/1827)) by @dependabot
+- Updated the contributor instructions for coding agents by @robinebers
+
+---
+
+### Changelog
+**Full Changelog**: [v0.8.3-beta.1...v0.8.3-beta.2](https://github.com/robinebers/openusage/compare/v0.8.3-beta.1...v0.8.3-beta.2)
+
+- [f9ec140](https://github.com/robinebers/openusage/commit/f9ec1404306c2e66176bf3bd7557dfcb64cec559) Update PostHog to 4.7.0 by @dependabot
+- [fcccde9](https://github.com/robinebers/openusage/commit/fcccde9b158039d193b4a77fdfd19d55bef148d5) Update actions/labeler to 7.0.0 by @dependabot
+- [bcd83b7](https://github.com/robinebers/openusage/commit/bcd83b797ea55f5fb6ff6b8bb8d6abe323a276ad) Change a hub's address without reconnecting it by @robinebers
+- [713767a](https://github.com/robinebers/openusage/commit/713767abb8228f784c89decd73b7a75a0a2cd5e3) Say access was denied only when Vercel refuses a team by @robinebers
+- [cfd141e](https://github.com/robinebers/openusage/commit/cfd141e0b44ea0202e36496586c023cd3a9c8026) Add Vercel Token Pass support by @aravhawk
+- [8486669](https://github.com/robinebers/openusage/commit/84866695d48f731906acb2b39cba6c88076bda32) Sign in through Amp's server device flow by @robinebers
+- [afd9e68](https://github.com/robinebers/openusage/commit/afd9e68772ea97ed89172f96769e60914cc2f589) Pin workflow action references to upstream commits by @robinebers
+- [fe17d42](https://github.com/robinebers/openusage/commit/fe17d42fb792b94becad81da7a6c343d5010fae0) Update Sparkle to 2.11.1 by @robinebers
+- [c36bce4](https://github.com/robinebers/openusage/commit/c36bce4a1aedcc653fc05c0df09b2ec10f034373) Direct agents to search Executor for MCP tools by @robinebers
+- [1644139](https://github.com/robinebers/openusage/commit/164413960885dbe7e240ab17a36aa8e605247061) Update PostHog to 4.5.10 by @dependabot
+- [b272fd7](https://github.com/robinebers/openusage/commit/b272fd7a13f2ea2b834ee03b32053d5f184e86fd) Update Sparkle to 2.11.0 by @dependabot
+
+]]></description>
+            <enclosure url="https://github.com/robinebers/openusage/releases/download/v0.8.3-beta.2/OpenUsage-0.8.3-beta.2.dmg" length="22304704" type="application/octet-stream" sparkle:edSignature="t6PQvp145+UQT0YkfyMzTMc/h8gEj3wgI4rtMc32TL/QvDFERGDMGoIS4HYvk+9B+BG23pCueq5ge5zPZk7cCg=="/>
+        </item>
+        <item>
             <title>0.8.3-beta.1</title>
             <pubDate>Fri, 18 Dec 2026 19:32:13 +0000</pubDate>
             <sparkle:channel>beta</sparkle:channel>
