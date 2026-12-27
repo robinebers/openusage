@@ -2296,6 +2296,16 @@
         }
       }
     },
+    "OpenUsage couldn’t check every Vercel team for a Token Pass. Click Try Again or use an AI Gateway API key." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenUsage 未能检查每个 Vercel 团队是否有 Token Pass。请点击“重试”，或使用 AI Gateway API 密钥。"
+          }
+        }
+      }
+    },
     "OpenUsage couldn’t check every Vercel team for a Token Pass. Click Try Again." : {
       "localizations" : {
         "zh-Hans" : {

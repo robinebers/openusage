@@ -54,6 +54,7 @@ struct VercelLogin: ProviderLogin {
         let checked = teams.prefix(Self.maxCheckedTeams)
         guard !checked.isEmpty || hasLimited else { throw LoginError.failed("Vercel listed no teams this sign-in can read.") }
         var refused = hasLimited
+        var unknown = false
         // Keep list priority independent of response order, and stop once a batch has a match.
         let batchSize = 4
         for start in stride(from: 0, to: checked.count, by: batchSize) {
@@ -72,6 +73,7 @@ struct VercelLogin: ProviderLogin {
                 switch result {
                 case .active: return batch[index]
                 case .refused: refused = true
+                case .unknown: unknown = true
                 case .failed:
                     // An earlier team might have a pass. A later match cannot safely replace it.
                     throw LoginError.failed("OpenUsage couldn’t check every Vercel team for a Token Pass. Click Try Again.")
@@ -85,10 +87,15 @@ struct VercelLogin: ProviderLogin {
         if refused {
             throw LoginError.failed("Vercel denied access to one or more teams. Use an AI Gateway API key for your Token Pass team.")
         }
+        if unknown {
+            throw LoginError.failed("OpenUsage couldn’t check every Vercel team for a Token Pass. Click Try Again or use an AI Gateway API key.")
+        }
         throw LoginError.failed("None of your Vercel teams has a Token Pass. Subscribe on the Token Pass tab in AI Gateway, then try again.")
     }
 
-    private enum PassCheck { case active, absent, refused, failed }
+    /// Only a successful credits answer can say a team has no pass. `unknown` is a 4xx that is neither a
+    /// refusal nor temporary: it doesn't stop the scan, and it isn't reported as a missing pass.
+    private enum PassCheck { case active, absent, refused, unknown, failed }
 
     private static func checkPass(_ team: VercelTeam, accessToken: String, client: VercelUsageClient) async -> PassCheck {
         do {
@@ -96,8 +103,9 @@ struct VercelLogin: ProviderLogin {
             guard response.isSuccess else {
                 AppLog.warn(LogTag.auth("vercel"), "Token Pass check of a team failed with HTTP \(response.statusCode)")
                 switch response.statusCode {
+                case 401, 403: return .refused
                 case 408, 425, 429: return .failed
-                case 400..<500: return .refused
+                case 400..<500: return .unknown
                 default: return .failed
                 }
             }
