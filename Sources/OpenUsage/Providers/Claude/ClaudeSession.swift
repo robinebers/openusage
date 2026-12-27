@@ -48,6 +48,11 @@ final class ClaudeSession {
         defer { usageInFlight = nil }
         return try await task.value
     }
+
+    func cancelUsage() {
+        usageInFlight?.cancel()
+        usageInFlight = nil
+    }
 }
 
 @MainActor

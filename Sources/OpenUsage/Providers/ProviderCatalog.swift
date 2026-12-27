@@ -3,7 +3,8 @@ import Foundation
 @MainActor
 enum ProviderCatalog {
     /// One runtime per account, reusing each account's runtime when it still fits. An account mirrored
-    /// from a hub gets a runtime whose HTTP client tunnels through that hub, rebuilt when its link changes.
+    /// from a hub gets a runtime whose HTTP client tunnels through that hub, rebuilt when its link
+    /// changes. A Claude read still on its way through the old link is cancelled, so the new runtime never joins it.
     static func make(
         accounts: [Account],
         vault: any CredentialVault,
@@ -17,6 +18,7 @@ enum ProviderCatalog {
         let existingByID = Dictionary(existing.map { ($0.account.id, $0) }, uniquingKeysWith: { first, _ in first })
         return accounts.map { account in
             guard let runtime = existingByID[account.id], runtime.account.hub == account.hub else {
+                existingByID[account.id]?.claude.session?.cancelUsage()
                 let client: any HTTPClient = switch account.hub {
                 case nil: http
                 case let link?:

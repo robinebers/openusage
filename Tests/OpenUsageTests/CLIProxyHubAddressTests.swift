@@ -12,11 +12,7 @@ final class CLIProxyHubAddressTests: XCTestCase {
         let defaults = isolatedDefaults()
         let http = RoutingHTTPClient { request in
             guard request.url.host() == "mini.tail1234.ts.net" else { throw URLError(.cannotFindHost) }
-            guard request.url.path() == "/v0/management/auth-files" else {
-                let answer = ["status_code": 200, "body": ProviderFixtures.claudeUsage] as [String: Any]
-                return HTTPResponse(statusCode: 200, headers: [:], body: try JSONSerialization.data(withJSONObject: answer))
-            }
-            return .json(HubFixtures.listing(Self.logins))
+            return try Self.answer(request)
         }
         let (store, hub) = try makeHubStore(defaults: defaults, logins: Self.logins)
         let container = AppContainer.forTesting(accounts: store, defaults: defaults, http: http)
@@ -72,27 +68,40 @@ final class CLIProxyHubAddressTests: XCTestCase {
         XCTAssertEqual(try store.hubKeys.load(hub.id)?.url, HubFixtures.url)
     }
 
-    /// Opening Accounts reads the hub, and a dead address can take 15 seconds to fail: longer than typing the new one.
-    func testALateFailureFromTheOldAddressDoesNotFlagTheMovedHub() async throws {
+    /// A dead or reassigned old address can take seconds to answer. What was already on its way there must not
+    /// flag the moved hub, stop its calls, or become its Claude accounts' reading.
+    func testLateAnswersFromTheOldAddressDoNotReachTheMovedHub() async throws {
         let (started, didStart) = AsyncStream.makeStream(of: Void.self)
         let (released, release) = AsyncStream.makeStream(of: Void.self)
         let http = RoutingHTTPClient { request in
-            if request.url.host() == "mini.local" {
-                didStart.yield()
-                for await _ in released { break }
-                throw URLError(.timedOut)
-            }
-            return .json(HubFixtures.listing(Self.logins))
+            guard request.url.host() == "mini.local" else { return try Self.answer(request) }
+            didStart.yield()
+            for await _ in released { break }
+            return .json("{}", status: 401)
         }
         let (store, hub) = try makeHubStore(logins: Self.logins)
-        let sync = CLIProxyHubSync(accounts: store, http: http)
-        let stale = Task { await sync.syncDue(maxAge: 0) }
+        let container = AppContainer.forTesting(accounts: store, defaults: isolatedDefaults(), http: http)
+        let claude = store.accounts[0].cardID
+        let staleRead = Task { await container.dataStore.refresh(providerID: claude, force: true) }
         for await _ in started { break }
+        let staleListing = Task { await container.hubs.syncDue(maxAge: 0) }
+        await Task.yield()
 
-        try await sync.changeAddress(to: newURL.absoluteString, for: hub.id)
-        release.yield()
-        await stale.value
+        try await container.hubs.changeAddress(to: newURL.absoluteString, for: hub.id)
+        release.finish()
+        _ = await staleRead.value
+        await staleListing.value
+        XCTAssertEqual(container.hubs.status(of: hub.id), .synced(unsupported: 0))
+        try await waitUntil { container.dataStore.snapshots[claude] != nil || container.dataStore.problem(for: claude) != nil }
+        XCTAssertNil(container.dataStore.problem(for: claude))
+        await container.hubs.syncDue(maxAge: 0)
+        XCTAssertEqual(container.hubs.status(of: hub.id), .synced(unsupported: 0))
+    }
 
-        XCTAssertEqual(sync.status(of: hub.id), .synced(unsupported: 0))
+    /// The hub at its new address: it lists its logins and answers every usage read.
+    nonisolated private static func answer(_ request: HTTPRequest) throws -> HTTPResponse {
+        guard request.url.path() != "/v0/management/auth-files" else { return .json(HubFixtures.listing(logins)) }
+        let envelope: [String: Any] = ["status_code": 200, "body": ProviderFixtures.claudeUsage]
+        return HTTPResponse(statusCode: 200, headers: [:], body: try JSONSerialization.data(withJSONObject: envelope))
     }
 }

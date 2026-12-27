@@ -86,7 +86,7 @@ logins turned off on the hub and files that aren't logins, such as `local-models
 | This account isn't a login from the CLIProxyAPI hub at <host> | Remove the hub and connect it again |
 
 After the hub rejects the key or bans this Mac, OpenUsage sends it nothing until you replace the
-key.
+key or change the address.
 
 ## What the management key can do
 
