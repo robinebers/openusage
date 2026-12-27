@@ -44,6 +44,7 @@ final class CLIProxyHubSync {
         let key = try accounts.hubKeys.key(for: hubID, at: hub.url)
         let (url, logins) = try await logins(at: input, key: key, movingHub: hubID)
         await client.gate.reopen(hubID)
+        try checkUnchanged(hub, key: HubKey(key: key, url: hub.url))
         try accounts.moveHub(hubID, to: url, key: key)
         record(logins, for: hubID)
     }
@@ -69,12 +70,21 @@ final class CLIProxyHubSync {
     /// new key goes only to the address the hub's stored key was saved for.
     func replaceKey(_ key: String, for hubID: UUID) async throws {
         guard let hub = accounts.hubs.first(where: { $0.id == hubID }) else { return }
-        _ = try accounts.hubKeys.stored(hubID, at: hub.url)
+        let stored = try accounts.hubKeys.stored(hubID, at: hub.url)
         let key = key.trimmed
         let logins = try await client.logins(hubID: UUID(), url: hub.url, key: key)
+        try checkUnchanged(hub, key: stored)
         try accounts.replaceHubKey(key, for: hubID)
         await client.gate.reopen(hubID)
         record(logins, for: hubID)
+    }
+
+    /// Change Address and Replace Management Key can check the hub at the same time. The one that answers last
+    /// checked an address or a key the hub no longer has.
+    private func checkUnchanged(_ hub: CLIProxyHub, key: HubKey?) throws {
+        guard accounts.hubs.contains(hub), try accounts.hubKeys.load(hub.id) == key else {
+            throw ProviderError.unavailable("This hub changed while OpenUsage was checking it. Try again.")
+        }
     }
 
     func remove(_ hubID: UUID) throws {

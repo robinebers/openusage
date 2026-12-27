@@ -94,7 +94,7 @@ struct CLIProxyHubClient: Sendable {
         }
         let response: HTTPResponse
         do {
-            response = try await gate.send(hub: hubID, host: host, key: key) { [http] in try await http.send(request) }
+            response = try await gate.send(hub: hubID, url: url, key: key) { [http] in try await http.send(request) }
         } catch let error as ProviderError {
             throw error
         } catch is CancellationError {
@@ -204,19 +204,20 @@ enum HubRefusal: Equatable {
 actor CLIProxyHubGate {
     private var busy: Set<UUID> = []
     private var waiters: [UUID: [CheckedContinuation<Void, Never>]] = [:]
-    private var refused: [UUID: (host: String, key: String, error: ProviderError)] = [:]
+    private var refused: [UUID: (url: URL, key: String, error: ProviderError)] = [:]
 
-    func send(hub: UUID, host: String, key: String, _ request: @Sendable () async throws -> HTTPResponse) async throws -> HTTPResponse {
-        if let error = refusal(of: hub, host: host, key: key) { throw error }
+    func send(hub: UUID, url: URL, key: String, _ request: @Sendable () async throws -> HTTPResponse) async throws -> HTTPResponse {
+        if let error = refusal(of: hub, at: url, key: key) { throw error }
         if busy.insert(hub).inserted == false {
             await withCheckedContinuation { waiters[hub, default: []].append($0) }
         }
         defer { handOff(hub) }
-        if let error = refusal(of: hub, host: host, key: key) { throw error }
+        if let error = refusal(of: hub, at: url, key: key) { throw error }
         let response = try await request()
         if let refusal = HubRefusal(response), refusal.closesGate {
+            let host = CLIProxyHub.host(of: url)
             let error = refusal.error(host: host, upstream: nil)
-            refused[hub] = (host, key, error)
+            refused[hub] = (url, key, error)
             AppLog.error(LogTag.auth("cliproxy"), "\(host) \(refusal); not calling it again until its key is replaced")
             throw error
         }
@@ -228,8 +229,8 @@ actor CLIProxyHubGate {
         refused[hub] = nil
     }
 
-    private func refusal(of hub: UUID, host: String, key: String) -> ProviderError? {
-        guard let refused = refused[hub], refused.host == host, refused.key == key else { return nil }
+    private func refusal(of hub: UUID, at url: URL, key: String) -> ProviderError? {
+        guard let refused = refused[hub], refused.url == url, refused.key == key else { return nil }
         return refused.error
     }
 

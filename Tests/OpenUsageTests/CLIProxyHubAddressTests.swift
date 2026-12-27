@@ -69,12 +69,12 @@ final class CLIProxyHubAddressTests: XCTestCase {
     }
 
     /// A dead or reassigned old address can take seconds to answer. What was already on its way there must not
-    /// flag the moved hub, stop its calls, or become its Claude accounts' reading.
+    /// flag the moved hub, stop its calls, or become its Claude accounts' reading, even when only its path changed.
     func testLateAnswersFromTheOldAddressDoNotReachTheMovedHub() async throws {
         let (started, didStart) = AsyncStream.makeStream(of: Void.self)
         let (released, release) = AsyncStream.makeStream(of: Void.self)
         let http = RoutingHTTPClient { request in
-            guard request.url.host() == "mini.local" else { return try Self.answer(request) }
+            guard !request.url.path().hasPrefix("/moved/") else { return try Self.answer(request) }
             didStart.yield()
             for await _ in released { break }
             return .json("{}", status: 401)
@@ -87,7 +87,7 @@ final class CLIProxyHubAddressTests: XCTestCase {
         let staleListing = Task { await container.hubs.syncDue(maxAge: 0) }
         await Task.yield()
 
-        try await container.hubs.changeAddress(to: newURL.absoluteString, for: hub.id)
+        try await container.hubs.changeAddress(to: "http://mini.local:8317/moved", for: hub.id)
         release.finish()
         _ = await staleRead.value
         await staleListing.value
@@ -98,9 +98,59 @@ final class CLIProxyHubAddressTests: XCTestCase {
         XCTAssertEqual(container.hubs.status(of: hub.id), .synced(unsupported: 0))
     }
 
+    func testAKeyCheckedAtTheOldAddressIsNotSavedForTheMovedHub() async throws {
+        let (started, didStart) = AsyncStream.makeStream(of: Void.self)
+        let (released, release) = AsyncStream.makeStream(of: Void.self)
+        let http = RoutingHTTPClient { request in
+            if request.url.host() == "mini.local" {
+                didStart.yield()
+                for await _ in released { break }
+                return .json(#"{"files":[]}"#)
+            }
+            return try Self.answer(request)
+        }
+        let (store, hub) = try makeHubStore(logins: Self.logins)
+        let sync = CLIProxyHubSync(accounts: store, http: http)
+        let replacement = Task { try await sync.replaceKey("other-key", for: hub.id) }
+        for await _ in started { break }
+
+        try await sync.changeAddress(to: newURL.absoluteString, for: hub.id)
+        release.finish()
+
+        do {
+            try await replacement.value
+            XCTFail("the key was never checked at the new address")
+        } catch {}
+        XCTAssertEqual(try store.hubKeys.load(hub.id), HubKey(key: "mgmt-key", url: newURL))
+        XCTAssertEqual(store.accounts.count, 3, "the old address's empty list removes nothing")
+    }
+
+    /// A login that is also signed in directly shares its usage read with the hub's card.
+    func testMovingAHubLeavesTheSameLoginsDirectReadRunning() async throws {
+        let (released, release) = AsyncStream.makeStream(of: Void.self)
+        let hub = CLIProxyHub(url: HubFixtures.url)
+        let link = try XCTUnwrap(HubLink(hub: hub, login: Self.logins[0]))
+        let sessions = ClaudeSessions()
+        let session = sessions.session(for: "acct/org")
+        let read = Task {
+            try await session.usage(at: Date(), via: nil) {
+                for await _ in released { break }
+                try Task.checkCancellation()
+                return .json(ProviderFixtures.claudeUsage)
+            }
+        }
+        await Task.yield()
+
+        session.cancelUsage(via: link)
+        release.finish()
+
+        let response = try await read.value
+        XCTAssertTrue(response.isSuccess)
+    }
+
     /// The hub at its new address: it lists its logins and answers every usage read.
     nonisolated private static func answer(_ request: HTTPRequest) throws -> HTTPResponse {
-        guard request.url.path() != "/v0/management/auth-files" else { return .json(HubFixtures.listing(logins)) }
+        guard !request.url.path().hasSuffix("/auth-files") else { return .json(HubFixtures.listing(logins)) }
         let envelope: [String: Any] = ["status_code": 200, "body": ProviderFixtures.claudeUsage]
         return HTTPResponse(statusCode: 200, headers: [:], body: try JSONSerialization.data(withJSONObject: envelope))
     }

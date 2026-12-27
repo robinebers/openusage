@@ -23,7 +23,7 @@ extension AccountProviderRuntime {
         let (tokens, response) = try await authorizedRead(credential, grant: ClaudeLogin.refresh) { tokens in
             let request: @MainActor () async throws -> HTTPResponse = { try await client.fetchUsage(accessToken: tokens.accessToken) }
             // Cards on one login share a request to save its budget, but a new sign-in must prove itself.
-            return try await isCheckingNewSignIn ? session.send(at: now(), request) : session.usage(at: now(), request)
+            return try await isCheckingNewSignIn ? session.send(at: now(), request) : session.usage(at: now(), via: account.hub, request)
         }
         var lines = try ClaudeUsageMapper.mapUsageResponse(response)
         let grantsAge = forced ? RefreshSetting.forcedResetGrantsMinimumAge : RefreshSetting.secondaryReadInterval

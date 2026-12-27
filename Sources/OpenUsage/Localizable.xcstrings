@@ -3772,6 +3772,16 @@
         }
       }
     },
+    "This hub changed while OpenUsage was checking it. Try again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "检查期间该 Hub 发生了变化，请重试。"
+          }
+        }
+      }
+    },
     "This hub doesn’t use https. Try %@." : {
       "localizations" : {
         "zh-Hans" : {
