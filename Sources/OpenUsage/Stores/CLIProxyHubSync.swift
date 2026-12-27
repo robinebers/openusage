@@ -43,9 +43,9 @@ final class CLIProxyHubSync {
         guard let hub = accounts.hubs.first(where: { $0.id == hubID }) else { return }
         let key = try accounts.hubKeys.key(for: hubID, at: hub.url)
         let (url, logins) = try await logins(at: input, key: key, movingHub: hubID)
-        await client.gate.reopen(hubID)
         try checkUnchanged(hub, key: HubKey(key: key, url: hub.url))
         try accounts.moveHub(hubID, to: url, key: key)
+        await client.gate.reopen(hubID)
         record(logins, for: hubID)
     }
 
