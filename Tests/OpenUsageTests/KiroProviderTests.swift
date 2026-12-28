@@ -56,7 +56,7 @@ final class KiroProviderTests: XCTestCase {
         XCTAssertEqual(request.jsonBody as? [String: String], [
             "origin": "KIRO_CLI", "profileArn": Self.profileARN, "resourceType": "AGENTIC_REQUEST"
         ], "a refresh doesn't ask for the email")
-        XCTAssertEqual(runtime.widgetDescriptors.map(\.key), ["credits", "bonus1", "bonus2", "bonus3", "bonus4", "bonus5", "bonus6", "overage"])
+        XCTAssertEqual(runtime.widgetDescriptors.map(\.key), ["credits", "bonus1", "bonus2", "bonus3", "bonus4", "bonus5", "bonus6", "extra"])
     }
 
     func testOverageShowsAgainstItsCapAndLeavesThePlanAtItsLimit() async throws {
@@ -68,7 +68,7 @@ final class KiroProviderTests: XCTestCase {
 
         XCTAssertEqual(lines, [
             .progress(label: "Credits", used: 1000, limit: 1000, format: .count(suffix: "credits"), resetsAt: Self.reset),
-            .progress(label: "Overage Credits", used: 12.5, limit: 10000, format: .count(suffix: "credits"), resetsAt: Self.reset)
+            .progress(label: "Extra Credits", used: 12.5, limit: 10000, format: .count(suffix: "credits"), resetsAt: Self.reset)
         ])
     }
 
@@ -109,6 +109,29 @@ final class KiroProviderTests: XCTestCase {
             XCTAssertEqual(credits.isSpent, !backed, bonuses)
             XCTAssertEqual(credits.severity, backed ? .normal : .critical, bonuses)
         }
+    }
+
+    func testAddOnPacksAreTheExtraUsageAndKeepThePlanFromCountingAsUsedUp() throws {
+        func answer(addOns: String = "", legacy: String = "[]") -> Data {
+            var body = Self.usage(used: 1000, limit: 1000, overageStatus: "ENABLED", bonuses: "[]", trial: "null")
+            let metadata = addOns.isEmpty ? "" : #","addOnMetadata":{"addOns":\#(addOns)}"#
+            body = body.replacingOccurrences(of: #""bonuses":[]"#, with: #""bonuses":[],"overageCredits":\#(legacy)\#(metadata)"#)
+            return Data(body.utf8)
+        }
+        let packs = #"[{"currentUsageWithPrecision":125,"usageLimitWithPrecision":125,"expiresAt":1820000000},{"currentUsage":10,"usageLimit":625,"expiresAt":1810000000},{"currentUsage":1,"usageLimit":125,"expiresAt":1797000000}]"#
+
+        let current = try KiroUsageMapper.map(answer(addOns: packs, legacy: packs), now: Self.now)
+        XCTAssertEqual(current.lines.last, .progress(
+            label: "Extra Credits", used: 135, limit: 750, format: .count(suffix: "credits"), resetsAt: Date(timeIntervalSince1970: 1_810_000_000)
+        ), "the current list wins over the older one listing the same packs, and an expired pack is left out")
+        XCTAssertEqual(current.reserveBackedLines, ["Credits"])
+
+        let legacy = try KiroUsageMapper.map(answer(legacy: packs), now: Self.now)
+        XCTAssertEqual(legacy.lines.last, current.lines.last, "the older list stands in when the current one is empty")
+
+        let overage = try KiroUsageMapper.map(answer(), now: Self.now)
+        XCTAssertEqual(overage.lines.last, .progress(label: "Extra Credits", used: 0, limit: 10000, format: .count(suffix: "credits"), resetsAt: Self.reset))
+        XCTAssertEqual(overage.reserveBackedLines, [], "billed overage costs money, so the plan still counts as used up")
     }
 
     func testAPooledPlanWithNoLimitShowsTheCreditsUsed() throws {

@@ -107,8 +107,8 @@ extension Provider {
                 metric("bonus\(slot)", "Bonus \(slot)", metricLabel: KiroUsageMapper.bonusLabel(slot), kind: .count, limit: 500,
                        export: .init("bonus\(slot)", unit: "credits"))
             } + [
-                metric("overage", "Extra Usage", metricLabel: "Overage Credits", kind: .count, limit: 10000,
-                       export: .init("overageCredits", unit: "credits"))
+                metric("extra", "Extra Usage", metricLabel: "Extra Credits", kind: .count, limit: 10000,
+                       export: .init("extraCredits", unit: "credits"))
             ]
         case .muse:
             [

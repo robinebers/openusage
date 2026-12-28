@@ -1,7 +1,8 @@
 import Foundation
 
 /// Kiro's `GetUsageLimits` answer: one breakdown per resource, the `CREDIT` one holding the plan's monthly
-/// credits, its bonus grants, and the overage spent past the plan. Times are Unix seconds, and the
+/// credits, its bonus grants, and what's spent past the plan: prepaid add-on packs on an individual plan, or
+/// billed overage on an organization's. Times are Unix seconds, and the
 /// `…WithPrecision` counters carry the fractions Kiro's dashboard shows.
 ///
 ///     {"subscriptionInfo":{"subscriptionTitle":"KIRO PRO"},"overageConfiguration":{"overageStatus":"ENABLED"},
@@ -43,8 +44,10 @@ enum KiroUsageMapper {
             // A pooled plan reports what was used, with no limit of its own.
             usage.lines.append(.values(label: "Credits", values: [MetricValue(number: planUsed, kind: .count, label: "used")]))
         }
-        // Kiro spends bonus credits once the plan's run out, so the plan isn't used up while one has credits left.
-        if grants.contains(where: { $0.used < $0.limit }) { usage.reserveBackedLines.insert("Credits") }
+        let addOns = addOnPacks(credit, now: now)
+        // Kiro spends bonus and add-on credits once the plan's run out, so the plan isn't used up while any are left.
+        // Billed overage doesn't count: it costs money.
+        if grants.contains(where: { $0.used < $0.limit }) || addOns.contains(where: { $0.used < $0.limit }) { usage.reserveBackedLines.insert("Credits") }
         if grants.count > bonusSlots {
             AppLog.warn(LogTag.plugin("kiro"), "Kiro reported \(grants.count) bonus grants; showing the first \(bonusSlots)")
         }
@@ -53,12 +56,32 @@ enum KiroUsageMapper {
             usage.lines.append(.progress(label: label, used: grant.used, limit: grant.limit, format: credits, resetsAt: grant.expiresAt))
             usage.lineTitles[label] = grant.title
         }
+        // Extra Usage is the add-on packs when the account has any, else the overage against its cap.
         let overageConfiguration = json["overageConfiguration"] as? [String: Any]
-        if ProviderParse.text(overageConfiguration?["overageStatus"])?.uppercased() == "ENABLED",
-           let cap = amount(credit, "overageCap"), cap > 0 {
-            usage.lines.append(.progress(label: "Overage Credits", used: overage, limit: cap, format: credits, resetsAt: resetsAt))
+        let overageCap = ProviderParse.text(overageConfiguration?["overageStatus"])?.uppercased() == "ENABLED"
+            ? amount(credit, "overageCap").flatMap { $0 > 0 ? $0 : nil } : nil
+        if !addOns.isEmpty {
+            if overageCap != nil { AppLog.warn(LogTag.plugin("kiro"), "Kiro reported add-on packs and overage; showing the add-on packs") }
+            let used = (addOns.map(\.used).reduce(0, +) * 100).rounded() / 100
+            let limit = (addOns.map(\.limit).reduce(0, +) * 100).rounded() / 100
+            usage.lines.append(.progress(label: "Extra Credits", used: used, limit: limit, format: credits, resetsAt: addOns.compactMap(\.expiresAt).min()))
+        } else if let overageCap {
+            usage.lines.append(.progress(label: "Extra Credits", used: overage, limit: overageCap, format: credits, resetsAt: resetsAt))
         }
         return usage
+    }
+
+    /// The add-on packs bought and not yet expired, from Kiro's current list, else its older one. The two list the
+    /// same purchases, so they're never added together. A pack used up before it expires still counts.
+    private static func addOnPacks(_ credit: [String: Any], now: Date) -> [(used: Double, limit: Double, expiresAt: Date?)] {
+        let current = (credit["addOnMetadata"] as? [String: Any])?["addOns"] as? [Any] ?? []
+        let packs = current.isEmpty ? credit["overageCredits"] as? [Any] ?? [] : current
+        return packs.compactMap { $0 as? [String: Any] }.compactMap { pack in
+            let expiresAt = date(pack["expiresAt"])
+            guard expiresAt.map({ $0 > now }) ?? true,
+                  let used = amount(pack, "currentUsage"), let limit = amount(pack, "usageLimit"), limit > 0 else { return nil }
+            return (used, limit, expiresAt)
+        }
     }
 
     /// The email and user id Kiro reports for the signed-in account. Kiro sends the email only to a read that asks.

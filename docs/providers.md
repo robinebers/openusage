@@ -205,13 +205,15 @@ beyond the included pool).
 - OpenUsage reads usage from Kiro's management service in the region of your Kiro profile. IAM
   Identity Center (organization) sign-ins and Kiro API keys aren't supported yet.
 - **Credits** are the plan's monthly credits, with the date they reset. A pooled plan with no limit of
-  its own shows the credits used. Kiro spends bonus credits once these run out, so while a bonus grant
-  has credits left, Credits never counts as running low or used up.
+  its own shows the credits used.
 - Each bonus grant and free trial has its own row, named as Kiro names it, with its expiry, in Kiro's
   order. A used-up grant keeps its row; an expired one has none. A card shows up to 6 grants, and the
   command line names them `bonus1` to `bonus6`.
-- **Extra Usage** is the overage spent past the plan, against your overage cap. It hides while
-  overage is off.
+- **Extra Usage** is what you can spend past the plan and bonus credits. On an individual plan, that's
+  the add-on credit packs you bought, added together, with the soonest expiry; a used-up pack counts
+  until it expires. On an organization plan, it's the billed overage against the overage cap, resetting
+  with the plan. It hides when there's neither. While add-on or bonus credits are left, Credits never
+  counts as running low or used up.
 - A Builder ID sign-in lasts as long as AWS keeps the client OpenUsage registered for it, about 90
   days. Then use **Sign In Again…**.
 
