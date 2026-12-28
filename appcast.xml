@@ -3,6 +3,66 @@
     <channel>
         <title>OpenUsage</title>
         <item>
+            <title>0.8.3</title>
+            <pubDate>Mon, 28 Dec 2026 10:08:54 +0000</pubDate>
+            <sparkle:version>945</sparkle:version>
+            <sparkle:shortVersionString>0.8.3</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[## v0.8.3
+
+### New Features
+- Add Vercel as a provider: sign in or paste an AI Gateway API key to see your Token Pass 5-hour and monthly usage and your AI Gateway balance. ([openusage#1823](https://github.com/robinebers/openusage/pull/1823)), ([openusage#1834](https://github.com/robinebers/openusage/pull/1834)) by @aravhawk, ([openusage#1831](https://github.com/robinebers/openusage/pull/1831)) by @robinebers
+- Add Capy as a provider: paste a read-only API key to see your organization's credits, review credits, machine minutes, daily usage and top models. ([openusage#1793](https://github.com/robinebers/openusage/pull/1793)) by @robinebers
+- Turn off **Enabled** to pause an account without removing it or signing out. ([openusage#1810](https://github.com/robinebers/openusage/pull/1810)) by @robinebers
+- Change a CLIProxyAPI hub's address on its page when it moves. Its accounts, names and settings stay. ([openusage#1832](https://github.com/robinebers/openusage/pull/1832)) by @robinebers
+- Run `openusage --refresh` to ask the running app for fresh usage before printing results. ([openusage#1806](https://github.com/robinebers/openusage/pull/1806)) by @robinebers
+
+### Bug Fixes
+- Menu bar readings no longer flash when space gets tight. Hidden readings return when there’s room. ([openusage#1796](https://github.com/robinebers/openusage/pull/1796)) by @robinebers
+- Clicking around the Limit Resets list after using a reset no longer switches your cards between Left and Used. ([openusage#1836](https://github.com/robinebers/openusage/pull/1836)) by @robinebers
+- Amp sign-in now uses Amp's current sign-in flow, so it no longer stops at “Update the Amp CLI”. ([openusage#1817](https://github.com/robinebers/openusage/pull/1817)) by @robinebers
+- Antigravity usage now refreshes automatically every five minutes. OpenUsage also clears old `agy` logs. ([openusage#1809](https://github.com/robinebers/openusage/pull/1809)) by @robinebers
+- OpenUsage now finds the Antigravity CLI (`agy`) when installed with mise. ([openusage#1805](https://github.com/robinebers/openusage/pull/1805)) by @robinebers
+- OpenUsage now checks saved settings so tampering with them can’t redirect sign-ins or hub keys. ([openusage#1808](https://github.com/robinebers/openusage/pull/1808)) by @robinebers
+- Updated Sparkle to 2.11.1, which fixes how the updater checks delta updates. ([openusage#1813](https://github.com/robinebers/openusage/pull/1813)) by @dependabot, ([openusage#1824](https://github.com/robinebers/openusage/pull/1824)) by @robinebers
+
+### Chores
+- Updated the PostHog SDK from 4.2.4 to 4.7.0. ([openusage#1791](https://github.com/robinebers/openusage/pull/1791)), ([openusage#1814](https://github.com/robinebers/openusage/pull/1814)), ([openusage#1828](https://github.com/robinebers/openusage/pull/1828)) by @dependabot
+- Pinned the release and CI workflow actions to exact versions. ([openusage#1825](https://github.com/robinebers/openusage/pull/1825)) by @robinebers
+- Updated the labeler workflow action to 7.0.0. ([openusage#1827](https://github.com/robinebers/openusage/pull/1827)) by @dependabot
+- Updated the contributor instructions for coding agents by @robinebers
+
+---
+
+### Changelog
+**Full Changelog**: [v0.8.2...v0.8.3](https://github.com/robinebers/openusage/compare/v0.8.2...v0.8.3)
+
+- [0fe6620](https://github.com/robinebers/openusage/commit/0fe6620f21093ff080e0c0659bfd97a4b55a6f45) Find a Vercel Token Pass when the profile lookup returns 404 by @aravhawk
+- [2a8e382](https://github.com/robinebers/openusage/commit/2a8e3824d018eeef885328134e7da0ca8397bec6) Keep clicks on the reset list from flipping Left and Used by @robinebers
+- [f9ec140](https://github.com/robinebers/openusage/commit/f9ec1404306c2e66176bf3bd7557dfcb64cec559) Update PostHog to 4.7.0 by @dependabot
+- [fcccde9](https://github.com/robinebers/openusage/commit/fcccde9b158039d193b4a77fdfd19d55bef148d5) Update actions/labeler to 7.0.0 by @dependabot
+- [bcd83b7](https://github.com/robinebers/openusage/commit/bcd83b797ea55f5fb6ff6b8bb8d6abe323a276ad) Change a hub's address without reconnecting it by @robinebers
+- [713767a](https://github.com/robinebers/openusage/commit/713767abb8228f784c89decd73b7a75a0a2cd5e3) Say access was denied only when Vercel refuses a team by @robinebers
+- [cfd141e](https://github.com/robinebers/openusage/commit/cfd141e0b44ea0202e36496586c023cd3a9c8026) Add Vercel Token Pass support by @aravhawk
+- [8486669](https://github.com/robinebers/openusage/commit/84866695d48f731906acb2b39cba6c88076bda32) Sign in through Amp's server device flow by @robinebers
+- [afd9e68](https://github.com/robinebers/openusage/commit/afd9e68772ea97ed89172f96769e60914cc2f589) Pin workflow action references to upstream commits by @robinebers
+- [fe17d42](https://github.com/robinebers/openusage/commit/fe17d42fb792b94becad81da7a6c343d5010fae0) Update Sparkle to 2.11.1 by @robinebers
+- [c36bce4](https://github.com/robinebers/openusage/commit/c36bce4a1aedcc653fc05c0df09b2ec10f034373) Direct agents to search Executor for MCP tools by @robinebers
+- [1644139](https://github.com/robinebers/openusage/commit/164413960885dbe7e240ab17a36aa8e605247061) Update PostHog to 4.5.10 by @dependabot
+- [b272fd7](https://github.com/robinebers/openusage/commit/b272fd7a13f2ea2b834ee03b32053d5f184e86fd) Update Sparkle to 2.11.0 by @dependabot
+- [70dead3](https://github.com/robinebers/openusage/commit/70dead306041a57f9bd6d494495394dc680e3144) Add Capy as a provider by @robinebers
+- [ecfa390](https://github.com/robinebers/openusage/commit/ecfa390c2516de48ea05a91e9c5ea364be620861) Request fresh usage from the CLI by @robinebers
+- [33096ba](https://github.com/robinebers/openusage/commit/33096ba1423fcc0bf7722a1164f1ea95a6029d43) Update PostHog to 4.5.1 by @dependabot
+- [d3ae1ea](https://github.com/robinebers/openusage/commit/d3ae1ea86529c697b7cc4366f88b55949264eeef) Validate sign-in and hub settings by @robinebers
+- [fc7b369](https://github.com/robinebers/openusage/commit/fc7b369cf3ac6d4b837822352e0613d3f4bef809) Find mise installations of agy by @robinebers
+- [235cdf5](https://github.com/robinebers/openusage/commit/235cdf518809e7674bafd28deb617f6ac7c3016c) Pause individual accounts by @robinebers
+- [8c20377](https://github.com/robinebers/openusage/commit/8c203773d3f2e8fa38ee773d5e733c0598b8ccce) Refresh Antigravity automatically and clean up logs by @robinebers
+- [a8eeef7](https://github.com/robinebers/openusage/commit/a8eeef7d484dfb3f0c0491231feee566e8eb6a15) Prevent flashing in crowded menu bars by @robinebers
+
+]]></description>
+            <enclosure url="https://github.com/robinebers/openusage/releases/download/v0.8.3/OpenUsage-0.8.3.dmg" length="22241915" type="application/octet-stream" sparkle:edSignature="dimuZwOaESis35/Zh4cePIsjgqOjgTPVmaZJ1TrfbqBEyDk6ttG2Uq/avFmCSic8dh8m1ZxgIJTyzilIDcfJCg=="/>
+        </item>
+        <item>
             <title>0.8.3-beta.2</title>
             <pubDate>Sun, 27 Dec 2026 09:07:53 +0000</pubDate>
             <sparkle:channel>beta</sparkle:channel>
