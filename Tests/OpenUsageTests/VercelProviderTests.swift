@@ -197,8 +197,24 @@ final class VercelProviderTests: XCTestCase {
         }
     }
 
+    func testUserNotFoundStillFindsPassInListedTeams() async throws {
+        let http = RoutingHTTPClient { request in
+            switch request.url.path {
+            case "/v2/user": return .json("{}", status: 404)
+            case "/v2/teams":
+                return .json(#"{"teams":[{"id":"limited","limited":true},{"id":"free"},{"id":"paid","name":"Work"},{"id":"other"}]}"#)
+            case "/coding-agent/v1/credits":
+                return .json(request.url.query == "teamId=free" ? #"{"balance":"0","token_pass":null}"# : fiveDollarPass)
+            default: return .json("{}", status: 404)
+            }
+        }
+        let team = try await VercelLogin(http: http).tokenPassTeam(accessToken: "token")
+        XCTAssertEqual(team, VercelTeam(id: "paid", name: "Work"))
+        XCTAssertFalse(http.requests.contains { $0.url.query == "teamId=limited" })
+    }
+
     func testFailedUserLookupNeverSelectsAnotherSubscribedTeam() async throws {
-        for status in [503, 200, 0] {
+        for status in [401, 403, 429, 503, 200, 0] {
             let http = RoutingHTTPClient { request in
                 switch request.url.path {
                 case "/v2/teams": return .json(#"{"teams":[{"id":"first"},{"id":"preferred"}]}"#)
