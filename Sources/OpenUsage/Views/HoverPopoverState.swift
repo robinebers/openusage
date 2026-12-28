@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 @MainActor
 @Observable
@@ -12,12 +12,32 @@ final class HoverPopoverState {
 
     static func dismissAll() {
         for state in live.allObjects { state.dismiss() }
+        closed = nil
+    }
+
+    /// When a popover holding a claim last closed, and where Reset was pressed in it.
+    @ObservationIgnored private static var closed: (at: ContinuousClock.Instant, resetPress: NSPoint?)?
+
+    /// Whether a click on the panel at `point`, in screen coordinates, was meant for a popover holding a claim,
+    /// so it must not reach the row under it. Either the popover is still open and the click dismisses it, or it
+    /// closed by itself (spending the last reset removes its row): then a click this soon was aimed at it, and so
+    /// was one where Reset was pressed.
+    static func takesClick(at point: NSPoint) -> Bool {
+        let open = live.allObjects.filter { $0.isPresented && $0.holdsClaim }
+        open.forEach { $0.dismiss() }
+        defer { closed = nil }
+        guard open.isEmpty else { return true }
+        guard let closed else { return false }
+        return ContinuousClock.now - closed.at < .milliseconds(500)
+            || closed.resetPress.map { hypot(point.x - $0.x, point.y - $0.y) < 4 } == true
     }
 
     private(set) var overInline = false
     private(set) var openedExplicitly = false
     @ObservationIgnored private var overDetail = false
     @ObservationIgnored private var pinned = false
+    @ObservationIgnored private var resetPress: NSPoint?
+    private var holdsClaim: Bool { pinned || resetPress != nil }
     @ObservationIgnored private var showTask: Task<Void, Never>?
     @ObservationIgnored private var hideTask: Task<Void, Never>?
 
@@ -40,10 +60,15 @@ final class HoverPopoverState {
         if inside { hideTask?.cancel(); hideTask = nil } else { scheduleHide() }
     }
 
+    /// Holds the popover open from Use until the claim settles or is cancelled.
     func setPinned(_ active: Bool) {
         guard pinned != active else { return }
         pinned = active
         if active { hideTask?.cancel(); hideTask = nil } else { scheduleHide() }
+    }
+
+    func resetPressed(at point: NSPoint = NSEvent.mouseLocation) {
+        resetPress = point
     }
 
     /// An explicit activation stays open until dismissed, even if the pointer is elsewhere.
@@ -54,6 +79,8 @@ final class HoverPopoverState {
     }
 
     func dismiss() {
+        if holdsClaim { Self.closed = (.now, resetPress) }
+        resetPress = nil
         showTask?.cancel(); showTask = nil
         hideTask?.cancel(); hideTask = nil
         overInline = false
@@ -83,8 +110,8 @@ final class HoverPopoverState {
         hideTask = Task { [weak self] in
             try? await Task.sleep(for: delay)
             guard let self, !Task.isCancelled else { return }
-            if !overInline, !overDetail, !pinned { isPresented = false }
             hideTask = nil
+            if !overInline, !overDetail, !pinned { dismiss() }
         }
     }
 }

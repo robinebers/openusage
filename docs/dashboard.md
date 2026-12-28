@@ -70,7 +70,8 @@ A limit row shows its label, a bar, its amount, and the time until it resets.
 
 Claude, ChatGPT, and Z.ai accounts show a **Limit Resets** row while they have rate-limit resets
 available. Hover over the count to see the expiry dates, or click it to keep them open. To spend a
-reset, choose **Use**, then **Reset**. On Z.ai, only the earliest Session reset and the earliest
+reset, choose **Use**, then **Reset**. After **Reset**, a click elsewhere on the panel only closes the
+list, so it can't change the row under it. On Z.ai, only the earliest Session reset and the earliest
 Weekly reset can be used.
 
 ### Unify Multiple Accounts

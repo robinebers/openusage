@@ -35,6 +35,7 @@ class MenuBarPanel: NSPanel {
     }
 
     var onDismiss: (() -> Void)?
+    private var ignoresClick = false
 
     /// Hosts the dashboard one level below the content view. Under the SwiftUI App lifecycle a hosting
     /// view that is its window's content view resizes the window to its root size on every layout,
@@ -62,7 +63,12 @@ class MenuBarPanel: NSPanel {
     /// A click on the panel while it isn't key (the app deactivated, or a menu or popover took key)
     /// makes it key first. Otherwise AppKit spends the click on making the panel key and the view under
     /// the pointer never sees it, so a double-click on a name reads as one click and opens no rename.
+    /// A click that belongs to a reset popover stops here, along with the rest of its double-click.
     override func sendEvent(_ event: NSEvent) {
+        if event.type == .leftMouseDown, !(ignoresClick && event.clickCount > 1) {
+            ignoresClick = HoverPopoverState.takesClick(at: convertPoint(toScreen: event.locationInWindow))
+        }
+        if ignoresClick, [.leftMouseDown, .leftMouseDragged, .leftMouseUp].contains(event.type) { return }
         if !isKeyWindow, attachedSheet == nil,
            [.leftMouseDown, .rightMouseDown, .otherMouseDown].contains(event.type) {
             makeKey()

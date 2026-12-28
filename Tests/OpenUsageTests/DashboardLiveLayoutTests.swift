@@ -154,6 +154,50 @@ final class DashboardLiveLayoutTests: QuietWindowTestCase {
         XCTAssertTrue(opened.isVisible, "A refresh after a claim dismissed the reset list")
     }
 
+    /// The reset popover covers the amounts, so a click meant for it used to flip Show Usage As (#1829).
+    func testAClickMeantForAResetPopoverDoesNotFlipTheAmountUnderIt() async throws {
+        let defaults = isolatedDefaults()
+        let accounts = AccountStore(defaults: defaults, vault: InMemoryCredentialVault())
+        let account = try accounts.add(kind: .claude, label: "Personal", credential: .apiKey("unused"))
+        let container = AppContainer.forTesting(accounts: accounts, defaults: defaults)
+        container.dataStore.snapshots[account.cardID] = ProviderSnapshot(
+            providerID: account.cardID, displayName: "Claude", lines: [.percent("Weekly", 30)]
+        )
+        let (window, host, frames) = hostList(container)
+        let rowID = "\(account.cardID).weekly"
+        try await waitUntil { frames.byID[rowID] != nil }
+        let row = try XCTUnwrap(frames.byID[rowID])
+        let amount = CGPoint(x: row.maxX - DashboardGrid.resetWidth - DashboardGrid.columnGap - 10, y: row.midY)
+        let overAmount = window.convertPoint(toScreen: NSPoint(x: amount.x, y: host.bounds.height - amount.y))
+        func claimedPopover(resetAt press: NSPoint) -> HoverPopoverState {
+            let popover = HoverPopoverState()
+            popover.openDetails()
+            popover.setPinned(true)
+            popover.resetPressed(at: press)
+            popover.setPinned(false)
+            return popover
+        }
+
+        let open = claimedPopover(resetAt: overAmount)
+        click(amount, window, host)
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertFalse(open.isPresented, "The click didn't dismiss the popover")
+        XCTAssertEqual(container.dataStore.meterStyle, .remaining, "The click that dismissed the popover went through it")
+
+        // Spending the last reset removes its row, which closes the popover under the pointer.
+        claimedPopover(resetAt: overAmount).dismiss()
+        try await Task.sleep(for: .milliseconds(600))
+        click(amount, window, host)
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertEqual(container.dataStore.meterStyle, .remaining, "The click landed where the popover had just been")
+
+        // Moving to an amount and clicking it still flips it.
+        claimedPopover(resetAt: NSPoint(x: overAmount.x, y: overAmount.y + 40)).dismiss()
+        try await Task.sleep(for: .milliseconds(600))
+        click(amount, window, host)
+        try await waitUntil { container.dataStore.meterStyle == .used }
+    }
+
     /// A row's detail blurs account names in Privacy Mode like the row does, also with Reduce Motion on, where
     /// AppKit hosts the detail.
     func testARowsDetailKeepsPrivacyModeWithAndWithoutReduceMotion() async throws {
