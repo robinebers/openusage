@@ -5,22 +5,18 @@ enum KiroSignIn: String, CaseIterable, Hashable, Sendable {
     case google
     case github
     case builderID
+    /// A company's AWS IAM Identity Center.
+    case identityCenter
 }
 
 /// Kiro's device sign-ins. Google and GitHub go through Kiro's own auth service, under the Kiro CLI's public
-/// client, with the device flow `kiro-cli login --use-device-flow` runs. AWS Builder ID goes through AWS's
-/// SSO OIDC device flow, under a client OpenUsage registers for itself, so the consent page names OpenUsage.
-/// Neither sign-in returns the account's email, so the sign-in reads usage once: that proves the token reads
-/// it, and the answer names the account.
+/// client, with the device flow `kiro-cli login --use-device-flow` runs. AWS Builder ID and a company's IAM
+/// Identity Center go through AWS's SSO OIDC device flow, under a client OpenUsage registers for itself, so
+/// the consent page names OpenUsage. No sign-in returns the account's email, so the sign-in reads usage once:
+/// that proves the token reads it, and the answer names the account.
 struct KiroLogin: ProviderLogin {
     static let socialURL = URL(string: "https://prod.us-east-1.auth.desktop.kiro.dev")!
     static let socialClientID = "Kiro-CLI"
-    static let oidcURL = URL(string: "https://oidc.us-east-1.amazonaws.com")!
-    static let builderIDStartURL = "https://view.awsapps.com/start"
-    /// The scopes the Kiro CLI asks for. Kiro documents no narrower set that still reads usage.
-    static let scopes = ["codewhisperer:completions", "codewhisperer:analysis", "codewhisperer:conversations"]
-    /// The profile every Builder ID account uses; Kiro refuses a usage read that names none.
-    static let builderIDProfileARN = "arn:aws:codewhisperer:us-east-1:638616132270:profile/AAAACCCCXXXX"
     /// The profile the Kiro CLI gives a Google or GitHub account that lists none.
     static let socialProfileARN = "arn:aws:codewhisperer:us-east-1:699475941385:profile/EHGA3GRVQMUK"
 
@@ -29,15 +25,25 @@ struct KiroLogin: ProviderLogin {
     static let profileKey = "profile_arn"
     static let clientIDKey = "client_id"
     static let clientSecretKey = "client_secret"
+    /// The AWS region whose SSO OIDC service renews the sign-in. Builder ID's is us-east-1.
+    static let oidcRegionKey = "oidc_region"
+    /// An organization sign-in's start URL, so signing in again can fill it in.
+    static let startURLKey = "start_url"
 
     var signIn = KiroSignIn.google
+    /// Where an organization signs in; nil for every other sign-in.
+    var organization: KiroOrganization?
     var http: any HTTPClient = URLSessionHTTPClient()
 
     func login(prompt: @Sendable (LoginPrompt) async -> Void, pastedCode: AsyncStream<String>) async throws -> (label: String, credential: AccountCredential) {
-        var tokens = switch signIn {
-        case .google: try await social(provider: "Google", prompt: prompt)
-        case .github: try await social(provider: "Github", prompt: prompt)
-        case .builderID: try await builderID(prompt: prompt)
+        var tokens: OAuthTokens
+        switch signIn {
+        case .google: tokens = try await social(provider: "Google", prompt: prompt)
+        case .github: tokens = try await social(provider: "Github", prompt: prompt)
+        case .builderID: tokens = try await awsDevice(.builderID, prompt: prompt, pastedCode: pastedCode)
+        case .identityCenter:
+            guard let organization else { throw LoginError.invalidResponse }
+            tokens = try await awsDevice(organization, prompt: prompt, pastedCode: pastedCode)
         }
         guard let profileARN = tokens.extras[Self.profileKey] else { throw LoginError.invalidResponse }
         let usage = try await KiroUsageClient(http: http).fetchUsageLimits(accessToken: tokens.accessToken, profileARN: profileARN, withEmail: true)
@@ -80,86 +86,61 @@ struct KiroLogin: ProviderLogin {
             default: return .failed("Kiro device sign-in failed.")
             }
         }
-        let profileARN = try await profile(named: token.profileARN, accessToken: token.accessToken)
+        let profileARN: String
+        if let named = token.profileARN, KiroUsageClient.region(ofProfile: named) != nil {
+            profileARN = named
+        } else {
+            profileARN = try await listedProfiles(accessToken: token.accessToken).first?.arn ?? Self.socialProfileARN
+        }
         return token.tokens(now: Date(), extras: [Self.signInKey: signIn.rawValue, Self.profileKey: profileARN])
     }
 
-    /// The profile the sign-in named, else the first the account lists, else the one the Kiro CLI gives an
-    /// account that lists none. An empty list counts only when every region answered.
-    private func profile(named arn: String?, accessToken: String) async throws -> String {
-        if let arn, KiroUsageClient.region(ofProfile: arn) != nil { return arn }
+    /// Every Kiro profile the token reaches, across Kiro's regions, in the order Kiro lists them. An empty list
+    /// counts only when every region answered.
+    func listedProfiles(accessToken: String) async throws -> [(arn: String, name: String?)] {
         let client = KiroUsageClient(http: http)
+        var profiles: [(arn: String, name: String?)] = []
         var unanswered = 0
         for region in KiroUsageClient.profileRegions {
-            let response = try await client.listProfiles(accessToken: accessToken, region: region)
-            guard response.isSuccess else {
-                AppLog.warn(LogTag.auth("kiro"), "profile list in \(region) failed with HTTP \(response.statusCode)")
-                unanswered += 1
-                continue
-            }
-            let profiles = ProviderParse.jsonObject(response.body)?["profiles"] as? [Any] ?? []
-            if let listed = profiles.lazy.compactMap({ ($0 as? [String: Any])?["arn"] as? String })
-                .first(where: { KiroUsageClient.region(ofProfile: $0) != nil }) {
-                return listed
-            }
+            var nextToken: String?
+            var pages = 0
+            repeat {
+                let response = try await client.listProfiles(accessToken: accessToken, region: region, nextToken: nextToken)
+                guard response.isSuccess else {
+                    AppLog.warn(LogTag.auth("kiro"), "profile list in \(region) failed with HTTP \(response.statusCode)")
+                    unanswered += 1
+                    break
+                }
+                let page = ProviderParse.jsonObject(response.body)
+                for entry in (page?["profiles"] as? [Any] ?? []).compactMap({ $0 as? [String: Any] }) {
+                    guard let arn = entry["arn"] as? String, KiroUsageClient.region(ofProfile: arn) != nil,
+                          !profiles.contains(where: { $0.arn == arn }) else { continue }
+                    profiles.append((arn, ProviderParse.text(entry["profileName"])))
+                }
+                nextToken = ProviderParse.text(page?["nextToken"])
+                pages += 1
+            } while nextToken != nil && pages < 10
         }
-        guard unanswered == 0 else { throw LoginError.failed("OpenUsage couldn’t find this account’s Kiro profile. Click Try Again.") }
-        return Self.socialProfileARN
+        guard !profiles.isEmpty || unanswered == 0 else {
+            throw LoginError.failed("OpenUsage couldn’t find this account’s Kiro profile. Click Try Again.")
+        }
+        return profiles
     }
 
-    /// AWS Builder ID, through AWS's device sign-in. A pending poll answers 400 with an `error`.
-    private func builderID(prompt: @Sendable (LoginPrompt) async -> Void) async throws -> OAuthTokens {
-        let client = try await http.post(
-            Self.oidcURL.appending(path: "client/register"),
-            json: ["clientName": "OpenUsage", "clientType": "public", "scopes": Self.scopes]
-        ).decoded(OIDCClient.self)
-        let device = try await http.post(
-            Self.oidcURL.appending(path: "device_authorization"),
-            json: ["clientId": client.clientID, "clientSecret": client.clientSecret, "startUrl": Self.builderIDStartURL]
-        ).decoded(OIDCDeviceCode.self)
-        guard let url = Self.verificationURL(device.verificationURIComplete ?? device.verificationURI) else {
-            throw LoginError.invalidResponse
-        }
-        await prompt(.deviceCode(userCode: device.userCode, verificationURL: url))
-        let token: KiroToken = try await DeviceCodePoller.poll(interval: device.interval ?? 5, expiresIn: device.expiresIn) { [http] in
-            let response = try await http.post(Self.oidcURL.appending(path: "token"), json: [
-                "clientId": client.clientID,
-                "clientSecret": client.clientSecret,
-                "deviceCode": device.deviceCode,
-                "grantType": "urn:ietf:params:oauth:grant-type:device_code"
-            ])
-            if response.isSuccess, let token = try? JSONDecoder().decode(KiroToken.self, from: response.body) {
-                return .complete(token)
-            }
-            switch OAuthTokenResponse.errorCode(response.body) {
-            case "authorization_pending": return .pending
-            case "slow_down": return .slowDown
-            case "expired_token": return .failed("AWS Builder ID device sign-in expired.")
-            case "access_denied": return .failed("AWS Builder ID device sign-in was denied.")
-            default: return .failed("AWS Builder ID device sign-in failed.")
-            }
-        }
-        return token.tokens(now: Date(), extras: [
-            Self.signInKey: KiroSignIn.builderID.rawValue,
-            Self.profileKey: Self.builderIDProfileARN,
-            Self.clientIDKey: client.clientID,
-            Self.clientSecretKey: client.clientSecret
-        ])
-    }
-
-    private static func verificationURL(_ value: String?) -> URL? {
+    static func verificationURL(_ value: String?) -> URL? {
         guard let url = value.flatMap(URL.init(string:)), url.scheme == "https", url.host?.isEmpty == false else { return nil }
         return url
     }
 
-    /// Renews a sign-in: a Builder ID one at AWS under the client it registered, a Google or GitHub one at
-    /// Kiro's auth service. Only a refusal of the refresh token or its client is an expired sign-in.
+    /// Renews a sign-in: a Builder ID or organization one at AWS under the client it registered, a Google or
+    /// GitHub one at Kiro's auth service. Only a refusal of the refresh token or its client is an expired sign-in.
     static func refresh(_ refreshToken: String, extras: [String: String], http: any HTTPClient, now: Date) async throws -> OAuthGrant {
         let response: HTTPResponse
         let refused: Bool
-        if extras[signInKey] == KiroSignIn.builderID.rawValue {
-            guard let clientID = extras[clientIDKey], let clientSecret = extras[clientSecretKey] else {
-                AppLog.error(LogTag.auth("kiro"), "Builder ID sign-in has no saved client; it can't be renewed")
+        if [KiroSignIn.builderID.rawValue, KiroSignIn.identityCenter.rawValue].contains(extras[signInKey]) {
+            guard let clientID = extras[clientIDKey], let clientSecret = extras[clientSecretKey],
+                  let oidcURL = KiroOrganization.oidcURL(region: extras[oidcRegionKey] ?? KiroOrganization.builderID.region) else {
+                AppLog.error(LogTag.auth("kiro"), "AWS sign-in has no saved client or region; it can't be renewed")
                 throw ProviderError.signInExpired(.kiro)
             }
             response = try await http.post(oidcURL.appending(path: "token"), json: [
@@ -190,9 +171,9 @@ struct KiroLogin: ProviderLogin {
     }
 }
 
-/// A token from either sign-in, or from a renewal, which may leave out the refresh token. Kiro's service may
+/// A token from any sign-in, or from a renewal, which may leave out the refresh token. Kiro's service may
 /// leave out the lifetime; the token is then renewed when Kiro refuses it.
-private struct KiroToken: Decodable {
+struct KiroToken: Decodable {
     let accessToken: String
     let refreshToken: String?
     let expiresIn: Double?
@@ -239,30 +220,5 @@ private struct SocialDeviceCode: Decodable {
         case verificationURIComplete = "verificationUriComplete"
         case expiresIn = "expiresInMilliseconds"
         case interval = "intervalInMilliseconds"
-    }
-}
-
-private struct OIDCClient: Decodable {
-    let clientID: String
-    let clientSecret: String
-
-    enum CodingKeys: String, CodingKey {
-        case clientID = "clientId"
-        case clientSecret
-    }
-}
-
-private struct OIDCDeviceCode: Decodable {
-    let deviceCode: String
-    let userCode: String
-    let verificationURI: String?
-    let verificationURIComplete: String?
-    let expiresIn: TimeInterval
-    let interval: TimeInterval?
-
-    enum CodingKeys: String, CodingKey {
-        case deviceCode, userCode, expiresIn, interval
-        case verificationURI = "verificationUri"
-        case verificationURIComplete = "verificationUriComplete"
     }
 }

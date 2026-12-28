@@ -37,6 +37,15 @@ final class AddAccountFlow {
     private(set) var gitHubDomain: GitHubDomain?
     /// How a Kiro sign-in goes, once its choice is made. Signing in again asks again.
     private(set) var kiroSignIn: KiroSignIn?
+    /// What's typed into Kiro's organization step. Signing in again to an organization account fills them in.
+    var kiroStartURL = "" {
+        didSet { if isEnteringKiroOrganization, kiroStartURL != oldValue { errorMessage = nil } }
+    }
+    var kiroRegion = "" {
+        didSet { if isEnteringKiroOrganization, kiroRegion != oldValue { errorMessage = nil } }
+    }
+    /// Where a Kiro organization signs in, once its step is done.
+    private(set) var kiroOrganization: KiroOrganization?
     private(set) var prompt: LoginPrompt?
     private(set) var isWorking = false
     private(set) var errorMessage: String?
@@ -85,8 +94,15 @@ final class AddAccountFlow {
     /// Copilot's own sign-in first asks for the domain: blank for github.com, or a GHE.com address.
     var isEnteringDomain: Bool { provider == .copilot && method == .oauth && gitHubDomain == nil }
     var canChangeDomain: Bool { provider == .copilot && method == .oauth && !isSigningInAgain }
-    /// Kiro's sign-in first asks for Google, GitHub, or AWS Builder ID.
+    /// Kiro's sign-in first asks for Google, GitHub, AWS Builder ID, or the user's organization.
     var isChoosingKiroSignIn: Bool { provider == .kiro && method == .oauth && kiroSignIn == nil }
+    /// A sign-in is waiting for the user to pick one of its options.
+    var isChoosingProfile: Bool {
+        if case .choice = prompt { return codeInput != nil }
+        return false
+    }
+    /// An organization's sign-in then asks for its start URL and region.
+    var isEnteringKiroOrganization: Bool { provider == .kiro && kiroSignIn == .identityCenter && kiroOrganization == nil }
 
     func choose(_ kind: ProviderKind) {
         selection = .provider(kind)
@@ -102,16 +118,49 @@ final class AddAccountFlow {
     func choose(_ kiroSignIn: KiroSignIn) {
         self.kiroSignIn = kiroSignIn
         errorMessage = nil
+        if kiroSignIn == .identityCenter {
+            fillInSavedKiroOrganization()
+        } else {
+            signIn()
+        }
+    }
+
+    func continueToKiroOrganization() {
+        do {
+            kiroOrganization = try KiroOrganization.parse(startURL: kiroStartURL, region: kiroRegion)
+        } catch {
+            AppLog.warn(LogTag.auth("kiro"), "the entered organization start URL or region is not valid")
+            errorMessage = error.localizedDescription
+            return
+        }
+        errorMessage = nil
         signIn()
     }
 
-    /// Back to Kiro's sign-in choice.
+    /// Answers a sign-in's choice, such as the Kiro profile an organization account reads.
+    func submitChoice(_ index: Int) {
+        guard case .choice(let options) = prompt, options.indices.contains(index), let codeInput else { return }
+        codeInput.yield(String(index))
+        codeInput.finish()
+        self.codeInput = nil
+    }
+
+    /// Back to Kiro's sign-in choice, keeping what was typed for an organization.
     func changeKiroSignIn() {
         cancel()
         kiroSignIn = nil
+        kiroOrganization = nil
         prompt = nil
         errorMessage = nil
         isWorking = false
+    }
+
+    private func fillInSavedKiroOrganization() {
+        guard let account = accountSignedInAgain, kiroStartURL.isEmpty,
+              case .oauth(let tokens)? = try? store.credential(for: account.id),
+              tokens.extras[KiroLogin.signInKey] == KiroSignIn.identityCenter.rawValue else { return }
+        kiroStartURL = tokens.extras[KiroLogin.startURLKey] ?? ""
+        kiroRegion = tokens.extras[KiroLogin.oidcRegionKey] ?? ""
     }
 
     func continueToSignIn() {
@@ -178,7 +227,7 @@ final class AddAccountFlow {
         switch prompt {
         case .browser(let url, _): openURL(url)
         case .deviceCode(_, let url): openURL(url)
-        case nil: break
+        case .choice, nil: break
         }
     }
 
@@ -205,6 +254,9 @@ final class AddAccountFlow {
         method = nil
         gitHubDomain = nil
         kiroSignIn = nil
+        kiroOrganization = nil
+        kiroStartURL = ""
+        kiroRegion = ""
         prompt = nil
         errorMessage = nil
         isWorking = false
@@ -239,6 +291,7 @@ final class AddAccountFlow {
                 }
                 if var kiro = login as? KiroLogin, let kiroSignIn {
                     kiro.signIn = kiroSignIn
+                    kiro.organization = kiroOrganization
                     login = kiro
                 }
                 let result = try await login.login(

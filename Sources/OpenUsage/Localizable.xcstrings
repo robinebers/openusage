@@ -94,6 +94,16 @@
         }
       }
     },
+    "%@ device sign-in was denied." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 设备登录被拒绝。"
+          }
+        }
+      }
+    },
     "%@ didn't report any data for this range." : {
       "localizations" : {
         "zh-Hans" : {
@@ -314,32 +324,12 @@
         }
       }
     },
-    "AWS Builder ID device sign-in expired." : {
+    "AWS didn’t accept that start URL and region. Check them with your administrator." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AWS Builder ID 设备登录已过期。"
-          }
-        }
-      }
-    },
-    "AWS Builder ID device sign-in failed." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AWS Builder ID 设备登录失败。"
-          }
-        }
-      }
-    },
-    "AWS Builder ID device sign-in was denied." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AWS Builder ID 设备登录被拒绝。"
+            "value" : "AWS 未接受该起始 URL 和区域。请向管理员核实。"
           }
         }
       }
@@ -816,6 +806,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "检查更新…"
+          }
+        }
+      }
+    },
+    "Choose a Kiro Profile" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择 Kiro 配置文件"
           }
         }
       }
@@ -1360,6 +1360,16 @@
         }
       }
     },
+    "Enter the AWS region your organization signs in through, such as us-east-1." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请输入你的组织登录所用的 AWS 区域，例如 us-east-1。"
+          }
+        }
+      }
+    },
     "Enter the hub’s address, like https://hub.example.com or http://192.168.1.20:8317." : {
       "localizations" : {
         "zh-Hans" : {
@@ -1380,6 +1390,16 @@
         }
       }
     },
+    "Enter the start URL and region your organization uses for AWS IAM Identity Center." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请输入你的组织用于 AWS IAM Identity Center 的起始 URL 和区域。"
+          }
+        }
+      }
+    },
     "Enter your CLIProxyAPI server’s address and management key. Its Claude, ChatGPT, Devin, and Grok logins appear as accounts. The key is stored in your Keychain." : {
       "localizations" : {
         "zh-Hans" : {
@@ -1396,6 +1416,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "输入组织名称和有权查看账单的令牌。令牌会保存在钥匙串中。"
+          }
+        }
+      }
+    },
+    "Enter your organization’s start URL, such as https://your-company.awsapps.com/start." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请输入你的组织的起始 URL，例如 https://your-company.awsapps.com/start。"
           }
         }
       }
@@ -2916,6 +2946,16 @@
         }
       }
     },
+    "Region" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "区域"
+          }
+        }
+      }
+    },
     "Remove %@?" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3376,6 +3416,16 @@
         }
       }
     },
+    "Sign In with Your Organization" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用你的组织账户登录"
+          }
+        }
+      }
+    },
     "Sign in again with the Antigravity CLI to read usage." : {
       "localizations" : {
         "zh-Hans" : {
@@ -3528,6 +3578,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "支出"
+          }
+        }
+      }
+    },
+    "Start URL" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "起始 URL"
           }
         }
       }
@@ -4438,6 +4498,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "AI 限额，一目了然"
+          }
+        }
+      }
+    },
+    "Your administrator has both. Leave the region blank for us-east-1." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的管理员可提供这两项。区域留空即为 us-east-1。"
+          }
+        }
+      }
+    },
+    "Your organization has more than one Kiro profile. Choose the one to show." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的组织有多个 Kiro 配置文件。请选择要显示的一个。"
+          }
+        }
+      }
+    },
+    "Your organization has no Kiro profile for this account. Ask your administrator for a Kiro subscription." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的组织没有为此账户提供 Kiro 配置文件。请向管理员申请 Kiro 订阅。"
           }
         }
       }

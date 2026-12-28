@@ -18,7 +18,7 @@ How each provider signs in and what its card shows.
 | Copilot organization | Organization and token | Org Credits, Org Spend |
 | Devin | Browser (devin.ai) | Daily, Weekly, Extra Usage |
 | Grok | Device code (xAI) | Weekly, Extra Usage |
-| Kiro | Device code (Google, GitHub, or AWS Builder ID) | Credits, a row per bonus grant, Extra Usage |
+| Kiro | Device code (Google, GitHub, AWS Builder ID, or your organization's IAM Identity Center) | Credits, a row per bonus grant, Extra Usage |
 | Muse Code | Device code (Meta) | Session, Weekly |
 | Ollama | API key | Session, Weekly, Monthly, Extra Usage, Today, Yesterday, Last 30 Days, Requests |
 | OpenCode | Device code (OpenCode Console) or Go API key | Session, Weekly, Monthly |
@@ -43,7 +43,7 @@ except for Claude, which asks for today's scopes and falls back to the old ones 
 | Devin | none | The same sign-in the Devin CLI uses, so the session token it returns can do what the CLI can. OpenUsage only reads your quota with it. |
 | Grok | `openid email offline_access grok-cli:access` | OpenUsage doesn't ask for `api:access`, which would let the token run Grok models. |
 | OpenCode Console | none | The same device sign-in the OpenCode CLI uses to connect a Console account, scoped to the workspace you pick. |
-| Kiro | `codewhisperer:completions`, `codewhisperer:analysis`, `codewhisperer:conversations` (Builder ID); none for Google or GitHub | The same sign-ins the Kiro CLI uses. The token can also run Kiro on your plan; OpenUsage only reads your credits with it. |
+| Kiro | `codewhisperer:completions`, `codewhisperer:analysis`, `codewhisperer:conversations` (Builder ID and organizations); none for Google or GitHub | The same sign-ins the Kiro CLI uses. The token can also run Kiro on your plan; OpenUsage only reads your credits with it. |
 | Vercel | `openid offline_access` | The same device sign-in fx, Vercel's coding agent, uses. OpenUsage reads your team list, default team and AI Gateway credits to find a Token Pass. |
 | Muse Code | none | Meta's device sign-in takes no scopes. The usage read also returns the account's Model API key, which OpenUsage never reads or stores. |
 
@@ -198,12 +198,17 @@ beyond the included pool).
 
 ## Kiro
 
-- Choose **Sign In with Google**, **Sign In with GitHub**, or **Sign In with AWS Builder ID**, then
-  enter the code on the page that opens. The account takes the email Kiro reports.
+- Choose **Sign In with Google**, **Sign In with GitHub**, **Sign In with AWS Builder ID**, or **Sign
+  In with Your Organization**, then enter the code on the page that opens. The account takes the email
+  Kiro reports.
 - Google and GitHub use Kiro's device sign-in, the one `kiro-cli login --use-device-flow` runs. Builder
-  ID uses AWS's device sign-in, and the consent page names OpenUsage.
-- OpenUsage reads usage from Kiro's management service in the region of your Kiro profile. IAM
-  Identity Center (organization) sign-ins and Kiro API keys aren't supported yet.
+  ID and organizations use AWS's device sign-in, and the consent page names OpenUsage.
+- **Your Organization** is a company's AWS IAM Identity Center. Enter its start URL and region (blank
+  means us-east-1); your administrator has both. If the account has more than one Kiro profile, pick
+  the one to show. **Sign In Again…** fills in the saved start URL and region. AWS GovCloud and China
+  regions aren't supported.
+- OpenUsage reads usage from Kiro's management service in the region of your Kiro profile. Kiro API keys
+  aren't supported.
 - **Credits** are the plan's monthly credits, with the date they reset. A pooled plan with no limit of
   its own shows the credits used.
 - Each bonus grant and free trial has its own row, named as Kiro names it, with its expiry, in Kiro's
@@ -214,8 +219,8 @@ beyond the included pool).
   until it expires. On an organization plan, it's the billed overage against the overage cap, resetting
   with the plan. It hides when there's neither. While add-on or bonus credits are left, Credits never
   counts as running low or used up.
-- A Builder ID sign-in lasts as long as AWS keeps the client OpenUsage registered for it, about 90
-  days. Then use **Sign In Again…**.
+- A Builder ID or organization sign-in lasts as long as AWS keeps the client OpenUsage registered for
+  it, about 90 days, or less if your organization says so. Then use **Sign In Again…**.
 
 ## Muse Code
 

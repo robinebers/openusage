@@ -6,7 +6,7 @@ import Foundation
 struct KiroUsageClient: Sendable {
     static let usageTarget = "AmazonCodeWhispererService.GetUsageLimits"
     static let profilesTarget = "AmazonCodeWhispererService.ListAvailableProfiles"
-    /// Where a social sign-in looks for its profile when Kiro's sign-in names none.
+    /// The regions Kiro keeps profiles in, where a sign-in looks for its profile when it names none.
     static let profileRegions = ["us-east-1", "eu-central-1"]
 
     var http: any HTTPClient
@@ -41,8 +41,8 @@ struct KiroUsageClient: Sendable {
         return try await call(Self.usageTarget, region: region, accessToken: accessToken, body: body)
     }
 
-    func listProfiles(accessToken: String, region: String) async throws -> HTTPResponse {
-        try await call(Self.profilesTarget, region: region, accessToken: accessToken, body: [:])
+    func listProfiles(accessToken: String, region: String, nextToken: String? = nil) async throws -> HTTPResponse {
+        try await call(Self.profilesTarget, region: region, accessToken: accessToken, body: nextToken.map { ["nextToken": $0] } ?? [:])
     }
 
     private func call(_ target: String, region: String, accessToken: String, body: [String: Any]) async throws -> HTTPResponse {

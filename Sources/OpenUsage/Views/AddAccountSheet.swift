@@ -19,6 +19,8 @@ struct AddAccountSheet: View {
                 case .oauth where flow.isEnteringDomain: GitHubDomainStep(flow: flow, provider: provider, cancel: { flow.back() })
                 case .oauth where flow.isChoosingKiroSignIn:
                     KiroSignInStep(flow: flow, provider: provider, cancel: { flow.isSigningInAgain ? dismiss() : flow.back() })
+                case .oauth where flow.isEnteringKiroOrganization: KiroOrganizationStep(flow: flow, provider: provider, cancel: { flow.changeKiroSignIn() })
+                case .oauth where flow.isChoosingProfile: KiroProfileStep(flow: flow, provider: provider, cancel: { flow.isSigningInAgain ? dismiss() : flow.back() })
                 case .oauth: BrowserSignInStep(flow: flow, provider: provider, cancel: { flow.isSigningInAgain ? dismiss() : flow.back() })
                 case .apiKey(let keyPage): APIKeyStep(flow: flow, provider: provider, keyPage: keyPage, cancel: { flow.back() })
                 case .organizationToken: OrganizationTokenStep(flow: flow, provider: provider, cancel: { flow.back() })
@@ -101,33 +103,9 @@ private struct MethodChoiceStep: View {
     }
 }
 
-/// Kiro's first sign-in step: the account Kiro signs in with.
-private struct KiroSignInStep: View {
-    let flow: AddAccountFlow
-    let provider: ProviderKind
-    let cancel: () -> Void
-    @State private var selection: KiroSignIn?
-
-    var body: some View {
-        SheetHeader(
-            provider: provider,
-            title: String(localized: "Sign In to \(provider.displayName)"),
-            message: String(localized: "Choose how you sign in to Kiro.")
-        )
-        ChoiceList(items: KiroSignIn.allCases, selection: $selection, choose: { flow.choose($0) }) { signIn in
-            switch signIn {
-            case .google: Text("Sign In with Google")
-            case .github: Text("Sign In with GitHub")
-            case .builderID: Text("Sign In with AWS Builder ID")
-            }
-        }
-        CancelRow(cancel: cancel)
-    }
-}
-
 /// A provider's or a sign-in method's list: an arrow key moves the selection, and a click or Return
 /// chooses.
-private struct ChoiceList<Item: Hashable, Label: View>: View {
+struct ChoiceList<Item: Hashable, Label: View>: View {
     let items: [Item]
     @Binding var selection: Item?
     let choose: (Item) -> Void
@@ -164,7 +142,7 @@ private struct ChoiceList<Item: Hashable, Label: View>: View {
     }
 }
 
-private struct CancelRow: View {
+struct CancelRow: View {
     let cancel: () -> Void
 
     var body: some View {
@@ -211,7 +189,7 @@ private struct BrowserSignInStep: View {
         case .deviceCode:
             enterpriseDomain.map { String(localized: "Open \($0)/login/device in your browser and enter this code.") }
                 ?? String(localized: "Open the verification page in your browser and enter this code.")
-        case .browser: String(localized: "Continue in your browser. This sheet closes when you’re signed in.")
+        case .browser, .choice: String(localized: "Continue in your browser. This sheet closes when you’re signed in.")
         case nil: enterpriseDomain.map { String(localized: "Signing in at \($0).") } ?? String(localized: "Continue in your browser. This sheet closes when you’re signed in.")
         }
     }
@@ -265,7 +243,7 @@ private struct BrowserSignInStep: View {
         return switch flow.prompt {
         case .browser(let url, _): SheetAction(title: String(localized: "Copy Link")) { copy(url.absoluteString) }
         case .deviceCode(let userCode, _): SheetAction(title: String(localized: "Copy Code")) { copy(userCode) }
-        case nil: SheetAction(title: String(localized: "Copy Link"), isDisabled: true) {}
+        case .choice, nil: SheetAction(title: String(localized: "Copy Link"), isDisabled: true) {}
         }
     }
 
@@ -470,7 +448,7 @@ private struct CloseButton: View {
     }
 }
 
-private struct DeviceCodeBox: View {
+struct DeviceCodeBox: View {
     let code: String
 
     var body: some View {

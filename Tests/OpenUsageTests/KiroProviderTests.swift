@@ -296,7 +296,8 @@ final class KiroProviderTests: XCTestCase {
         XCTAssertEqual(tokens.accessToken, "aws-access")
         XCTAssertEqual(tokens.extras, [
             KiroLogin.signInKey: "builderID", KiroLogin.profileKey: KiroLogin.builderIDProfileARN,
-            KiroLogin.clientIDKey: "client-1", KiroLogin.clientSecretKey: "secret-1", OAuthTokens.identityKey: "kiro:user-123"
+            KiroLogin.clientIDKey: "client-1", KiroLogin.clientSecretKey: "secret-1", KiroLogin.oidcRegionKey: "us-east-1",
+            OAuthTokens.identityKey: "kiro:user-123"
         ])
     }
 
