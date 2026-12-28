@@ -12,12 +12,13 @@ enum Theme {
         }
     }
 
-    /// The severity colors darkened enough to read as small text on a light panel.
+    /// The severity colors adjusted to read as small text at least as easily as the secondary text beside
+    /// them: darker on a light panel, and a lighter red on a dark one.
     static func severityTextColor(_ severity: WidgetData.MeterSeverity) -> Color {
         switch severity {
         case .normal: severityColor(.normal)
         case .warning: adaptive(light: NSColor(red: 0.7, green: 0.37, blue: 0, alpha: 1), dark: .systemOrange)
-        case .critical: adaptive(light: NSColor(red: 0.84, green: 0, blue: 0.08, alpha: 1), dark: .systemRed)
+        case .critical: adaptive(light: NSColor(red: 0.84, green: 0, blue: 0.08, alpha: 1), dark: NSColor(red: 1, green: 0.45, blue: 0.46, alpha: 1))
         }
     }
 
