@@ -74,9 +74,9 @@ Values more than two refresh cycles old get a clock next to the account's name, 
 ## Expired sign-ins
 
 The Antigravity CLI manages its own sign-in. Other sign-ins that can be renewed (Claude, ChatGPT,
-Grok, Amp, OpenCode Console, and Vercel) renew 5 minutes before they expire. Grok Build renews in the last 7 days of
-its 60-day token. If the provider refuses the token anyway (HTTP 401), OpenUsage renews once and
-retries.
+Grok, Amp, OpenCode Console, Vercel, and Kiro when it reports the token's lifetime) renew 5 minutes before they
+expire. Grok Build renews in the last 7 days of its 60-day token. If the provider refuses the token anyway (HTTP 401,
+or 403 for Grok Build and Kiro), OpenUsage renews once and retries.
 
 If the provider still refuses the token or refuses the renewal, the warning says the sign-in
 expired. Use **Sign In Again…** on the account's page.

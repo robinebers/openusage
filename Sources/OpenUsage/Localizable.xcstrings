@@ -314,6 +314,36 @@
         }
       }
     },
+    "AWS Builder ID device sign-in expired." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AWS Builder ID 设备登录已过期。"
+          }
+        }
+      }
+    },
+    "AWS Builder ID device sign-in failed." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AWS Builder ID 设备登录失败。"
+          }
+        }
+      }
+    },
+    "AWS Builder ID device sign-in was denied." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AWS Builder ID 设备登录被拒绝。"
+          }
+        }
+      }
+    },
     "About OpenUsage" : {
       "localizations" : {
         "zh-Hans" : {
@@ -600,6 +630,26 @@
         }
       }
     },
+    "Bonus %lld" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "赠送积分 %lld"
+          }
+        }
+      }
+    },
+    "Bonus Credits" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "赠送积分"
+          }
+        }
+      }
+    },
     "Breakdown Unavailable" : {
       "localizations" : {
         "zh-Hans" : {
@@ -720,6 +770,16 @@
         }
       }
     },
+    "Change Sign-In" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更改登录方式"
+          }
+        }
+      }
+    },
     "Change how usage appears in the menu bar." : {
       "localizations" : {
         "zh-Hans" : {
@@ -766,6 +826,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "选择要登录的服务商。"
+          }
+        }
+      }
+    },
+    "Choose how you sign in to Kiro." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择登录 Kiro 的方式。"
           }
         }
       }
@@ -1433,6 +1503,16 @@
         }
       }
     },
+    "Free Trial Credits" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "免费试用积分"
+          }
+        }
+      }
+    },
     "Full Reset" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1682,6 +1762,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "密钥限额"
+          }
+        }
+      }
+    },
+    "Kiro device sign-in expired." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kiro 设备登录已过期。"
+          }
+        }
+      }
+    },
+    "Kiro device sign-in failed." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kiro 设备登录失败。"
+          }
+        }
+      }
+    },
+    "Kiro device sign-in was denied." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kiro 设备登录被拒绝。"
+          }
+        }
+      }
+    },
+    "Kiro reported no credits for this account." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kiro 未报告此账户的积分。"
           }
         }
       }
@@ -2342,6 +2462,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenUsage 无法创建 Antigravity 专用登录文件夹。"
+          }
+        }
+      }
+    },
+    "OpenUsage couldn’t find this account’s Kiro profile. Click Try Again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenUsage 找不到此账户的 Kiro 配置文件。请点击“重试”。"
           }
         }
       }
@@ -3216,12 +3346,32 @@
         }
       }
     },
+    "Sign In with AWS Builder ID" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用 AWS Builder ID 登录"
+          }
+        }
+      }
+    },
     "Sign In with GitHub" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用 GitHub 账户登录"
+          }
+        }
+      }
+    },
+    "Sign In with Google" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用 Google 账户登录"
           }
         }
       }
@@ -4598,6 +4748,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "轮"
+          }
+        }
+      }
+    },
+    "used" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已用"
           }
         }
       }

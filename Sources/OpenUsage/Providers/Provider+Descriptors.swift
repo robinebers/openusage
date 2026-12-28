@@ -98,6 +98,18 @@ extension Provider {
                 // readings carried with "cap" in the text, so those never show it twice.
                 metric("payAsYouGo", "Extra Usage", metricLabel: "Pay-as-you-go cap", kind: .count, valueWord: "cap")
             ]
+        case .kiro:
+            [
+                metric("credits", "Credits", kind: .count, limit: 1000,
+                       export: .init("credits", unit: "credits", source: .progressOrValue(kind: .count, label: "used")))
+            ] + (1...KiroUsageMapper.bonusSlots).map { slot in
+                // Each reading titles a bonus row after its grant, such as Kiro holiday credits.
+                metric("bonus\(slot)", "Bonus \(slot)", metricLabel: KiroUsageMapper.bonusLabel(slot), kind: .count, limit: 500,
+                       export: .init("bonus\(slot)", unit: "credits"))
+            } + [
+                metric("overage", "Extra Usage", metricLabel: "Overage Credits", kind: .count, limit: 10000,
+                       export: .init("overageCredits", unit: "credits"))
+            ]
         case .muse:
             [
                 percent("session", "Session", startsOnFirstUse: true),

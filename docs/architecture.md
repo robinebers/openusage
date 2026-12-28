@@ -38,8 +38,8 @@ which swaps the runtimes in place and refreshes new ones. The status item and pa
   device-code prompt, takes what the user pastes, and returns the account's name and a credential.
   `ProviderLoginCatalog` maps each kind to its login.
 - Claude's and ChatGPT's logins live in `Services/BrowserProviderLogins.swift`. Device-code, Grok
-  Build, and API-key logins and the catalog live in `Services/DeviceProviderLogins.swift`. Devin's
-  and Antigravity's live in their provider folders.
+  Build, and API-key logins and the catalog live in `Services/DeviceProviderLogins.swift`. Devin's,
+  Antigravity's, and Kiro's live in their provider folders.
 - `CredentialVault` (`Services/AccountCredentialVault.swift`) keeps credentials in the app's Keychain
   service. Antigravity stores a profile ID on the account. Google's CLI manages the sign-in in
   that account's private profile. The dashboard and CLI use only snapshots from the current profile.

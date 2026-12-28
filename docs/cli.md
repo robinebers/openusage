@@ -122,6 +122,7 @@ account's right-click menu.
 | Copilot organization | `copilot` | `orgCredits`, `orgSpend` |
 | Devin | `devin` | `daily`, `weekly`, `extraUsageBalance` |
 | Grok | `grok` | `weekly` |
+| Kiro | `kiro` | `credits`, `bonus1`, `bonus2`, `bonus3`, `bonus4`, `bonus5`, `bonus6`, `overageCredits` |
 | Muse Code | `muse` | `session`, `weekly` |
 | Ollama | `ollama` | `session`, `weekly`, `monthly`, `purchasedCredits` |
 | OpenCode | `opencode` | `session`, `weekly`, `monthly` |

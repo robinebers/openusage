@@ -18,6 +18,7 @@ How each provider signs in and what its card shows.
 | Copilot organization | Organization and token | Org Credits, Org Spend |
 | Devin | Browser (devin.ai) | Daily, Weekly, Extra Usage |
 | Grok | Device code (xAI) | Weekly, Extra Usage |
+| Kiro | Device code (Google, GitHub, or AWS Builder ID) | Credits, a row per bonus grant, Extra Usage |
 | Muse Code | Device code (Meta) | Session, Weekly |
 | Ollama | API key | Session, Weekly, Monthly, Extra Usage, Today, Yesterday, Last 30 Days, Requests |
 | OpenCode | Device code (OpenCode Console) or Go API key | Session, Weekly, Monthly |
@@ -42,6 +43,7 @@ except for Claude, which asks for today's scopes and falls back to the old ones 
 | Devin | none | The same sign-in the Devin CLI uses, so the session token it returns can do what the CLI can. OpenUsage only reads your quota with it. |
 | Grok | `openid email offline_access grok-cli:access` | OpenUsage doesn't ask for `api:access`, which would let the token run Grok models. |
 | OpenCode Console | none | The same device sign-in the OpenCode CLI uses to connect a Console account, scoped to the workspace you pick. |
+| Kiro | `codewhisperer:completions`, `codewhisperer:analysis`, `codewhisperer:conversations` (Builder ID); none for Google or GitHub | The same sign-ins the Kiro CLI uses. The token can also run Kiro on your plan; OpenUsage only reads your credits with it. |
 | Vercel | `openid offline_access` | The same device sign-in fx, Vercel's coding agent, uses. OpenUsage reads your team list, default team and AI Gateway credits to find a Token Pass. |
 | Muse Code | none | Meta's device sign-in takes no scopes. The usage read also returns the account's Model API key, which OpenUsage never reads or stores. |
 
@@ -193,6 +195,25 @@ beyond the included pool).
 - Weekly is the shared pool. Extra Usage shows the pay-as-you-go cap and hides when there is no cap
   or a $0 one.
 - A team account has no personal quota. Its card shows the plan and says so.
+
+## Kiro
+
+- Choose **Sign In with Google**, **Sign In with GitHub**, or **Sign In with AWS Builder ID**, then
+  enter the code on the page that opens. The account takes the email Kiro reports.
+- Google and GitHub use Kiro's device sign-in, the one `kiro-cli login --use-device-flow` runs. Builder
+  ID uses AWS's device sign-in, and the consent page names OpenUsage.
+- OpenUsage reads usage from Kiro's management service in the region of your Kiro profile. IAM
+  Identity Center (organization) sign-ins and Kiro API keys aren't supported yet.
+- **Credits** are the plan's monthly credits, with the date they reset. A pooled plan with no limit of
+  its own shows the credits used. Kiro spends bonus credits once these run out, so while a bonus grant
+  has credits left, Credits never counts as running low or used up.
+- Each bonus grant and free trial has its own row, named as Kiro names it, with its expiry, in Kiro's
+  order. A used-up grant keeps its row; an expired one has none. A card shows up to 6 grants, and the
+  command line names them `bonus1` to `bonus6`.
+- **Extra Usage** is the overage spent past the plan, against your overage cap. It hides while
+  overage is off.
+- A Builder ID sign-in lasts as long as AWS keeps the client OpenUsage registered for it, about 90
+  days. Then use **Sign In Again…**.
 
 ## Muse Code
 

@@ -35,6 +35,8 @@ final class AddAccountFlow {
     private(set) var method: ProviderAuthMethod?
     /// Where a Copilot sign-in goes, once its Domain step is done or the account being signed in again saved it.
     private(set) var gitHubDomain: GitHubDomain?
+    /// How a Kiro sign-in goes, once its choice is made. Signing in again asks again.
+    private(set) var kiroSignIn: KiroSignIn?
     private(set) var prompt: LoginPrompt?
     private(set) var isWorking = false
     private(set) var errorMessage: String?
@@ -83,6 +85,8 @@ final class AddAccountFlow {
     /// Copilot's own sign-in first asks for the domain: blank for github.com, or a GHE.com address.
     var isEnteringDomain: Bool { provider == .copilot && method == .oauth && gitHubDomain == nil }
     var canChangeDomain: Bool { provider == .copilot && method == .oauth && !isSigningInAgain }
+    /// Kiro's sign-in first asks for Google, GitHub, or AWS Builder ID.
+    var isChoosingKiroSignIn: Bool { provider == .kiro && method == .oauth && kiroSignIn == nil }
 
     func choose(_ kind: ProviderKind) {
         selection = .provider(kind)
@@ -92,7 +96,22 @@ final class AddAccountFlow {
 
     func choose(_ method: ProviderAuthMethod) {
         self.method = method
-        if method == .oauth, !isEnteringDomain { signIn() }
+        if method == .oauth, !isEnteringDomain, !isChoosingKiroSignIn { signIn() }
+    }
+
+    func choose(_ kiroSignIn: KiroSignIn) {
+        self.kiroSignIn = kiroSignIn
+        errorMessage = nil
+        signIn()
+    }
+
+    /// Back to Kiro's sign-in choice.
+    func changeKiroSignIn() {
+        cancel()
+        kiroSignIn = nil
+        prompt = nil
+        errorMessage = nil
+        isWorking = false
     }
 
     func continueToSignIn() {
@@ -139,7 +158,7 @@ final class AddAccountFlow {
 
     /// Starts once the sheet shows: creating a flow must not open a browser.
     func startSigningInAgain() {
-        guard isSigningInAgain, prompt == nil, !isWorking else { return }
+        guard isSigningInAgain, prompt == nil, !isWorking, !isChoosingKiroSignIn else { return }
         guard !isEnteringDomain else {
             AppLog.error(LogTag.auth("copilot"), "the account's saved domain is not a GHE.com address; not signing in there")
             return fail(String(localized: GitHubDomain.invalidSavedMessage))
@@ -185,6 +204,7 @@ final class AddAccountFlow {
         hubURL = ""
         method = nil
         gitHubDomain = nil
+        kiroSignIn = nil
         prompt = nil
         errorMessage = nil
         isWorking = false
@@ -216,6 +236,10 @@ final class AddAccountFlow {
                 if var vercel = login as? VercelLogin, let account = accountSignedInAgain {
                     vercel.savedTeamID = try VercelLogin.savedTeam(in: store.credential(for: account.id))
                     login = vercel
+                }
+                if var kiro = login as? KiroLogin, let kiroSignIn {
+                    kiro.signIn = kiroSignIn
+                    login = kiro
                 }
                 let result = try await login.login(
                     prompt: { prompt in await self.show(prompt) },

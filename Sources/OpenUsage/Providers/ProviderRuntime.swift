@@ -33,6 +33,8 @@ struct ProviderUsage: Equatable, Sendable {
     var history: UsageHistory?
     /// Row titles this reading renames, keyed by line label. Each title is kept in English and shown in the app's language.
     var lineTitles: [String: String] = [:]
+    /// Labels of lines the provider keeps serving past from another pool. See `WidgetData.drawsOnReserve`.
+    var reserveBackedLines: Set<String> = []
 }
 
 extension MetricLine {

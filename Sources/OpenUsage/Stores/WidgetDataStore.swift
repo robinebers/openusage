@@ -330,6 +330,7 @@ final class WidgetDataStore {
                ?? descriptor.unreportedValues.map({ .values(label: descriptor.metricLabel, values: $0) }) {
             result = resolve(line, descriptor: descriptor)
             result.title = snapshot.lineTitles?[descriptor.metricLabel]?.localized ?? result.title
+            result.drawsOnReserve = snapshot.reserveBackedLines?.contains(descriptor.metricLabel) == true
         } else {
             result = descriptor.sample
             result.hasData = false

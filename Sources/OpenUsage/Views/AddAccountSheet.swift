@@ -17,6 +17,8 @@ struct AddAccountSheet: View {
                 switch flow.method {
                 case nil: MethodChoiceStep(flow: flow, provider: provider, cancel: { flow.back() })
                 case .oauth where flow.isEnteringDomain: GitHubDomainStep(flow: flow, provider: provider, cancel: { flow.back() })
+                case .oauth where flow.isChoosingKiroSignIn:
+                    KiroSignInStep(flow: flow, provider: provider, cancel: { flow.isSigningInAgain ? dismiss() : flow.back() })
                 case .oauth: BrowserSignInStep(flow: flow, provider: provider, cancel: { flow.isSigningInAgain ? dismiss() : flow.back() })
                 case .apiKey(let keyPage): APIKeyStep(flow: flow, provider: provider, keyPage: keyPage, cancel: { flow.back() })
                 case .organizationToken: OrganizationTokenStep(flow: flow, provider: provider, cancel: { flow.back() })
@@ -93,6 +95,30 @@ private struct MethodChoiceStep: View {
             case .oauth: Text("Sign In with \(provider.displayName)")
             case .apiKey: Text("Use an API Key")
             case .organizationToken: Text("Organization Billing")
+            }
+        }
+        CancelRow(cancel: cancel)
+    }
+}
+
+/// Kiro's first sign-in step: the account Kiro signs in with.
+private struct KiroSignInStep: View {
+    let flow: AddAccountFlow
+    let provider: ProviderKind
+    let cancel: () -> Void
+    @State private var selection: KiroSignIn?
+
+    var body: some View {
+        SheetHeader(
+            provider: provider,
+            title: String(localized: "Sign In to \(provider.displayName)"),
+            message: String(localized: "Choose how you sign in to Kiro.")
+        )
+        ChoiceList(items: KiroSignIn.allCases, selection: $selection, choose: { flow.choose($0) }) { signIn in
+            switch signIn {
+            case .google: Text("Sign In with Google")
+            case .github: Text("Sign In with GitHub")
+            case .builderID: Text("Sign In with AWS Builder ID")
             }
         }
         CancelRow(cancel: cancel)
@@ -232,6 +258,9 @@ private struct BrowserSignInStep: View {
     private var secondaryAction: SheetAction {
         if flow.errorMessage != nil, flow.canChangeDomain {
             return SheetAction(title: String(localized: "Change Domain")) { flow.changeDomain() }
+        }
+        if flow.errorMessage != nil, provider == .kiro {
+            return SheetAction(title: String(localized: "Change Sign-In")) { flow.changeKiroSignIn() }
         }
         return switch flow.prompt {
         case .browser(let url, _): SheetAction(title: String(localized: "Copy Link")) { copy(url.absoluteString) }

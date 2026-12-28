@@ -98,11 +98,13 @@ extension WidgetData {
         guard limit > 0 else { return data }
         let scale = data.kind == .percent ? 100 / limit : 1
         func reading(used: Double) -> WidgetData {
-            WidgetData(
+            var pooled = WidgetData(
                 title: data.title, kind: data.kind, currencyCode: data.currencyCode, used: used, limit: limit * scale,
                 displayMode: data.displayMode, priorityLimits: data.priorityLimits, resetDisplayMode: data.resetDisplayMode,
                 resetsAt: readings.compactMap(\.resetsAt).min(), showsPaceMarks: data.showsPaceMarks
             )
+            pooled.drawsOnReserve = readings.allSatisfy(\.drawsOnReserve)
+            return pooled
         }
         let pooled = reading(used: used * scale)
         guard pooled.isSpent, !readings.allSatisfy(\.isSpent) else { return pooled }

@@ -188,6 +188,7 @@ final class AccountProviderRuntime: ProviderRuntime {
             case .copilot: try await refreshCopilot(credential)
             case .devin: try await refreshDevin(credential)
             case .grok: try await refreshGrok(credential)
+            case .kiro: try await refreshKiro(credential)
             case .muse: try await refreshMuse(credential)
             case .ollama: try await refreshOllama(credential)
             case .opencodeGo: try await refreshOpenCode(credential)
@@ -477,6 +478,7 @@ final class AccountProviderRuntime: ProviderRuntime {
         var snapshot = ProviderSnapshot(provider: provider, plan: usage.plan, lines: usage.lines, notice: usage.notice)
         if case .antigravity(let profile) = credential { snapshot.antigravityProfileID = profile.id }
         snapshot.lineTitles = usage.lineTitles.isEmpty ? nil : usage.lineTitles
+        snapshot.reserveBackedLines = usage.reserveBackedLines.isEmpty ? nil : usage.reserveBackedLines.sorted()
         if account.kind == .claude { snapshot.resetGrants = claudeResetGrants(claude.session) }
         HistoryRow.append(to: &snapshot, for: widgetDescriptors, in: usage.history)
         return snapshot

@@ -50,6 +50,7 @@ If Claude reports only Weekly, it appears on its own. If Session becomes availab
 | Devin | Weekly and Extra Usage |
 | Grok | Weekly |
 | Grok Build | Total Usage |
+| Kiro | Credits |
 | Ollama | First available of Session, Weekly, Monthly, or Extra Usage |
 | OpenCode | Session, Weekly, and Monthly |
 | OpenRouter | Balance |

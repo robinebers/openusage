@@ -10,6 +10,8 @@ struct ProviderSnapshot: Hashable, Sendable, Codable {
     var usageBreakdowns: [String: UsageBreakdown]?
     /// Row titles this reading renames, keyed by line label.
     var lineTitles: [String: String]?
+    /// Labels of lines the provider keeps serving past from another pool. See `WidgetData.drawsOnReserve`.
+    var reserveBackedLines: [String]?
     /// Claude's last reset-grants answer, so each reset keeps its kind and Use at launch.
     var resetGrants: ClaudeResetGrantStatus?
     var notice: String?

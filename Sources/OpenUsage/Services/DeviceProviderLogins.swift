@@ -263,6 +263,7 @@ enum ProviderLoginCatalog {
         case .copilot: CopilotLogin(domain: domain)
         case .devin: DevinLogin()
         case .grok: GrokLogin()
+        case .kiro: KiroLogin()
         case .muse: MuseLogin()
         case .opencodeGo where method == .oauth: OpenCodeLogin()
         case .vercel where method == .oauth: VercelLogin()

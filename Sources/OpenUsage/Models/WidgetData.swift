@@ -29,6 +29,9 @@ struct WidgetData: Hashable {
     var startsOnFirstUse = false
     var showsPaceMarks = true
     var isGrantedBalance = false
+    /// The provider keeps serving past this limit from another pool the account holds, such as Kiro's bonus
+    /// credits, so reaching it is neither running low nor used up.
+    var drawsOnReserve = false
 
     var isBounded: Bool { limit != nil }
 
@@ -57,7 +60,7 @@ struct WidgetData: Hashable {
 
     /// A limit's color, and whether Priority lists it as running low, from what's left alone. Time plays no part.
     var severity: MeterSeverity {
-        guard hasData, let limit, limit > 0 else { return .normal }
+        guard hasData, !drawsOnReserve, let limit, limit > 0 else { return .normal }
         let percentLeft = Int((remainingFraction * 100).rounded())
         if percentLeft <= priorityLimits.critical { return .critical }
         return percentLeft <= priorityLimits.warning ? .warning : .normal
@@ -158,7 +161,7 @@ extension WidgetData {
 
     /// Nothing is left at the precision the row shows.
     var isSpent: Bool {
-        guard hasData, let limit, limit > 0 else { return false }
+        guard hasData, !drawsOnReserve, let limit, limit > 0 else { return false }
         return roundedAtDisplayPrecision(limit - used) <= 0
     }
 
