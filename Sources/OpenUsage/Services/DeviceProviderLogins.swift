@@ -242,6 +242,9 @@ struct APIKeyLogin: ProviderLogin {
             }
             return (name, .apiKey(key))
         }
+        if kind == .nexus, let email = await MainActor.run(body: { runtime.nexusUserRead.value?.email }) {
+            return (email, .apiKey(key))
+        }
         guard kind == .ollama else { return (organization ?? kind.displayName, .apiKey(key)) }
         guard let email = accountBody.flatMap(OllamaUsageMapper.email(from:)) else {
             AppLog.warn(LogTag.auth("ollama"), "account read reported no email, naming the account Ollama")
@@ -267,7 +270,7 @@ enum ProviderLoginCatalog {
         case .muse: MuseLogin()
         case .opencodeGo where method == .oauth: OpenCodeLogin()
         case .vercel where method == .oauth: VercelLogin()
-        case .capy, .ollama, .opencodeGo, .openrouter, .vercel, .zai: APIKeyLogin(kind: kind)
+        case .capy, .nexus, .ollama, .opencodeGo, .openrouter, .vercel, .zai: APIKeyLogin(kind: kind)
         }
     }
 }

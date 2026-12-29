@@ -278,8 +278,17 @@ private struct APIKeyStep: View {
                 TextField("Name", text: $flow.accountName, prompt: Text(provider.displayName))
                     .onSubmit { flow.addKey() }
             } footer: {
-                if let errorMessage = flow.errorMessage {
-                    ErrorText(errorMessage)
+                if provider == .nexus || flow.errorMessage != nil {
+                    VStack(alignment: .leading, spacing: 4) {
+                        if provider == .nexus {
+                            Text("This key isn’t read-only: it can also run models on your plan. OpenUsage never does.")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                        if let errorMessage = flow.errorMessage {
+                            ErrorText(errorMessage)
+                        }
+                    }
                 }
             }
         }

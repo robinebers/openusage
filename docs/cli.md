@@ -121,6 +121,7 @@ account's right-click menu.
 | Copilot | `copilot` | `premiumCredits`, `extraUsage`, `chat`, `completions` |
 | Copilot organization | `copilot` | `orgCredits`, `orgSpend` |
 | Devin | `devin` | `daily`, `weekly`, `extraUsageBalance` |
+| Fireworks Nexus | `nexus` | `session`, `monthly` |
 | Grok | `grok` | `weekly` |
 | Kiro | `kiro` | `credits`, `bonus1`, `bonus2`, `bonus3`, `bonus4`, `bonus5`, `bonus6`, `extraCredits` |
 | Muse Code | `muse` | `session`, `weekly` |

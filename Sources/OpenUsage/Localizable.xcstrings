@@ -2146,6 +2146,16 @@
         }
       }
     },
+    "Nexus reports no usage limits for this plan." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nexus 未报告此套餐的用量限额。"
+          }
+        }
+      }
+    },
     "No Accounts" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3998,6 +4008,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此 Hub 未使用 https。请尝试 %@。"
+          }
+        }
+      }
+    },
+    "This key doesn’t belong to a Nexus user. Use a personal API key from Nexus settings, not a service account key." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此密钥不属于任何 Nexus 用户。请使用 Nexus 设置中的个人 API 密钥，而不是服务账户密钥。"
+          }
+        }
+      }
+    },
+    "This key has no active Nexus plan. Use an API key from Nexus settings, not a Fireworks platform key." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此密钥没有有效的 Nexus 套餐。请使用 Nexus 设置中的 API 密钥，而不是 Fireworks 平台密钥。"
+          }
+        }
+      }
+    },
+    "This key isn’t read-only: it can also run models on your plan. OpenUsage never does." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此密钥并非只读，还可以用你的套餐运行模型，但 OpenUsage 绝不会这样做。"
           }
         }
       }

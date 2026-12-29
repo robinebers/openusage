@@ -17,6 +17,7 @@ How each provider signs in and what its card shows.
 | Copilot | Device code (GitHub or GHE.com) | Credits, Extra Usage, Chat, Completions |
 | Copilot organization | Organization and token | Org Credits, Org Spend |
 | Devin | Browser (devin.ai) | Daily, Weekly, Extra Usage |
+| Fireworks Nexus | Personal Nexus API key | Session, Monthly |
 | Grok | Device code (xAI) | Weekly, Extra Usage |
 | Kiro | Device code (Google, GitHub, AWS Builder ID, or your organization's IAM Identity Center) | Credits, a row per bonus grant, Extra Usage |
 | Muse Code | Device code (Meta) | Session, Weekly |
@@ -41,6 +42,7 @@ except for Claude, which asks for today's scopes and falls back to the old ones 
 | Copilot | `read:user` (ignored by GitHub) | GitHub ignores the scopes a GitHub App asks for, so OpenUsage cannot narrow the token. It reads only your login and your quota with it. |
 | Copilot organization | none; you create the token | A fine-grained personal access token with Organization permissions, Administration, Read-only, from an organization owner or billing manager. |
 | Devin | none | The same sign-in the Devin CLI uses, so the session token it returns can do what the CLI can. OpenUsage only reads your quota with it. |
+| Fireworks Nexus | none; you create the key | The key isn't read-only: it can also run models on your plan. OpenUsage only reads your usage, plan name and email with it. |
 | Grok | `openid email offline_access grok-cli:access` | OpenUsage doesn't ask for `api:access`, which would let the token run Grok models. |
 | OpenCode Console | none | The same device sign-in the OpenCode CLI uses to connect a Console account, scoped to the workspace you pick. |
 | Kiro | `codewhisperer:completions`, `codewhisperer:analysis`, `codewhisperer:conversations` (Builder ID and organizations); none for Google or GitHub | The same sign-ins the Kiro CLI uses. The token can also run Kiro on your plan; OpenUsage only reads your credits with it. |
@@ -188,6 +190,24 @@ beyond the included pool).
   zero balance, and then the row hides.
 - A plan that hides its daily quota shows it in the Weekly row when the plan has no weekly quota.
 - An account with no quota and no balance has nothing to show, and the card says so.
+
+## Fireworks Nexus
+
+- Create a personal API key in Nexus under
+  [Settings → API Keys](https://nexus.fireworks.ai/settings/api-keys) and paste it when you add Fireworks
+  Nexus in Accounts. The account takes the email the key belongs to.
+- **The key isn't read-only.** It can also run models on your plan. OpenUsage never does.
+- **Session** is the 5-hour window. It starts with your first request, so it reads 0% with no reset until
+  then.
+- **Monthly** is your plan's billing period, not the calendar month. It is shorter on a free trial.
+- The badge names the plan: Pro, Max, Ultra or Team. An Enterprise plan has no limits to show, so it can't be added.
+- A Fireworks platform key has no Nexus plan, and a service account key belongs to no user. Neither can be
+  added, and the message says which kind of key to use.
+- Keys expire. When Nexus stops accepting yours, create a new one and use **Replace API Key…** on the
+  account's page.
+- Fireworks doesn't document how to read this usage. OpenUsage reads it the way the Nexus CLI does, so a
+  change on their side can break it.
+- The right-click menu adds **Status Page** and **Usage Dashboard** links.
 
 ## Grok
 

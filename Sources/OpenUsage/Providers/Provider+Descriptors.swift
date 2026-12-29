@@ -91,6 +91,11 @@ extension Provider {
                 metric("extra", "Extra Usage", metricLabel: "Extra usage balance", valueWord: "left",
                        export: .init("extraUsageBalance", kind: .balance, unit: "usd", source: .value(kind: .dollars)))
             ]
+        case .nexus:
+            [
+                percent("session", "Session", startsOnFirstUse: true),
+                percent("monthly", "Monthly")
+            ]
         case .grok:
             [
                 percent("weekly", "Weekly", metricLabel: "Weekly limit"),
