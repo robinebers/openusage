@@ -73,6 +73,17 @@ final class ProviderErrorBoundaryTests: XCTestCase {
                 : .json(#"{"data":{"plan":"GLM Coding Pro"}}"#, status: 401)
         }.get()
         XCTAssertNil(zai.plan)
+
+        let nexus = try await refresh(.nexus) { request in
+            switch request.url.path {
+            case "/verifyApiKey": .status(200, headers: ["x-fireworks-account-id": "acme", "x-fireworks-developer-email": "dev@example.com"])
+            case "/v1/accounts/acme/users": .json(#"{"users":[{"name":"accounts/acme/users/dev"}]}"#)
+            case "/v1/accounts/acme/users/dev/nexusPlanUsage": .json(#"{"monthly":{"usedPercent":1},"rollingWindow":null}"#)
+            default: .json(#"{"nexusPlans":[{"state":"ACTIVE","tier":"PRO"}]}"#, status: 503)
+            }
+        }.get()
+        XCTAssertNil(nexus.plan)
+        XCTAssertEqual(nexus.lines.map(\.label), ["Session", "Monthly"])
     }
 
     func testOpenCodeWithoutAGoSubscriptionSaysSo() async throws {

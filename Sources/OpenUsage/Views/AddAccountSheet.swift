@@ -274,7 +274,7 @@ private struct APIKeyStep: View {
                 if provider == .nexus || flow.errorMessage != nil {
                     VStack(alignment: .leading, spacing: 4) {
                         if provider == .nexus {
-                            Text("This key isn’t read-only: it can also run models on your plan. OpenUsage only reads usage.")
+                            Text("This key isn’t read-only: it can also run models on your plan. OpenUsage never does.")
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
                         }

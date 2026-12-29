@@ -194,11 +194,11 @@ beyond the included pool).
 - Create a personal API key in Nexus under
   [Settings → API Keys](https://nexus.fireworks.ai/settings/api-keys) and paste it when you add Fireworks
   Nexus in Accounts. The account takes the email the key belongs to.
-- **The key isn't read-only.** It can also run models on your plan. OpenUsage only reads usage with it.
+- **The key isn't read-only.** It can also run models on your plan. OpenUsage never does.
 - **Session** is the 5-hour window. It starts with your first request, so it reads 0% with no reset until
   then.
-- **Monthly** is your billing period, which starts on the day you subscribed. It is shorter on a free trial.
-- The badge names the plan: Pro, Max, Ultra or Team. An Enterprise plan has no limits, and the card says so.
+- **Monthly** is your plan's billing period, not the calendar month. It is shorter on a free trial.
+- The badge names the plan: Pro, Max, Ultra or Team. An Enterprise plan has no limits to show, so it can't be added.
 - A Fireworks platform key has no Nexus plan, and a service account key belongs to no user. Neither can be
   added, and the message says which kind of key to use.
 - Keys expire. When Nexus stops accepting yours, create a new one and use **Replace API Key…** on the

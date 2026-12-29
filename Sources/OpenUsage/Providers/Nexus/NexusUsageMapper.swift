@@ -13,8 +13,10 @@ extension AccountProviderRuntime {
             nexusUserRead.record(user, at: now())
         }
         let response = try await client.fetchUsage(of: user, apiKey: key)
-        // The key itself was accepted, so any of these says its account has no Nexus plan.
+        // The key was accepted within the hour, so any of these says its account has no Nexus plan. Forgetting
+        // the user checks the key again next time, which reports one revoked since as rejected.
         if [400, 403, 404].contains(response.statusCode) {
+            nexusUserRead.forget()
             throw ProviderError.unavailable("This key has no active Nexus plan. Use an API key from Nexus settings, not a Fireworks platform key.")
         }
         try ProviderError.requireSuccess(response, kind: .nexus)

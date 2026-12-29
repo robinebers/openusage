@@ -59,7 +59,7 @@ final class NexusProviderTests: XCTestCase {
             .percent("Session", 0.0215075, resetsAt: try date("2026-12-29T15:16:17Z"), periodMs: MetricPeriod.sessionMs),
             .percent("Monthly", 0.0043015, resetsAt: try date("2027-01-29T00:00:00Z"), periodMs: 31 * MetricPeriod.dayMs)
         ])
-        XCTAssertEqual(snapshot.lines.map(\.label), Account(kind: .nexus, label: "").provider.widgetDescriptors.map(\.title))
+        XCTAssertEqual(snapshot.lines.map(\.label), Account(kind: .nexus, label: "").provider.widgetDescriptors.map(\.metricLabel))
     }
 
     func testBeforeTheFirstRequestSessionReadsZeroWithNoReset() throws {
@@ -84,6 +84,21 @@ final class NexusProviderTests: XCTestCase {
             let root = try XCTUnwrap(ProviderParse.jsonObject(Data(#"{"nexusPlans":[\#(plans)]}"#.utf8)))
             XCTAssertEqual(NexusUsageMapper.plan(root), name, plans)
         }
+    }
+
+    func testAKeyRevokedSinceItWasCheckedIsReportedAsRejectedOnTheNextRefresh() async throws {
+        let isRevoked = TestSwitch(false)
+        let working = NexusFixtures.http()
+        let http = RoutingHTTPClient { request in
+            guard isRevoked.value else { return try await working.send(request) }
+            return .status(request.url.path == "/verifyApiKey" ? 401 : 403)
+        }
+        let runtime = try AccountProviderRuntime.forTesting(.nexus, credential: .apiKey("fw_key"), http: http)
+        _ = try await runtime.refresh().get()
+        isRevoked.value = true
+        _ = await runtime.refresh()
+        let next = await runtime.refresh()
+        XCTAssertEqual(next.failure?.message, "Fireworks Nexus rejected the API key. Replace it on the account's page.")
     }
 
     func testAKeyThatCannotShowUsageIsRefusedWithWhatToDo() async throws {

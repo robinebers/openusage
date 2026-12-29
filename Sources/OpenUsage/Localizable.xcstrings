@@ -3822,12 +3822,12 @@
         }
       }
     },
-    "This key isn’t read-only: it can also run models on your plan. OpenUsage only reads usage." : {
+    "This key isn’t read-only: it can also run models on your plan. OpenUsage never does." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此密钥并非只读，还可以用你的套餐运行模型。OpenUsage 只读取用量。"
+            "value" : "此密钥并非只读，还可以用你的套餐运行模型，但 OpenUsage 绝不会这样做。"
           }
         }
       }

@@ -74,12 +74,13 @@ final class SecondaryReadCadenceTests: XCTestCase {
             switch request.url.path {
             case "/verifyApiKey": .status(200, headers: ["x-fireworks-account-id": "acme", "x-fireworks-developer-email": "dev@example.com"])
             case "/v1/accounts/acme/users": .json(#"{"users":[{"name":"accounts/acme/users/dev"}]}"#)
-            case "/v1/accounts/acme/nexusPlans": .status(503)
+            case "/v1/accounts/acme/nexusPlans": .json(#"{"nexusPlans":[{"state":"ACTIVE","tier":"PRO"}]}"#)
             default: .json(#"{"monthly":{"usedPercent":1}}"#)
             }
         }
-        XCTAssertEqual(counts.perHour["/v1/accounts/acme/users/dev/nexusPlanUsage"], 12, "a failed plan read costs the plan, not the meters")
+        XCTAssertEqual(counts.perHour["/v1/accounts/acme/users/dev/nexusPlanUsage"], 12)
         XCTAssertEqual(counts.total, 15)
+        XCTAssertEqual(counts.lastPlan, "Pro", "the hourly plan still shows on every pass")
         XCTAssertEqual(counts.nextHour["/verifyApiKey"], 1, "read again once the hour is up")
     }
 
