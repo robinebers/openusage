@@ -198,6 +198,7 @@ enum DemoFactory {
         case .amp: ["Free", "Megawatt"]
         case .copilot: account.organization == nil ? ["Free", "Pro", "Pro+"] : ["Business", "Enterprise"]
         case .devin: ["Core", "Team"]
+        case .nexus: ["Pro", "Max", "Ultra"]
         case .grok: ["SuperGrok", "SuperGrok Heavy"]
         case .muse: ["Free", "Pro"]
         case .ollama: ["Free", "Pro", "Max"]

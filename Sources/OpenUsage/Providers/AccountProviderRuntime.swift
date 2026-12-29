@@ -12,6 +12,7 @@ final class AccountProviderRuntime: ProviderRuntime {
     var codexResetCreditsRead = SecondaryRead<HTTPResponse>()
     var zaiResetsRead = SecondaryRead<[ZAIReset]>()
     var cursorMembershipRead = SecondaryRead<String>()
+    var nexusUserRead = SecondaryRead<NexusUser>()
     /// Whether the account's Cursor, X and Grok plans are merged, as of the last plan read Cursor answered.
     var cursorPlansMerged = false
     let usageLedger = UsageLedger()
@@ -60,6 +61,7 @@ final class AccountProviderRuntime: ProviderRuntime {
         codexResetCreditsRead.forget()
         zaiResetsRead.forget()
         cursorMembershipRead.forget()
+        nexusUserRead.forget()
         usageLedger.forgetLastRead()
         codexCreditsLedger.forgetLastRead()
         claude.forcedReadsPending = true
@@ -187,6 +189,7 @@ final class AccountProviderRuntime: ProviderRuntime {
             case .capy: try await refreshCapy(credential)
             case .copilot: try await refreshCopilot(credential)
             case .devin: try await refreshDevin(credential)
+            case .nexus: try await refreshNexus(credential)
             case .grok: try await refreshGrok(credential)
             case .muse: try await refreshMuse(credential)
             case .ollama: try await refreshOllama(credential)

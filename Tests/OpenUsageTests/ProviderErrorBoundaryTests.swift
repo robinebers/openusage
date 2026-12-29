@@ -8,7 +8,7 @@ private let ollamaBalance = #"{"included":{"balance_usd":72.5,"allowance_usd":10
 final class ProviderErrorBoundaryTests: XCTestCase {
     /// Every provider that reads usage over HTTP, with the kind of credential its sign-in saves.
     private static let kinds: [(ProviderKind, AccountCredential)] =
-        [ProviderKind.ollama, .opencodeGo, .openrouter, .vercel, .zai].map { ($0, .apiKey("key")) }
+        [ProviderKind.nexus, .ollama, .opencodeGo, .openrouter, .vercel, .zai].map { ($0, .apiKey("key")) }
         + [.amp, .claude, .codex, .copilot, .cursor, .devin, .grok, .muse, .opencodeGo, .vercel].map { ($0, .oauth(OAuthTokens(accessToken: "token"))) }
 
     private func refresh(
@@ -73,6 +73,17 @@ final class ProviderErrorBoundaryTests: XCTestCase {
                 : .json(#"{"data":{"plan":"GLM Coding Pro"}}"#, status: 401)
         }.get()
         XCTAssertNil(zai.plan)
+
+        let nexus = try await refresh(.nexus) { request in
+            switch request.url.path {
+            case "/verifyApiKey": .status(200, headers: ["x-fireworks-account-id": "acme", "x-fireworks-developer-email": "dev@example.com"])
+            case "/v1/accounts/acme/users": .json(#"{"users":[{"name":"accounts/acme/users/dev"}]}"#)
+            case "/v1/accounts/acme/users/dev/nexusPlanUsage": .json(#"{"monthly":{"usedPercent":1},"rollingWindow":null}"#)
+            default: .json(#"{"nexusPlans":[{"state":"ACTIVE","tier":"PRO"}]}"#, status: 503)
+            }
+        }.get()
+        XCTAssertNil(nexus.plan)
+        XCTAssertEqual(nexus.lines.map(\.label), ["Session", "Monthly"])
     }
 
     func testOpenCodeWithoutAGoSubscriptionSaysSo() async throws {
