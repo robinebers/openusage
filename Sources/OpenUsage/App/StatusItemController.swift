@@ -389,13 +389,23 @@ final class StatusItemController: NSObject {
         }
     }
 
+    private func panelAnchor(for buttonRect: NSRect) -> NSRect {
+        guard PanelGeometry.isHidden(buttonRect, screens: NSScreen.screens.map(\.frame)) else { return buttonRect }
+        let pointer = NSEvent.mouseLocation
+        guard let screen = NSScreen.screens.first(where: { NSMouseInRect(pointer, $0.frame, false) }) ?? NSScreen.main else {
+            return buttonRect
+        }
+        AppLog.info(.statusItem, "Status item is hidden at \(NSStringFromRect(buttonRect)); opening the panel above the pointer")
+        return PanelGeometry.fallbackAnchor(pointer: pointer, screen: screen.frame, visibleFrame: screen.visibleFrame)
+    }
+
     private func showPanel(dashboardTab: DashboardTab = .preferred()) {
         guard let button = statusItem.button, let buttonWindow = button.window else {
             AppLog.error(.statusItem, "Cannot show panel: status item has no button")
             return
         }
         let buttonRectOnScreen = buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
-        heightController.prepareForOpening(below: buttonRectOnScreen, page: PanelPage(container.popover.screen, tab: dashboardTab))
+        heightController.prepareForOpening(below: panelAnchor(for: buttonRectOnScreen), page: PanelPage(container.popover.screen, tab: dashboardTab))
         container.popover.show(dashboardTab: dashboardTab)
 
         host.layoutSubtreeIfNeeded()

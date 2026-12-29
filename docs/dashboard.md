@@ -4,6 +4,8 @@ The dashboard opens above the current app’s windows. It has two tabs, Priority
 
 - The menu bar icon and the global shortcut open the Default Tab from Settings (Priority by
   default). A usage notification opens All Usage.
+- If macOS hides the menu bar icon because the menu bar is full, the global shortcut still opens the
+  dashboard, below the menu bar at the pointer.
 - With no accounts, both tabs show **Add Account**.
 - Closing the panel returns it to the dashboard, scrolled to the top.
 

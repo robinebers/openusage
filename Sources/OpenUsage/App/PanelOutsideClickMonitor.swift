@@ -79,6 +79,8 @@ final class PanelOutsideClickMonitor {
     private func isOnStatusButton(_ screenPoint: NSPoint) -> Bool {
         guard let button = statusItem.button, let buttonWindow = button.window else { return false }
         let buttonFrame = buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
+        // A hidden button's hit zone would run from below the screen up its whole left edge.
+        guard !PanelGeometry.isHidden(buttonFrame, screens: NSScreen.screens.map(\.frame)) else { return false }
         return PanelOutsideClickPolicy.pointHitsStatusButton(
             screenPoint,
             buttonFrame: buttonFrame,
