@@ -29,9 +29,9 @@ To add the logins of a CLIProxyAPI server, click **CLIProxyAPI** at the bottom o
 
 - You can add several accounts per provider. A new account goes to the bottom of its provider's
   accounts.
-- An account takes the email or name the provider reports. API-key accounts other than Ollama
-  are named after the provider, such as "OpenRouter Account". If the Antigravity CLI omits the
-  email, the name starts as "Antigravity Account".
+- An account takes the email or name the provider reports. API-key accounts other than Capy,
+  Fireworks Nexus and Ollama are named after the provider, such as "OpenRouter Account". If the
+  Antigravity CLI omits the email, the name starts as "Antigravity Account".
 - A sign-in or key you already use isn't added twice. For Antigravity, OpenUsage can check for a
   duplicate only when the CLI identifies the account.
 - A Claude account or Devin email in two organizations counts as two accounts, and so does a GitHub

@@ -16,6 +16,7 @@ enum ProviderKind: String, Codable, CaseIterable, Sendable {
     case capy
     case copilot
     case devin
+    case nexus
     case grok
     case muse
     case ollama
@@ -34,6 +35,7 @@ enum ProviderKind: String, Codable, CaseIterable, Sendable {
         case .capy: "Capy"
         case .copilot: "Copilot"
         case .devin: "Devin"
+        case .nexus: "Fireworks Nexus"
         case .grok: "Grok"
         case .muse: "Muse Code"
         case .ollama: "Ollama"
@@ -79,6 +81,8 @@ enum ProviderKind: String, Codable, CaseIterable, Sendable {
         case .copilot: [.init(label: "Status Page", url: URL(string: "https://www.githubstatus.com/")!),
                         .init(label: "Usage Dashboard", url: URL(string: "https://github.com/settings/billing")!)]
         case .devin: [.init(label: "Usage Dashboard", url: URL(string: "https://app.devin.ai/settings/plans")!)]
+        case .nexus: [.init(label: "Status Page", url: URL(string: "https://status.fireworks.ai/")!),
+                      .init(label: "Usage Dashboard", url: NexusUsageClient.homePage)]
         case .grok: [.init(label: "Usage Dashboard", url: URL(string: "https://grok.com/?_s=usage")!)]
         case .muse: [.init(label: "Usage Dashboard", url: URL(string: "https://dev.meta.ai/usage")!)]
         case .ollama: [.init(label: "Usage Dashboard", url: URL(string: "https://ollama.com/settings")!),
@@ -100,6 +104,7 @@ enum ProviderKind: String, Codable, CaseIterable, Sendable {
         case .claude, .codex, .cursor, .amp, .antigravity, .devin, .grok, .muse: [.oauth]
         case .capy: [.apiKey(keyPage: URL(string: "https://capy.ai/settings/api")!)]
         case .copilot: [.oauth, .organizationToken]
+        case .nexus: [.apiKey(keyPage: NexusUsageClient.apiKeysPage)]
         case .ollama: [.apiKey(keyPage: URL(string: "https://ollama.com/settings/keys")!)]
         case .opencodeGo: [.oauth, .apiKey(keyPage: URL(string: "https://opencode.ai/console")!)]
         case .openrouter: [.apiKey(keyPage: URL(string: "https://openrouter.ai/settings/management-keys")!)]
