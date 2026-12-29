@@ -35,7 +35,7 @@ To add the logins of a CLIProxyAPI server, click **CLIProxyAPI** at the bottom o
 - A sign-in or key you already use isn't added twice. For Antigravity, OpenUsage can check for a
   duplicate only when the CLI identifies the account.
 - A Claude account or Devin email in two organizations counts as two accounts, and so does a GitHub
-  user on github.com and on a GHE.com domain.
+  user on github.com and on a GHE.com domain. Each Kiro profile also counts as a separate account.
 
 ## Rename an account
 

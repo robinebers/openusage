@@ -203,9 +203,16 @@ enum AccountCredential: Codable, Sendable, Equatable {
 
     var signInIdentity: String? {
         switch self {
-        case .oauth(let tokens): tokens.extras[OAuthTokens.identityKey]
-        case .antigravity(let profile): profile.email?.lowercased()
-        case .apiKey: nil
+        case .oauth(let tokens):
+            guard let identity = tokens.extras[OAuthTokens.identityKey] else { return nil }
+            // Kiro already stores the user and profile separately. Combine them here so saved
+            // sign-ins and new ones match for both duplicate checks and Sign In Again.
+            if identity.hasPrefix("kiro:"), let profile = tokens.extras[KiroLogin.profileKey]?.nilIfEmpty {
+                return "\(identity):\(profile)"
+            }
+            return identity
+        case .antigravity(let profile): return profile.email?.lowercased()
+        case .apiKey: return nil
         }
     }
 

@@ -251,7 +251,25 @@ final class KiroProviderTests: XCTestCase {
 
     func testASocialSignInWithoutAProfileTakesTheFirstOneItsAccountLists() async throws {
         let euProfile = "arn:aws:codewhisperer:eu-central-1:123456789012:profile/EUPROFILE"
-        let http = RoutingHTTPClient { request in
+        let http = Self.socialWithoutProfile(listed: #"[{"arn":"\#(euProfile)","profileName":"Work"}]"#)
+        let result = try await KiroLogin(signIn: .google, http: http).login(prompt: { _ in }, pastedCode: AsyncStream { $0.finish() })
+
+        guard case .oauth(let tokens) = result.credential else { return XCTFail("not a sign-in") }
+        XCTAssertEqual(tokens.extras[KiroLogin.profileKey], euProfile)
+        XCTAssertEqual(result.credential.identity, "kiro:user-123:\(euProfile)")
+        XCTAssertEqual(http.requests.last?.url.absoluteString, "https://management.eu-central-1.kiro.dev/", "usage is read in the profile's region")
+    }
+
+    func testASocialSignInWithoutAnyListedProfileUsesTheDefaultProfile() async throws {
+        let http = Self.socialWithoutProfile(listed: "[]")
+        let result = try await KiroLogin(signIn: .google, http: http).login(prompt: { _ in }, pastedCode: AsyncStream { $0.finish() })
+
+        XCTAssertEqual(http.requests.last?.jsonBody?["profileArn"] as? String, KiroLogin.socialProfileARN)
+        XCTAssertEqual(result.credential.identity, "kiro:user-123:\(KiroLogin.socialProfileARN)")
+    }
+
+    private nonisolated static func socialWithoutProfile(listed: String) -> RoutingHTTPClient {
+        RoutingHTTPClient { request in
             let listsProfiles = request.headers["X-Amz-Target"] == KiroUsageClient.profilesTarget
             switch request.url.path() {
             case "/oauth/device/authorization":
@@ -261,16 +279,10 @@ final class KiroProviderTests: XCTestCase {
             default:
                 guard listsProfiles else { return .json(Self.usage()) }
                 return request.url.host() == "management.eu-central-1.kiro.dev"
-                    ? .json(#"{"profiles":[{"arn":"\#(euProfile)","profileName":"Work"}]}"#)
+                    ? .json(#"{"profiles":\#(listed)}"#)
                     : .json(#"{"profiles":[]}"#)
             }
         }
-
-        let result = try await KiroLogin(signIn: .google, http: http).login(prompt: { _ in }, pastedCode: AsyncStream { $0.finish() })
-
-        guard case .oauth(let tokens) = result.credential else { return XCTFail("not a sign-in") }
-        XCTAssertEqual(tokens.extras[KiroLogin.profileKey], euProfile)
-        XCTAssertEqual(http.requests.last?.url.absoluteString, "https://management.eu-central-1.kiro.dev/", "usage is read in the profile's region")
     }
 
     func testABuilderIDSignInRegistersOpenUsageAndKeepsItsClientForRenewals() async throws {

@@ -225,8 +225,9 @@ beyond the included pool).
   ID and organizations use AWS's device sign-in, and the consent page names OpenUsage.
 - **Your Organization** is a company's AWS IAM Identity Center. Enter its start URL and region (blank
   means us-east-1); your administrator has both. If the account has more than one Kiro profile, pick
-  the one to show. **Sign In Again…** fills in the saved start URL and region. AWS GovCloud and China
-  regions aren't supported.
+  the one to show. To track another profile, use **Add New Account** and pick it. **Sign In Again…**
+  fills in the saved start URL and region. Pick the original profile to keep using that account.
+  AWS GovCloud and China regions aren't supported.
 - OpenUsage reads usage from Kiro's management service in the region of your Kiro profile. Kiro API keys
   aren't supported.
 - **Credits** are the plan's monthly credits, with the date they reset. A pooled plan with no limit of
