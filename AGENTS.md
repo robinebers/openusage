@@ -121,7 +121,6 @@ it. **Screenshots are required for any PR that makes a visual change.**
 - Follow existing Swift formatting and strict-concurrency conventions.
 - Validate user input and provider API responses at the boundary; trust internal code and framework
   guarantees.
-- Add a focused regression test for behavior changes.
 - Do not add dependencies without a clear need.
 
 ## Error Handling
