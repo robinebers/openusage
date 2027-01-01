@@ -3,6 +3,34 @@
     <channel>
         <title>OpenUsage</title>
         <item>
+            <title>0.8.4-beta.2</title>
+            <pubDate>Fri, 01 Jan 2027 06:41:53 +0000</pubDate>
+            <sparkle:channel>beta</sparkle:channel>
+            <sparkle:version>950</sparkle:version>
+            <sparkle:shortVersionString>0.8.4-beta.2</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[## v0.8.4-beta.2
+
+### New Features
+- Grok Build shows a Model Credits row when your account has third-party model credits, with the dollars and the time until they expire. ([openusage#1848](https://github.com/robinebers/openusage/pull/1848)) by @robinebers
+
+### Chores
+- Moved the OpenUsage website into this repository. ([openusage#1847](https://github.com/robinebers/openusage/pull/1847)) by @robinebers
+- Updated the contributor instructions for coding agents. ([openusage#1842](https://github.com/robinebers/openusage/pull/1842)) by @robinebers
+
+---
+
+### Changelog
+**Full Changelog**: [v0.8.4-beta.1...v0.8.4-beta.2](https://github.com/robinebers/openusage/compare/v0.8.4-beta.1...v0.8.4-beta.2)
+
+- [c7e324d](https://github.com/robinebers/openusage/commit/c7e324d60166ad38d3f386361c5fae0c3f3720bf) Show third-party model credits on unified Grok Build accounts by @robinebers
+- [d2de56f](https://github.com/robinebers/openusage/commit/d2de56fcc8c878412f4c8c34dc569bc8a35de1fb) Move the website into this repository and sync its providers by @robinebers
+- [78c1e8f](https://github.com/robinebers/openusage/commit/78c1e8fdfe7d9e2f9d47dd034bef636c95b7b269) Drop the blanket regression-test rule from AGENTS.md by @robinebers
+
+]]></description>
+            <enclosure url="https://github.com/robinebers/openusage/releases/download/v0.8.4-beta.2/OpenUsage-0.8.4-beta.2.dmg" length="21753579" type="application/octet-stream" sparkle:edSignature="NyRFLRGZY3T/qJL2UOseewr1mMQfJXFN4ZHUuh9QNQgTKYCun5j+GjrK8gLuqfRK+zIL5pjI5TwzZl0yAUaZCw=="/>
+        </item>
+        <item>
             <title>0.8.4-beta.1</title>
             <pubDate>Tue, 29 Dec 2026 12:15:57 +0000</pubDate>
             <sparkle:channel>beta</sparkle:channel>
