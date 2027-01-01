@@ -17,7 +17,7 @@ The seven illustrations were created on 2026-12-12 with the built-in imagegen to
 ## Lookout motion
 
 [lookout.cpp](../tools/lookout.cpp) renders three small transparent WebPs offline. To regenerate them
-on macOS with Homebrew libwebp, run these commands from the repository root.
+on macOS with Homebrew libwebp, run these commands from `website/`.
 
 ```sh
 webp="$(brew --prefix webp)"
@@ -34,6 +34,6 @@ c++ -std=c++17 -O3 -I"$webp/include" -L"$webp/lib" tools/lookout.cpp -lwebp -o /
 
 - [Hero](../components/hero-content.tsx) and [layout](../app/desktop.css) position the lookout between the headline and the [interactive menu](../components/preview/). All lettering and controls are rendered in HTML.
 - [Lower sections](../app/sections.css) place the tour and closing scenes. The portrait valley replaces the wide composition at 600 px and below.
-- The [app icon](../public/openusage.webp) comes from the Swift app’s `AppIcon.prebuilt/AppIcon.icns`.
+- The [app icon](../public/openusage.webp) comes from the Swift app’s `assets/AppIcon.prebuilt/AppIcon.icns`.
 - The [Open Graph](../app/opengraph-image.png) and [X](../app/twitter-image.png) cards use a 1,200 × 630 browser capture of the hero without links, download buttons or release numbers.
 - Headings and provider labels use the same Geist Sans family as the page copy. The Mac preview uses system type and the command line uses Geist Mono.

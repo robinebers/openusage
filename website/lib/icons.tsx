@@ -2,7 +2,7 @@ import type { SVGProps } from "react";
 
 type IconProps = SVGProps<SVGSVGElement>;
 
-// ── Provider icons (mirror the providers tracked in ../openusage) ──
+// ── Provider icons (mirror the providers tracked in the app) ──
 
 export function CursorIcon(props: IconProps) {
   return (

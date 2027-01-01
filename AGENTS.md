@@ -5,6 +5,10 @@ user adds within the app. `ProviderKind` (`Sources/OpenUsage/Models/Account.swif
 
 This file documents the engineering conventions for the project. Read it before contributing.
 
+The website lives in `website/`. For changes there, follow [Agent Instructions](#agent-instructions),
+[Pull Requests](#pull-requests), and [`website/AGENTS.md`](website/AGENTS.md). Every other section
+here applies to the app only.
+
 ## Agent Instructions
 
 AGENTS.md is the source of truth for agent instructions in this repository. CLAUDE.md files may only

@@ -107,6 +107,8 @@ The dev app has its own bundle identifier, so it runs beside an installed OpenUs
 [AGENTS.md](AGENTS.md) has the build and test commands and the conventions. To learn the code, read
 the [architecture overview](docs/architecture.md) and [adding a provider](docs/adding-a-provider.md).
 
+The source of [openusage.ai](https://www.openusage.ai) is in [website/](website/README.md).
+
 </details>
 
 <details>

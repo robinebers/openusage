@@ -1,11 +1,11 @@
-# openusage-web
+# OpenUsage website
 
-The website for [OpenUsage](https://github.com/robinebers/openusage), a free, open-source macOS
-menu-bar app that tracks the usage limits of your AI coding plans. Live at
-[openusage.ai](https://www.openusage.ai).
+The website for OpenUsage, live at [openusage.ai](https://www.openusage.ai). It's a single-page
+Next.js app. It moved here from
+[robinebers/openusage-web](https://github.com/robinebers/openusage-web), which keeps its earlier
+history.
 
-It's a single-page Next.js app. The app itself, its docs, and its releases live in
-[robinebers/openusage](https://github.com/robinebers/openusage).
+Run these commands from `website/`.
 
 ## Run locally
 
@@ -27,7 +27,9 @@ bun run start  # serve the production build
 
 ## Deploy
 
-Vercel builds a preview for every pull request and deploys `main` to production.
+Vercel builds from the `website` directory. It builds a preview for pull requests that change this
+folder and deploys changes on `main` to production. `ignoreCommand` in `vercel.json` skips the build
+when nothing here changed.
 
 ## Where things live
 

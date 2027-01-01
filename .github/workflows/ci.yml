@@ -22,8 +22,46 @@ permissions:
 # SDK, and a stock macos-15 runner ships Swift 6.1 without the macOS 26 SDK, so it cannot build this
 # package. Runtime verification on Sequoia is a manual smoke pass.
 jobs:
+  # Decides which checks a change needs: the macOS jobs for the app, the Linux job for `website/`.
+  # The jobs skip here, not through a workflow `paths` filter, because branch protection requires
+  # "Build and Test" on every pull request. A change to this file, an empty diff, or a push of
+  # several commits runs everything.
+  changes:
+    name: Find Changed Projects
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      app: ${{ steps.diff.outputs.app }}
+      website: ${{ steps.diff.outputs.website }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Compare with the previous commit
+        id: diff
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          app=true
+          website=true
+          # A pull request checks out its merge commit, whose first parent is the base branch.
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] || [ "$BEFORE" = "$(git rev-parse HEAD^1)" ]; then
+            files="$(git diff --name-only --no-renames HEAD^1 HEAD)"
+            if [ -n "$files" ] && ! grep -qxF .github/workflows/ci.yml <<<"$files"; then
+              grep -qv '^website/' <<<"$files" || app=false
+              grep -q '^website/' <<<"$files" || website=false
+            fi
+          fi
+          echo "app=$app website=$website"
+          echo "app=$app" >> "$GITHUB_OUTPUT"
+          echo "website=$website" >> "$GITHUB_OUTPUT"
+
   test:
     name: Build and Run Tests
+    needs: changes
+    if: needs.changes.outputs.app != 'false'
     runs-on: macos-26
     timeout-minutes: 12
     env:
@@ -73,6 +111,8 @@ jobs:
 
   development:
     name: Test Development Sample Data
+    needs: changes
+    if: needs.changes.outputs.app != 'false'
     runs-on: macos-26
     timeout-minutes: 12
     steps:
@@ -95,6 +135,8 @@ jobs:
 
   production:
     name: Verify Production Excludes Development Sample Data
+    needs: changes
+    if: needs.changes.outputs.app != 'false'
     runs-on: macos-26
     timeout-minutes: 12
     steps:
@@ -122,12 +164,48 @@ jobs:
       - name: Verify production excludes development sample data
         run: ./script/verify_no_demo.sh .build/release/OpenUsage .build/release/openusage-cli
 
+  website:
+    name: Check and Build Website
+    needs: changes
+    if: needs.changes.outputs.website != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      # The Node version the Vercel project builds with.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.5.0
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Check types
+        run: bunx tsc --noEmit
+
+      - name: Lint
+        run: bun run lint
+
+      - name: Build
+        run: bun run build
+
   # Branch protection requires the "Build and Test" check, so this job keeps that name and passes only
-  # when every check above passed.
+  # when every check above passed or was skipped. `changes` is listed so that its failure, which skips
+  # every other job, fails this one.
   check:
     name: Build and Test
     if: always()
-    needs: [test, development, production]
+    needs: [changes, test, development, production, website]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -137,5 +215,6 @@ jobs:
         run: |
           echo "Results: $RESULTS"
           for result in $RESULTS; do
-            [ "$result" = success ] || { echo "A required check did not pass ($result)." >&2; exit 1; }
+            [ "$result" = success ] || [ "$result" = skipped ] \
+              || { echo "A required check did not pass ($result)." >&2; exit 1; }
           done
