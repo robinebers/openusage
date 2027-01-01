@@ -57,6 +57,20 @@ final class AntigravityUsageMapperTests: XCTestCase {
         XCTAssertTrue(text.contains("Weekly"), text)
     }
 
+    func testSmallOverflowAfterResetPreservesOtherQuotasAndResetTime() throws {
+        let reset = try XCTUnwrap(OpenUsageISO8601.date(from: "2027-01-02T23:10:25Z"))
+        for fraction in ["1.0008984", "1.001"] {
+            let data = response("""
+            {"id":"gemini-weekly","window":"weekly","remaining_fraction":\(fraction),"reset_time":"2027-01-02T23:10:25Z"},
+            {"id":"gemini-5h","window":"5h","remaining_fraction":0.75}
+            """)
+            XCTAssertEqual(try AntigravityUsageMapper.map(data).lines, [
+                .percent("Session", 25, periodMs: MetricPeriod.sessionMs),
+                .percent("Weekly", 0, resetsAt: reset, periodMs: MetricPeriod.weekMs)
+            ])
+        }
+    }
+
     func testIgnoresUnknownAndDisabledPayloadsButValidatesEnabledOnes() throws {
         let valid = #"{"id":"gemini-5h","window":"5h","remaining_fraction":1,"reset_time":"2028-02-29T03:02:03.123456+02:00"}"#
         let reset = try XCTUnwrap(OpenUsageISO8601.date(from: "2028-02-29T01:02:03.123Z"))
@@ -82,6 +96,7 @@ final class AntigravityUsageMapperTests: XCTestCase {
             response("\(valid),\(valid)"),
             response(#"{"id":"3p-5h","window":"weekly","remaining_fraction":1}"#),
             response(#"{"id":"3p-5h","window":"5h","remaining_fraction":true}"#),
+            response(#"{"id":"gemini-weekly","window":"weekly","remaining_fraction":1.001001}"#),
             response(#"{"id":"3p-5h","window":"5h","remaining_fraction":1.01}"#),
             response(#"{"id":"3p-5h","window":"5h","remaining_fraction":-0.1}"#),
             response(#"{"id":"3p-5h","window":"5h","remaining_fraction":0,"reset_time":"bad"}"#)
