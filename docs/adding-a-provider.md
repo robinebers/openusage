@@ -76,3 +76,6 @@ under `Tests/OpenUsageTests/`. Run `script/test_quiet.sh --filter <Name>`.
 `script/test_quiet.sh --filter DocumentationTests` names each list the provider is missing from:
 `README.md`, `docs/providers.md` (a table row and a section), and the Resources table in
 `docs/cli.md`.
+
+Then run `node website/tools/sync-providers.mjs` and commit `website/lib/app-providers.json`. The
+website lists the provider once it ships in a stable release.

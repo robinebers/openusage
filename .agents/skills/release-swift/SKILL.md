@@ -27,6 +27,12 @@ Collect commits since the **previous release in the same channel** and categoriz
 - **Stable cut:** span from the **last stable tag** to this one (e.g. `v0.7.0...v0.7.1`), so the notes roll up the entire beta series plus any post-beta commits. Never start a stable changelog at the last beta — that would omit every beta in the lane.
 - **Beta cut:** span from the previous tag (the prior beta, or the last stable if it's the first beta in a lane) to this one.
 
+Leave out commits that change only `website/`. The site deploys on its own, so they aren't app changes. This keeps every commit that touches anything else, merges included:
+
+```sh
+git log --full-history --oneline {prev_tag}..HEAD -- . ':(exclude)website'
+```
+
 | Commit prefix | Category |
 |---|---|
 | `feat`, `feature`, or starts with "Add" | New Features |

@@ -1,0 +1,4 @@
+{
+  "installCommand": "bun install --frozen-lockfile",
+  "ignoreCommand": "git diff --quiet \"${VERCEL_GIT_PREVIOUS_SHA:-HEAD^}\" HEAD -- . 2>/dev/null || exit 1"
+}

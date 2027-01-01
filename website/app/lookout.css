@@ -1,0 +1,87 @@
+/* All anchors use the original poster's 1312 × 1199 coordinate system. */
+@media (prefers-reduced-motion: no-preference) {
+  .lookout::before, .lookout::after, .binoculars::before, .binoculars::after {
+    content: "";
+    position: absolute;
+    background-size: 100% 100%;
+  }
+
+  .lookout::before {
+    z-index: 1;
+    left: calc(457 / 1312 * 100%);
+    top: calc(506 / 1199 * 100%);
+    width: 7%;
+    aspect-ratio: 1;
+    translate: -50% -50%;
+    background: radial-gradient(circle, #faffdf 3%, #bfff55 10%, #7cff31a8 17%, #83ff383d 35%, transparent 68%);
+    animation: status-light 4.6s ease-in-out infinite;
+  }
+  .lookout::after {
+    left: calc(460 / 1312 * 100%);
+    top: calc(220 / 1199 * 100%);
+    width: calc(210 / 1312 * 100%);
+    height: calc(130 / 1199 * 100%);
+    background-image: url("/posters/blink.webp");
+    opacity: 0;
+    animation: blink 7.6s steps(1) infinite;
+  }
+  @media (hover: hover) {
+    .lookout { pointer-events: auto }
+    .lookout:hover::after {
+      clip-path: inset(0 50% 0 0);
+      animation: wink .42s steps(1);
+    }
+  }
+
+  /* Cut inside the opaque barrel so the moving layer overlaps the stationary grip. */
+  .lookout img {
+    clip-path: polygon(0 0, 67.8% 0, 67.8% 44%, 79% 44%, 79% 48.3%, 100% 48.3%, 100% 100%, 0 100%);
+  }
+  .binoculars {
+    position: absolute;
+    inset: 0;
+    background: url("/posters/lookout.webp") center / 100% 100%;
+    mask: url("/posters/grip.webp") center / 100% 100% no-repeat;
+    transform-origin: calc(730 / 1312 * 100%) calc(496 / 1199 * 100%);
+    animation: lift-binoculars 5.8s ease-in-out infinite;
+  }
+  .binoculars::before, .binoculars::after {
+    left: calc(1012 / 1312 * 100%);
+    top: calc(409 / 1199 * 100%);
+    width: 6.5%;
+    aspect-ratio: .78;
+    background-image: url("/posters/glint.webp");
+    opacity: 0;
+    animation: lens-glint .85s ease-in-out .7s;
+  }
+  .binoculars::after {
+    left: calc(1124 / 1312 * 100%);
+    top: calc(462 / 1199 * 100%);
+    width: 5.7%;
+    animation-delay: .9s;
+  }
+  @media (min-width: 961px) {
+    .site-nav[data-preview="false"] + .hero .binoculars::before,
+    .site-nav[data-preview="false"] + .hero .binoculars::after { animation-name: none }
+  }
+}
+@keyframes status-light {
+  0%, 100% { opacity: 0; scale: .6 }
+  48% { opacity: 1; scale: 1.12 }
+}
+@keyframes blink {
+  39% { opacity: 1 }
+  41% { opacity: 0 }
+}
+@keyframes wink {
+  10% { opacity: 1 }
+  76% { opacity: 0 }
+}
+@keyframes lift-binoculars {
+  0%, 100% { transform: rotate(0deg) }
+  50% { transform: rotate(-1.65deg) }
+}
+@keyframes lens-glint {
+  0%, 100% { transform: translate(-50%, -50%) rotate(-12deg) scale(.5); opacity: 0 }
+  45% { transform: translate(-50%, -50%) rotate(-12deg) scale(1.14); opacity: .95 }
+}

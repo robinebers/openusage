@@ -1,0 +1,288 @@
+.providers { --provider-width: 124px }
+.providers::after {
+  content: "";
+  display: block;
+  width: min(1232px, 100% - 2 * var(--gutter));
+  margin-inline: auto;
+  border-bottom: 1px solid var(--line);
+}
+.provider-track {
+  display: flex;
+  max-width: 1480px;
+  margin-inline: auto;
+  overflow: clip;
+  padding-block: clamp(30px, 2.4vw, 40px);
+}
+/* Still by default, for reduced motion and keyboard focus. */
+.provider-list {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  justify-content: center;
+  row-gap: 26px;
+  padding-inline: var(--gutter);
+}
+.provider-list[aria-hidden] { display: none }
+.provider-list li { flex: none; width: calc(var(--provider-width) + 8px) }
+
+@media (prefers-reduced-motion: no-preference) {
+  .provider-track:not(:has(:focus-visible)) {
+    mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent);
+  }
+  .provider-track:not(:has(:focus-visible)) .provider-list {
+    --loop: calc(var(--count) * 4s);
+    display: flex;
+    flex: none;
+    flex-wrap: nowrap;
+    justify-content: space-around;
+    min-width: 100%;
+    padding-inline: 0;
+    /* Start one provider early, so the first opens clear of the faded edge. */
+    animation: provider-scroll var(--loop) linear calc(4s - var(--loop)) infinite;
+  }
+  .provider-track:not(:has(:focus-visible)) li {
+    width: auto;
+    min-width: var(--provider-width);
+    padding-inline: 12px;
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .provider-track:hover:not(:has(:focus-visible)) .provider-list { animation-play-state: paused }
+}
+@keyframes provider-scroll { to { transform: translateX(-100%) } }
+
+.provider {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: clamp(13px, 1vw, 14px);
+  font-weight: 550;
+  letter-spacing: -.02em;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.provider svg {
+  width: 2.6em;
+  height: 2.6em;
+  color: color-mix(in srgb, var(--text) 85%, transparent);
+}
+.provider:is(:hover, :focus-visible), .provider:is(:hover, :focus-visible) svg { color: var(--accent) }
+
+.feature-tour, .community {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr 1.12fr;
+  gap: clamp(64px, 9vw, 150px);
+  padding-block: var(--section-space);
+}
+.feature-tour { border-bottom: 1px solid var(--line) }
+.tour-options { margin-top: 38px }
+.tour-options > div { border-top: 1px solid var(--line) }
+.tour-options button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  text-align: left;
+  padding-block: 20px;
+  font-weight: 580;
+  font-size: clamp(17px, 1.42vw, 21px);
+  line-height: 1.25;
+  letter-spacing: -.035em;
+  color: var(--muted);
+}
+.tour-options button[aria-expanded=true], .tour-options button:hover { color: var(--text) }
+.tour-options button[aria-expanded=true] { cursor: default }
+.tour-options button svg { flex-shrink: 0; stroke-width: 1.8 }
+.tour-options button svg:last-child { margin-left: auto }
+.tour-options button[aria-expanded=true] svg:first-child { color: var(--accent) }
+.tour-options button[aria-expanded=true] svg:last-child { transform: rotate(90deg) }
+.tour-options p { margin: -6px 12px 26px 35px; font-size: 16px }
+.tour-options .text-link { display: flex; width: fit-content; color: var(--text); margin-top: 15px }
+.tour-options .text-link:hover { color: var(--accent) }
+.tour-scene {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  min-width: 0;
+  place-items: center;
+  background: #0e1b21 url("/posters/tower.webp") center / cover;
+  aspect-ratio: 1;
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: white;
+  font: 14px/1.4 -apple-system, BlinkMacSystemFont, sans-serif;
+  letter-spacing: 0;
+}
+.tour-scene > div { width: 90%; animation: reveal .32s ease-out }
+@keyframes reveal { from { opacity: 0; transform: translateY(7px) } }
+.tour-overlay { display: grid; justify-items: center; padding-top: 26% }
+.tour-overlay > div {
+  position: relative;
+  background: #182126ce;
+  backdrop-filter: blur(28px) saturate(150%);
+  -webkit-backdrop-filter: blur(28px) saturate(150%);
+  border: 1px solid #ffffff42;
+  border-radius: 21px;
+  box-shadow: 0 8px 25px #04081944, 0 15px 50px #0003;
+}
+.notification, .mini-list > div, .private-strip { display: flex; align-items: center; gap: 10px }
+.notification { width: min(100%, 360px); padding: 13px }
+.notification img { flex-shrink: 0 }
+.notification > span { position: absolute; right: 16px; top: 15px; font-size: 12px; opacity: .65 }
+.notification p { opacity: .92; margin-top: 3px }
+.private-strip { padding: 12px 24px; gap: 20px; font-weight: 550 }
+.mini-list { padding: 22px; width: min(100%, 320px); font-size: 16px }
+.mini-list > div { border-top: 1px solid #ffffff30; padding-top: 14px; margin-top: 14px }
+.mini-list > div svg { width: 23px; height: 23px }
+.mini-list > div span { margin-left: auto; font-size: 14px; opacity: .78 }
+
+.terminal {
+  min-width: 0;
+  background: #0c181cf5;
+  color: #b7bdb9;
+  border: 1px solid #fdf6dc38;
+  border-radius: 19px;
+  box-shadow: inset 0 1px #ffffff0b, 0 22px 50px #0407111c;
+  overflow: hidden;
+}
+.terminal-header {
+  display: flex;
+  align-items: center;
+  position: relative;
+  background: #1d282b;
+  gap: 7px;
+  padding: 16px 18px;
+  border-bottom: 1px solid #ffffff0a;
+}
+.terminal-header i { width: 11px; height: 11px; background: #ff6159; border-radius: 50% }
+.terminal-header i:nth-child(2) { background: #ffbd44 }
+.terminal-header i:nth-child(3) { background: #27ca4b }
+.terminal-header span { position: absolute; left: 50%; transform: translateX(-50%); font-size: 13px; white-space: nowrap }
+.terminal .copy-command, .terminal pre {
+  font: 420 clamp(11px, .88vw, 14px)/1.65 var(--font-mono);
+  letter-spacing: -.02em;
+}
+.terminal .copy-command {
+  background: transparent;
+  color: #f5f7ff;
+  justify-content: start;
+  border: 0;
+  border-radius: 0;
+  width: 100%;
+  white-space: pre-wrap;
+  height: auto;
+  text-align: left;
+  padding: 25px 24px 12px;
+}
+.terminal .copy-command:hover { background: #ffffff06 }
+.terminal .copy-command code { overflow-wrap: anywhere }
+.terminal .copy-command > span:first-child { color: #65c692; opacity: 1; align-self: start }
+.terminal .copy-command svg { margin-left: auto; flex-shrink: 0 }
+.terminal .copy-status:not(:empty) { right: 9px; bottom: 85% }
+.terminal pre { padding: 0 24px 26px; white-space: pre-wrap; overflow-wrap: anywhere }
+.terminal b { font-weight: 450; color: #ffdea0 }
+.terminal .string { color: #a4dabb }
+.terminal .number { color: #ffa387 }
+
+.community .body-copy { margin: 23px 0 26px; max-width: 450px }
+.community-links { display: flex; flex-wrap: wrap; gap: 14px 26px }
+.people h3, .contributors summary { font-size: 17px; font-weight: 600; letter-spacing: -.03em }
+.people h3 { margin-bottom: 14px }
+.maintainer, .contributors summary { padding-block: 13px; display: flex; align-items: center; gap: 16px }
+.maintainer { border-top: 1px solid var(--line) }
+.people img { border-radius: 50%; aspect-ratio: 1; object-fit: cover }
+.maintainer strong { font-size: 16px; font-weight: 490; margin-right: auto }
+.maintainer a { font-size: 14px; color: var(--muted) }
+.maintainer a:hover { color: var(--text) }
+.contributors { border-top: 1px solid var(--line); margin-top: 5px }
+.contributors summary { padding-top: 19px }
+.contributors summary::-webkit-details-marker { display: none }
+.contributors summary > span:last-child { display: flex; margin-left: auto }
+.contributors summary img { margin-left: -8px; border: 2px solid var(--page) }
+.contributors summary::after { content: "+"; font-size: 22px; font-weight: 360; color: var(--muted) }
+.contributors[open] summary::after { content: "−" }
+.contributors[open] summary > span:last-child { visibility: hidden }
+.contributors > div { display: flex; flex-wrap: wrap; gap: 8px; padding-block: 8px }
+.contributors a:hover { border-radius: 50%; box-shadow: 0 0 0 2px var(--accent) }
+
+.closing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background:
+    linear-gradient(#0b171b, transparent 20%) bottom / 100% 39vw no-repeat,
+    #0b171b url("/posters/valley.webp") center bottom / 100% auto no-repeat;
+  padding: clamp(60px, 6vw, 150px) var(--gutter) max(17vw, 190px);
+  color: #fff1d4;
+  text-align: center;
+}
+.closing h2 { margin: 15px 0 }
+.closing p { font-size: clamp(16px, 1.4vw, 19px); opacity: .85; text-wrap: balance }
+.closing p span { margin-inline: 4px }
+.closing p a { white-space: nowrap; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: #fff1d470 }
+.closing p a:hover { text-decoration-color: currentColor }
+.closing .install-options { margin-top: 30px }
+.beta-link { background: #09151b80; border-color: #fff1d44a }
+.beta-link:hover { border-color: currentColor }
+.footer, .footer nav { display: flex; align-items: center; gap: 28px }
+.footer { padding-block: 40px; font-size: 14px }
+.footer nav { margin-left: auto }
+.footer > span, .footer nav { color: var(--muted) }
+.footer > span a, .footer nav a:hover { color: var(--text) }
+
+@media (max-width: 1080px) {
+  .feature-tour, .community { gap: 6vw }
+  .feature-tour, .community { grid-template-columns: 1fr 1fr }
+  .tour-scene { aspect-ratio: .94 }
+}
+
+@media (max-width: 900px) {
+  .feature-tour, .community { grid-template-columns: minmax(0, 1fr); gap: 36px; max-width: 620px }
+  .tour-options { margin-top: 26px }
+  .tour-options button { font-size: 18px }
+  .tour-scene { aspect-ratio: 1.25; background-position: center 18% }
+  .community .body-copy { margin: 17px 0 20px; max-width: 510px }
+  .closing { padding-bottom: 20vw }
+  .footer { gap: 20px; flex-wrap: wrap; justify-content: space-between }
+  .footer nav { margin-left: 0 }
+}
+@media (max-width: 600px) {
+  .providers { --provider-width: 96px }
+  .provider { font-size: 12px; gap: 7px }
+  .tour-scene { border-radius: 10px; aspect-ratio: 1; min-height: 340px }
+  .tour-scene > div { width: 93% }
+  .tour-options p { font-size: 15px; margin-left: 0 }
+  .notification { padding: 12px 8px; gap: 6px; font-size: 12px }
+  .notification img { width: 43px }
+  .notification > span { top: 12px; font-size: 11px }
+  .terminal .copy-command { padding: 19px 15px 10px; gap: 7px }
+  .terminal pre { padding: 0 15px 19px }
+  .terminal .copy-command, .terminal pre { font-size: clamp(10px, 2.75vw, 13px) }
+  .terminal-header i { width: 9px; height: 9px }
+  .terminal-header span { font-size: 12px }
+  .maintainer { gap: 12px }
+  .maintainer a { font-size: 13px }
+  .maintainer strong { font-size: 15px }
+  .contributors summary { font-size: 15px; gap: 8px }
+  .contributors summary img { width: 28px }
+  .closing .install-options { width: min(288px, 100%); flex-direction: column; gap: 10px }
+  .closing {
+    padding-bottom: max(42vw, 160px);
+    background:
+      linear-gradient(#0b171b, transparent 22%) bottom / 100% 134vw no-repeat,
+      #0b171b url("/posters/valley-portrait.webp") center bottom / 100% auto no-repeat;
+  }
+  .closing .install-options a { width: 100%; height: 50px }
+  .closing h2 { margin-block: 12px; font-size: min(10.4vw, 40px) }
+  .footer { padding-block: 30px }
+  .footer nav { width: 100%; justify-content: space-between; gap: 10px }
+}
+@media (max-width: 385px) {
+  .tour-scene { aspect-ratio: auto }
+  .closing p { font-size: 14px }
+  .maintainer { gap: 9px }
+  .contributors summary img:nth-last-child(n+4) { display: none }
+}
