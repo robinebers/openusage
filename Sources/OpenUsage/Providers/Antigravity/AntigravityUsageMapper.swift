@@ -70,11 +70,13 @@ enum AntigravityUsageMapper {
                 return
             }
             let remaining = try fields.decode(Double.self, forKey: .remainingFraction)
-            guard (0...1).contains(remaining), try fields.decode(String.self, forKey: .window) == metric.window.rawValue else {
+            // After a reset, agy can report slightly over 100% remaining (observed 1.0008984).
+            guard (0...1.001).contains(remaining),
+                  try fields.decode(String.self, forKey: .window) == metric.window.rawValue else {
                 throw ProviderError.invalidResponse
             }
             let reset = try fields.decodeIfPresent(String.self, forKey: .resetTime).flatMap(Self.resetDate)
-            line = .percent(metric.label, 100 - remaining * 100, resetsAt: reset, periodMs: metric.window.periodMs)
+            line = .percent(metric.label, 100 - min(remaining, 1) * 100, resetsAt: reset, periodMs: metric.window.periodMs)
         }
 
         private static func resetDate(_ text: String) throws -> Date? {

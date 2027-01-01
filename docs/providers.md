@@ -148,6 +148,8 @@ How the history is read:
   stays visible between refreshes.
 - Gemini and Other (Claude and GPT) each have five-hour and weekly limits when reported. Argon Weekly appears
   only when Google reports a separate allowance. An unused window can have no reset time.
+- After a reset, `agy` can report slightly more than 100% remaining. OpenUsage treats values from
+  100% through 100.1% as full and rejects larger values.
 
 ## Capy
 
