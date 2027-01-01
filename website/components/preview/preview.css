@@ -1,0 +1,281 @@
+.usage-preview {
+  --panel: rgb(36 39 41 / 90%);
+  --panel-text: #fdfdfc;
+  --secondary: #ffffffb9;
+  --fill: #ffffff1a;
+  --card: #ffffff0e;
+  --keyline: #ffffff14;
+  --thumb: #ffffff30;
+  --gauge: #4198ff;
+  --orange: #ffa34c;
+  --red: #ff645b;
+  --track: #ffffff20;
+  --menu: #303234;
+  text-align: left;
+  color: var(--panel-text);
+  font: 400 13px/1.25 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+:root:has(#daylight:checked) .usage-preview {
+  --panel: rgb(255 254 250 / 92%);
+  --panel-text: #1b1b1e;
+  --secondary: #16171fac;
+  --fill: #0000000f;
+  --card: #00000007;
+  --keyline: #0000000a;
+  --thumb: #fff;
+  --gauge: #087aff;
+  --orange: #ad5800;
+  --red: #d60015;
+  --track: #00000016;
+  --menu: #f6f7fa;
+}
+
+.mac-strip, .mac-trigger, .mac-reading, .mac-footer, .mac-control,
+.mac-segments, .mac-account-heading, .mac-plan, .mac-row, .mac-row label, .mac-priority-row {
+  display: flex;
+  align-items: center;
+}
+
+.mac-strip {
+  color: var(--bar-ink);
+  gap: 16px;
+  white-space: nowrap;
+}
+
+.mac-trigger {
+  gap: 14px;
+  padding: 6px 10px;
+  min-height: 32px;
+  border-radius: 7px;
+  white-space: nowrap;
+}
+
+.mac-trigger:is(:hover, [aria-expanded="true"]) { background: #ffffff21 }
+:root:has(#daylight:checked) .mac-trigger:is(:hover, [aria-expanded="true"]) { background: #28292220 }
+.preview-caret { display: none }
+.mac-reading { gap: 4px }
+.mac-reading > svg { width: 18px; height: 18px }
+.mac-reading > span { display: grid; font-size: 10px; line-height: 10px; font-weight: 600 }
+.mac-reading > span > :only-child { font-size: 13px; font-weight: 550 }
+.mac-status { font-size: 14px; font-weight: 500 }
+
+.mac-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: var(--menu-inset);
+  width: clamp(328px, 24.4vw, 380px);
+  border-radius: 23px;
+  background: var(--panel);
+  border: 1px solid #ffffff38;
+  box-shadow: 0 0 0 .7px #0005, 0 28px 72px #0004, 0 6px 16px #0002, inset 0 1px #ffffff09;
+  padding: 14px;
+  -webkit-backdrop-filter: blur(48px) saturate(150%);
+  backdrop-filter: blur(48px) saturate(150%);
+  animation: mac-in .2s ease-out;
+  transform-origin: top center;
+}
+
+@keyframes mac-in {
+  from { opacity: 0; transform: translateY(-5px) scale(.988) }
+}
+
+.mac-segments {
+  position: relative;
+  background: var(--fill);
+  border-radius: 30px;
+  padding: 2px;
+  margin-bottom: 13px;
+}
+.mac-segments button {
+  position: relative;
+  border-radius: inherit;
+  height: 27px;
+  flex: 1;
+  color: var(--secondary);
+  font-size: 14px;
+  transition: background .2s, color .2s;
+}
+.mac-segments button:hover { color: var(--panel-text) }
+.mac-segments button[aria-pressed="true"] {
+  color: var(--panel-text);
+  font-weight: 500;
+}
+.mac-segments::before {
+  content: "";
+  position: absolute;
+  inset: 2px 50% 2px 2px;
+  border-radius: inherit;
+  background: var(--thumb);
+  box-shadow: 0 1px 4px #0002, inset 0 0 0 .5px var(--keyline);
+  transform: translateX(100%);
+  transition: transform .24s cubic-bezier(.2,.85,.3,1.1);
+}
+.mac-segments:has(button:first-child[aria-pressed=true])::before { transform: none }
+
+.mac-accounts { display: grid; gap: 15px }
+.mac-account-heading {
+  height: 25px;
+  margin: 0 12px 5px;
+  gap: 7px;
+  font-size: 16px;
+  letter-spacing: -.02em;
+}
+.mac-account-heading strong { font-weight: 610; flex: 1 }
+.mac-account-heading > svg { width: 20px; height: 20px; opacity: .83 }
+
+.mac-card {
+  border-radius: 13px;
+  background: var(--card);
+  box-shadow: inset 0 0 0 .7px var(--keyline);
+  padding: 12px 13px;
+}
+
+.mac-plan {
+  color: var(--secondary);
+  justify-content: space-between;
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.mac-plan > :last-child {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--fill);
+  font-size: 11px;
+}
+.mac-row {
+  min-height: 27px;
+  justify-content: space-between;
+  white-space: nowrap;
+}
+
+.mac-limit {
+  display: grid;
+  grid-template-columns: 30% 1fr 17% 20%;
+  column-gap: 7px;
+}
+.mac-accounts[data-clock="true"] .mac-limit { grid-template-columns: 25% 1fr 13% 31% }
+.mac-limit button { font-size: 12px; color: var(--secondary); text-align: right }
+.mac-limit button:first-of-type { font-size: 13px; color: var(--figure, var(--secondary)) }
+.mac-limit button:hover, .mac-version button:hover, .mac-priority button:hover { text-decoration: underline }
+.usage-preview [data-severity="warning"] { --gauge: var(--orange); --figure: var(--orange) }
+.usage-preview [data-severity="critical"] { --gauge: var(--red); --figure: var(--red) }
+.mac-meter {
+  position: relative;
+  height: 9px;
+  border-radius: 8px;
+  background: var(--track);
+  box-shadow: inset 0 0 0 .6px var(--keyline);
+}
+.mac-meter > span {
+  display: block;
+  height: 100%;
+  min-width: 4px;
+  border-radius: inherit;
+  background: var(--gauge);
+  transition: width .35s cubic-bezier(.2,.8,.25,1);
+}
+.mac-meter > i { position: absolute; inset-block: 0; width: 1.5px; background: var(--secondary) }
+.mac-row label { gap: 8px; cursor: pointer; flex: 1 }
+.mac-row input { width: 16px; height: 16px; accent-color: #087fff; cursor: pointer }
+.mac-grip { padding: 5px; border-radius: 6px; color: var(--secondary); cursor: grab }
+.mac-grip:hover { color: var(--panel-text); background: var(--fill) }
+.mac-grip:active { cursor: grabbing }
+
+.mac-priority {
+  display: grid;
+  gap: 16px;
+  padding: 3px 5px 6px;
+}
+.mac-priority h3 { margin-bottom: 4px; color: var(--secondary); font-weight: 570; font-size: 12px }
+.mac-priority-row { height: 52px; font-size: 14px; gap: 11px }
+.mac-priority-row > div:last-child { margin-left: auto; display: grid; justify-items: end; gap: 2px }
+.mac-priority-row small, .mac-priority-row button:last-child { display: block; font-size: 12px; color: var(--secondary) }
+.mac-ring { position: relative; display: grid; place-items: center; width: 36px; height: 36px }
+.mac-ring svg:first-child { position: absolute; inset: 0; transform: rotate(-90deg) }
+.mac-ring circle { stroke: var(--track); stroke-width: 3px; stroke-linecap: round; fill: none }
+.mac-ring circle + circle { stroke: var(--gauge) }
+.mac-ring svg:last-child { width: 21px; height: 21px; color: var(--secondary) }
+
+.mac-footer { position: relative; gap: 8px; margin: 16px 4px 0 }
+.mac-version {
+  display: grid;
+  justify-items: start;
+  flex: 1;
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--secondary);
+}
+.mac-control {
+  height: 29px;
+  min-width: 29px;
+  justify-content: center;
+  gap: 7px;
+  background: var(--fill);
+  border-radius: 20px;
+}
+.mac-control:hover { background: var(--track) }
+.mac-customize { min-width: 109px; padding-inline: 10px; font-weight: 500 }
+.mac-customize svg { width: 14px; height: 14px }
+.mac-customize[aria-pressed="true"] { background: #007aff; color: white }
+.mac-settings, .mac-notice {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  bottom: 38px;
+  background: var(--menu);
+  border: 1px solid var(--keyline);
+  box-shadow: 0 6px 25px #0004;
+  border-radius: 11px;
+  padding: 5px;
+  min-width: 174px;
+}
+.mac-notice { min-width: 0; padding: 7px 12px }
+.mac-settings button {
+  display: flex;
+  width: 100%;
+  padding: 6px 8px;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: 7px;
+}
+.mac-settings button:hover { background: #0276f4; color: white }
+.mac-settings hr { border-color: var(--track); margin: 4px }
+
+@media (max-width: 960px) {
+  .site-nav:not([data-preview]) .mac-panel { display: none }
+  .mac-trigger { background: var(--bar-hover) }
+  .preview-caret { display: block }
+  .site-nav[data-preview="true"] .preview-caret { transform: rotate(180deg) }
+  .mac-panel { width: min(365px, 100vw - 24px); right: 12px }
+}
+@media (max-width: 680px) {
+  .mac-status { display: none }
+}
+@media (max-width: 475px) {
+  .mac-trigger { gap: 9px; padding-inline: 7px }
+}
+@media (max-width: 405px), (min-width: 961px) and (max-width: 1140px) {
+  .usage-preview { font-size: 12px }
+  .mac-accounts { gap: 12px }
+  .mac-panel { padding: 11px }
+  .mac-card { padding: 8px 10px }
+  .mac-limit { column-gap: 5px }
+  .mac-limit button { font-size: 11px }
+  .mac-limit button:first-of-type { font-size: 12px }
+  .mac-accounts[data-clock="true"] .mac-limit { grid-template-columns: 27% 1fr 13% 34% }
+  .mac-version { font-size: 10px }
+  .mac-footer { gap: 6px }
+}
+@media (min-width: 961px) and (max-width: 1140px) {
+  .mac-panel { width: min(30vw, 324px) }
+}
+@media (max-width: 364px), (min-width: 961px) and (max-width: 1010px) {
+  .mac-customize { min-width: 84px; padding-inline: 7px }
+  .mac-customize svg { display: none }
+  .mac-accounts[data-clock="true"] .mac-limit { grid-template-columns: 1fr auto 36% }
+  .mac-accounts[data-clock="true"] .mac-meter { display: none }
+}

@@ -1,0 +1,242 @@
+.desktop {
+  --poster-sky: url("/posters/night.webp");
+  --menu-inset: max(2vw, (100vw - 1670px) / 2);
+  --bar-fill: #132226c7;
+  --bar-hover: #ffffff1a;
+  --bar-ink: #fffaf0;
+  position: relative;
+  isolation: isolate;
+  background: #0d1b1f var(--poster-sky) center bottom / 100% 100% no-repeat;
+}
+
+:root:has(#daylight:checked) .desktop {
+  --poster-sky: url("/posters/day.webp");
+  --bar-fill: #fff2d6c7;
+  --bar-hover: #19262615;
+  --bar-ink: var(--text);
+  background-color: #fff0cf;
+}
+
+/* The sample readings double as the trigger for the Mac preview. */
+.site-nav {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  position: relative;
+  z-index: 5;
+  padding-inline: var(--menu-inset);
+  height: 52px;
+  color: var(--bar-ink);
+  background: var(--bar-fill);
+  border-bottom: 1px solid var(--line);
+  font: 450 15px/1.25 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  letter-spacing: -.01em;
+}
+.github-button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: var(--muted);
+}
+.theme-switch {
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin-left: auto;
+  margin-right: -5px;
+  border-radius: 8px;
+  width: 34px;
+  height: 32px;
+}
+.theme-switch input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.theme-switch:has(:focus-visible) { outline: 2px solid var(--accent) }
+.theme-switch input:checked ~ .lucide-sun,
+.theme-switch input:not(:checked) ~ .lucide-moon { display: none }
+.github-button:hover, .theme-switch:hover { color: var(--bar-ink); background: var(--bar-hover) }
+
+.hero {
+  max-width: 1740px;
+  margin: auto;
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 584px;
+  padding: 5% min(5vw, 87px) 9%;
+  overflow: clip;
+}
+.hero-copy {
+  position: relative;
+  width: min(32vw, 560px);
+  z-index: 1;
+}
+.lookout {
+  position: absolute;
+  width: clamp(44%, 80svh, 48%);
+  height: auto;
+  left: 53.25%;
+  bottom: -3%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  user-select: none;
+}
+.lookout img { width: 100%; height: auto }
+
+.hero h1 {
+  font-size: min(5.7vw, 100px);
+  font-weight: 730;
+  letter-spacing: -.05em;
+  line-height: 1.02;
+  margin-left: -.055em;
+  white-space: nowrap;
+}
+.hero h1 span { color: var(--accent); letter-spacing: -.035em }
+.hero-copy p {
+  max-width: 19em;
+  margin: clamp(22px, 1.8vw, 32px) 0 clamp(28px, 2.5vw, 40px);
+  text-wrap: balance;
+  font-size: clamp(17px, 1.44vw, 23px);
+  font-weight: 430;
+  letter-spacing: -.017em;
+  line-height: 1.47;
+  opacity: .88;
+}
+
+.install-options, .platform, .platform a, .download-button, .beta-link, .copy-command {
+  display: flex;
+  align-items: center;
+}
+.install-options { gap: 15px }
+.download-button, .beta-link, .copy-command {
+  justify-content: center;
+  gap: 10px;
+  height: 54px;
+  border-radius: 100px;
+  padding-inline: 24px;
+  white-space: nowrap;
+  font-size: 16px;
+  letter-spacing: -.02em;
+  font-weight: 640;
+  border: 1px solid transparent;
+}
+.download-button {
+  color: #102027;
+  background: #ffd176;
+  box-shadow: inset 0 -2px 1px #8d400a21, 0 2px 4px #0001;
+}
+.download-button svg { margin-top: -3px }
+.download-button:hover { background: #ffe19e }
+:root:has(#daylight:checked) .desktop .download-button { background: #13272a; color: #fff1cd }
+:root:has(#daylight:checked) .desktop .download-button:hover { background: #234549 }
+.copy-command, .beta-link { position: relative; font-weight: 500 }
+.hero .copy-command { padding-inline: 11px }
+.hero .copy-command:hover { background: var(--bar-hover) }
+.copy-status:not(:empty) {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  background: var(--text);
+  color: var(--page);
+  border-radius: 8px;
+  font: 520 13px var(--font-sans);
+  padding: 6px 10px;
+}
+.platform {
+  margin-top: 19px;
+  font-size: clamp(13px, 1vw, 15px);
+  font-weight: 450;
+  line-height: 1.5;
+  color: color-mix(in srgb, var(--text) 72%, transparent);
+}
+.platform a { gap: 2px }
+.platform a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px }
+.platform > * + *::before {
+  content: "·";
+  opacity: .7;
+  margin-inline: 9px;
+}
+
+@media (min-width: 1200px) {
+  /* Leave room for the menu bar and the complete row of provider logos. */
+  .hero { min-height: clamp(min(43vw, 750px), 100svh - 176px, min(50vw, 870px)) }
+}
+@media (min-width: 961px) and (max-width: 1320px) {
+  .hero { padding-inline: 4vw }
+  .hero-copy { width: 31vw }
+  .lookout { left: min(52%, 80% - 345px); width: 46% }
+  .hero .install-options { gap: 9px }
+  .hero .install-options > * { height: 48px; padding-inline: 16px; font-size: 15px; gap: 7px }
+  .platform { font-size: 12px }
+}
+@media (min-width: 961px) and (max-width: 1140px) {
+  .hero { padding-inline: 3.5vw }
+  .lookout { width: 43%; left: 50% }
+  .hero-copy p { max-width: 17em }
+  .hero .install-options > * { padding-inline: 13px; font-size: 14px }
+  .hero .install-options .copy-command { padding-inline: 6px }
+  .platform > * + *::before { margin-inline: 6px }
+}
+@media (min-width: 761px) and (max-width: 960px) {
+  .desktop { background-size: 125% 100%; background-position: left bottom }
+}
+
+@media (max-width: 960px) {
+  .desktop { --menu-inset: 18px }
+  .site-nav { height: 50px; gap: 10px }
+  .hero { min-height: clamp(540px, 66vw, 640px); padding-inline: 5vw }
+  .hero h1 { font-size: 7.8vw }
+  .hero-copy { width: 43vw }
+  .hero-copy p { font-size: clamp(16px, 2.2vw, 19px) }
+  .lookout { width: 59%; left: 75% }
+  .hero .install-options { gap: 9px }
+  .hero .install-options > * { padding-inline: 15px; height: 48px; font-size: 15px; gap: 7px }
+  .platform { font-size: 12px }
+}
+@media (max-width: 760px) {
+  .desktop { --poster-sky: url("/posters/night-portrait.webp") }
+  :root:has(#daylight:checked) .desktop { background-size: auto 100% }
+  .hero {
+    flex-direction: column;
+    text-align: center;
+    padding: clamp(48px, 10vw, 76px) 20px 0;
+  }
+  .hero h1 { font-size: min(15.2vw, 80px); margin-left: 0 }
+  .hero-copy { width: 100% }
+  .hero-copy p {
+    margin: 20px auto 24px;
+    max-width: 23em;
+    text-wrap: balance;
+    font-size: clamp(16px, 4.3vw, 19px);
+  }
+  .hero .install-options, .platform { justify-content: center }
+  .platform { margin-top: 13px }
+  .lookout {
+    position: relative;
+    transform: none;
+    left: auto;
+    bottom: auto;
+    width: min(105vw, 530px);
+    max-width: none;
+    margin: 36px 0 -6%;
+  }
+}
+@media (max-width: 500px) {
+  .site-nav { gap: 6px; padding-inline: 12px }
+  .github-button { padding: 8px }
+  .github-button span { display: none }
+  .theme-switch { margin-right: 0 }
+  .platform > * + *::before { margin-inline: 7px }
+}
+@media (max-width: 380px) {
+  .hero { padding-inline: 13px }
+  .hero .install-options > * { font-size: 14px; padding-inline: 10px }
+  .hero .install-options .copy-command { padding-inline: 5px }
+}
+@media (max-width: 359px) {
+  .github-button { display: none }
+}
