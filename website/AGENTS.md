@@ -4,10 +4,10 @@ The OpenUsage website. `README.md` has the commands and where things live. Run t
 
 - Before you finish a change, run `bunx tsc --noEmit`, `bun run lint`, and `bun run build`. CI runs
   the same three.
-- Vercel deploys `main` to production, ahead of any app release. The provider list in
-  `lib/plugins.ts` follows the latest stable release, because each provider links to
-  `docs/providers.md` at that tag. Add or rename a provider there once it ships in a stable release.
-- Provider marks in `lib/icons.tsx` come from `../Sources/OpenUsage/Resources/ProviderIcons/`.
+- Vercel deploys `main` to production, ahead of any app release.
+- The provider list comes from the app. `bun run sync-providers` copies `ProviderKind` and the marks
+  in `../Sources/OpenUsage/Resources/ProviderIcons/` into `lib/app-providers.json`. CI fails when that
+  file is out of date. The page shows only the providers in the latest stable release.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

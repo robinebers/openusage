@@ -22,7 +22,8 @@ permissions:
 # SDK, and a stock macos-15 runner ships Swift 6.1 without the macOS 26 SDK, so it cannot build this
 # package. Runtime verification on Sequoia is a manual smoke pass.
 jobs:
-  # Decides which checks a change needs: the macOS jobs for the app, the Linux job for `website/`.
+  # Decides which checks a change needs: the macOS jobs for the app, the Linux job for `website/` and
+  # for the app files its provider list is copied from.
   # The jobs skip here, not through a workflow `paths` filter, because branch protection requires
   # "Build and Test" on every pull request. A change to this file, an empty diff, or a push of
   # several commits runs everything.
@@ -51,7 +52,8 @@ jobs:
             files="$(git diff --name-only --no-renames HEAD^1 HEAD)"
             if [ -n "$files" ] && ! grep -qxF .github/workflows/ci.yml <<<"$files"; then
               grep -qv '^website/' <<<"$files" || app=false
-              grep -q '^website/' <<<"$files" || website=false
+              grep -qE '^(website/|Sources/OpenUsage/(Models/Account\.swift|Resources/ProviderIcons/))' <<<"$files" \
+                || website=false
             fi
           fi
           echo "app=$app website=$website"
@@ -186,6 +188,9 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version: 1.5.0
+
+      - name: Check the provider list matches the app
+        run: node tools/sync-providers.mjs --check
 
       - name: Install dependencies
         run: bun install --frozen-lockfile

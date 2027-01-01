@@ -1,4 +1,4 @@
-const REPO = "robinebers/openusage";
+export const REPO = "robinebers/openusage";
 export const REPO_URL = `https://github.com/${REPO}`;
 export const RELEASES_URL = `${REPO_URL}/releases`;
 /** Last release before the Swift rewrite (the old Tauri app). */

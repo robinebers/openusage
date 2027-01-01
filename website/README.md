@@ -31,6 +31,12 @@ Vercel builds from the `website` directory. It builds a preview for pull request
 folder and deploys changes on `main` to production. `ignoreCommand` in `vercel.json` skips the build
 when nothing here changed.
 
+## Providers
+
+The list and its marks come from the app. After adding, renaming, or redrawing a provider, run
+`bun run sync-providers` and commit `lib/app-providers.json`. The page shows a new provider within
+about an hour of its first stable release.
+
 ## Where things live
 
 - `app/page.tsx`: page sections and release data
@@ -38,6 +44,7 @@ when nothing here changed.
 - `components/feature-tour.tsx`: feature copy and illustrations
 - `public/posters/`: [Mac mascot, alpine landscapes and day and night skies](docs/artwork.md)
 - `app/layout.tsx`: title, descriptions, and structured data
-- `lib/plugins.ts`: the provider list, in the app's order, with display names and marks
+- `components/provider-marquee.tsx`: the scrolling row of providers
+- `lib/providers.ts`: the providers in the latest stable release, checked hourly
 - `app/opengraph-image.png` and `app/twitter-image.png`: static share images, so their text
   doesn't update with the page

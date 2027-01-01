@@ -1,16 +1,61 @@
-.providers {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  row-gap: 26px;
-  padding-block: clamp(30px, 2.4vw, 40px);
+.providers { --provider-width: 124px }
+.providers::after {
+  content: "";
+  display: block;
+  width: min(1232px, 100% - 2 * var(--gutter));
+  margin-inline: auto;
   border-bottom: 1px solid var(--line);
 }
+.provider-track {
+  display: flex;
+  max-width: 1480px;
+  margin-inline: auto;
+  overflow: clip;
+  padding-block: clamp(30px, 2.4vw, 40px);
+}
+/* Still by default, for reduced motion and keyboard focus. */
+.provider-list {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  justify-content: center;
+  row-gap: 26px;
+  padding-inline: var(--gutter);
+}
+.provider-list[aria-hidden] { display: none }
+.provider-list li { flex: none; width: calc(var(--provider-width) + 8px) }
+
+@media (prefers-reduced-motion: no-preference) {
+  .provider-track:not(:has(:focus-visible)) {
+    mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent);
+  }
+  .provider-track:not(:has(:focus-visible)) .provider-list {
+    --loop: calc(var(--count) * 4s);
+    display: flex;
+    flex: none;
+    flex-wrap: nowrap;
+    justify-content: space-around;
+    min-width: 100%;
+    padding-inline: 0;
+    /* Start one provider early, so the first opens clear of the faded edge. */
+    animation: provider-scroll var(--loop) linear calc(4s - var(--loop)) infinite;
+  }
+  .provider-track:not(:has(:focus-visible)) li {
+    width: auto;
+    min-width: var(--provider-width);
+    padding-inline: 12px;
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .provider-track:hover:not(:has(:focus-visible)) .provider-list { animation-play-state: paused }
+}
+@keyframes provider-scroll { to { transform: translateX(-100%) } }
 
 .provider {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   color: var(--muted);
   font-size: clamp(13px, 1vw, 14px);
   font-weight: 550;
@@ -19,14 +64,10 @@
   white-space: nowrap;
 }
 .provider svg {
-  width: 2.9em;
-  height: 2.9em;
+  width: 2.6em;
+  height: 2.6em;
   color: color-mix(in srgb, var(--text) 85%, transparent);
 }
-/* The original SVGs have different amounts of space around each mark. */
-:is(.provider-amp, .provider-devin, .provider-ollama, .provider-opencode, .provider-openrouter) svg { scale: .82 }
-:is(.provider-copilot, .provider-muse) svg { scale: .92 }
-.provider-zai svg { scale: 1.24 }
 .provider:is(:hover, :focus-visible), .provider:is(:hover, :focus-visible) svg { color: var(--accent) }
 
 .feature-tour, .community {
@@ -192,9 +233,6 @@
 .footer > span, .footer nav { color: var(--muted) }
 .footer > span a, .footer nav a:hover { color: var(--text) }
 
-@media (max-width: 1199px) {
-  .providers { grid-template-columns: repeat(6, minmax(0, 1fr)) }
-}
 @media (max-width: 1080px) {
   .feature-tour, .community { gap: 6vw }
   .feature-tour, .community { grid-template-columns: 1fr 1fr }
@@ -212,8 +250,8 @@
   .footer nav { margin-left: 0 }
 }
 @media (max-width: 600px) {
-  .providers { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 22px }
-  .provider { font-size: 12px; gap: 5px }
+  .providers { --provider-width: 96px }
+  .provider { font-size: 12px; gap: 7px }
   .tour-scene { border-radius: 10px; aspect-ratio: 1; min-height: 340px }
   .tour-scene > div { width: 93% }
   .tour-options p { font-size: 15px; margin-left: 0 }
@@ -247,7 +285,4 @@
   .closing p { font-size: 14px }
   .maintainer { gap: 9px }
   .contributors summary img:nth-last-child(n+4) { display: none }
-}
-@media (max-width: 359px) {
-  .providers { grid-template-columns: repeat(3, minmax(0, 1fr)) }
 }

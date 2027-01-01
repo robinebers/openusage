@@ -1,6 +1,6 @@
 import { HeroContent } from "@/components/hero-content";
 import { SiteNav } from "@/components/site-nav";
-import { ProviderGrid } from "@/components/provider-grid";
+import { ProviderMarquee } from "@/components/provider-marquee";
 import { TrackedLink } from "@/components/tracked-link";
 import { DownloadButtons } from "@/components/download-buttons";
 import { FeatureTour } from "@/components/feature-tour";
@@ -31,7 +31,7 @@ export default async function Home() {
           <SiteNav betaVersion={beta?.version ?? null} />
           <HeroContent stable={stable} />
         </div>
-        <ProviderGrid version={stable?.version} />
+        <ProviderMarquee />
         <FeatureTour />
         <Maintainers contributors={contributors} />
         <section className="closing" aria-labelledby="download">

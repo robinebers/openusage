@@ -7,7 +7,7 @@ export function HeroContent({ stable }: { stable: Release | null }) {
   return (
     <section className="hero" aria-labelledby="headline">
       <div className="hero-copy">
-        <h1 id="headline">Keep an eye<br />on <span>your AI</span></h1>
+        <h1 id="headline">Keep an eye<br /><span>on your AI</span></h1>
         <p>Track AI usage and reset times right in your Mac’s menu bar.</p>
         <div className="install-options">
           <MacDownload stable={stable} event="hero_download_clicked" />

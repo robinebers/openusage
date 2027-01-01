@@ -2,15 +2,22 @@ import type { Metadata, Viewport } from "next";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import { Analytics } from "@vercel/analytics/next";
-import { providerSummary } from "@/lib/plugins";
+import { getProviders, providerSummary } from "@/lib/providers";
 import "./globals.css";
 
 const siteUrl = "https://www.openusage.ai";
 const title =
   "OpenUsage - AI Limits Tracker for Cursor, Claude Code, Codex and more";
-const description = `Track AI usage, rate limits and reset times in your Mac menu bar. Works with ${providerSummary}. Free and open source for macOS.`;
+async function getDescription() {
+  const { providers } = await getProviders();
+  return `Track AI usage, rate limits and reset times in your Mac menu bar. Works with ${providerSummary(providers)}. Free and open source for macOS.`;
+}
 
-export const metadata: Metadata = {
+export async function generateMetadata(): Promise<Metadata> {
+  return metadata(await getDescription());
+}
+
+const metadata = (description: string): Metadata => ({
   metadataBase: new URL(siteUrl),
   title: {
     default: title,
@@ -55,13 +62,13 @@ export const metadata: Metadata = {
     description,
     creator: "@robinebers",
   },
-};
+});
 
 export const viewport: Viewport = {
   themeColor: "#0d1b1f",
 };
 
-const jsonLd = {
+const jsonLd = (description: string) => ({
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   name: "OpenUsage",
@@ -71,9 +78,9 @@ const jsonLd = {
   url: siteUrl,
   offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
   author: { "@type": "Person", name: "Robin Ebers", url: "https://itsbyrob.in" },
-};
+});
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
@@ -83,7 +90,7 @@ export default function RootLayout({
       <body className="antialiased">
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd(await getDescription())) }}
         />
         {children}
         <Analytics />
