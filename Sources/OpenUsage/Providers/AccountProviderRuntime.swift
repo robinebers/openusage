@@ -12,6 +12,8 @@ final class AccountProviderRuntime: ProviderRuntime {
     var codexResetCreditsRead = SecondaryRead<HTTPResponse>()
     var zaiResetsRead = SecondaryRead<[ZAIReset]>()
     var cursorMembershipRead = SecondaryRead<String>()
+    /// Whether the last read of the visible grants found Model Credits.
+    var cursorModelCreditsRead = SecondaryRead<Bool>()
     var nexusUserRead = SecondaryRead<NexusUser>()
     /// Whether the account's Cursor, X and Grok plans are merged, as of the last plan read Cursor answered.
     var cursorPlansMerged = false
@@ -61,6 +63,7 @@ final class AccountProviderRuntime: ProviderRuntime {
         codexResetCreditsRead.forget()
         zaiResetsRead.forget()
         cursorMembershipRead.forget()
+        cursorModelCreditsRead.forget()
         nexusUserRead.forget()
         usageLedger.forgetLastRead()
         codexCreditsLedger.forgetLastRead()

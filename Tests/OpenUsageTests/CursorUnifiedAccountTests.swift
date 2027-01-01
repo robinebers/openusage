@@ -57,7 +57,9 @@ final class CursorUnifiedAccountTests: XCTestCase {
     private func refresh(
         plan: String = mergedPlan,
         usageStatus: String? = uncappedStatus,
-        complat: String? = complatBalance
+        complat: String? = complatBalance,
+        activeGrants: String? = #"{"usageLimitPolicyStatus":{"canConfigureSpendLimit":true}}"#,
+        visibleGrants: String? = "{}"
     ) async throws -> (data: [String: WidgetData], paths: [String]) {
         let read = try await refreshCursor(routes: [
             CursorUsageClient.usageURL: Self.weeklyUsage,
@@ -68,6 +70,8 @@ final class CursorUnifiedAccountTests: XCTestCase {
             CursorUsageClient.usageSummaryURL: Self.summary,
             CursorUsageClient.complatCreditBalanceURL: complat,
             CursorUsageClient.usageStatusURL: usageStatus,
+            CursorUsageClient.activeGrantsURL: activeGrants,
+            CursorUsageClient.visibleGrantsURL: visibleGrants,
             CursorUsageClient.usageEventsURL: #"{"totalUsageEventsCount":0}"#
         ])
         return (read.data, read.paths)
@@ -118,6 +122,65 @@ final class CursorUnifiedAccountTests: XCTestCase {
         XCTAssertEqual(data["Credits"]?.values.first?.number, 0, "Connect JSON leaves out a zero balance")
     }
 
+    // 2100-01-01, so the grant outlives the real clock these refreshes run on.
+    nonisolated private static let grantExpiry = Date(timeIntervalSince1970: 4_102_444_800)
+
+    nonisolated private static func activeGrant(_ amounts: String, source: String = "unified_3p_allowance") -> String {
+        #"""
+        {"usageLimitPolicyStatus":{"canConfigureSpendLimit":true},"activeGrants":[{"grantId":"1",\#(amounts)
+         "expiresAtMs":"4102444800000","allowedModelIds":["fake-model"],"grantType":"promo","source":"\#(source)"}]}
+        """#
+    }
+
+    nonisolated private static let visibleGrant = #"""
+    {"grants":[{"expiresAtMs":"4102444800000","displayName":"Third-Party Model Credits","percentUsed":12,
+     "applicableProducts":["cursor"]}]}
+    """#
+
+    func testModelCreditsShowTheDollarsOfTheThirdPartyGrant() async throws {
+        let (data, paths) = try await refresh(
+            activeGrants: Self.activeGrant(#""totalCents":"7500","remainingCents":"7486","#),
+            visibleGrants: Self.visibleGrant
+        )
+
+        let credits = try XCTUnwrap(data["Model Credits"])
+        XCTAssertEqual(credits.kind, .dollars)
+        XCTAssertEqual(credits.used, 0.14, accuracy: 0.0001)
+        XCTAssertEqual(credits.limit, 75)
+        XCTAssertEqual(credits.resetsAt, Self.grantExpiry)
+        XCTAssertNil(credits.periodDurationMs)
+        XCTAssertEqual(data["Credits"]?.values.first?.number, 5811.49, "prepaid credits stay apart")
+        XCTAssertFalse(paths.contains(CursorUsageClient.visibleGrantsURL.path))
+    }
+
+    func testSpentModelCreditsReadAsUsedUp() async throws {
+        let (data, _) = try await refresh(activeGrants: Self.activeGrant(#""totalCents":"7500","#))
+
+        XCTAssertEqual(data["Model Credits"]?.isSpent, true, "Connect JSON leaves out a zero remainder")
+    }
+
+    func testModelCreditsFallBackToThePercentWithoutDollars() async throws {
+        for active in [nil, "{}", Self.activeGrant("")] {
+            let (data, _) = try await refresh(activeGrants: active, visibleGrants: Self.visibleGrant)
+
+            XCTAssertEqual(data["Model Credits"]?.kind, .percent)
+            XCTAssertEqual(data["Model Credits"]?.used, 12)
+            XCTAssertEqual(data["Model Credits"]?.resetsAt, Self.grantExpiry)
+        }
+    }
+
+    func testOtherAndExpiredGrantsAreNotModelCredits() async throws {
+        let (data, _) = try await refresh(
+            activeGrants: Self.activeGrant(#""totalCents":"2500","remainingCents":"2500","#, source: "promo_campaign"),
+            visibleGrants: #"{"grants":[{"displayName":"Projects Credit","totalCents":"2500","remainingCents":"2500"}]}"#
+        )
+        XCTAssertNil(data["Model Credits"])
+
+        let body = ProviderParse.jsonObject(Data(Self.activeGrant(#""totalCents":"7500","remainingCents":"100","#).utf8))
+        XCTAssertNotNil(CursorModelCredits.line(activeGrants: body, now: Self.grantExpiry.addingTimeInterval(-1)))
+        XCTAssertNil(CursorModelCredits.line(activeGrants: body, now: Self.grantExpiry))
+    }
+
     func testAnAccountThatIsNotUnifiedNeverReadsTheUnifiedEndpoints() async throws {
         for plan in [#"{"planInfo":{"planName":"Ultra"}}"#, #"{"isMerged":false,"planInfo":{"planName":"Ultra"}}"#] {
             let (data, paths) = try await refresh(plan: plan)
@@ -127,6 +190,8 @@ final class CursorUnifiedAccountTests: XCTestCase {
             XCTAssertEqual(data["Credits"]?.values.first?.number, 0, "grants {} and Stripe 0, as before")
             XCTAssertFalse(paths.contains(CursorUsageClient.complatCreditBalanceURL.path), plan)
             XCTAssertFalse(paths.contains(CursorUsageClient.usageStatusURL.path), plan)
+            XCTAssertFalse(paths.contains(CursorUsageClient.activeGrantsURL.path), plan)
+            XCTAssertFalse(paths.contains(CursorUsageClient.visibleGrantsURL.path), plan)
             XCTAssertTrue(paths.contains(CursorUsageClient.creditsURL.path), plan)
             XCTAssertTrue(paths.contains(CursorUsageClient.stripeURL.path), plan)
         }

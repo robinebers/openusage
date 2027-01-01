@@ -27,6 +27,7 @@ A wait a provider asked for (HTTP 429) holds even for ⌘R. Accounts fetch in pa
 Usage is read on every refresh. These reads happen at most once an hour, and on ⌘R:
 
 - The plan name, and Grok Build's membership.
+- Grok Build's visible credit grants, while an account has no Model Credits.
 - Which user a Fireworks Nexus key belongs to.
 - ChatGPT's reset credits. The count still updates every refresh.
 - Claude's reset grants, read right after usage when they are due. ⌘R rereads them only after 15

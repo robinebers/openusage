@@ -67,8 +67,8 @@ final class CursorMetricsTests: XCTestCase {
         let account = Account(kind: .cursor, label: "Cursor")
         let runtime = AccountProviderRuntime(account: account, vault: InMemoryCredentialVault())
         XCTAssertEqual(runtime.widgetDescriptors.map(\.sample.title), [
-            "Total Usage", "Build Models", "Other Models", "Extra Usage", "Grok Bot", "Requests", "Credits",
-            "Today", "Yesterday", "Last 30 Days"
+            "Total Usage", "Model Credits", "Build Models", "Other Models", "Extra Usage", "Grok Bot", "Requests",
+            "Credits", "Today", "Yesterday", "Last 30 Days"
         ])
     }
 

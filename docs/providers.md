@@ -10,7 +10,7 @@ How each provider signs in and what its card shows.
 |---|---|---|
 | Claude | Browser (claude.ai OAuth) | Session, Weekly, Sonnet, Fable, Extra Usage, Limit Resets |
 | ChatGPT | Browser (OpenAI OAuth), with a device-code fallback | Session, Weekly, Spark, Spark Weekly, Extra Usage, Credit Limit, Limit Resets, Today, Yesterday, Last 30 Days |
-| Grok Build | Browser (cursor.com) | Total Usage, Build Models, Other Models, Extra Usage, Grok Bot, Requests, Credits, Today, Yesterday, Last 30 Days |
+| Grok Build | Browser (cursor.com) | Total Usage, Model Credits, Build Models, Other Models, Extra Usage, Grok Bot, Requests, Credits, Today, Yesterday, Last 30 Days |
 | Amp | Device code (Amp) | Agent Usage, Orb Hours, Amp Free, Credits |
 | Antigravity | Google through the Antigravity CLI | Gemini 5h, Gemini Weekly, Argon Weekly, Other 5h, Other Weekly |
 | Capy | Read-only API key | Credits, Reviews, Minutes, Today, Yesterday, Last 30 Days |
@@ -105,6 +105,9 @@ Grok Build is the app Cursor became on November 30, 2026.
   past the pool cost, paid from credits. With no monthly limit it shows only that amount, even at $0;
   with a limit it shows against the limit and resets with the month. It hides when additional usage
   is off.
+- Model Credits is the Third-Party Model Credits grant some unified accounts get. It shows the grant in
+  dollars and counts down to when it expires. If Grok Build sends no dollar amounts, it shows the
+  percent from Grok Build's own Credit grants card. Accounts without the grant have no such row.
 
 Today, Yesterday, and Last 30 Days show what Grok Build charged and the tokens it reported, from the
 usage history on Grok Build's Usage page. The charge counts only on-demand usage. Included usage and

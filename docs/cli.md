@@ -101,9 +101,10 @@ Each resource is one value with a `unit`:
   only when the provider supplies them.
 - A resource with no current value is left out, not shown as zero.
 - `unit` follows the provider's live format. Grok Build `totalUsage` is `percent`, or `requests` on
-  request-based Enterprise plans. Copilot `premiumCredits` is `percent` on paid plans, or a
-  `credits` count on org-managed seats that only report personal usage. Claude `extraUsage` is the
-  account's billing currency, such as `usd` or `eur`.
+  request-based Enterprise plans. Grok Build `modelCredits` is `usd`, or `percent` when Grok Build
+  sends no dollar amounts. Copilot `premiumCredits` is `percent` on paid plans, or a `credits` count
+  on org-managed seats that only report personal usage. Claude `extraUsage` is the account's billing
+  currency, such as `usd` or `eur`.
 
 A failed refresh doesn't change the output. The app shows the failure, with its reason in the
 account's right-click menu.
@@ -114,7 +115,7 @@ account's right-click menu.
 | --- | --- | --- |
 | Claude | `claude` | `session`, `weekly`, `sonnet`, `fable`, `extraUsage`, `rateLimitResets` |
 | ChatGPT | `codex` | `session`, `weekly`, `spark`, `sparkWeekly`, `credits`, `rateLimitResets` |
-| Grok Build | `cursor` | `totalUsage`, `grokBot`, `autoUsage`, `apiUsage`, `onDemand`, `requests`, `credits` |
+| Grok Build | `cursor` | `totalUsage`, `modelCredits`, `grokBot`, `autoUsage`, `apiUsage`, `onDemand`, `requests`, `credits` |
 | Amp | `amp` | `agentUsage`, `orbHours`, `free`, `credits` |
 | Antigravity | `antigravity` | `geminiSession`, `geminiWeekly`, `argonWeekly`, `nonGeminiSession`, `nonGeminiWeekly` |
 | Capy | `capy` | `credits`, `reviewCredits`, `machineMinutes` |

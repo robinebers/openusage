@@ -32,6 +32,7 @@ extension Provider {
         case .cursor:
             [
                 percent("usage", "Total Usage", metricLabel: "Total usage", exportKey: "totalUsage"),
+                metric("modelCredits", "Model Credits", limit: 100, export: .init("modelCredits", unit: "usd")),
                 percent("auto", "Build Models", metricLabel: "Cursor Models", exportKey: "autoUsage"),
                 percent("api", "Other Models", exportKey: "apiUsage"),
                 metric("onDemand", "Extra Usage", metricLabel: "On-demand", limit: 100, valueWord: "spent",
