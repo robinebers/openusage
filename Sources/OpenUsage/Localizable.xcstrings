@@ -1886,6 +1886,16 @@
         }
       }
     },
+    "Model Credits" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "模型积分"
+          }
+        }
+      }
+    },
     "Month Through %@" : {
       "localizations" : {
         "zh-Hans" : {

@@ -33,6 +33,10 @@ struct CursorUsageClient: Sendable {
     static let complatCreditBalanceURL = URL(string: "https://api2.cursor.sh/aiserver.v1.DashboardService/GetComplatCreditBalance")!
     /// The month's additional usage and its limit, as the dashboard's Additional usage card shows them.
     static let usageStatusURL = URL(string: "https://cursor.com/api/dashboard/v2/usage-status?scope=user")!
+    /// The account's active credit grants in dollars, including those Grok Build's card shows only as a percent.
+    static let activeGrantsURL = URL(string: "https://api2.cursor.sh/aiserver.v1.DashboardService/GetUsageLimitStatusAndActiveGrants")!
+    /// The grants Grok Build lists under Credit grants in Plan & Usage.
+    static let visibleGrantsURL = URL(string: "https://api2.cursor.sh/aiserver.v1.DashboardService/GetClientVisibleCreditGrants")!
     static let restUsageURL = URL(string: "https://cursor.com/api/usage")!
     static let usageSummaryURL = URL(string: "https://cursor.com/api/usage-summary")!
     static let stripeURL = URL(string: "https://cursor.com/api/auth/stripe")!
@@ -52,8 +56,13 @@ struct CursorUsageClient: Sendable {
     }
 
     /// A dashboard RPC, signed with the access token.
-    func connectPost(_ url: URL) async throws -> HTTPResponse {
-        try await http.post(url, json: Data("{}".utf8), bearer: accessToken, headers: ["Connect-Protocol-Version": "1"], timeout: 10)
+    func connectPost(_ url: URL, body: String = "{}") async throws -> HTTPResponse {
+        try await http.post(url, json: Data(body.utf8), bearer: accessToken, headers: ["Connect-Protocol-Version": "1"], timeout: 10)
+    }
+
+    /// Asked for as Grok Build's own Plan & Usage asks for a personal account's grants.
+    func visibleGrants() async throws -> HTTPResponse {
+        try await connectPost(Self.visibleGrantsURL, body: #"{"includePersonalTeam":true}"#)
     }
 
     /// A cursor.com page's own read, signed with the session cookie. Nil when the access token names no user.

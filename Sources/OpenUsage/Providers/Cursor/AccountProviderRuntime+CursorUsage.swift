@@ -54,6 +54,7 @@ extension AccountProviderRuntime {
                     creditBalance: await rpc("credit balance", CursorUsageClient.complatCreditBalanceURL),
                     usageStatus: await page("usage status", CursorUsageClient.usageStatusURL)
                 ))
+                if let modelCredits = await modelCredits(client) { mapped.lines.append(modelCredits) }
             } else {
                 let stripe = await page("prepaid-balance", CursorUsageClient.stripeURL)
                 mapped = try CursorUsageMapper.mapUsage(facts, planName: planName, billing: .separate(
@@ -77,6 +78,20 @@ extension AccountProviderRuntime {
         }
         mapped.history = await history
         return mapped
+    }
+
+    /// The visible grants are read only without dollars, and hourly while they hold no Model Credits either.
+    private func modelCredits(_ client: CursorUsageClient) async -> MetricLine? {
+        let active = await optionalJSON("active grants") { try await client.connectPost(CursorUsageClient.activeGrantsURL) }
+        if let line = CursorModelCredits.line(activeGrants: active, now: now()) {
+            cursorModelCreditsRead.forget()
+            return line
+        }
+        guard cursorModelCreditsRead.value == true || cursorModelCreditsRead.isDue(at: now()) else { return nil }
+        guard let visible = await optionalJSON("visible grants", { try await client.visibleGrants() }) else { return nil }
+        let line = CursorModelCredits.line(visibleGrants: visible, now: now())
+        cursorModelCreditsRead.record(line != nil, at: now())
+        return line
     }
 
     private func optionalJSON(_ label: String, _ request: () async throws -> HTTPResponse?) async -> [String: Any]? {
