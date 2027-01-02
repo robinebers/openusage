@@ -18,6 +18,7 @@ final class AccountProviderRuntime: ProviderRuntime {
     /// Whether the account's Cursor, X and Grok plans are merged, as of the last plan read Cursor answered.
     var cursorPlansMerged = false
     let usageLedger = UsageLedger()
+    let cursorUnifiedLedger = UsageLedger()
     let codexCreditsLedger = UsageLedger()
     var claude: ClaudeAccountState
     var codexMatchedCreditIDs: [String: String] = [:]

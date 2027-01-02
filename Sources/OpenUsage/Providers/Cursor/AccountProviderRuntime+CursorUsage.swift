@@ -2,8 +2,6 @@ import Foundation
 
 extension AccountProviderRuntime {
     func cursorUsage(_ usage: [String: Any], client: CursorUsageClient) async throws -> ProviderUsage {
-        let historySource = CursorHistorySource(client: client, accountID: account.cardID)
-        async let history = refreshHistory(using: historySource)
         func rpc(_ label: String, _ url: URL) async -> [String: Any]? {
             await optionalJSON(label) { try await client.connectPost(url) }
         }
@@ -33,6 +31,7 @@ extension AccountProviderRuntime {
         }
         let planName = planRead.value
         let isMerged = cursorPlansMerged
+        async let history = cursorHistory(client, merged: isMerged)
         let membership = cursorMembershipRead.value
         let isOrgSeat = membership.map(CursorUsageMapper.orgMembershipTypes.contains) ?? false
         let displayPlanName = CursorUsageMapper.resolvedPlanName(planInfoName: planName, membershipType: membership)
@@ -76,8 +75,24 @@ extension AccountProviderRuntime {
            let line = CursorUsageMapper.mapGrokBotUsage(grokBot) {
             mapped.lines.append(line)
         }
-        mapped.history = await history
+        let reading = await history
+        if isMerged, let reading, reading.days[reading.calendar.startOfDay(for: reading.asOf)] == nil {
+            // The unified report reads all due dates together, including today. On failure,
+            // neither a default zero nor the sum of older cached days is a current reading.
+            for descriptor in widgetDescriptors where descriptor.historyRow != nil {
+                mapped.lines.append(.badge(label: descriptor.metricLabel, text: WidgetData.noDataDetail))
+            }
+        } else {
+            mapped.history = reading
+        }
         return mapped
+    }
+
+    private func cursorHistory(_ client: CursorUsageClient, merged: Bool) async -> UsageHistory? {
+        if merged {
+            return await refreshHistory(using: CursorDailyUsage(client: client, accountID: account.cardID), ledger: cursorUnifiedLedger)
+        }
+        return await refreshHistory(using: CursorHistorySource(client: client, accountID: account.cardID))
     }
 
     /// The visible grants are read only without dollars, and hourly while they hold no Model Credits either.

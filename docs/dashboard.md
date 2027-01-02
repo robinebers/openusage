@@ -139,8 +139,10 @@ from just the menu bar, click **Customize** and uncheck it.
 Hover over a Today, Yesterday, or similar figure to preview its details. Click it to keep them open.
 
 - The details show charges, tokens, and the top five models, with the rest under **Other**.
+- Grok Build groups settings like High and Max under the same model and version before ranking.
 - For ChatGPT, each percentage is the model's share of the credits or turns for the range.
 - A range adds up the days that supplied each figure. A quiet or unreadable day adds nothing.
+  Unified Grok Build accounts show No data if the daily totals report is unavailable.
 - The copy button copies a PNG of the details.
 
 ## Share

@@ -37,7 +37,7 @@ final class CursorUsageEventsParserTests: XCTestCase {
 
         XCTAssertEqual(page.total, 7)
         XCTAssertEqual(page.events, 7)
-        XCTAssertEqual(events.day.byModel?.mapValues { $0[.spend] }, ["claude-4.6-opus-high-thinking": 124.73 / 100, "composer-2": 3.5 / 100, "gpt-5": 0])
+        XCTAssertEqual(events.day.byModel?.mapValues { $0[.spend] }, ["Claude Opus 4.6": 124.73 / 100, "Composer 2": 3.5 / 100, "GPT-5": 0])
         XCTAssertEqual(try XCTUnwrap(events.day.totals[.spend]), (124.73 + 3.5) / 100, accuracy: 1e-12)
 
         let midnight = Int(Self.mixedDay.timeIntervalSince1970 * 1000)
@@ -50,16 +50,16 @@ final class CursorUsageEventsParserTests: XCTestCase {
     func testTokensAreEveryKindCursorReportedOnAnyEventKindAndZeroWithoutTokenUsage() throws {
         let day = try XCTUnwrap(day(Self.mixedPage))
 
-        XCTAssertEqual(day.byModel?["claude-4.6-opus-high-thinking"]?.values, [
+        XCTAssertEqual(day.byModel?["Claude Opus 4.6"]?.values, [
             .spend: 124.73 / 100, .usageEvents: 1, .tokens: 132_679,
             .inputTokens: 3, .cacheReadTokens: 0, .cacheWriteTokens: 112_151, .outputTokens: 20_525
         ])
-        XCTAssertEqual(day.byModel?["gpt-5"], Self.zero.adding(UsageTotals(values: [.usageEvents: 2])))
+        XCTAssertEqual(day.byModel?["GPT-5"], Self.zero.adding(UsageTotals(values: [.usageEvents: 2])))
         XCTAssertEqual(day.totals[.tokens], 136_193)
         XCTAssertEqual(day.totals[.usageEvents], 7)
 
         let unnamed = try XCTUnwrap(self.day(Self.mixedPage.replacingOccurrences(of: #""model":"claude-4.6-opus-high-thinking","#, with: "")))
-        XCTAssertEqual(unnamed.byModel?.mapValues { $0[.tokens] }, ["composer-2": 3_514, "gpt-5": 0], "an unnamed event preserves the named model totals")
+        XCTAssertEqual(unnamed.byModel?.mapValues { $0[.tokens] }, ["Composer 2": 3_514, "GPT-5": 0], "an unnamed event preserves the named model totals")
         XCTAssertEqual(unnamed.totals, day.totals, "the total includes the event with no model name")
     }
 
@@ -241,7 +241,7 @@ final class CursorUsageHistoryTests: XCTestCase {
             .spend: 1.25, .usageEvents: 2, .tokens: 3_303,
             .inputTokens: 3_003, .cacheReadTokens: 0, .cacheWriteTokens: 0, .outputTokens: 300
         ])
-        XCTAssertEqual(today.models.map(\.name), ["claude-4.6-opus", "composer-2"])
+        XCTAssertEqual(today.models.map(\.name), ["Claude Opus 4.6", "Composer 2"])
         XCTAssertEqual(today.models.map(\.dollars), [1.25, 0])
         XCTAssertEqual(today.models.map(\.tokens), [203, 3_100])
         XCTAssertEqual(today.modelFigures, [.cost, .tokens])

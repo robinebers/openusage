@@ -22,7 +22,7 @@ extension XCTestCase {
     /// for any other. Returns the plan, each row that has data by its title, and the paths requested.
     @MainActor
     func refreshCursor(
-        accessToken: String = CursorFixtures.accessToken, routes: [URL: String?]
+        accessToken: String = CursorFixtures.accessToken, now: @escaping () -> Date = Date.init, routes: [URL: String?]
     ) async throws -> (plan: String?, data: [String: WidgetData], paths: [String]) {
         let bodies = Dictionary(uniqueKeysWithValues: routes.compactMap { url, body in body.map { (url.path, $0) } })
         let http = RoutingHTTPClient { request in
@@ -31,9 +31,9 @@ extension XCTestCase {
         let runtime = try AccountProviderRuntime.forTesting(
             .cursor, label: "Cursor",
             credential: .oauth(OAuthTokens(accessToken: accessToken, refreshToken: "refresh")),
-            http: http
+            http: http, now: now
         )
-        let store = WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults())
+        let store = WidgetDataStore.forTesting([runtime], defaults: isolatedDefaults(), now: now)
         _ = await store.refresh(providerID: runtime.provider.id, force: true)
         XCTAssertNil(store.errorMessage(for: runtime.provider.id))
         var data: [String: WidgetData] = [:]
