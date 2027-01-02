@@ -41,6 +41,7 @@ struct CursorUsageClient: Sendable {
     static let usageSummaryURL = URL(string: "https://cursor.com/api/usage-summary")!
     static let stripeURL = URL(string: "https://cursor.com/api/auth/stripe")!
     static let profileURL = URL(string: "https://cursor.com/api/auth/me")!
+    static let dailyUsageURL = URL(string: "https://cursor.com/api/dashboard/v2/query-daily-usage")!
     static let usageEventsURL = URL(string: "https://cursor.com/api/dashboard/get-filtered-usage-events")!
     static let clientID = "KbZUR41cY7W6zRSdpSUJ7I7mLYBKOCmB"
 
@@ -74,6 +75,17 @@ struct CursorUsageClient: Sendable {
     func requestBasedUsage() async throws -> HTTPResponse? {
         guard let session else { return nil }
         return try await sessionGet(Self.restUsageURL.appending(queryItems: [URLQueryItem(name: "user", value: session.userID)]))
+    }
+
+    /// Use the same cursor.com dashboard session and v2 routes as the unified usage status.
+    func dailyUsage(start: Date, end: Date, groupBy: CursorDailyUsage.Grouping) async throws -> HTTPResponse {
+        guard let session else { throw ProviderError.signInExpired(.cursor) }
+        let body: [String: Any] = [
+            "scope": "user", "groupBy": [groupBy.rawValue],
+            "startTime": OpenUsageISO8601.string(from: start),
+            "endTime": OpenUsageISO8601.string(from: end)
+        ]
+        return try await http.post(Self.dailyUsageURL, json: body, headers: ["Cookie": session.cookie, "Origin": "https://cursor.com"])
     }
 
     /// One page of the usage events between `start` and `end`, both inclusive, as the account's Usage page lists them.

@@ -13,7 +13,7 @@ struct CursorUsageEvents {
     private var models: [String: UsageTotals] = [:]
 
     /// A day with no events reports zeros, and so does a model for what none of its events reported.
-    var day: UsageDay { UsageDay(totals: totals, byModel: models) }
+    var day: UsageDay { UsageDay(totals: totals, byModel: CursorModelFamily.grouped(models)) }
 
     /// Adds a page's events, and returns how many it held and how many Cursor counts in the whole day.
     /// Nil when the page or any event on it is not what Cursor sends, or an event is outside the day that

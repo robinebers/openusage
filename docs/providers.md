@@ -109,16 +109,27 @@ Grok Build is the app Cursor became on November 30, 2026.
   dollars and counts down to when it expires. If Grok Build sends no dollar amounts, it shows the
   percent from Grok Build's own Credit grants card. Accounts without the grant have no such row.
 
-Today, Yesterday, and Last 30 Days show what Grok Build charged and the tokens it reported, from the
-usage history on Grok Build's Usage page. The charge counts only on-demand usage. Included usage and
-errored or free requests count as $0. Tokens count every event.
+Today, Yesterday, and Last 30 Days use Grok Build's Usage & Billing page. Unified accounts show
+credit usage and tokens across products by UTC day. Included requests count toward tokens even
+when their charge is $0. Separate accounts count only on-demand charges and include tokens from
+every event.
+
+Top Models combines effort and speed settings before ranking families by cost or tokens.
+Grok 5 Beta High and Max both count toward Grok 5. Different versions and editions stay separate,
+so Claude Opus 5.5 and 5.6 have their own entries.
+
+Grok Build names only some models for each date range. A refresh of today and yesterday can
+identify more variants than the initial 30-day report. Unnamed usage still counts toward the
+account total.
 
 How the history is read:
 
-- One local day at a time, at most 4 days at once and for at most 20 seconds per refresh.
+- Unified accounts read totals by usage type and fetch Top Models separately. If the totals are
+  unavailable, the rows show No data. A missing model breakdown leaves the totals intact.
+- Separate accounts read local days, at most 4 at once and for at most 20 seconds per refresh.
 - Today and yesterday on every refresh. An older day until one read of it succeeds.
 - Days are kept in memory, so the first refresh after a launch reads all 30 days again.
-- A failed day adds nothing to a range.
+- On separate accounts, a failed day adds nothing to a range.
 - If Grok Build rate-limits a read, the retry waits for its Retry-After, or an hour.
 
 ## Amp

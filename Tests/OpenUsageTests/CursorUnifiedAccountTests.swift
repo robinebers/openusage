@@ -54,14 +54,22 @@ final class CursorUnifiedAccountTests: XCTestCase {
 
     nonisolated private static let uncappedStatus = usageStatus(#""additionalUsageOff":false,"limitCents":null,"usedCents":0"#)
 
+    nonisolated private static let dailyUsage = #"""
+    {"availability":"available","startTime":"2027-01-01T00:00:00Z","endTime":"2027-01-31T00:00:00Z",
+     "totalTokens":987,"totalContractedCost":"0","series":[{"dimensions":{"usageType":"included"},
+     "points":[{"dayStartTime":"2027-01-29T00:00:00Z","tokens":987,"contractedCost":"0"}]}]}
+    """#
+
     private func refresh(
         plan: String = mergedPlan,
         usageStatus: String? = uncappedStatus,
+        daily: String? = dailyUsage,
         complat: String? = complatBalance,
         activeGrants: String? = #"{"usageLimitPolicyStatus":{"canConfigureSpendLimit":true}}"#,
         visibleGrants: String? = "{}"
     ) async throws -> (data: [String: WidgetData], paths: [String]) {
-        let read = try await refreshCursor(routes: [
+        let now = try XCTUnwrap(OpenUsageISO8601.date(from: "2027-01-30T12:00:00Z"))
+        let read = try await refreshCursor(now: { now }, routes: [
             CursorUsageClient.usageURL: Self.weeklyUsage,
             CursorUsageClient.planURL: plan,
             CursorUsageClient.creditsURL: "{}",
@@ -72,6 +80,7 @@ final class CursorUnifiedAccountTests: XCTestCase {
             CursorUsageClient.usageStatusURL: usageStatus,
             CursorUsageClient.activeGrantsURL: activeGrants,
             CursorUsageClient.visibleGrantsURL: visibleGrants,
+            CursorUsageClient.dailyUsageURL: daily,
             CursorUsageClient.usageEventsURL: #"{"totalUsageEventsCount":0}"#
         ])
         return (read.data, read.paths)
@@ -80,6 +89,11 @@ final class CursorUnifiedAccountTests: XCTestCase {
     func testAUnifiedAccountShowsOneWeeklyPoolAdditionalUsageAndItsCreditBalance() async throws {
         let (data, paths) = try await refresh()
 
+        XCTAssertEqual(paths.filter { $0 == CursorUsageClient.dailyUsageURL.path }.count, 2)
+        XCTAssertFalse(paths.contains(CursorUsageClient.usageEventsURL.path))
+        XCTAssertEqual(data["Today"]?.unboundedDetail, "$0 · 0 tokens")
+        XCTAssertEqual(data["Yesterday"]?.unboundedDetail, "$0 · 987 tokens")
+        XCTAssertEqual(data["Last 30 Days"]?.unboundedDetail, "$0 · 987 tokens")
         XCTAssertEqual(Set(data.keys), ["Total Usage", "Extra Usage", "Credits", "Today", "Yesterday", "Last 30 Days"])
         XCTAssertEqual(try XCTUnwrap(data["Total Usage"]?.used), 0.1083, accuracy: 0.0001)
         XCTAssertEqual(data["Total Usage"]?.resetsAt, Date(timeIntervalSince1970: 1_795_333_076.119))
@@ -90,6 +104,15 @@ final class CursorUnifiedAccountTests: XCTestCase {
         XCTAssertTrue(paths.contains(CursorUsageClient.complatCreditBalanceURL.path))
         for unread in [CursorUsageClient.creditsURL, CursorUsageClient.stripeURL, CursorUsageClient.grokBotUsageURL] {
             XCTAssertFalse(paths.contains(unread.path), "\(unread.path) is read only for accounts that are not unified")
+        }
+    }
+
+    func testUnavailableDailyUsageDoesNotReportZeroOrHideTheWeeklyPool() async throws {
+        let (data, paths) = try await refresh(daily: nil)
+        XCTAssertEqual(paths.filter { $0 == CursorUsageClient.dailyUsageURL.path }.count, 1)
+        XCTAssertNotNil(data["Total Usage"])
+        for title in ["Today", "Yesterday", "Last 30 Days"] {
+            XCTAssertEqual(data[title]?.unboundedDetail, WidgetData.noDataDetail)
         }
     }
 
@@ -190,6 +213,7 @@ final class CursorUnifiedAccountTests: XCTestCase {
             XCTAssertEqual(data["Credits"]?.values.first?.number, 0, "grants {} and Stripe 0, as before")
             XCTAssertFalse(paths.contains(CursorUsageClient.complatCreditBalanceURL.path), plan)
             XCTAssertFalse(paths.contains(CursorUsageClient.usageStatusURL.path), plan)
+            XCTAssertFalse(paths.contains(CursorUsageClient.dailyUsageURL.path), plan)
             XCTAssertFalse(paths.contains(CursorUsageClient.activeGrantsURL.path), plan)
             XCTAssertFalse(paths.contains(CursorUsageClient.visibleGrantsURL.path), plan)
             XCTAssertTrue(paths.contains(CursorUsageClient.creditsURL.path), plan)

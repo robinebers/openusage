@@ -39,7 +39,7 @@ Usage is read on every refresh. These reads happen at most once an hour, and on 
 Usage history:
 
 - [Grok Build](providers.md#grok-build) reads today and yesterday every refresh, and each older day until
-  one read of it succeeds.
+  one read of it succeeds. Unified accounts use UTC days and read Top Models separately from daily totals.
 - [Ollama](providers.md#ollama), [ChatGPT](providers.md#chatgpt), and
   [OpenRouter](providers.md#openrouter) read it hourly, at the start of a UTC day, and on ⌘R.
 
